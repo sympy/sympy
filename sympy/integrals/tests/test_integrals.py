@@ -1512,9 +1512,12 @@ def test_issue_2708():
     assert integrate(f + exp(z), (z, 2, 3)) == integral_f - exp(2) + exp(3)
     assert integrate(2*f + exp(z), (z, 2, 3)) == \
         2*integral_f - exp(2) + exp(3)
-    assert integrate(exp(1.2*n*s*z*(-t + z)/t), (z, 0, x)) == \
-        NonElementaryIntegral(exp(-1.2*n*s*z)*exp(1.2*n*s*z**2/t),
-                                  (z, 0, x))
+    f = exp(1.2*n*s*z*(-t + z)/t)
+    F = integrate(f, (z, 0, x))
+    assert not F.has(Integral)
+    vals = {n: 1.1, s: 0.7, t: 2, x: 1.3}
+    assert abs((F.diff(x) - f.subs(z, x)).subs(vals).evalf()) < 1e-10
+    assert abs(F.subs(x, 0).subs(vals).evalf()) < 1e-10
 
 
 def test_issue_2884():
@@ -2418,7 +2421,7 @@ def test_issue_29909():
     f = x*exp(x)*erf(x)
     F = x*exp(x)*erf(x) - exp(x)*erf(x) + exp(x)*exp(-x**2)/sqrt(pi) + exp(Rational(1, 4))*erf(x - Rational(1, 2))/2
 
-    assert integrate(f, x) == F
+    assert integrate(f, x).expand() == F
     assert F.diff(x).equals(f)
 
 

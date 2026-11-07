@@ -20,6 +20,7 @@ from sympy.integrals.integrals import (Integral, integrate)
 from sympy.logic.boolalg import And
 from sympy.integrals.manualintegrate import (manualintegrate, find_substitutions,
     _parts_rule, bioche_substitution, integral_steps, manual_subs, IntegrationSolver)
+from sympy.simplify.simplify import simplify
 from sympy.testing.pytest import raises, slow
 from typing import TYPE_CHECKING
 
@@ -560,7 +561,7 @@ def test_manualintegrate_special():
     f, F = sqrt(4 + 9*sin(x)**2), 2*elliptic_e(x, Rational(-9, 4))
     assert_is_integral_of(f, F)
     f = x*exp(x)*erf(x)
-    F = (x*exp(x) - exp(x))*erf(x) - Mul(2, -sqrt(pi)*exp(Rational(1,4))*erf(x - Rational(1,2))*Rational(1,2) + Integral(x*exp(-x**2 + x), x), evaluate=False)/sqrt(pi)
+    F = (x*exp(x) - exp(x))*erf(x) - Mul(2, -sqrt(pi)*exp(Rational(1,4))*erf(x - Rational(1,2))/4 - exp(x - x**2)/2, evaluate=False)/sqrt(pi)
     assert_is_integral_of(f, F)
     f = log(x)*exp(-x**2)
     F = sqrt(pi)*log(x)*erf(x)/2 - sqrt(pi)*Integral(erf(x)/x, x)/2
@@ -816,7 +817,7 @@ def test_manualintegrate_owent():
     assert_is_integral_of(f, F)
 
     f = owens_t(x, y)
-    F = x*owens_t(x, y) + sqrt(2)*(sqrt(2)*y*Piecewise((sqrt(pi)*erfi(x*(-y**2 - 1)/(2*sqrt(-y**2/2 - S.One/2)))/(2*sqrt(-y**2/2 - S.One/2)), Ne(y**2, - 1)), (Integral(exp(-x**2*y**2/2 - x**2/2), x), True))/sqrt(pi) - exp(-x**2/2)*erf(sqrt(2)*x*y/2))/(4*sqrt(pi))
+    F = x*owens_t(x, y) + sqrt(2)*(sqrt(2)*y*Piecewise((sqrt(pi)*erfi(x*(-y**2 - 1)/(2*sqrt(-y**2/2 - S.One/2)))/(2*sqrt(-y**2/2 - S.One/2)), Ne(y**2, - 1)), (x, True))/sqrt(pi) - exp(-x**2/2)*erf(sqrt(2)*x*y/2))/(4*sqrt(pi))
     assert manualintegrate(f, x) == F
 
     f = exp(-x**2)*erf(2*x)
@@ -826,6 +827,31 @@ def test_manualintegrate_owent():
     f = exp(-x**2)*erf(x)
     F = sqrt(pi)*erf(x)**2/4
     assert_is_integral_of(f, F)
+
+
+def test_manualintegrate_exp_quadratic():
+    assert_is_integral_of(exp(x*(-x + I)), sqrt(pi)*exp(Rational(-1, 4))*erf(x - I/2)/2)
+    assert_is_integral_of(exp(-(x - 1)**2), sqrt(pi)*erf(x - 1)/2)
+
+    F = sqrt(pi)*exp(Rational(1, 4))*erf(x - S.Half)/4 - exp(x - x**2)/2
+    assert_is_integral_of(x*exp(x*(1 - x)), F)
+    assert_is_integral_of(x*exp(x)*exp(-x**2), F)
+
+    for f in [x**5*exp(x - x**2), x*exp(x**2)*exp(x*(x - 1)),
+              (x**2 + y)*exp(-(x - y)**2)]:
+        F = manualintegrate(f, x)
+        assert not F.has(Integral)
+        assert simplify(F.diff(x) - f) == 0
+
+    a, b = symbols('a b')
+    assert manualintegrate(exp(x*(a*x + b)), x) == \
+        manualintegrate(exp(a*x**2 + b*x), x)
+    f = x**2*exp(x*(a*x + b))
+    F = manualintegrate(f, x)
+    assert F.args[0][1] == Ne(a, 0)
+    assert not F.args[0][0].has(Integral)
+    assert simplify(F.args[0][0].diff(x) - f) == 0
+    assert simplify(F.subs({a: 0, b: 2}).doit().diff(x) - f.subs({a: 0, b: 2})) == 0
 
 
 def test_manualintegrate_derivative():

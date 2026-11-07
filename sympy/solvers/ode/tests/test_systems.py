@@ -1411,12 +1411,21 @@ def test_sysode_linear_neq_order1_type4():
     r = symbols('r', real=True)
 
     eqs1 = [Eq(diff(f(r), r), f(r) + r*g(r) + r**2), Eq(diff(g(r), r), -r*f(r) + g(r) + r)]
-    sol1 = [Eq(f(r), C1*exp(r)*sin(r**2/2) + C2*exp(r)*cos(r**2/2) + exp(r)*sin(r**2/2)*Integral(r**2*exp(-r)*sin(r**2/2) +
-                r*exp(-r)*cos(r**2/2), r) + exp(r)*cos(r**2/2)*Integral(r**2*exp(-r)*cos(r**2/2) - r*exp(-r)*sin(r**2/2), r)),
-            Eq(g(r), C1*exp(r)*cos(r**2/2) - C2*exp(r)*sin(r**2/2) - exp(r)*sin(r**2/2)*Integral(r**2*exp(-r)*cos(r**2/2) -
-                r*exp(-r)*sin(r**2/2), r) + exp(r)*cos(r**2/2)*Integral(r**2*exp(-r)*sin(r**2/2) + r*exp(-r)*cos(r**2/2), r))]
+    erfi1 = sqrt(pi)*(1 - I)*exp(-I/2)*exp(r)*erfi(-r/2 + I*r/2 + S.Half + I/2)/4
+    erfi2 = sqrt(pi)*(1 - I)*exp(I/2)*exp(r)*erfi(r/2 + I*r/2 - S.Half + I/2)/4
+    sol1 = [Eq(f(r), C1*exp(r)*sin(r**2/2) + C2*exp(r)*cos(r**2/2)
+                - r*exp(-I*r**2/2)*sin(r**2/2)/2 + I*r*exp(-I*r**2/2)*cos(r**2/2)/2
+                - r*exp(I*r**2/2)*sin(r**2/2)/2 - I*r*exp(I*r**2/2)*cos(r**2/2)/2
+                - I*erfi1*sin(r**2/2) - erfi1*cos(r**2/2)
+                + erfi2*sin(r**2/2) + I*erfi2*cos(r**2/2)),
+            Eq(g(r), C1*exp(r)*cos(r**2/2) - C2*exp(r)*sin(r**2/2)
+                - I*r*exp(-I*r**2/2)*sin(r**2/2)/2 - r*exp(-I*r**2/2)*cos(r**2/2)/2
+                + I*r*exp(I*r**2/2)*sin(r**2/2)/2 - r*exp(I*r**2/2)*cos(r**2/2)/2
+                + erfi1*sin(r**2/2) - I*erfi1*cos(r**2/2)
+                - I*erfi2*sin(r**2/2) + erfi2*cos(r**2/2))]
     assert dsolve(eqs1) == sol1
-    assert checksysodesol(eqs1, sol1) == (True, [0, 0])
+    sol1_exp = [Eq(eq.lhs, eq.rhs.rewrite(exp)) for eq in sol1]
+    assert checksysodesol(eqs1, sol1_exp) == (True, [0, 0])
 
     eqs2 = [Eq(diff(f(r), r), f(r) + r*g(r) + r), Eq(diff(g(r), r), -r*f(r) + g(r) + log(r))]
     sol2 = [Eq(f(r), C1*exp(r)*sin(r**2/2) + C2*exp(r)*cos(r**2/2) + exp(r)*sin(r**2/2)*Integral(r*exp(-r)*sin(r**2/2) +

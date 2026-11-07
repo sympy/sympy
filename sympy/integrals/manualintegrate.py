@@ -1015,6 +1015,42 @@ class ErfRule(AtomicRule):
                 erfi((2*a*x + b)/(2*sqrt(a)))
 
 
+class ExpQuadraticRule(Rule):
+    """integrate(P(x)*exp(Q(x)), x) -> S(x)*exp(Q(x)) + k*integrate(exp(Q(x)), x)
+
+    Here P and S are polynomials, Q is a quadratic polynomial and k does not
+    depend on x.
+    """
+
+    __slots__ = ("poly_part", "constant", "substep")
+
+    poly_part: Expr
+    constant: Expr
+    substep: Rule
+
+    def __init__(
+        self,
+        integrand: Expr,
+        variable: Symbol,
+        poly_part: Expr,
+        constant: Expr,
+        substep: Rule,
+    ) -> None:
+        super().__init__(integrand, variable)
+        self.poly_part = poly_part
+        self.constant = constant
+        self.substep = substep
+
+    def eval(self) -> Expr:
+        result = self.poly_part*self.substep.integrand
+        if self.constant.is_zero:
+            return result
+        return result + self.constant*self.substep.eval()
+
+    def contains_dont_know(self) -> bool:
+        return self.substep.contains_dont_know()
+
+
 class OwensTRule(AtomicRule):
 
     __slots__ = ("a", "b", "y")
@@ -1462,6 +1498,56 @@ def combine_power_rule(integral):
         return RewriteRule(integrand, symbol, simplified, steps)
 
 
+def _match_exp_quadratic(integrand, x) -> tuple[Poly, Poly] | None:
+    """Return polynomials P and Q with integrand = P(x)*exp(Q(x)) and Q quadratic.
+
+    The exponential can be a product of several factors, and the exponents
+    do not need to be expanded.
+    """
+    exponent, rest = Poly(0, x), []
+    for factor in Mul.make_args(factor_terms(integrand)):
+        q = factor.exp.as_poly(x) if isinstance(factor, exp) else None
+        if q is None:
+            rest.append(factor)
+        else:
+            exponent += q
+    if exponent.degree() != 2:
+        return None
+    poly = Mul(*rest).as_poly(x)
+    if poly is None:
+        return None
+    return poly, exponent
+
+
+def exp_quadratic_rule(integral):
+    integrand, x = integral
+    match = _match_exp_quadratic(integrand, x)
+    if match is None:
+        return
+    poly, exponent = match
+
+    dexponent = exponent.diff(x).to_field()
+    if poly.degree() == 1 and poly.rem(dexponent).is_zero:
+        # Leave this to substitution_rule
+        return
+
+    # Use (S*exp(Q))' = (S' + S*Q')*exp(Q) to lower the degree of P
+    poly_part, remainder = Poly(0, x), poly
+    while remainder.degree() > 0:
+        quotient, remainder = remainder.div(dexponent)
+        poly_part += quotient
+        remainder -= quotient.diff(x)
+
+    a, b, c = exponent.all_coeffs()
+    step: Rule = ExpQuadraticRule(integrand, x, poly_part.as_expr(),
+        remainder.as_expr(), ErfRule(exp(exponent.as_expr()), x, a, b, c))
+    if a.is_zero is None:
+        degenerate = (poly.as_expr()*exp(b*x + c)).subs(a, 0)
+        degenerate_step = yield IntegralInfo(degenerate, x)
+        step = _add_degenerate_step(Ne(a, 0), step, degenerate_step)
+    return step
+
+
 def orthogonal_poly_rule(integral):
     orthogonal_poly_classes = {
         jacobi: JacobiRule,
@@ -1902,6 +1988,8 @@ def parts_rule(integral):
 
             # _parts_rule is sensitive to constants, factor it out
             next_constant, next_integrand = (v * du).as_coeff_Mul()
+            if _match_exp_quadratic(next_integrand, symbol):
+                break
             result = yield from _parts_rule_gen(next_integrand, symbol)
 
             if result:
@@ -3974,6 +4062,7 @@ class IntegrationSolver:
             })),
             do_one(
                 null_safe(w(hyperbolic_rule)),
+                null_safe(condition(_integral_is_subclass(Mul, exp), w(exp_quadratic_rule))),
                 null_safe(alternatives(
                     w(rewrites_rule),
                     w(substitution_rule),
