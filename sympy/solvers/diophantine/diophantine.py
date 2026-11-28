@@ -23,7 +23,7 @@ from sympy.ntheory.factor_ import divisors, factorint, perfect_power
 from sympy.ntheory.generate import nextprime
 from sympy.ntheory.primetest import is_square, isprime
 from sympy.ntheory.modular import symmetric_residue
-from sympy.ntheory.residue_ntheory import sqrt_mod, sqrt_mod_iter
+from sympy.ntheory.residue_ntheory import quadratic_congruence, sqrt_mod, sqrt_mod_iter
 from sympy.polys.polyerrors import GeneratorsNeeded
 from sympy.polys.polytools import Poly, factor_list
 from sympy.simplify.simplify import signsimp
@@ -576,11 +576,15 @@ class BinaryQuadratic(DiophantineEquationType):
                     solve_y = lambda u: sqa*g*_c*t**2 + (D + 2*sqa*g*u)*t \
                                         + (sqa*g*u**2 + D*u + sqa*F) // _c
 
-                    for z0 in range(0, abs(_c)):
-                        # Check if the coefficients of y and x obtained are integers or not
-                        if (divisible(sqa*g*z0**2 + D*z0 + sqa*F, _c) and
-                            divisible(e*sqc*g*z0**2 + E*z0 + e*sqc*F, _c)):
-                            result.add((solve_x(z0), solve_y(z0)))
+                    m = abs(int(_c))
+                    if m == 1:
+                        z0_vals = [0]
+                    else:
+                        bez_u, bez_v, _ = igcdex(sqa, int(e)*sqc)
+                        z0_vals = quadratic_congruence(int(g), bez_u*D + bez_v*E, F, m)
+
+                    for z0 in z0_vals:
+                        result.add((solve_x(z0), solve_y(z0)))
 
         # (3) Method used when B**2 - 4*A*C is a square, is described in p. 6 of the below paper
         # by John P. Robertson.
