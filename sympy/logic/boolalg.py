@@ -1360,16 +1360,14 @@ class Equivalent(BooleanFunction):
         remove = []
         for i, (r, c, nc) in enumerate(rel):
             for j in range(i + 1, len(rel)):
-                rj, cj = rel[j][:2]
+                cj = rel[j][1]
                 if cj == nc:
                     return false
                 elif cj == c:
-                    remove.append((r, rj))
+                    remove.append(r)
                     break
-        for a, b in remove:
-            argset.remove(a)
-            argset.remove(b)
-            argset.add(True)
+        for r in remove:
+            argset.remove(r)
         if len(argset) <= 1:
             return true
         if True in argset:
