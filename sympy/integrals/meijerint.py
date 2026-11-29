@@ -36,7 +36,7 @@ from sympy.core.cache import cacheit
 from sympy.core.containers import Tuple
 from sympy.core.exprtools import factor_terms
 from sympy.core.function import (expand, expand_mul, expand_power_base,
-                                 expand_trig, DefinedFunction, Function)
+                                 expand_trig, Application, Function)
 from sympy.core.mul import Mul
 from sympy.core.intfunc import ilcm
 from sympy.core.numbers import Rational, pi
@@ -65,7 +65,7 @@ from sympy.functions.special.gamma_functions import gamma
 from sympy.functions.special.hyper import hyper, meijerg
 from sympy.functions.special.singularity_functions import SingularityFunction
 from .integrals import Integral
-from sympy.logic.boolalg import And, Or, BooleanAtom, Not, BooleanFunction
+from sympy.logic.boolalg import And, Or, Boolean, BooleanAtom, Not, BooleanFunction
 from sympy.polys import cancel, factor
 from sympy.utilities.iterables import multiset_partitions
 from sympy.utilities.misc import debug as _debug
@@ -106,7 +106,7 @@ def _create_lookup_table(table):
     table[()] = [(a, constant(a), True, True)]
 
     # [P], Section 8.
-    class IsNonPositiveInteger(DefinedFunction):
+    class IsNonPositiveInteger(Application, Boolean):
 
         @classmethod
         def eval(cls, arg):
