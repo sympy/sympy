@@ -12,9 +12,10 @@ from sympy.core.function import ArgumentIndexError, DefinedFunction
 from sympy.core.numbers import Rational
 from sympy.core.power import Pow
 from sympy.core.singleton import S
+from sympy.core.function import Application
 from sympy.functions.elementary.exponential import exp, log
 from sympy.functions.elementary.miscellaneous import sqrt
-from sympy.logic.boolalg import BooleanFunction, true, false
+from sympy.logic.boolalg import Boolean, true, false
 
 def _expm1(x):
     return exp(x) - S.One
@@ -534,7 +535,7 @@ class hypot(DefinedFunction):
     _eval_rewrite_as_tractable = _eval_rewrite_as_Pow
 
 
-class isnan(BooleanFunction):
+class isnan(Application, Boolean):
     nargs = 1
 
     @classmethod
@@ -547,7 +548,7 @@ class isnan(BooleanFunction):
             return None
 
 
-class isinf(BooleanFunction):
+class isinf(Application, Boolean):
     nargs = 1
 
     @classmethod
