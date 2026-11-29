@@ -2406,10 +2406,9 @@ class Subs(Expr):
         e, v, p = self.args
 
         # remove self mappings
-        for i, (vi, pi) in enumerate(zip(v, p)):
-            if vi == pi:
-                v = v[:i] + v[i + 1:]
-                p = p[:i] + p[i + 1:]
+        mappings = [(vi, pi) for vi, pi in zip(v, p) if vi != pi]
+        v = Tuple(*(vi for vi, pi in mappings))
+        p = Tuple(*(pi for vi, pi in mappings))
         if not v:
             return self.expr
 
