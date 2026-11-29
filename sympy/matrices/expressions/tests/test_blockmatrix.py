@@ -163,12 +163,35 @@ def test_squareBlockMatrix():
 
     assert block_collapse(Y.I) == A.I
 
-    assert isinstance(X.inverse(), Inverse)
+    assert X.inverse() == BlockMatrix([
+        [A.I + A.I * B * X.schur('A').I * C * A.I, -A.I * B * X.schur('A').I],
+        [-X.schur('A').I * C * A.I, X.schur('A').I],
+    ])
 
     assert not X.is_Identity
 
     Z = BlockMatrix([[Identity(n), B], [C, D]])
     assert not Z.is_Identity
+
+
+def test_BlockMatrix_inverse_without_block_collapse():
+    A = MatrixSymbol('A', n, n)
+    B = MatrixSymbol('B', n, n)
+    D = MatrixSymbol('D', n, n)
+    Z = ZeroMatrix(n, n)
+
+    Y = BlockMatrix([[A]])
+    assert Y.inverse() == BlockMatrix([[A.I]])
+
+    upper = BlockMatrix([[A, B], [Z, D]])
+    expected_upper = BlockMatrix([[A.I, -A.I * B * D.I], [Z, D.I]])
+    assert upper.inverse() == expected_upper
+    assert Inverse(upper).doit() == expected_upper
+
+    lower = BlockMatrix([[A, Z], [B, D]])
+    expected_lower = BlockMatrix([[A.I, Z], [-D.I * B * A.I, D.I]])
+    assert lower.inverse() == expected_lower
+    assert Inverse(lower).doit() == expected_lower
 
 
 def test_BlockMatrix_2x2_inverse_symbolic():
