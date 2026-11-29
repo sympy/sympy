@@ -1616,6 +1616,12 @@ def _mask_nc(eq, name=None):
             elif not (a.is_Add or a.is_Mul or a.is_Pow):
                 nc_obj.add(a)
                 pot.skip()
+        elif not (a.is_Add or a.is_Mul or a.is_Pow):
+            # Anything that is not Add/Mul/Pow is a leaf: a commutative leaf
+            # is kept whole rather than recursed into. Descending into e.g.
+            # And/Or could rebuild them after substitution, and they silently
+            # drop arguments they cannot represent (issue 31410).
+            pot.skip()
 
     # If there is only one nc symbol or object, it can be factored regularly
     # but polys is going to complain, so replace it with a Dummy.
