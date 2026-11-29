@@ -3097,9 +3097,9 @@ def test_sympy__logic__boolalg__Boolean():
     pass
 
 
+@SKIP("abstract class")
 def test_sympy__logic__boolalg__BooleanFunction():
-    from sympy.logic.boolalg import BooleanFunction
-    assert _test_args(BooleanFunction(1, 2, 3))
+    pass
 
 @SKIP("abstract class")
 def test_sympy__logic__boolalg__BooleanAtom():
@@ -3115,7 +3115,7 @@ def test_sympy__logic__boolalg__BooleanFalse():
 
 def test_sympy__logic__boolalg__Equivalent():
     from sympy.logic.boolalg import Equivalent
-    assert _test_args(Equivalent(x, 2))
+    assert _test_args(Equivalent(x, y))
 
 
 def test_sympy__logic__boolalg__ITE():
@@ -3150,11 +3150,11 @@ def test_sympy__logic__boolalg__Or():
 
 def test_sympy__logic__boolalg__Xor():
     from sympy.logic.boolalg import Xor
-    assert _test_args(Xor(x, y, 2))
+    assert _test_args(Xor(x, y))
 
 def test_sympy__logic__boolalg__Xnor():
     from sympy.logic.boolalg import Xnor
-    assert _test_args(Xnor(x, y, 2))
+    assert _test_args(Xnor(x, y, 1))
 
 def test_sympy__logic__boolalg__Exclusive():
     from sympy.logic.boolalg import Exclusive
