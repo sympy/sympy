@@ -214,7 +214,42 @@ class BlockMatrix(MatrixExpr):
         return Determinant(self)
 
     def _eval_inverse(self):
-        return bc_inverse(Inverse(self))
+        blocks = self.blocks
+        if self.blockshape == (1, 1):
+            return BlockMatrix([[blocks[0, 0].inverse()]])
+
+        k = self.blockshape[0]
+        if (self.blockshape[1] != k
+                or self.rowblocksizes != self.colblocksizes):
+            return Inverse(self)
+
+        upper = all(_is_zero_block(blocks[i, j])
+                    for i in range(k) for j in range(i))
+        lower = all(_is_zero_block(blocks[i, j])
+                    for i in range(k) for j in range(i + 1, k))
+        if not (upper or lower):
+            # Outside the block-triangular case the inverse can't be written with
+            # a formula that is valid for every invertible matrix, so it is left
+            # unevaluated.
+            return Inverse(self)
+
+        sizes = self.rowblocksizes
+        X = [[ZeroMatrix(sizes[i], sizes[j]) for j in range(k)]
+             for i in range(k)]
+        for i in range(k):
+            X[i][i] = blocks[i, i].inverse()
+        if upper:
+            pairs = [(i, j) for j in range(k) for i in range(j - 1, -1, -1)]
+        else:
+            pairs = [(i, j) for j in range(k - 1, -1, -1)
+                     for i in range(j + 1, k)]
+        for i, j in pairs:
+            middle = range(i + 1, j + 1) if upper else range(j, i)
+            terms = [blocks[i, l]*X[l][j] for l in middle
+                     if not _is_zero_block(blocks[i, l])]
+            if terms:
+                X[i][j] = -X[i][i]*MatAdd(*terms)
+        return BlockMatrix(X)
 
     def _eval_as_real_imag(self):
         real_matrices = [re(matrix) for matrix in self.blocks]
@@ -829,6 +864,11 @@ def bc_matmul(expr):
 def bc_transpose(expr):
     collapse = block_collapse(expr.arg)
     return collapse._eval_transpose()
+
+
+def _is_zero_block(block):
+    return (getattr(block, 'is_ZeroMatrix', False) is True
+            or getattr(block, 'is_zero_matrix', None) is True)
 
 
 def bc_inverse(expr):
