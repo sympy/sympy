@@ -816,6 +816,7 @@ class ZetaDistribution(SingleDiscreteDistribution):
                     return S.Infinity
                 if lc.is_negative:
                     return S.NegativeInfinity
+                return super().expectation(expr, var, evaluate=False, **kwargs)
         return super().expectation(expr, var, evaluate, **kwargs)
 
 
