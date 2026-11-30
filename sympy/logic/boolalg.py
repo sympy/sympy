@@ -372,7 +372,7 @@ class BooleanTrue(BooleanAtom, metaclass=Singleton):
     Python operators give a boolean result for true but a
     bitwise result for True
 
-    >>> ~true, ~True  # doctest: +SKIP
+    >>> ~true, ~True
     (False, -2)
     >>> true >> true, True >> True
     (True, 0)
@@ -447,7 +447,7 @@ class BooleanFalse(BooleanAtom, metaclass=Singleton):
     Python operators give a boolean result for false but a
     bitwise result for False
 
-    >>> ~false, ~False  # doctest: +SKIP
+    >>> ~false, ~False
     (True, -1)
     >>> false >> false, False >> False
     (True, 0)
