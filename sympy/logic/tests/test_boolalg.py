@@ -2,7 +2,7 @@ from __future__ import annotations
 from sympy.assumptions.ask import Q
 from sympy.assumptions.refine import refine
 from sympy.core.numbers import oo
-from sympy.core.relational import Equality, Eq, Ne,Lt,Ge
+from sympy.core.relational import Equality, Eq, Ne, Lt, Ge
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions import Piecewise
