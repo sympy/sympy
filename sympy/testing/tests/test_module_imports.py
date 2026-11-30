@@ -45,13 +45,10 @@ def test_module_imports_are_direct():
 
 
 def test_star_import_does_not_expose_plain_modules():
-    # See https://github.com/sympy/sympy/issues/5315
-    # Only subpackages like sympy.polys may be exported by a star-import.
-    # Plain modules like sympy.core.evalf or sympy.release would shadow
-    # names that users expect, e.g. ``evalf(1 + pi)`` gave a confusing
-    # "'module' object is not callable" error.
     namespace = {}
     exec('from sympy import *', namespace)
+    # exec() adds __builtins__, which is a module on PyPy.
+    namespace.pop('__builtins__')
     leaked = sorted(
         name for name, value in namespace.items()
         if isinstance(value, types.ModuleType)
