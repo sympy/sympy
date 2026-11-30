@@ -33,6 +33,32 @@ def _init_python_printing(stringify_func, **settings):
     sys.displayhook = _displayhook
 
 
+def _guess_forecolor(ip_colors, backcolor=None):
+    """Guess a readable foreground (font) color for LaTeX output.
+
+    The guess is based on the IPython ``colors`` setting (see the IPython
+    documentation: ``'nocolor'``, ``'neutral'``, ``'linux'`` and
+    ``'lightbg'``).  When the caller explicitly requests a dark ``backcolor``
+    (e.g. a black qtconsole background) a light foreground is returned so that
+    the output stays readable, regardless of the ``colors`` setting.  See
+    issue #10655.
+    """
+    # An explicit dark background always needs a light foreground, otherwise
+    # the (default gray) text would be unreadable on top of it.
+    if backcolor is not None and str(backcolor).strip().lower() in (
+            'black', 'darkgray', 'darkgrey'):
+        return 'White'
+
+    color = (ip_colors or '').lower()
+    if color == 'lightbg':
+        return 'Black'
+    elif color == 'linux':
+        return 'White'
+    else:
+        # No idea, go with gray.
+        return 'Gray'
+
+
 def _init_ipython_printing(ip, stringify_func, use_latex, euler, forecolor,
                            backcolor, fontsize, latex_mode, print_builtin,
                            latex_printer, scale, **settings):
@@ -50,14 +76,7 @@ def _init_ipython_printing(ip, stringify_func, use_latex, euler, forecolor,
     #   dark or light terminal backgrounds. linux is optimised for dark
     #   backgrounds and lightbg for light ones.
     if forecolor is None:
-        color = ip.colors.lower()
-        if color == 'lightbg':
-            forecolor = 'Black'
-        elif color == 'linux':
-            forecolor = 'White'
-        else:
-            # No idea, go with gray.
-            forecolor = 'Gray'
+        forecolor = _guess_forecolor(getattr(ip, 'colors', None), backcolor)
         debug("init_printing: Automatic foreground color:", forecolor)
 
     if use_latex == "svg":
