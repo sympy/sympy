@@ -2355,9 +2355,12 @@ def _fast_inverse_laplace(e, s, t):
 
     def _ilt(e):
         if not e.has(s):
-            return e
+            return e*DiracDelta(t)
         elif e.is_Add:
             return _ilt_add(e)
+        elif e.is_polynomial(s):
+            return Add(*(coeff*DiracDelta(t, power)
+                         for (power,), coeff in Poly(e, s).terms()))
         elif e.is_Mul:
             return _ilt_mul(e)
         elif e.is_Pow:
@@ -2382,8 +2385,6 @@ def _fast_inverse_laplace(e, s, t):
             nm, am, bm = match[n], match[a], match[b]
             if nm.is_Integer and nm < 0:
                 return t**(-nm-1)*exp(-(bm/am)*t)/(am**-nm*gamma(-nm))
-            if nm == 1:
-                return exp(-(bm/am)*t) / am
         raise NotImplementedError
 
     def _ilt_rootsum(e):

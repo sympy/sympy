@@ -2,12 +2,13 @@ from __future__ import annotations
 from sympy.integrals.laplace import (
     laplace_transform, inverse_laplace_transform,
     LaplaceTransform, InverseLaplaceTransform,
-    _laplace_deep_collect, laplace_correspondence,
+    _fast_inverse_laplace, _laplace_deep_collect, laplace_correspondence,
     laplace_initial_conds)
 from sympy.core.function import Function, expand_mul
 from sympy.core import EulerGamma, Subs, Derivative, diff
 from sympy.core.exprtools import factor_terms
 from sympy.core.numbers import I, oo, pi
+from sympy.core.power import Pow
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol, symbols
@@ -513,6 +514,19 @@ def test_laplace_transform_exp_2t2():
     t = symbols('t')
     wrong = (b*(oo*sign(exp(-s**2/8)) + sqrt(2)*sqrt(pi)*exp(-s**2/8)*erfi(sqrt(2)*s/4)/4), -oo, True)
     assert (LT(b*exp(2*t**2), t, s) != wrong)
+
+
+def test_fast_inverse_laplace():
+    a, t = symbols('a t')
+    assert _fast_inverse_laplace(a, s, t) == a*DiracDelta(t)
+    assert _fast_inverse_laplace(s, s, t) == DiracDelta(t, 1)
+    assert (_fast_inverse_laplace(2 - 5/(s + 3), s, t) ==
+            2*DiracDelta(t) - 5*exp(-3*t))
+    assert (_fast_inverse_laplace(Pow(2*s + 3, 1, evaluate=False), s, t) ==
+            2*DiracDelta(t, 1) + 3*DiracDelta(t))
+    assert (_fast_inverse_laplace(a*(2*s + 3)**2 + 1/(2*s + 3)**2, s, t) ==
+            4*a*DiracDelta(t, 2) + 12*a*DiracDelta(t, 1) + 9*a*DiracDelta(t) +
+            t*exp(-3*t/2)/4)
 
 
 @slow

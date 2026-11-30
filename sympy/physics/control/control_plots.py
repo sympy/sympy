@@ -1,6 +1,8 @@
 from __future__ import annotations
 from sympy.core.numbers import I, pi
+from sympy.core.singleton import S
 from sympy.functions.elementary.exponential import (exp, log)
+from sympy.functions.special.delta_functions import DiracDelta
 from sympy.polys.partfrac import apart
 from sympy.core.symbol import Dummy
 from sympy.external import import_module
@@ -210,6 +212,19 @@ def pole_zero_plot(system, pole_color='blue', pole_markersize=10,
     return plt
 
 
+def _response_numerical_data(expr, var, prec, lower_limit, upper_limit, **kwargs):
+    t = Dummy("t")
+    response = _fast_inverse_laplace(apart(expr, var, full=True), var, t)
+    impulses = response.atoms(DiracDelta)
+    regular = response.xreplace(dict.fromkeys(impulses, S.Zero))
+    points = LineOver1DRangeSeries(regular.evalf(prec),
+        (t, lower_limit, upper_limit), **kwargs).get_points()
+    if impulses:
+        x, y = points
+        y[x == 0] = float("nan")
+    return points
+
+
 def step_response_numerical_data(system, prec=8, lower_limit=0,
     upper_limit=10, **kwargs):
     """
@@ -243,6 +258,8 @@ def step_response_numerical_data(system, prec=8, lower_limit=0,
     tuple : (x, y)
         x = Time-axis values of the points in the step response. NumPy array.
         y = Amplitude-axis values of the points in the step response. NumPy array.
+        If the response contains a Dirac delta or one of its derivatives,
+        the amplitude at time zero is NaN.
 
     Raises
     ======
@@ -280,12 +297,9 @@ def step_response_numerical_data(system, prec=8, lower_limit=0,
         raise ValueError("Lower limit of time must be greater "
             "than or equal to zero.")
     _check_system(system)
-    _x = Dummy("x")
-    expr = system.to_expr()/(system.var)
-    expr = apart(expr, system.var, full=True)
-    _y = _fast_inverse_laplace(expr, system.var, _x).evalf(prec)
-    return LineOver1DRangeSeries(_y, (_x, lower_limit, upper_limit),
-        **kwargs).get_points()
+    expr = system.to_expr()/system.var
+    return _response_numerical_data(expr, system.var, prec, lower_limit,
+        upper_limit, **kwargs)
 
 
 def step_response_plot(system, color='b', prec=8, lower_limit=0,
@@ -394,6 +408,8 @@ def impulse_response_numerical_data(system, prec=8, lower_limit=0,
     tuple : (x, y)
         x = Time-axis values of the points in the impulse response. NumPy array.
         y = Amplitude-axis values of the points in the impulse response. NumPy array.
+        If the response contains a Dirac delta or one of its derivatives,
+        the amplitude at time zero is NaN.
 
     Raises
     ======
@@ -431,12 +447,8 @@ def impulse_response_numerical_data(system, prec=8, lower_limit=0,
         raise ValueError("Lower limit of time must be greater "
             "than or equal to zero.")
     _check_system(system)
-    _x = Dummy("x")
-    expr = system.to_expr()
-    expr = apart(expr, system.var, full=True)
-    _y = _fast_inverse_laplace(expr, system.var, _x).evalf(prec)
-    return LineOver1DRangeSeries(_y, (_x, lower_limit, upper_limit),
-        **kwargs).get_points()
+    return _response_numerical_data(system.to_expr(), system.var, prec,
+        lower_limit, upper_limit, **kwargs)
 
 
 def impulse_response_plot(system, color='b', prec=8, lower_limit=0,
@@ -444,6 +456,8 @@ def impulse_response_plot(system, color='b', prec=8, lower_limit=0,
     r"""
     Returns the unit impulse response (Input is the Dirac-Delta Function) of a
     continuous-time system.
+    Time zero is omitted when the response contains a Dirac delta or one of
+    its derivatives.
 
     Parameters
     ==========
@@ -547,6 +561,8 @@ def ramp_response_numerical_data(system, slope=1, prec=8,
     tuple : (x, y)
         x = Time-axis values of the points in the ramp response plot. NumPy array.
         y = Amplitude-axis values of the points in the ramp response plot. NumPy array.
+        If the response contains a Dirac delta or one of its derivatives,
+        the amplitude at time zero is NaN.
 
     Raises
     ======
@@ -589,12 +605,9 @@ def ramp_response_numerical_data(system, slope=1, prec=8,
         raise ValueError("Lower limit of time must be greater "
             "than or equal to zero.")
     _check_system(system)
-    _x = Dummy("x")
     expr = (slope*system.to_expr())/((system.var)**2)
-    expr = apart(expr, system.var, full=True)
-    _y = _fast_inverse_laplace(expr, system.var, _x).evalf(prec)
-    return LineOver1DRangeSeries(_y, (_x, lower_limit, upper_limit),
-        **kwargs).get_points()
+    return _response_numerical_data(expr, system.var, prec, lower_limit,
+        upper_limit, **kwargs)
 
 
 def ramp_response_plot(system, slope=1, color='b', prec=8, lower_limit=0,

@@ -213,6 +213,43 @@ def test_impulse_response():
     assert impulse_res_tester(ser1, exp7)
 
 
+def test_impulse_response_with_dirac_delta():
+    if not numpy:
+        skip("NumPy is required for this test")
+
+    biproper = TransferFunction(2*s + 1, s + 3, s)
+    static_gain = TransferFunction(3, 1, s)
+    improper = TransferFunction(s**2 + 1, s + 3, s)
+    for system, amplitude in [(biproper, -5), (static_gain, 0), (improper, 10)]:
+        x, y = impulse_response_numerical_data(
+            system, upper_limit=2, adaptive=False, n=5)
+        numpy.testing.assert_array_equal(x, [0, 0.5, 1, 1.5, 2])
+        assert numpy.isnan(y[0])
+        numpy.testing.assert_allclose(y[1:], amplitude*numpy.exp(-3*x[1:]))
+
+    x, y = impulse_response_numerical_data(biproper, upper_limit=2, adaptive=True)
+    assert x[0] == 0
+    assert numpy.isnan(y[0])
+    numpy.testing.assert_allclose(y[1:], -5*numpy.exp(-3*x[1:]))
+
+    x, y = impulse_response_numerical_data(
+        biproper, lower_limit=1, upper_limit=2, adaptive=False, n=5)
+    numpy.testing.assert_allclose(y, -5*numpy.exp(-3*x))
+
+
+def test_step_and_ramp_response_with_dirac_delta():
+    if not numpy:
+        skip("NumPy is required for this test")
+
+    system = TransferFunction(s**3, s + 1, s)
+    for response, amplitude in [(step_response_numerical_data, 1),
+                                (ramp_response_numerical_data, -1)]:
+        x, y = response(system, upper_limit=2, adaptive=False, n=5)
+        assert x[0] == 0
+        assert numpy.isnan(y[0])
+        numpy.testing.assert_allclose(y[1:], amplitude*numpy.exp(-x[1:]))
+
+
 def test_step_response():
     if not numpy:
         skip("NumPy is required for this test")
