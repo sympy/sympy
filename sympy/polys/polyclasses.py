@@ -1299,7 +1299,7 @@ class DMP(CantSympify, Generic[Er]):
         else:
             try:
                 # XXX: This should be dividing...
-                return f.mul_ground(g)
+                return f.exquo_ground(g)
             except CoercionFailed:
                 return NotImplemented
 
