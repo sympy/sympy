@@ -324,18 +324,10 @@ class subfactorial(CombinatorialFunction):
     sympy.utilities.iterables.generate_derangements
     """
 
-    @classmethod
-    @cacheit
-    def _eval(self, n):
-        if not n:
-            return S.One
-        elif n == 1:
-            return S.Zero
-        else:
-            z1, z2 = 1, 0
-            for i in range(2, n + 1):
-                z1, z2 = z2, (i - 1)*(z2 + z1)
-            return z2
+    @staticmethod
+    @recurrence_memo([S.One, S.Zero])
+    def _eval(n, prev):
+        return (n - 1)*(prev[-1] + prev[-2])
 
     @classmethod
     def eval(cls, arg):
