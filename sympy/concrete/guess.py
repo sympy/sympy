@@ -54,41 +54,30 @@ def find_simple_recurrence_vector(l):
     sympy.concrete.guess.find_simple_recurrence: a more user-friendly version.
 
     """
-    l = list(l)
     n = len(l)
-    prev, q = [], []
+    z = n>>1
+    q1, q2 = [], []
+    b = next((i for i, value in enumerate(l) if value), n)
+    if b == n: return [0]
+    len_q, prev_diff = b+1, -l[b]
 
-    i = next((i for i, value in enumerate(l) if value), n)
-    if i == n: return [0]
-    len_q = i+1
-    last_index, prev_diff = i, -l[i]
-
-    for i in range(i+1, n):
-        diff = sum(c*l[i+~j] for j, c in enumerate(q)) - l[i]
-
+    for i in range(b+1, n):
+        diff = sum(c*l[i-j-1] for j, c in enumerate(q2)) - l[i]
         if diff:
-            factor = Rational(diff, prev_diff)
-            shift = i+~last_index
-            len_newq = shift+len(prev)+1
-            newq = q + [S.Zero]*(len_newq-len(q))
-            newq[shift] += factor
-
-            for j, c in enumerate(prev, 1):
-                newq[shift+j] -= factor*c
-
-            while newq and not newq[-1]: newq.pop()
-
-            if len_newq >= len_q:
-                prev, last_index, prev_diff = q, i, diff
+            a = Rational(diff, prev_diff)
+            m = q2 + [S.Zero]*max(0, i-b+len(q1)-len(q2))
+            m[i-b-1] += a
+            for j, c in enumerate(q1, 1):
+                m[i-b-1+j] -= a*c
+            while m and not m[-1]: m.pop()
+            if i-b+len(q1) >= len_q:
+                q1, b, prev_diff = q2, i, diff
                 len_q += 1
+            q2 = m
 
-            q = newq
-
-    q = [S.One] + [-c for c in q]
-
-    if len(q) > n>>1 or any(sum(q[j]*l[i-j] for j in range(len(q))) for i in range(n>>1, n)):
+    q = [S.One] + [-c for c in q2]
+    if len(q) > z or any(sum(q[j]*l[i-j] for j in range(len(q))) for i in range(z, n)):
         return [0]
-
     c = lcm([denom(x) for x in q])
     return [int(x*c) for x in q]
 
