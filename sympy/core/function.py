@@ -1476,7 +1476,8 @@ class Derivative(Expr):
                             # e.g. v is IndexedBase or Matrix
                             zero = True
                             break
-            if zero:
+            # Array differentiation variables add axes to the result.
+            if zero and not any(isinstance(v, NDimArray) for v, _ in variable_count):
                 return cls._get_zero_with_shape_like(expr)
 
             # make the order of symbols canonical
