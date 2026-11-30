@@ -1,4 +1,5 @@
 from __future__ import annotations
+from math import isqrt, lcm
 from sympy.core.numbers import oo
 from sympy.core.symbol import symbols
 from sympy.polys.domains import FiniteField, QQ, RationalField, FF
@@ -147,10 +148,12 @@ class EllipticCurve:
         Return torsion points of curve over Rational number.
 
         Return point objects those are finite order.
-        According to Nagell-Lutz theorem, torsion point p(x, y)
-        x and y are integers, either y = 0 or y**2 is divisor
-        of discriminent. According to Mazur's theorem, there are
-        at most 15 points in torsion collection.
+        According to Nagell-Lutz theorem, for an integral short Weierstrass
+        curve, torsion points ``(x, y)`` have integer coordinates with either
+        ``y = 0`` or ``y**2`` dividing the discriminant. General Weierstrass
+        curves are transformed to an integral short Weierstrass model before
+        applying Nagell-Lutz and mapping points back. According to Mazur's
+        theorem, there are at most 16 points in the torsion subgroup.
 
         Examples
         ========
@@ -163,20 +166,62 @@ class EllipticCurve:
         """
         if self.characteristic > 0:
             raise ValueError("No torsion point for Finite Field.")
-        l = [EllipticCurvePoint.point_at_infinity(self)]
-        for xx in solve(self._poly.subs({self.y: 0, self.z: 1})):
+        if self.is_singular:
+            raise ValueError("Torsion points are not defined for a singular curve.")
+
+        is_short = self._a1 == 0 and self._a2 == 0 and self._a3 == 0
+        if is_short:
+            a4, a6 = self._a4, self._a6
+        else:
+            c4 = self._b2**2 - 24 * self._b4
+            c6 = -self._b2**3 + 36 * self._b2 * self._b4 - 216 * self._b6
+            a4, a6 = -27 * c4, -54 * c6
+
+        scale = lcm(int(a4.denominator), int(a6.denominator))
+        if is_short and scale == 1:
+            short_curve = self
+        else:
+            short_curve = EllipticCurve(a4 * scale**4, a6 * scale**6)
+
+        def _is_torsion_short(p):
+            q = p
+            for _ in range(2, 13):
+                q = q + p
+                if q.z == 0:
+                    return True
+                if q.x.numerator != q.x or q.y.numerator != q.y:
+                    return False
+            return False
+
+        short_points = []
+        for xx in solve(short_curve._poly.subs({short_curve.y: 0, short_curve.z: 1})):
             if xx.is_rational:
-                l.append(self(xx, 0))
-        for i in divisors(self.discriminant, generator=True):
-            j = int(i**.5)
+                short_points.append(short_curve(xx, 0))
+        for i in divisors(short_curve.discriminant, generator=True):
+            j = isqrt(i)
             if j**2 == i:
-                for xx in solve(self._poly.subs({self.y: j, self.z: 1})):
+                for xx in solve(short_curve._poly.subs({short_curve.y: j, short_curve.z: 1})):
                     if not xx.is_rational:
                         continue
-                    p = self(xx, j)
-                    if p.order() != oo:
-                        l.extend([p, -p])
-        return l
+                    p = short_curve(xx, j)
+                    if _is_torsion_short(p):
+                        short_points.extend([p, -p])
+
+        if short_curve is self:
+            return [EllipticCurvePoint.point_at_infinity(self)] + short_points
+
+        result = [EllipticCurvePoint.point_at_infinity(self)]
+        scale2 = scale**2
+        scale3 = scale**3
+        for p in short_points:
+            if is_short:
+                x = p.x / scale2
+                y = p.y / scale3
+            else:
+                x = (p.x / scale2 - 3 * self._b2) / 36
+                y = (p.y / (108 * scale3) - self._a1 * x - self._a3) / 2
+            result.append(self(x, y))
+        return result
 
     @property
     def characteristic(self):
