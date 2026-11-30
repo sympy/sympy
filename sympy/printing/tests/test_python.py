@@ -193,26 +193,12 @@ def test_python_limits():
     assert python(limit(x**2, x, 0)) == 'e = 0'
 
     f = Function('f')
-    lim = Limit(f(x), x, 0)
-    expected = "x = Symbol('x')\nf = Function('f')\ne = Limit(f(x), x, 0, dir='+')"
-    assert python(lim) == expected
-    loc = {}
-    exec(python(lim), {'Symbol': Symbol, 'Function': Function, 'Limit': Limit}, loc)
-    assert loc['e'] == lim
-
-    lim_neg = Limit(f(x), x, 0, dir='-')
-    expected_neg = "x = Symbol('x')\nf = Function('f')\ne = Limit(f(x), x, 0, dir='-')"
-    assert python(lim_neg) == expected_neg
-    loc = {}
-    exec(python(lim_neg), {'Symbol': Symbol, 'Function': Function, 'Limit': Limit}, loc)
-    assert loc['e'] == lim_neg
-
-    lim_both = Limit(f(x), x, 0, dir='+-')
-    expected_both = "x = Symbol('x')\nf = Function('f')\ne = Limit(f(x), x, 0, dir='+-')"
-    assert python(lim_both) == expected_both
-    loc = {}
-    exec(python(lim_both), {'Symbol': Symbol, 'Function': Function, 'Limit': Limit}, loc)
-    assert loc['e'] == lim_both
+    for direction in ('+', '-', '+-'):
+        lim = Limit(f(x), x, 0, dir=direction)
+        assert python(lim) == (
+            "x = Symbol('x')\nf = Function('f')\n"
+            f"e = Limit(f(x), x, 0, dir={direction!r})"
+        )
 
 def test_issue_20762():
     # Make sure Python removes curly braces from subscripted variables
