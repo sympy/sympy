@@ -530,6 +530,13 @@ def test_issue_30529():  # do not allow singularity cancellation
     assert reduce_rational_inequalities([[1/x < 2/x]], x) == (S(0) < x) & (x < oo)
 
 
+def test_issue_27589():
+    p = Symbol('p', positive=True)
+    n = Symbol('n', real=True)
+    assert solve(p/2**n <= 1, n) == (-log(1/p)/log(2) <= n)
+    assert solve(3**n < p, n) == (n < log(p)/log(3))
+
+
 def test_solve_univariate_inequality_random_symbol():
     from sympy.stats import Normal
 

@@ -10,7 +10,7 @@ from sympy.core.relational import Relational, Eq, Ne
 from sympy.core.symbol import Symbol, Dummy
 from sympy.sets.sets import Interval, FiniteSet, Union, Intersection
 from sympy.core.singleton import S
-from sympy.core.function import expand_mul
+from sympy.core.function import expand_mul, expand_power_exp
 from sympy.functions.elementary.complexes import Abs
 from sympy.logic import And
 from sympy.polys import Poly, PolynomialError, parallel_poly_from_expr
@@ -621,6 +621,11 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                 if v.is_extended_real is False:
                     return S.false
                 else:
+                    v2 = expand_power_exp(v)
+                    if v2 != v:
+                        r = expr.func(v2, 0)
+                        if r in (S.true, S.false):
+                            return r
                     v = v.n(2)
                     if v.is_comparable:
                         return expr.func(v, 0)
