@@ -8,6 +8,7 @@ from sympy.testing.pytest import raises
 from sympy.core.sympify import SympifyError
 from sympy.core.add import Add, add
 from sympy.core.mul import Mul, mul
+from sympy.core.parameters import evaluate
 
 # create the simplest possible Lattice class
 
@@ -109,3 +110,15 @@ def test_mul_dispatcher():
 
     # selection by registered priority
     assert mul(a,b,a) == NewMul(a**2, b)
+
+
+def test_assocop_doit_evaluate_false():
+    # AssocOp.doit() must respect the global evaluate(False) setting:
+    # forcing evaluate=True here corrupted unevaluated expressions,
+    # e.g. Mul(x, y, evaluate=False).doit() gave x**(1*1)*y**(1*1).
+    x, y = symbols('x y')
+    with evaluate(False):
+        assert Mul(x, y, evaluate=False).doit() == Mul(x, y, evaluate=False)
+        assert Add(x, y, evaluate=False).doit() == Add(x, y, evaluate=False)
+        assert Mul(x, y, evaluate=False).doit().args == (x, y)
+    assert Mul(x, y, evaluate=False).doit() == x*y
