@@ -365,6 +365,23 @@ def test_integrate_hyperexponential():
     assert factor(elem) == -((x - 1)*log(x)/((x + exp(x**2))*(2*x**2 - 1)))
     assert (nonelem, b) == (NonElementaryIntegral(exp(x**2)/(exp(x**2) + 1), x), False)
 
+def test_integrate_hyperexponential_nonelementary_residual():
+    DE = DifferentialExtension(extension={
+        'D': [Poly(1, x), Poly(2*x*t, t)],
+        'Tfuncs': [Lambda(x, exp(x**2))]})
+    g, i, b = integrate_hyperexponential(Poly(t**2 + 2*x, t), Poly(t, t), DE)
+    assert not b
+    assert g == -exp(-x**2)
+    assert i == NonElementaryIntegral(exp(x**2), x)
+
+
+def test_issue_17132():
+    for sign in (1, -1):
+        f = x*exp(-3*sign*x**2/2) + exp(sign*x**2/2)
+        g = risch_integrate(f, x)
+        assert cancel(together(diff(g, x) - f)) == 0
+
+
 def test_integrate_hyperexponential_polynomial():
     # Without proper cancellation within integrate_hyperexponential_polynomial(),
     # this will take a long time to complete, and will return a complicated
