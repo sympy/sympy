@@ -1039,6 +1039,7 @@ class Xor(BooleanFunction):
     x
 
     """
+
     def __new__(cls, *args, remove_true=True, evaluate=None, **kwargs):
         if evaluate is None:
             evaluate = global_parameters.evaluate
@@ -1059,26 +1060,27 @@ class Xor(BooleanFunction):
                 argset.remove(arg)
             else:
                 argset.add(arg)
+
         rel = [(r, r.canonical, r.negated.canonical)
-               for r in argset if r.is_Relational]
-        odd = False  # is number of complimentary pairs odd? start 0 -> False
-        remove = []
-        for i, (r, c, nc) in enumerate(rel):
-            for j in range(i + 1, len(rel)):
-                rj, cj = rel[j][:2]
-                if cj == nc:
-                    odd = not odd
-                    break
-                elif cj == c:
-                    break
+            for r in argset if r.is_Relational]
+
+        odd = False
+        pending = {}
+        for r, c, nc in rel:
+            if c in pending:
+                argset.remove(pending.pop(c))
+                argset.remove(r)
+
+            elif nc in pending:
+                argset.remove(pending.pop(nc))
+                argset.remove(r)
+                odd = not odd
+
             else:
-                continue
-            remove.append((r, rj))
+                pending[c] = r
+
         if odd:
             argset.remove(true) if true in argset else argset.add(true)
-        for a, b in remove:
-            argset.remove(a)
-            argset.remove(b)
         if len(argset) == 0:
             return false
         elif len(argset) == 1:
