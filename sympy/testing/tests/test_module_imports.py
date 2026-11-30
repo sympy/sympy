@@ -19,6 +19,7 @@ import subprocess
 import sys
 from os.path import abspath, dirname, join, normpath
 import inspect
+import types
 
 from sympy.testing.pytest import XFAIL
 
@@ -41,3 +42,20 @@ def test_module_imports_are_direct():
         bufsize=-1)
     output, _ = process.communicate()
     assert output == '', "There are import problems:\n" + output.decode()
+
+
+def test_star_import_does_not_expose_plain_modules():
+    # See https://github.com/sympy/sympy/issues/5315
+    # Only subpackages like sympy.polys may be exported by a star-import.
+    # Plain modules like sympy.core.evalf or sympy.release would shadow
+    # names that users expect, e.g. ``evalf(1 + pi)`` gave a confusing
+    # "'module' object is not callable" error.
+    namespace = {}
+    exec('from sympy import *', namespace)
+    leaked = sorted(
+        name for name, value in namespace.items()
+        if isinstance(value, types.ModuleType)
+        and (value.__name__ != 'sympy.' + name
+             or not hasattr(value, '__path__'))
+    )
+    assert leaked == []
