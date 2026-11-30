@@ -11,6 +11,7 @@ from sympy.external.gmpy import gmpy as _gmpy
 from sympy.ntheory import sieve
 from sympy.ntheory.residue_ntheory import binomial_mod
 from sympy.polys.polytools import Poly
+from sympy.utilities.memoization import recurrence_memo
 
 from math import factorial as _factorial, prod, sqrt as _sqrt
 
