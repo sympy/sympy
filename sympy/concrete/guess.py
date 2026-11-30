@@ -54,32 +54,43 @@ def find_simple_recurrence_vector(l):
     sympy.concrete.guess.find_simple_recurrence: a more user-friendly version.
 
     """
-    q1 = [0]
-    q2 = [1]
-    b, z = 0, len(l) >> 1
-    while len(q2) <= z:
-        while l[b]==0:
-            b += 1
-            if b == len(l):
-                c = 1
-                for x in q2:
-                    c = lcm(c, denom(x))
-                if q2[0]*c < 0: c = -c
-                for k in range(len(q2)):
-                    q2[k] = int(q2[k]*c)
-                return q2
-        a = S.One/l[b]
-        m = [a]
-        for k in range(b+1, len(l)):
-            m.append(-sum(l[j+1]*m[b-j-1] for j in range(b, k))*a)
-        l, m = m, [0] * max(len(q2), b+len(q1))
-        for k, q in enumerate(q2):
-            m[k] = a*q
-        for k, q in enumerate(q1):
-            m[k+b] += q
-        while m[-1]==0: m.pop() # because trailing zeros can occur
-        q1, q2, b = q2, m, 1
-    return [0]
+    l = list(l)
+    n = len(l)
+    prev, q = [], []
+
+    i = next((i for i, value in enumerate(l) if value), n)
+    if i == n: return [0]
+    len_q = i+1
+    last_index, prev_diff = i, -l[i]
+
+    for i in range(i+1, n):
+        diff = sum(c*l[i+~j] for j, c in enumerate(q)) - l[i]
+
+        if diff:
+            factor = Rational(diff, prev_diff)
+            shift = i+~last_index
+            len_newq = shift+len(prev)+1
+            newq = q + [S.Zero]*(len_newq-len(q))
+            newq[shift] += factor
+
+            for j, c in enumerate(prev, 1):
+                newq[shift+j] -= factor*c
+
+            while newq and not newq[-1]: newq.pop()
+
+            if len_newq >= len_q:
+                prev, last_index, prev_diff = q, i, diff
+                len_q += 1
+
+            q = newq
+
+    q = [S.One] + [-c for c in q]
+
+    if len(q) > n>>1 or any(sum(q[j]*l[i-j] for j in range(len(q))) for i in range(n>>1, n)):
+        return [0]
+
+    c = lcm([denom(x) for x in q])
+    return [int(x*c) for x in q]
 
 @public
 def find_simple_recurrence(v, A=Function('a'), N=Symbol('n')):
