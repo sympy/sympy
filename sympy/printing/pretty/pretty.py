@@ -11,6 +11,7 @@ from sympy.core.power import Pow
 from sympy.core.sorting import default_sort_key
 from sympy.core.symbol import Symbol
 from sympy.core.sympify import SympifyError
+from sympy.functions.elementary.complexes import conjugate
 from sympy.printing.conventions import requires_partial, elementwise_function
 from sympy.printing.precedence import PRECEDENCE, precedence, precedence_traditional
 from sympy.printing.printer import Printer, print_function
@@ -2195,6 +2196,14 @@ class PrettyPrinter(Printer):
 
         if b.is_Relational:
             return prettyForm(*self._print(b).parens()).__pow__(self._print(e))
+
+        if b.func is conjugate:
+            base = self._print(b)
+            exponent = self._print(e)
+            if exponent.binding == prettyForm.POW:
+                exponent = prettyForm(*exponent.parens())
+            exponent.baseline = base.baseline + exponent.height() - 1
+            return prettyForm(*base.right(exponent), binding=prettyForm.POW)
 
         return self._print(b)**self._print(e)
 

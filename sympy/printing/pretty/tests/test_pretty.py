@@ -277,6 +277,16 @@ def upretty(expr, order=None):
     return xpretty(expr, order=order, use_unicode=True, wrap_line=False)
 
 
+def test_pretty_conjugate_power():
+    z = Symbol('z')
+    w = Symbol('w')
+    f = Function('f')
+    assert pretty(conjugate(z)**2) == '_2\nz '
+    assert upretty(conjugate(z)**2) == '_2\nz '
+    assert pretty(conjugate(f(z))**w) == '____w\nf(z) '
+    assert pretty(1 + conjugate(z)**2) == '_2    \nz  + 1'
+
+
 def test_pretty_ascii_str():
     assert pretty( 'xxx' ) == 'xxx'
     assert pretty( "xxx" ) == 'xxx'
