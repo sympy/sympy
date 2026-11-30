@@ -529,6 +529,10 @@ UNEVALUATED_COMMON_FUNCTION_EXPRESSION_PAIRS = [
     (r"||x||", _Abs(Abs(x))),
     (r"|x||y|", _Abs(x) * _Abs(y)),
     (r"||x||y||", _Abs(_Abs(x) * _Abs(y))),
+    (r"\lvert x \rvert", _Abs(x)),
+    (r"\left\lvert x \right\rvert", _Abs(x)),
+    (r"\lvert \lvert x \rvert \rvert", _Abs(Abs(x))),
+    (r"\lvert x \rvert \lvert y \rvert", _Abs(x) * _Abs(y)),
     (r"\lfloor x \rfloor", floor(x)),
     (r"\lceil x \rceil", ceiling(x)),
     (r"\exp x", _exp(x)),
@@ -564,6 +568,11 @@ EVALUATED_COMMON_FUNCTION_EXPRESSION_PAIRS = [
     (r"||x||", Abs(Abs(x))),
     (r"|x||y|", Abs(x) * Abs(y)),
     (r"||x||y||", Abs(Abs(x) * Abs(y))),
+    (r"\lvert x \rvert", Abs(x)),
+    (r"\left\lvert x \right\rvert", Abs(x)),
+    (r"\lvert \lvert x \rvert \rvert", Abs(Abs(x))),
+    (r"\lvert x \rvert \lvert y \rvert", Abs(x) * Abs(y)),
+    (r"\ln\lvert x \rvert", log(Abs(x))),
     (r"\lfloor x \rfloor", floor(x)),
     (r"\lceil x \rceil", ceiling(x)),
     (r"\exp x", exp(x)),
@@ -1027,6 +1036,13 @@ def test_common_function_expressions():
 
     for latex_str, sympy_expr in EVALUATED_COMMON_FUNCTION_EXPRESSION_PAIRS:
         assert parse_latex_lark(latex_str) == sympy_expr, latex_str
+
+
+def test_lvert_and_rvert_must_be_paired():
+    for latex_str in [r"\lvert x |", r"| x \rvert", r"\lvert x", r"x \rvert",
+                      r"\lvert x \rvert \rvert", r"\left\lvert x \right|"]:
+        with raises(lark.exceptions.UnexpectedInput):
+            parse_latex_lark(latex_str)
 
 
 @XFAIL
