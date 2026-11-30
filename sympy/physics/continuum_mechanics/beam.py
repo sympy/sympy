@@ -14,7 +14,7 @@ from sympy.solvers import linsolve, solveset
 from sympy.solvers.ode.ode import dsolve
 from sympy.solvers.solvers import solve
 from sympy.printing import sstr
-from sympy.functions import SingularityFunction, Piecewise, factorial
+from sympy.functions import SingularityFunction, Piecewise, factorial, piecewise_fold
 from sympy.integrals import integrate
 from sympy.series import limit
 from sympy.plotting import plot, PlotGrid
@@ -208,7 +208,6 @@ class Beam:
         # _original_load is a copy of _load equations with unsubstituted reaction
         # forces. It is used for calculating reaction forces in case of I.L.D.
         self._original_load = 0
-        self._joined_beam = False
 
     def __str__(self):
         shape_description = self._cross_section if self._cross_section else self._second_moment
@@ -444,7 +443,7 @@ class Beam:
         >>> from sympy import symbols
         >>> E, I = symbols('E, I')
         >>> R1, R2 = symbols('R1, R2')
-        >>> b1 = Beam(2, E, 1.5*I)
+        >>> b1 = Beam(2, E, 3*I/2)
         >>> b2 = Beam(2, E, I)
         >>> b = b1.join(b2, "fixed")
         >>> b.apply_load(20, 4, -1)
@@ -455,8 +454,8 @@ class Beam:
         >>> b.solve_for_reaction_loads(R1, R2)
         >>> b.load
         80*SingularityFunction(x, 0, -2) - 20*SingularityFunction(x, 0, -1) + 20*SingularityFunction(x, 4, -1)
-        >>> b.slope()
-        (80.0/(E*I) - ((-80*SingularityFunction(x, 0, 1) + 10*SingularityFunction(x, 0, 2) - 10*SingularityFunction(x, 4, 2))/I + 120/I)/E)*SingularityFunction(x, 2, 0) - 0.666666666666667*(-80*SingularityFunction(x, 0, 1) + 10*SingularityFunction(x, 0, 2) - 10*SingularityFunction(x, 4, 2))*SingularityFunction(x, 0, 0)/(E*I) + 0.666666666666667*(-80*SingularityFunction(x, 0, 1) + 10*SingularityFunction(x, 0, 2) - 10*SingularityFunction(x, 4, 2))*SingularityFunction(x, 2, 0)/(E*I)
+        >>> b.slope().subs(b.variable, 4)
+        120/(E*I)
         """
         x = self.variable
         E = self.elastic_modulus
@@ -470,23 +469,15 @@ class Beam:
         else:
             new_second_moment = self.second_moment
 
-        if via== "fixed" or via=="hinge":
-            pass
-        else:
+        if via not in ("fixed", "hinge"):
             raise ValueError(
                 "Invalid joining method. Choose from 'fixed' or 'hinge'."
             )
 
-        if via == "fixed":
-            new_beam = Beam(new_length, E, new_second_moment, x)
-            new_beam._joined_beam = True
-            return new_beam
-
+        new_beam = Beam(new_length, E, new_second_moment, x)
         if via == "hinge":
-            new_beam = Beam(new_length, E, new_second_moment, x)
-            new_beam._joined_beam = True
             new_beam.apply_rotation_hinge(self.length)
-            return new_beam
+        return new_beam
 
     def apply_support(self, loc, type="fixed"):
         """
@@ -572,18 +563,6 @@ class Beam:
         else:
             return reaction_load, reaction_moment
 
-    def _get_I(self, loc):
-        """
-        Helper function that returns the Second moment (I) at a location in the beam.
-        """
-        I = self.second_moment
-        if not isinstance(I, Piecewise):
-            return I
-        else:
-            for i in range(len(I.args)):
-                if loc <= I.args[i][1].args[1]:
-                    return I.args[i][0]
-
     def apply_rotation_hinge(self, loc):
         """
         This method applies a rotation hinge at a single location on the beam.
@@ -635,13 +614,12 @@ class Beam:
         + 5*SingularityFunction(x, 15, 1) - 5*SingularityFunction(x, 15, 2)/2
         """
         loc = sympify(loc)
-        E = self.elastic_modulus
-        I = self._get_I(loc)
+        stiffness = (self.elastic_modulus * self.second_moment).subs(self.variable, loc)
 
         rotation_jump = Symbol('P_'+str(loc))
         self._applied_rotation_hinges.append(loc)
         self._rotation_hinge_symbols.append(rotation_jump)
-        self.apply_load(E * I * rotation_jump, loc, -3)
+        self.apply_load(stiffness * rotation_jump, loc, -3)
         self.bc_bending_moment.append((loc, 0))
         return rotation_jump
 
@@ -689,13 +667,12 @@ class Beam:
         - SingularityFunction(x, 5, 3)/240 + 85*SingularityFunction(x, 8, 0)/24
         """
         loc = sympify(loc)
-        E = self.elastic_modulus
-        I = self._get_I(loc)
+        stiffness = (self.elastic_modulus * self.second_moment).subs(self.variable, loc)
 
         deflection_jump = Symbol('W_' + str(loc))
         self._applied_sliding_hinges.append(loc)
         self._sliding_hinge_symbols.append(deflection_jump)
-        self.apply_load(E * I * deflection_jump, loc, -4)
+        self.apply_load(stiffness * deflection_jump, loc, -4)
         self.bc_shear_force.append((loc, 0))
         return deflection_jump
 
@@ -1015,12 +992,19 @@ class Beam:
             new_eqs = sum(arg for arg in eqs.args if not any(num.is_infinite for num in arg.args))
             bending_moment_eqs.append(new_eqs)
 
-        slope_curve = integrate(self.bending_moment(), x) + C3
+        stiffness = self.elastic_modulus * self.second_moment
+        if x in stiffness.free_symbols:
+            slope_curve, deflection_curve = self._variable_stiffness_curves(stiffness)
+            slope_curve += C3
+            deflection_curve += C3*x + C4
+        else:
+            slope_curve = integrate(self.bending_moment(), x) + C3
+            deflection_curve = integrate(slope_curve, x) + C4
+
         for position, value in self._boundary_conditions['slope']:
             eqs = slope_curve.subs(x, position) - value
             slope_eqs.append(eqs)
 
-        deflection_curve = integrate(slope_curve, x) + C4
         for position, value in self._boundary_conditions['deflection']:
             eqs = deflection_curve.subs(x, position) - value
             deflection_eqs.append(eqs)
@@ -1349,10 +1333,50 @@ class Beam:
                     points.append(point)
         return points
 
+    def _variable_stiffness_curves(self, stiffness):
+        x = self.variable
+        stiffness = piecewise_fold(stiffness)
+        moment = -self.bending_moment()
+        jump_curvature = S.Zero
+        for sf in moment.atoms(SingularityFunction):
+            if sf.args[2].is_negative:
+                # Hinge jumps are scaled by the stiffness at the hinge.
+                term = moment.coeff(sf)*sf
+                moment -= term
+                jump_curvature += term/stiffness.subs(x, sf.args[1])
+
+        if not isinstance(stiffness, Piecewise) or any(
+                x in value.free_symbols for value, _ in stiffness.args):
+            moment = moment.rewrite(Piecewise)
+        curvature = piecewise_fold(moment/stiffness)
+        slope = integrate(curvature, x)
+        jump_slope = integrate(jump_curvature, x)
+        return slope + jump_slope, integrate(slope, x) + integrate(jump_slope, x)
+
+    def _solve_elastic_curve(self, stiffness):
+        x = self.variable
+        C3, C4 = symbols(self._base_char + '3:5')
+        slope, deflection = self._variable_stiffness_curves(stiffness)
+        # The reaction solver enforces compatibility. Only independent
+        # conditions are needed here to determine the integration constants.
+        if self.bc_slope:
+            position, value = self.bc_slope[0]
+            C3 = value - slope.subs(x, position)
+        if self.bc_deflection:
+            position, value = self.bc_deflection[0]
+            offset = value - deflection.subs(x, position)
+            if not self.bc_slope:
+                for other_position, other_value in self.bc_deflection[1:]:
+                    if other_position != position:
+                        other_offset = other_value - deflection.subs(x, other_position)
+                        C3 = (other_offset - offset)/(other_position - position)
+                        break
+            C4 = offset - C3*position
+        return slope + C3, deflection + C3*x + C4
+
     def slope(self):
         """
-        Returns a Singularity Function expression which represents
-        the slope the elastic curve of the Beam object.
+        Returns the slope of the elastic curve of the Beam object.
 
         Examples
         ========
@@ -1385,24 +1409,11 @@ class Beam:
         E = self.elastic_modulus
         I = self.second_moment
 
+        stiffness = E*I
+        if x in stiffness.free_symbols:
+            return self._solve_elastic_curve(stiffness)[0]
         if not self._boundary_conditions['slope']:
             return diff(self.deflection(), x)
-        if isinstance(I, Piecewise) and self._joined_beam:
-            args = I.args
-            slope = 0
-            prev_slope = 0
-            prev_end = 0
-            for i in range(len(args)):
-                if i != 0:
-                    prev_end = args[i-1][1].args[1]
-                slope_value = -S.One/E*integrate(self.bending_moment()/args[i][0], (x, prev_end, x))
-                if i != len(args) - 1:
-                    slope += (prev_slope + slope_value)*SingularityFunction(x, prev_end, 0) - \
-                        (prev_slope + slope_value)*SingularityFunction(x, args[i][1].args[1], 0)
-                else:
-                    slope += (prev_slope + slope_value)*SingularityFunction(x, prev_end, 0)
-                prev_slope = slope_value.subs(x, args[i][1].args[1])
-            return slope
 
         C3 = Symbol('C3')
         slope_curve = -integrate(S.One/(E*I)*self.bending_moment(), x) + C3
@@ -1417,8 +1428,7 @@ class Beam:
 
     def deflection(self):
         """
-        Returns a Singularity Function expression which represents
-        the elastic curve or deflection of the Beam object.
+        Returns the elastic curve or deflection of the Beam object.
 
         Examples
         ========
@@ -1450,27 +1460,10 @@ class Beam:
         x = self.variable
         E = self.elastic_modulus
         I = self.second_moment
+        stiffness = E*I
+        if x in stiffness.free_symbols:
+            return self._solve_elastic_curve(stiffness)[1]
         if not self._boundary_conditions['deflection'] and not self._boundary_conditions['slope']:
-            if isinstance(I, Piecewise) and self._joined_beam:
-                args = I.args
-                prev_slope = 0
-                prev_def = 0
-                prev_end = 0
-                deflection = 0
-                for i in range(len(args)):
-                    if i != 0:
-                        prev_end = args[i-1][1].args[1]
-                    slope_value = -S.One/E*integrate(self.bending_moment()/args[i][0], (x, prev_end, x))
-                    recent_segment_slope = prev_slope + slope_value
-                    deflection_value = integrate(recent_segment_slope, (x, prev_end, x))
-                    if i != len(args) - 1:
-                        deflection += (prev_def + deflection_value)*SingularityFunction(x, prev_end, 0) \
-                            - (prev_def + deflection_value)*SingularityFunction(x, args[i][1].args[1], 0)
-                    else:
-                        deflection += (prev_def + deflection_value)*SingularityFunction(x, prev_end, 0)
-                    prev_slope = slope_value.subs(x, args[i][1].args[1])
-                    prev_def = deflection_value.subs(x, args[i][1].args[1])
-                return deflection
             base_char = self._base_char
             constants = symbols(base_char + '3:5')
             return S.One/(E*I)*integrate(-integrate(self.bending_moment(), x), x) + constants[0]*x + constants[1]
@@ -1479,26 +1472,6 @@ class Beam:
             constant = symbols(base_char + '4')
             return integrate(self.slope(), x) + constant
         elif not self._boundary_conditions['slope'] and self._boundary_conditions['deflection']:
-            if isinstance(I, Piecewise) and self._joined_beam:
-                args = I.args
-                prev_slope = 0
-                prev_def = 0
-                prev_end = 0
-                deflection = 0
-                for i in range(len(args)):
-                    if i != 0:
-                        prev_end = args[i-1][1].args[1]
-                    slope_value = -S.One/E*integrate(self.bending_moment()/args[i][0], (x, prev_end, x))
-                    recent_segment_slope = prev_slope + slope_value
-                    deflection_value = integrate(recent_segment_slope, (x, prev_end, x))
-                    if i != len(args) - 1:
-                        deflection += (prev_def + deflection_value)*SingularityFunction(x, prev_end, 0) \
-                            - (prev_def + deflection_value)*SingularityFunction(x, args[i][1].args[1], 0)
-                    else:
-                        deflection += (prev_def + deflection_value)*SingularityFunction(x, prev_end, 0)
-                    prev_slope = slope_value.subs(x, args[i][1].args[1])
-                    prev_def = deflection_value.subs(x, args[i][1].args[1])
-                return deflection
             base_char = self._base_char
             C3, C4 = symbols(base_char + '3:5')    # Integration constants
             slope_curve = -integrate(self.bending_moment(), x) + C3
@@ -1510,27 +1483,6 @@ class Beam:
             constants = list(linsolve(bc_eqs, (C3, C4)))
             deflection_curve = deflection_curve.subs({C3: constants[0][0], C4: constants[0][1]})
             return S.One/(E*I)*deflection_curve
-
-        if isinstance(I, Piecewise) and self._joined_beam:
-            args = I.args
-            prev_slope = 0
-            prev_def = 0
-            prev_end = 0
-            deflection = 0
-            for i in range(len(args)):
-                if i != 0:
-                    prev_end = args[i-1][1].args[1]
-                slope_value = S.One/E*integrate(self.bending_moment()/args[i][0], (x, prev_end, x))
-                recent_segment_slope = prev_slope + slope_value
-                deflection_value = integrate(recent_segment_slope, (x, prev_end, x))
-                if i != len(args) - 1:
-                    deflection += (prev_def + deflection_value)*SingularityFunction(x, prev_end, 0) \
-                        - (prev_def + deflection_value)*SingularityFunction(x, args[i][1].args[1], 0)
-                else:
-                    deflection += (prev_def + deflection_value)*SingularityFunction(x, prev_end, 0)
-                prev_slope = slope_value.subs(x, args[i][1].args[1])
-                prev_def = deflection_value.subs(x, args[i][1].args[1])
-            return deflection
 
         C4 = Symbol('C4')
         deflection_curve = integrate(self.slope(), x) + C4

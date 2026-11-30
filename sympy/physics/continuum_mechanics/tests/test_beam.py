@@ -5,8 +5,9 @@ from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.sets.sets import Interval
 from sympy.simplify.simplify import simplify
+from sympy.polys.polytools import cancel
 from sympy.physics.continuum_mechanics.beam import Beam
-from sympy.functions import SingularityFunction, Piecewise, meijerg, Abs, log, sqrt, factorial
+from sympy.functions import SingularityFunction, Piecewise, Abs, log, sqrt, factorial
 from sympy.testing.pytest import raises, slow
 from sympy.physics.units import meter, newton, kilo, giga, milli
 from sympy.physics.continuum_mechanics.beam import Beam3D
@@ -350,11 +351,10 @@ def test_variable_moment():
     b.bc_deflection = [(0, 0)]
     b.bc_slope = [(0, 0)]
     b.solve_for_reaction_loads(R, M)
-    assert b.slope().expand() == ((10*x*SingularityFunction(x, 0, 0)
-        - 10*(x - 4)*SingularityFunction(x, 4, 0))/E).expand()
-    assert b.deflection().expand() == ((5*x**2*SingularityFunction(x, 0, 0)
-        - 10*Piecewise((0, Abs(x)/4 < 1), (x**2*meijerg(((-1, 1), ()), ((), (-2, 0)), x/4), True))
-        + 40*SingularityFunction(x, 4, 1))/E).expand()
+    assert b.slope().subs(x, 2) == 20/E
+    assert b.deflection().subs(x, 2) == 20/E
+    assert b.slope().subs(x, 4) == 40/E
+    assert b.deflection().subs(x, 4) == 80/E
 
     b = Beam(4, E - x, I)
     b.apply_load(20, 4, -1)
@@ -364,16 +364,15 @@ def test_variable_moment():
     b.bc_deflection = [(0, 0)]
     b.bc_slope = [(0, 0)]
     b.solve_for_reaction_loads(R, M)
-    assert b.slope().expand() == ((-80*(-log(E) + log(E - x))*SingularityFunction(x, 0, 0)
-        + 80*(-log(E - 4) + log(E - x))*SingularityFunction(x, 4, 0) + 20*(-E*log(E)
-        + E*log(E - x) + x)*SingularityFunction(x, 0, 0) - 20*(-E*log(E - 4) + E*log(E - x)
-        + x - 4)*SingularityFunction(x, 4, 0))/I).expand()
+    slope = b.slope()
+    assert slope.subs(x, 0) == 0
+    assert cancel(slope.diff(x).subs(x, 2) - 40/(I*(E - 2))) == 0
 
 
 def test_composite_beam():
     E = Symbol('E')
     I = Symbol('I')
-    b1 = Beam(2, E, 1.5*I)
+    b1 = Beam(2, E, 3*I/2)
     b2 = Beam(2, E, I)
     b = b1.join(b2, "fixed")
     b.apply_load(-20, 0, -1)
@@ -382,10 +381,10 @@ def test_composite_beam():
     b.bc_slope = [(0, 0)]
     b.bc_deflection = [(0, 0)]
     assert b.length == 4
-    assert b.second_moment == Piecewise((1.5*I, x <= 2), (I, x <= 4))
-    assert b.slope().subs(x, 4) == 120.0/(E*I)
-    assert b.slope().subs(x, 2) == 80.0/(E*I)
-    assert int(b.deflection().subs(x, 4).args[0]) == -302  # Coefficient of 1/(E*I)
+    assert b.second_moment == Piecewise((3*I/2, x <= 2), (I, x <= 4))
+    assert b.slope().subs(x, 4) == 120/(E*I)
+    assert b.slope().subs(x, 2) == 80/(E*I)
+    assert b.deflection().subs(x, 4) == 2720/(9*E*I)
 
     l = symbols('l', positive=True)
     R1, M1, R2, R3, P = symbols('R1 M1 R2 R3 P')
@@ -430,6 +429,64 @@ def test_composite_beam():
     c=Beam(6, E, I)
     with raises(ValueError, match="Invalid joining method. Choose from 'fixed' or 'hinge'."):
         b.join(c, "hige")
+
+
+def test_stepped_beam_reactions():
+    stiffness = Piecewise((4, x <= 5), (1, True))
+    beams = (Beam(5, 1, 4).join(Beam(5, 1, 1)),
+             Beam(10, 1, stiffness), Beam(10, stiffness, 1))
+    h = Symbol('h', positive=True)
+    for b in beams:
+        r0, m0 = b.apply_support(0, 'fixed')
+        r10 = b.apply_support(10, 'roller')
+        b.apply_load(-1, 0, 0)
+        b.solve_for_reaction_loads(r0, m0, r10)
+        assert b.reaction_loads == {r0: Rational(595, 88), m0: Rational(-775, 44),
+                                    r10: Rational(285, 88)}
+
+        slope, deflection = b.slope(), b.deflection()
+        assert slope.subs(x, 0) == deflection.subs(x, 0) == deflection.subs(x, 10) == 0
+        for curve, expected in ((slope, Rational(-12875, 2112)),
+                                (deflection, Rational(-55625, 2112))):
+            assert curve.subs(x, 5 - h).subs(h, 0) == expected
+            assert curve.subs(x, 5 + h).subs(h, 0) == expected
+        for position in (2, 7):
+            assert (deflection.diff(x) - slope).subs(x, position) == 0
+            assert (stiffness*slope.diff(x) + b.bending_moment()).subs(x, position) == 0
+
+
+def test_stepped_beam_reactions_with_float_stiffness():
+    b = Beam(5, 1, 1.5).join(Beam(5, 1, 1))
+    r0, m0 = b.apply_support(0, 'fixed')
+    r10 = b.apply_support(10, 'roller')
+    b.apply_load(-1, 0, 0)
+    b.solve_for_reaction_loads(r0, m0, r10)
+
+    assert abs(b.reaction_loads[r10] - Rational(495, 136)) < 1e-12
+    assert b.slope().subs(x, 0) == 0
+    deflection = b.deflection()
+    assert deflection.subs(x, 0) == 0
+    assert abs(deflection.subs(x, 10)) < 1e-12
+
+
+def test_tapered_beam_reactions():
+    log_11 = log(11)
+    r10_value = (3993*log_11 - 6280)/(726*log_11 - 960)
+    for b in (Beam(10, 1, 1 + x), Beam(10, 1 + x, 1)):
+        r0, m0 = b.apply_support(0, 'fixed')
+        r10 = b.apply_support(10, 'roller')
+        b.apply_load(-1, 0, 0)
+        b.solve_for_reaction_loads(r0, m0, r10)
+        assert b.reaction_loads[r10] == r10_value
+        assert cancel(b.reaction_loads[r0] + r10_value - 10) == 0
+        assert cancel(b.reaction_loads[m0] + 50 - 10*r10_value) == 0
+
+        slope, deflection = b.slope(), b.deflection()
+        assert slope.subs(x, 0) == deflection.subs(x, 0) == 0
+        assert cancel(deflection.subs(x, 10)) == 0
+        assert cancel((deflection.diff(x) - slope).subs(x, 4)) == 0
+        assert cancel(((1 + x)*slope.diff(x) + b.bending_moment()).subs(x, 4)) == 0
+
 
 def test_point_cflexure_single():
     #single contraflexure
@@ -899,7 +956,7 @@ def test_apply_sliding_hinge():
     b.apply_load(-10, 5, -1)
     b.solve_for_reaction_loads(r0, m0, r13)
     W_8 = Symbol('W_8')
-    assert b.deflection_jumps == {W_8: 4250/(3*E*I2)}
+    assert b.deflection_jumps == {W_8: 4250/(3*E*I)}
 
     E = Symbol('E')
     I = Symbol('I')
@@ -1374,7 +1431,7 @@ def test_cross_section():
     assert b.length == 35
     assert b.slope().subs(x, 7) == 8400/(E*a*c**3)
     assert b.slope().subs(x, 25) == 52200/(E*g*h**3) + 39600/(E*a*c**3)
-    assert b.deflection().subs(x, 30) == -537000/(E*g*h**3) - 712000/(E*a*c**3)
+    assert b.deflection().subs(x, 30) == 537000/(E*g*h**3) + 712000/(E*a*c**3)
 
 def test_max_shear_force_Beam3D():
     x = symbols('x')
