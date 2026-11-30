@@ -33,6 +33,8 @@ from sympy.functions.special.bessel import besseli
 from sympy.functions.special.beta_functions import beta
 from sympy.functions.special.hyper import hyper
 from sympy.functions.special.zeta_functions import (polylog, zeta)
+from sympy.polys.polyerrors import PolynomialError
+from sympy.polys.polytools import poly
 from sympy.stats.drv import SingleDiscreteDistribution, SingleDiscretePSpace
 from sympy.stats.rv import _value_check, is_random
 
@@ -797,6 +799,24 @@ class ZetaDistribution(SingleDiscreteDistribution):
 
     def _moment_generating_function(self, t):
         return polylog(self.s, exp(t)) / zeta(self.s)
+
+    def expectation(self, expr, var, evaluate=True, **kwargs):
+        if evaluate:
+            # The n-th moment is the sum of k**(n - s)/zeta(s), which
+            # diverges for s <= n + 1. The series of the MGF at zero uses the
+            # analytic continuation of zeta and misses this, giving a finite
+            # (possibly negative) value instead.
+            try:
+                p = poly(expr, var)
+            except PolynomialError:
+                p = None
+            if p is not None and not p.is_zero and (self.s <= p.degree() + 1) == True:
+                lc = p.LC()
+                if lc.is_positive:
+                    return S.Infinity
+                if lc.is_negative:
+                    return S.NegativeInfinity
+        return super().expectation(expr, var, evaluate, **kwargs)
 
 
 def Zeta(name, s):

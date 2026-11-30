@@ -179,6 +179,14 @@ def test_zeta():
     assert E(Zeta('x', 2)) == oo
     assert E(Zeta('x', 3)**2) == oo
 
+    # The n-th moment diverges for s <= n + 1 even when the MGF has a
+    # series at zero (issue 31438).
+    assert E(Zeta('x', S(3)/2)) == oo
+    assert E(-Zeta('x', S(3)/2)) == -oo
+    assert E(Zeta('x', S(5)/2)**2) == oo
+    assert variance(Zeta('x', S(5)/2)) == oo
+    assert E(Zeta('x', S(5)/2)) == zeta(S(3)/2)/zeta(S(5)/2)
+
 
 def test_discrete_probability():
     X = Geometric('X', Rational(1, 5))
