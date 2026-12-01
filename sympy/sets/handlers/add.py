@@ -69,7 +69,7 @@ def _(x, y):
 
 @_set_sub.register(Interval, Infinity)
 def _(x, y):
-    if x.start is S.NegativeInfinity:
+    if x.end is S.Infinity:
         return Interval(-oo, oo)
     return FiniteSet(-oo)
 
@@ -77,4 +77,4 @@ def _(x, y):
 def _(x, y):
     if x.start is S.NegativeInfinity:
         return Interval(-oo, oo)
-    return FiniteSet(-oo)
+    return FiniteSet(oo)

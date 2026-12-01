@@ -87,6 +87,20 @@ def test_interval_add_infinity():
         assert (infinity + expr).set == FiniteSet(infinity)
 
 
+def test_interval_sub_infinity():
+    cases = [
+        (Interval(2, oo), -oo, FiniteSet(oo)),
+        (Interval(-oo, 2), oo, FiniteSet(-oo)),
+        (Interval(1, 2), oo, FiniteSet(-oo)),
+        (Interval(1, 2), -oo, FiniteSet(oo)),
+        (Interval(2, oo), oo, Interval(-oo, oo)),
+        (Interval(-oo, 2), -oo, Interval(-oo, oo)),
+    ]
+    for interval, infinity, expected in cases:
+        expr = SetExpr(interval)
+        assert (expr - infinity).set == expected
+
+
 def test_interval_mul_infinity():
     for interval, expected in (
         (Interval(-2, -1), FiniteSet(-oo)),
