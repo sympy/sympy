@@ -14,7 +14,7 @@ source code files that are compilable without further modifications.
 from __future__ import annotations
 from typing import Any
 
-from functools import wraps
+from functools import cache, wraps
 from itertools import chain
 
 from sympy.core import S
@@ -88,19 +88,8 @@ reserved_words = [
 
 reserved_words_c99 = ['inline', 'restrict']
 
-def get_math_macros():
-    """ Returns a dictionary with math-related macros from math.h/cmath
-
-    Note that these macros are not strictly required by the C/C++-standard.
-    For MSVC they are enabled by defining "_USE_MATH_DEFINES" (preferably
-    via a compilation flag).
-
-    Returns
-    =======
-
-    Dictionary mapping SymPy expressions to strings (macro names)
-
-    """
+@cache
+def _get_math_macros():
     from sympy.codegen.cfunctions import log2, Sqrt
     from sympy.functions.elementary.exponential import log
     from sympy.functions.elementary.miscellaneous import sqrt
@@ -123,6 +112,22 @@ def get_math_macros():
         1/sqrt(2): 'M_SQRT1_2',
         1/Sqrt(2): 'M_SQRT1_2'
     }
+
+
+def get_math_macros():
+    """ Returns a dictionary with math-related macros from math.h/cmath
+
+    Note that these macros are not strictly required by the C/C++-standard.
+    For MSVC they are enabled by defining "_USE_MATH_DEFINES" (preferably
+    via a compilation flag).
+
+    Returns
+    =======
+
+    Dictionary mapping SymPy expressions to strings (macro names)
+
+    """
+    return _get_math_macros().copy()
 
 
 def _as_macro_if_defined(meth):

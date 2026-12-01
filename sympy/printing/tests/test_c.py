@@ -719,8 +719,14 @@ def test_C99CodePrinter__precision():
 
 def test_get_math_macros():
     macros = get_math_macros()
+    macros2 = get_math_macros()
     assert macros[exp(1)] == 'M_E'
     assert macros[1/Sqrt(2)] == 'M_SQRT1_2'
+    assert macros == macros2
+    assert macros is not macros2
+    assert all(k1 is k2 for k1, k2 in zip(macros, macros2))
+    macros[x] = 'CUSTOM_X'
+    assert x not in get_math_macros()
 
 
 def test_ccode_Declaration():
