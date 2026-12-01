@@ -280,9 +280,7 @@ def get_all_relevant_facts(proposition, assumptions,
     >>> from sympy.abc import x, y
     >>> props = CNF.from_prop(Q.nonzero(x*y))
     >>> assump = CNF.from_prop(Q.nonzero(x))
-    >>> get_all_relevant_facts(props, assump) #doctest: +SKIP
-    <sympy.assumptions.cnf.EncodedCNF at 0x7f09faa6ccd0>
-
+    >>> result = get_all_relevant_facts(props, assump)
     """
     # The relevant facts might introduce new keys, e.g., Q.zero(x*y) will
     # introduce the keys Q.zero(x) and Q.zero(y), so we need to run it until
