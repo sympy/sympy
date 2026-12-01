@@ -214,15 +214,13 @@ def gosper_sum(f, k):
         result = f*g
     else:
         upper, lower = f*(g + 1), f*g
-        rational = f.is_rational_function(k)
-
-        def _is_zero(x):
-            return x.is_zero or x.is_zero is None and _mexpand(x).is_zero
+        d = g.as_numer_denom()[1]
 
         def _safe_at(x, i):
             xi = x.subs(k, i)
-            if rational or xi.is_zero is not False:
-                if _is_zero(f.subs(k, i)) and (rational or _is_zero(xi)):
+            if xi is not S.NaN and d.has(k):
+                di = d.subs(k, i)
+                if di.is_zero or di.is_zero is None and _mexpand(di).is_zero:
                     return cancel(x).subs(k, i)
             return xi
 
