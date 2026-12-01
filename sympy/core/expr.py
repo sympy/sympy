@@ -2675,7 +2675,7 @@ class Expr(Basic, EvalfMixin):
         Examples
         ========
 
-        >>> from sympy import Symbol, Function
+        >>> from sympy import Symbol, Function, exp
         >>> x = Symbol('x')
         >>> ((x**2 + 1)**4).is_polynomial(x)
         True
@@ -2691,6 +2691,8 @@ class Expr(Basic, EvalfMixin):
         >>> (f(x) + 1).is_polynomial(f(x))
         True
         >>> (1/f(x) + 1).is_polynomial(f(x))
+        False
+        >>> exp(f(x)).is_polynomial(f(x))
         False
 
         >>> n = Symbol('n', nonnegative=True, integer=True)

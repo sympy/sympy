@@ -667,6 +667,11 @@ class Function(Application, Expr):
     def _eval_is_commutative(self):
         return fuzzy_and(a.is_commutative for a in self.args)
 
+    def _eval_is_polynomial(self, syms):
+        if self in syms or not self.has_free(*syms):
+            return True
+        return False
+
     def _eval_is_meromorphic(self, x, a):
         if not self.args:
             return True
