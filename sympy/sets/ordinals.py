@@ -71,7 +71,7 @@ class OmegaPower(Basic):
         ==========
         .. [1] W. Buchholz, A. Cichon, and A. Weiermann, "A Uniform Approach to
            Fundamental Sequences and Hierarchies", *Mathematical Logic Quarterly*,
-           40 (1994), 273–286. https://doi.org/10.1002/malq.19940400212
+           40 (1994), 273-286. https://doi.org/10.1002/malq.19940400212
         """
         if index < 0:
             raise ValueError("index must be non-negative")
