@@ -39,6 +39,29 @@ from sympy.stats.drv import SingleDiscreteDistribution, SingleDiscretePSpace
 from sympy.stats.rv import _value_check, is_random
 
 
+def _expectation_with_moment_limit(dist, expr, var, limit,
+                                   evaluate=True, **kwargs):
+    # Moments of order n >= limit diverge. The series of the MGF at zero can
+    # still give a finite (even negative) value for them, so return +/-oo by
+    # the sign of the leading coefficient, or leave the sum unevaluated when
+    # that sign is unknown.
+    if evaluate:
+        try:
+            p = poly(expr, var)
+        except PolynomialError:
+            pass
+        else:
+            if not p.is_zero and (limit <= p.degree()) is S.true:
+                lc = p.LC()
+                if lc.is_positive:
+                    return S.Infinity
+                if lc.is_negative:
+                    return S.NegativeInfinity
+                evaluate = False
+    return SingleDiscreteDistribution.expectation(
+        dist, expr, var, evaluate=evaluate, **kwargs)
+
+
 __all__ = ['FlorySchulz',
 'Geometric',
 'Hermite',
@@ -727,6 +750,10 @@ class YuleSimonDistribution(SingleDiscreteDistribution):
         rho = self.rho
         return rho * hyper((1, 1), (rho + 2,), exp(t)) * exp(t) / (rho + 1)
 
+    def expectation(self, expr, var, evaluate=True, **kwargs):
+        return _expectation_with_moment_limit(
+            self, expr, var, self.rho, evaluate, **kwargs)
+
 
 def YuleSimon(name, rho):
     r"""
@@ -801,23 +828,8 @@ class ZetaDistribution(SingleDiscreteDistribution):
         return polylog(self.s, exp(t)) / zeta(self.s)
 
     def expectation(self, expr, var, evaluate=True, **kwargs):
-        if evaluate:
-            # The n-th moment is the sum of k**(n - s)/zeta(s), which
-            # diverges for s <= n + 1. The series of the MGF at zero uses the
-            # analytic continuation of zeta and misses this, giving a finite
-            # (possibly negative) value instead.
-            try:
-                p = poly(expr, var)
-            except PolynomialError:
-                p = None
-            if p is not None and not p.is_zero and (self.s <= p.degree() + 1) == True:
-                lc = p.LC()
-                if lc.is_positive:
-                    return S.Infinity
-                if lc.is_negative:
-                    return S.NegativeInfinity
-                return super().expectation(expr, var, evaluate=False, **kwargs)
-        return super().expectation(expr, var, evaluate, **kwargs)
+        return _expectation_with_moment_limit(
+            self, expr, var, self.s - 1, evaluate, **kwargs)
 
 
 def Zeta(name, s):
