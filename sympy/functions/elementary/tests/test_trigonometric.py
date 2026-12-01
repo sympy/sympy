@@ -889,6 +889,16 @@ def test_sinc():
     assert sinc(x).series() == 1 - x**2/6 + x**4/120 + O(x**6)
     assert sinc(x**2).series(x, 0, 6) == 1 - x**4/6 + O(x**6)
 
+    # https://github.com/sympy/sympy/issues/30545
+    # limit(sinc(...)) used to raise NotImplementedError because sinc had no
+    # _eval_as_leading_term routine.
+    assert limit(sinc(x), x, 0) == 1
+    assert limit(sinc(x**2), x, 0) == 1
+    assert limit(sinc(x), x, 0, '+') == 1
+    assert limit(sinc(x), x, 0, '-') == 1
+    assert sinc(x).as_leading_term(x) == 1
+    assert sinc(x**2).as_leading_term(x) == 1
+
     assert sinc(x).rewrite(jn) == jn(0, x)
     assert sinc(x).rewrite(sin) == Piecewise((sin(x)/x, Ne(x, 0)), (1, True))
     assert sinc(pi, evaluate=False).is_zero is True

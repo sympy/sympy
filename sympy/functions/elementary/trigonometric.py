@@ -2125,6 +2125,14 @@ class sinc(DefinedFunction):
         arg = self.args[0]
         return (sin(arg)/arg)._eval_nseries(x, n, logx)
 
+    def _eval_as_leading_term(self, x, logx, cdir):
+        arg = self.args[0]
+        # sinc(arg) == sin(arg)/arg for arg != 0 and sinc(0) == 1, so the
+        # leading term is obtained by delegating to sin(arg)/arg.  This mirrors
+        # ``_eval_nseries`` above and lets ``limit``/``series`` handle sinc the
+        # same way they already handle ``sin(x)/x``.  See issue #30545.
+        return (sin(arg)/arg)._eval_as_leading_term(x, logx=logx, cdir=cdir)
+
     def _eval_rewrite_as_jn(self, arg, **kwargs):
         from sympy.functions.special.bessel import jn
         return jn(0, arg)
