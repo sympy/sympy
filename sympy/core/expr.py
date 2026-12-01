@@ -27,6 +27,8 @@ if TYPE_CHECKING:
     from .numbers import Number
     from sympy.core.basic import _SupportsItems, Tbasic
     from sympy.logic.boolalg import Boolean
+    from .symbol import Symbol
+    from sympy.polys.orderings import MonomKey
 
     Texpr = TypeVar("Texpr", bound='Expr')
 
@@ -812,6 +814,17 @@ class Expr(Basic, EvalfMixin):
         if self == other:
             return True
 
+        # Compare series remainders separately. Substituting a numerical
+        # value for an Order variable is not valid, and can raise TypeError
+        # during the ordinary equality checks below.
+        order = self.getO()
+        other_order = other.getO()
+        if order is not None or other_order is not None:
+            if order != other_order:
+                return False
+            return self.removeO().equals(
+                other.removeO(), failing_expression=failing_expression)
+
         # they aren't the same so see if we can make the difference 0;
         # don't worry about doing simplification steps one at a time
         # because if the expression ever goes to 0 then the subsequent
@@ -1193,7 +1206,7 @@ class Expr(Basic, EvalfMixin):
             # CoercionFailed is caught for e.g. pi.as_poly(x, domain='QQ')
             return None
 
-    def as_ordered_terms(self, order=None, data: Literal[False] = False) -> list[Expr]:
+    def as_ordered_terms(self, order: str | Symbol | MonomKey | None = None, data: Literal[False] = False) -> list[Expr]:
         """
         Transform an expression to an ordered list of terms.
 
@@ -3629,7 +3642,7 @@ class Expr(Basic, EvalfMixin):
     ##################### DERIVATIVE, INTEGRAL, FUNCTIONAL METHODS ####################
     ###################################################################################
 
-    def diff(self, *symbols, **assumptions) -> Expr:
+    def diff(self, *symbols: Basic | int | tuple[Basic, int | Expr], **assumptions: bool) -> Expr:
         assumptions.setdefault("evaluate", True)
         return _derivative_dispatch(self, *symbols, **assumptions)
 

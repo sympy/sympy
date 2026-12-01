@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from sympy.core.add import Add
+from sympy.core.numbers import Rational as Q
 from sympy.core.symbol import symbols
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.ntheory.generate import prime
@@ -48,6 +49,7 @@ def test_swinnerton_dyer_poly():
 
 def test_cyclotomic_poly():
     raises(ValueError, lambda: cyclotomic_poly(0, x))
+    raises(ValueError, lambda: cyclotomic_poly(Q(5, 2), x))
 
     check_special(x - 1, cyclotomic_poly, 1)
 
@@ -63,6 +65,7 @@ def test_symmetric_poly():
     raises(ValueError, lambda: symmetric_poly(-1, x, y, z))
     raises(ValueError, lambda: symmetric_poly(5, x, y, z))
     raises(ValueError, lambda: symmetric_poly(5))
+    raises(ValueError, lambda: symmetric_poly(1.5, x, y))
 
     gens = (x, y)
     assert symmetric_poly(1, gens) == x + y
