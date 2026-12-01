@@ -1476,6 +1476,13 @@ def exp_rule(integral):
 
 def bose_fermi_rule(integral):
     integrand, symbol = integral
+    # Apply the rule to direct integrands only.
+    # Substitution causes problems as manualintegrate uses Dummy variables,
+    # so applying the BF rule there would change the output of unrelated
+    # integrals (e.g. test_issue_10847).
+    if isinstance(symbol, Dummy):
+        return None
+
     if not integrand.has(exp):
         return None
 
