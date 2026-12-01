@@ -67,7 +67,8 @@ def test_gosper_sum_removable_endpoint():
     assert gosper_sum(f, (k, 1, n)) == n*(n - 1)*(n + 1)
     f = (n + 1)**2 - n**2 - 2*k - 1
     assert gosper_sum(f, (k, 1, n)) == n*(n - 1)
-
+    f = ((n + 1)**2 - n**2 - 2*k - 1)*2**(a*k)
+    assert gosper_sum(f, (k, 0, n)).subs({n: 1, a: 2}) == 2
 
 def test_gosper_sum_indefinite():
     assert gosper_sum(k, k) == k*(k - 1)/2

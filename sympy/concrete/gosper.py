@@ -214,15 +214,19 @@ def gosper_sum(f, k):
         result = f*g
     else:
         upper, lower = f*(g + 1), f*g
-        if f.is_rational_function(k):
-            def _safe_at(x, i):
-                fki = f.subs(k, i)
-                if fki.is_zero or fki.is_zero is None and _mexpand(fki).is_zero:
-                    x = cancel(x)
-                return x
-            upper = _safe_at(upper, b)
-            lower = _safe_at(lower, a)
-        result = upper.subs(k, b) - lower.subs(k, a)
+        rational = f.is_rational_function(k)
+
+        def _is_zero(x):
+            return x.is_zero or x.is_zero is None and _mexpand(x).is_zero
+
+        def _safe_at(x, i):
+            xi = x.subs(k, i)
+            if rational or xi.is_zero is not False:
+                if _is_zero(f.subs(k, i)) and (rational or _is_zero(xi)):
+                    return cancel(x).subs(k, i)
+            return xi
+
+        result = _safe_at(upper, b) - _safe_at(lower, a)
 
         if result is S.NaN:
             try:
