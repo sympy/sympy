@@ -164,7 +164,7 @@ def rationalize(x, maxcoeff=10000):
         q = a*q1 + q0
         p0, p1 = p1, p
         q0, q1 = q1, q
-        if x==a: break
+        if not (x - a): break
         x = 1/(x-a)
         a = floor(x)
     return sympify(p) / q
