@@ -1,7 +1,7 @@
 """Gosper's algorithm for hypergeometric summation. """
 from __future__ import annotations
 
-from sympy.core import S, Dummy, symbols
+from sympy.core import S, Dummy, symbols, sympify
 from sympy.core.function import _mexpand
 from sympy.polys import Poly, parallel_poly_from_expr, factor, cancel
 from sympy.utilities.iterables import is_sequence
@@ -204,6 +204,7 @@ def gosper_sum(f, k):
     else:
         indefinite = True
 
+    f = sympify(f)
     g = gosper_term(f, k)
 
     if g is None:
@@ -213,10 +214,7 @@ def gosper_sum(f, k):
         result = f*g
     else:
         upper, lower = f*(g + 1), f*g
-        # The Gosper certificate can have a pole at an endpoint where
-        # the summand vanishes. Cancel the removable factor *before*
-        # substituting, otherwise that endpoint contribution is lost.
-        if getattr(f, 'is_rational_function', None) and f.is_rational_function(k):
+        if f.is_rational_function(k):
             def _safe_at(x, i):
                 fki = f.subs(k, i)
                 if fki.is_zero or fki.is_zero is None and _mexpand(fki).is_zero:
