@@ -1554,7 +1554,7 @@ def integrate_primitive(a, d, DE, z=None):
     return (ret, i, b)
 
 
-def integrate_hyperexponential_polynomial(p, DE, z):
+def integrate_hyperexponential_polynomial(p, DE, z, *, failed=None):
     """
     Integration of hyperexponential polynomials.
 
@@ -1562,10 +1562,15 @@ def integrate_hyperexponential_polynomial(p, DE, z):
     ===========
 
     Given a hyperexponential monomial t over k and ``p`` in k[t, 1/t], with
-    z representing 1/t, return (qa, qd, failed), where q = qa/qd is in
-    k[t, 1/t] and failed is a list of nonconstant Laurent terms of p that
-    do not have elementary integrals over k(t). The residual p - Dq is
-    the constant coefficient of p plus the sum of failed.
+    z representing 1/t, return (qa, qd, b), where q = qa/qd is in k[t, 1/t]
+    and b is True if p - Dq is in k, or False if p - Dq does not have an
+    elementary integral over k(t).
+
+    If a list is supplied as ``failed``, append the nonconstant Laurent
+    terms of p that do not have elementary integrals over k(t). The failed
+    terms are expressed directly in t, including negative powers.
+    The residual p - Dq is the constant coefficient of p plus the sum of
+    the appended terms.
 
     This is ``IntegrateHyperexponentialPolynomial`` from Section 5.9 of
     Bronstein's book.
@@ -1574,10 +1579,10 @@ def integrate_hyperexponential_polynomial(p, DE, z):
     dtt = DE.d.exquo(Poly(DE.t, DE.t))
     qa = Poly(0, DE.t)
     qd = Poly(1, DE.t)
-    failed = []
+    b = True
 
     if p.is_zero:
-        return (qa, qd, failed)
+        return (qa, qd, b)
 
     from sympy.integrals.rde import rischDE
 
@@ -1603,7 +1608,9 @@ def integrate_hyperexponential_polynomial(p, DE, z):
                 va, vd = rischDE(iDta, iDtd, Poly(aa, DE.t), Poly(ad, DE.t), DE)
                 va, vd = frac_in((va, vd), t1, cancel=True)
             except NonElementaryIntegralException:
-                failed.append(a*t1**i)
+                b = False
+                if failed is not None:
+                    failed.append(a*t1**i)
             else:
                 # q += v*t**i
                 if i > 0:
@@ -1614,7 +1621,7 @@ def integrate_hyperexponential_polynomial(p, DE, z):
                 qa = qa*vd + va*ti*qd
                 qd *= vd
 
-    return (qa, qd, failed)
+    return (qa, qd, b)
 
 
 def integrate_hyperexponential(a, d, DE, z=None, conds='piecewise'):
@@ -1657,8 +1664,8 @@ def integrate_hyperexponential(a, d, DE, z=None, conds='piecewise'):
         DE, z) + r[0].as_expr()/r[1].as_expr())
     pp = as_poly_1t(p, DE.t, z)
 
-    qa, qd, failed = integrate_hyperexponential_polynomial(pp, DE, z)
-    b = not failed
+    failed = []
+    qa, qd, b = integrate_hyperexponential_polynomial(pp, DE, z, failed=failed)
 
     i = pp.nth(0, 0)
 

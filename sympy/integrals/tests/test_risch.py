@@ -414,11 +414,19 @@ def test_integrate_hyperexponential_polynomial():
     DE = DifferentialExtension(extension={'D': [Poly(1, x), Poly(1/x, t0), Poly(2*x*t1, t1)]})
     assert integrate_hyperexponential_polynomial(p, DE, z) == (
         Poly((x - t0)*t1**2 + (-2*t0 + 2*x)*t1, t1), Poly(-2*x*t0 + x**2 +
-        t0**2, t1), [])
+        t0**2, t1), True)
 
     DE = DifferentialExtension(extension={'D':[Poly(1, x), Poly(t0, t0)]})
     assert integrate_hyperexponential_polynomial(Poly(0, t0), DE, z) == (
-        Poly(0, t0), Poly(1, t0), [])
+        Poly(0, t0), Poly(1, t0), True)
+
+    DE = DifferentialExtension(extension={'D': [Poly(1, x), Poly(2*x*t, t)]})
+    p = Poly(4*x*(t**2 + z**2) + t + z + 3, t, z)
+    result = integrate_hyperexponential_polynomial(p, DE, z)
+    assert result[2] is False
+    failed = []
+    assert integrate_hyperexponential_polynomial(p, DE, z, failed=failed) == result
+    assert failed == [1/t, t]
 
 
 def test_integrate_hyperexponential_returns_piecewise():
