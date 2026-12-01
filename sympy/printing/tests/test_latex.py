@@ -2710,6 +2710,9 @@ def test_latex_UnevaluatedExpr():
     assert latex(x**2 * u) == r"x^{2} \cdot 2"
     assert latex(-x**2 * u) == r"- x^{2} \cdot 2"
 
+    assert latex(3 - UnevaluatedExpr(-pi)) == r"3 - \left(- \pi\right)"
+    assert latex(3 + UnevaluatedExpr(-pi)) == r"3 + \left(- \pi\right)"
+
     u = UnevaluatedExpr(-2)
     assert latex(u) == "-2"
     assert latex(-u) == r"- \left(-2\right)"

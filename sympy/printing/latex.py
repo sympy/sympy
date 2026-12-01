@@ -354,7 +354,7 @@ class LatexPrinter(Printer):
         things.
         """
         if isinstance(expr, UnevaluatedExpr):
-            if expr.args[0].is_Add:
+            if expr.args[0].is_Add or expr.args[0].could_extract_minus_sign():
                 return True
         if expr.is_Relational:
             return True
