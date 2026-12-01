@@ -1111,12 +1111,12 @@ class BoseFermiRule(AtomicRule):
 
     a: Expr
     b: Expr
-    n: Expr
+    n: int
     sign: Expr
     coefficient: Expr
 
     def __init__(self, integrand: Expr, variable: Symbol, a: Expr, b: Expr,
-                 n: Expr, sign: Expr, coefficient: Expr) -> None:
+                 n: int, sign: Expr, coefficient: Expr) -> None:
         super().__init__(integrand, variable)
         self.a = a
         self.b = b
@@ -1126,7 +1126,7 @@ class BoseFermiRule(AtomicRule):
 
     def eval(self) -> Expr:
         a, b, n, x = self.a, self.b, self.n, self.variable
-        total = S.Zero
+        total: Expr = S.Zero
         for k in range(n + 1):
             total += (factorial(n)/factorial(n - k) * x**(n - k)
                       * polylog(k + 1, -self.sign*exp(-a*x - b))/a**(k + 1))
@@ -1485,8 +1485,9 @@ def bose_fermi_rule(integral):
         return None
 
     coefficient, n, den = matched
-    if not (n.is_Integer and n >= 0):
+    if not isinstance(n, Integer) or n < 0:
         return None
+    n_int = int(n)
 
     den_match = _match_denominator(den, symbol)
     if den_match is None:
@@ -1496,7 +1497,7 @@ def bose_fermi_rule(integral):
         return None
 
     a, b, sign, scale = den_match
-    return BoseFermiRule(integrand, symbol, a, b, n, sign,
+    return BoseFermiRule(integrand, symbol, a, b, n_int, sign,
                          coefficient*scale)
 
 
