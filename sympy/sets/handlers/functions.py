@@ -7,6 +7,7 @@ from sympy.core.function import Lambda, FunctionClass, diff, expand_mul
 from sympy.core.numbers import Float, oo
 from sympy.core.symbol import Dummy, symbols, Wild
 from sympy.functions.elementary.exponential import exp, log
+from sympy.functions.elementary.integers import ceiling, floor
 from sympy.functions.elementary.trigonometric import sin, cos
 from sympy.functions.elementary.miscellaneous import Min, Max
 from sympy.logic.boolalg import true
@@ -44,6 +45,17 @@ def _(f, x):
     if len(expr.free_symbols) > 1 or len(f.variables) != 1:
         return
     var = f.variables[0]
+    if expr.func in (floor, ceiling) and expr.args == (var,):
+        if expr.func == floor:
+            start = floor(x.start)
+            stop = ceiling(x.end) if x.right_open else floor(x.end) + 1
+        else:
+            start = floor(x.start) + 1 if x.left_open else ceiling(x.start)
+            stop = ceiling(x.end) + 1
+        if all(n.is_Integer or n.is_infinite for n in (start, stop)):
+            return Range(start, stop)
+        return ImageSet(f, x)
+
     if not var.is_real:
         if expr.subs(var, Dummy(real=True)).is_real is False:
             return
