@@ -700,7 +700,11 @@ class DMP(CantSympify, Generic[Er]):
             else:
                 l = list(term[0])
                 l[s] += i
-                result[tuple(l)] = term[1]
+                k = tuple(l)
+                if k in result:
+                    result[k] = result[k] + term[1]
+                else:
+                    result[k] = term[1]
         return DMP.from_dict(result, f.lev + int(new_symbol), f.dom)
 
     def homogeneous_order(f) -> NegativeInfinity | int | None:
