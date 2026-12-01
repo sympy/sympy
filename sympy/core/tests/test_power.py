@@ -700,4 +700,3 @@ def test_mod_power_symbolic_modulus():
     result = Mod(expr, n)
 
     assert result == Mod(expr, n, evaluate=False)
-    
