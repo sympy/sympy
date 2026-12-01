@@ -1,4 +1,5 @@
 from __future__ import annotations
+from sympy.core.relational import is_eq
 from sympy.core.singleton import S
 from sympy.core.sympify import sympify
 from sympy.functions.elementary.miscellaneous import Min, Max
@@ -96,16 +97,16 @@ def _(a, b):
         end = Min(a.end, b.end)
         start = Max(a.start, b.start)
         if (end < start or
-           (end == start and (end not in a and end not in b))):
+           (is_eq(end, start) and (end not in a and end not in b))):
             return None
         else:
             start = Min(a.start, b.start)
             end = Max(a.end, b.end)
 
-            left_open = ((a.start != start or a.left_open) and
-                         (b.start != start or b.left_open))
-            right_open = ((a.end != end or a.right_open) and
-                          (b.end != end or b.right_open))
+            left_open = ((is_eq(a.start, start) is not True or a.left_open) and
+                         (is_eq(b.start, start) is not True or b.left_open))
+            right_open = ((is_eq(a.end, end) is not True or a.right_open) and
+                          (is_eq(b.end, end) is not True or b.right_open))
             return Interval(start, end, left_open, right_open)
 
 @union_sets.register(Interval, UniversalSet)

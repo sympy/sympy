@@ -1925,3 +1925,17 @@ def test_issue_24726():
     expected_case_6 = Union(ImageSet(Lambda(n, 2*n*pi + 4*pi), Range(0, oo, 1)),
                             ImageSet(Lambda(n, 2*n*pi + 5*pi), Range(0, oo, 1)))
     assert sin_zeros.intersect(Interval(10, oo)).dummy_eq(expected_case_6)
+
+
+def test_interval_float_rational_endpoints():
+    assert Interval(0.5, S.Half) == FiniteSet(S.Half)
+    assert Interval.open(0.5, S.Half) == S.EmptySet
+    assert Interval(0, 1.0) & Interval(1, 2) == FiniteSet(Float(1.0))
+
+    u1 = Union(Interval.Ropen(0, S.Half), Interval.Lopen(0.5, 1))
+    assert isinstance(u1, Union)
+    assert u1.contains(S.Half) is S.false
+
+    u2 = Union(Interval(0, 1), Interval.open(0.0, 2))
+    assert u2 == Interval.Ropen(Float(0.0), 2)
+    assert u2.contains(0) is S.true
