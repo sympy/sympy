@@ -1660,10 +1660,11 @@ def odesimp(ode, eq, func, hint):
 
     >>> from sympy import sin, symbols, dsolve, pprint, Function
     >>> from sympy.solvers.ode.ode import odesimp
-    >>> x, u2, C1= symbols('x,u2,C1')
+    >>> x = symbols('x')
     >>> f = Function('f')
 
-    >>> eq = dsolve(x*f(x).diff(x) - f(x) - x*sin(f(x)/x), f(x),
+    >>> ode = x*f(x).diff(x) - f(x) - x*sin(f(x)/x)
+    >>> eq = dsolve(ode, f(x),
     ... hint='1st_homogeneous_coeff_subs_indep_div_dep_Integral',
     ... simplify=False)
     >>> pprint(eq, wrap_line=False)
@@ -1683,15 +1684,10 @@ def odesimp(ode, eq, func, hint):
                             |
                            /
 
-    >>> pprint(odesimp(eq, f(x), 1, {C1},
+    >>> pprint(odesimp(ode, eq, f(x),
     ... hint='1st_homogeneous_coeff_subs_indep_div_dep'
-    ... )) #doctest: +SKIP
-        x
-    --------- = C1
-       /f(x)\
-    tan|----|
-       \2*x /
-
+    ... ))
+    f(x) = 2*x*atan(C1*x)
     """
     x = func.args[0]
     f = func.func
