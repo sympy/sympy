@@ -220,7 +220,7 @@ class Set(Basic, EvalfMixin):
 
         .. [1] https://en.wikipedia.org/wiki/Disjoint_sets
         """
-        return self.intersect(other) == S.EmptySet
+        return self.intersect(other).is_empty
 
     def isdisjoint(self, other):
         """

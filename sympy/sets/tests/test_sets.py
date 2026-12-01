@@ -638,6 +638,9 @@ def test_issue_9623():
 def test_is_disjoint():
     assert Interval(0, 2).is_disjoint(Interval(1, 2)) == False
     assert Interval(0, 2).is_disjoint(Interval(3, 4)) == True
+    assert Interval(0, 1).is_disjoint(Interval(x, y)) is None
+    assert FiniteSet(x).is_disjoint(FiniteSet(y)) is None
+    assert Interval(0, x).is_disjoint(Interval(1, 2)) is None
 
 
 def test_ProductSet__len__():
