@@ -36,7 +36,7 @@ def swinnerton_dyer_poly(n, x=None, polys=False):
         ``PurePoly`` otherwise. If False (default), return an expression
         using ``x`` when specified, or the default generator otherwise.
     """
-    n = as_int(n, strict=False)
+    n = as_int(n)
 
     if n <= 0:
         raise ValueError(
@@ -84,7 +84,7 @@ def cyclotomic_poly(n, x=None, polys=False):
         Returns a Poly object when ``polys=True``, otherwise
         (default) returns an expression.
     """
-    n = as_int(n, strict=False)
+    n = as_int(n)
 
     if n <= 0:
         raise ValueError(
@@ -112,7 +112,7 @@ def symmetric_poly(n, *gens, polys=False):
         Returns a Poly object when ``polys=True``, otherwise
         (default) returns an expression.
     """
-    n = as_int(n, strict=False)
+    n = as_int(n)
 
     gens = _analyze_gens(gens)
 

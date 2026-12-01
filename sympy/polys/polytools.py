@@ -8438,7 +8438,7 @@ def named_poly(n, f, K, name, x, polys):
     polys : bool, optional
         If True, return a Poly, otherwise (default) return an expression.
     """
-    n = as_int(n, strict=False)
+    n = as_int(n)
     if n < 0:
         raise ValueError("Cannot generate %s of index %s" % (name, n))
     head, tail = x[0], x[1:]
