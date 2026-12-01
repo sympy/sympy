@@ -62,6 +62,48 @@ def test_comapre_not_instance():
     assert(not (w < 5))
     raises(TypeError, lambda: w < 6.66)
 
+def test_omega_power_comparisons():
+    from sympy.core import Integer
+
+    a = OmegaPower(1, 1)
+    b = OmegaPower(0, 5)
+    c = OmegaPower(1, 2)
+
+    assert a >= b
+    assert a > b
+    assert not (a <= b)
+    assert not (a < b)
+
+    assert b <= a
+    assert b < a
+    assert not (b >= a)
+    assert not (b > a)
+
+    assert a <= c
+    assert a < c
+    assert c >= a
+    assert c > a
+
+    assert a >= OmegaPower(1, 1)
+    assert a <= OmegaPower(1, 1)
+    assert not (a > OmegaPower(1, 1))
+    assert not (a < OmegaPower(1, 1))
+
+    assert b >= 5
+    assert b <= 5
+    assert not (b > 5)
+    assert not (b < 5)
+    assert 5 <= b
+    assert 5 >= b
+    assert a >= Integer(5)
+    assert Integer(5) < a
+
+    for bad in (0, -1, 6.66, "x"):
+        raises(TypeError, lambda: b < bad)
+        raises(TypeError, lambda: b <= bad)
+        raises(TypeError, lambda: b > bad)
+        raises(TypeError, lambda: b >= bad)
+
 def test_is_successort():
     w = Ordinal(OmegaPower(5, 1))
     assert not w.is_successor_ordinal
