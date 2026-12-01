@@ -850,6 +850,37 @@ class Integral(AddWithLimits):
                                 ret = f
                     return ret
 
+                def try_bose_fermi(function, xab):
+                    if len(xab) != 3:
+                        return None
+
+                    x, a, b = xab
+                    if a is not S.Zero or b is not S.Infinity:
+                        return None
+
+                    from .bosefermi import bose_fermi_definite
+                    res = bose_fermi_definite(function, x)
+                    if res is None:
+                        return None
+
+                    f, cond = res
+                    if conds == 'piecewise':
+                        u = self.func(function, (x, a, b))
+                        return Piecewise((f, cond), (u, True),
+                            evaluate=False)
+                    elif conds == 'separate':
+                        if len(self.limits) != 1:
+                            raise ValueError(filldedent('''
+                                conds=separate not supported in
+                                multiple integrals'''))
+                        return f, cond
+                    return f
+
+                ret = try_bose_fermi(function, xab)
+                if ret is not None:
+                    function = ret
+                    continue
+
                 meijerg1 = meijerg
                 if (meijerg is not False and
                         len(xab) == 3 and xab[1].is_extended_real and xab[2].is_extended_real
