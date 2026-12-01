@@ -374,6 +374,14 @@ def test_integrate_hyperexponential_nonelementary_residual():
     assert g == -exp(-x**2)
     assert i == NonElementaryIntegral(exp(x**2), x)
 
+    # Retain the constant coefficient and the failed terms of both signs.
+    g, i, b = integrate_hyperexponential(
+        Poly(4*x*t**4 + t**3 + 3*t**2 + t + 4*x, t), Poly(t**2, t), DE)
+    assert not b
+    assert cancel(together(g - (exp(2*x**2) - exp(-2*x**2)))) == 0
+    assert isinstance(i, NonElementaryIntegral)
+    assert cancel(together(i.function - (exp(x**2) + exp(-x**2) + 3))) == 0
+
 
 def test_issue_17132():
     for sign in (1, -1):
@@ -406,11 +414,11 @@ def test_integrate_hyperexponential_polynomial():
     DE = DifferentialExtension(extension={'D': [Poly(1, x), Poly(1/x, t0), Poly(2*x*t1, t1)]})
     assert integrate_hyperexponential_polynomial(p, DE, z) == (
         Poly((x - t0)*t1**2 + (-2*t0 + 2*x)*t1, t1), Poly(-2*x*t0 + x**2 +
-        t0**2, t1), True)
+        t0**2, t1), [])
 
     DE = DifferentialExtension(extension={'D':[Poly(1, x), Poly(t0, t0)]})
     assert integrate_hyperexponential_polynomial(Poly(0, t0), DE, z) == (
-        Poly(0, t0), Poly(1, t0), True)
+        Poly(0, t0), Poly(1, t0), [])
 
 
 def test_integrate_hyperexponential_returns_piecewise():
@@ -424,6 +432,10 @@ def test_integrate_hyperexponential_returns_piecewise():
     DE = DifferentialExtension(exp(a*x), x)
     assert integrate_hyperexponential(DE.fa, DE.fd, DE) == (Piecewise(
         (exp(a*x)/a, Ne(a, 0)), (x, True)), 0, True)
+    DE = DifferentialExtension(extension={'D': [Poly(1, x), Poly(a*t, t)],
+        'Tfuncs': [Lambda(x, exp(a*x))]})
+    assert integrate_hyperexponential(Poly(1, t), Poly(t, t), DE) == (
+        Piecewise((-exp(-a*x)/a, Ne(a, 0)), (x, True)), 0, True)
     DE = DifferentialExtension(x*exp(a*x), x)
     assert integrate_hyperexponential(DE.fa, DE.fd, DE) == (Piecewise(
         ((a*x - 1)*exp(a*x)/a**2, Ne(a**2, 0)), (x**2/2, True)), 0, True)
