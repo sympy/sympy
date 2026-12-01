@@ -1059,7 +1059,8 @@ class Float(Number):
                          precision=self._prec)
         if isinstance(other, Float) and global_parameters.evaluate:
             r = self/other
-            if int_valued(r):
+            if (int_valued(r) and isinstance(r, Float) and
+                    r._mpf_[2] + r._mpf_[3] < min(self._prec, other._prec)):
                 return Float(0, precision=max(self._prec, other._prec))
         if isinstance(other, Number) and global_parameters.evaluate:
             rhs, prec = other._as_mpf_op(self._prec)

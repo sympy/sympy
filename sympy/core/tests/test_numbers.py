@@ -82,6 +82,12 @@ def test_mod():
     assert (a % 2).round(15) == 0.6
     assert (a % 0.5).round(15) == 0.1
 
+    assert Float(1e20) % Float(3) == Float(1.0)
+    assert Float(2.0**60) % Float(7.0) == Float(1.0)
+    assert Float(2.0**54) % Float(3) == Float(1.0)
+    assert Float(2.0**55) % Float(3) == Float(2.0)
+    assert Float(2.0**60) % Float(2.0) == 0
+
     p = Symbol('p', infinite=True)
 
     assert oo % oo is nan
