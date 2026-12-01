@@ -51,6 +51,7 @@ from sympy.core.sorting import ordered
 from sympy.core.symbol import Dummy, Symbol, Wild
 from sympy.core.exprtools import factor_terms
 from sympy.core.function import WildFunction, count_ops
+from sympy.functions.combinatorial.factorials import factorial
 from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.exponential import exp, log
 from sympy.functions.elementary.hyperbolic import (HyperbolicFunction, csch,
@@ -69,6 +70,7 @@ from sympy.functions.special.polynomials import (chebyshevt, chebyshevu,
     legendre, hermite, laguerre, assoc_laguerre, gegenbauer, jacobi,
     OrthogonalPolynomial)
 from sympy.functions.special.zeta_functions import polylog
+from .bosefermi import _match_denominator, _match_numerator, _split_num_den
 from .integrals import Integral
 from .rationaltools import ratint
 from sympy.logic.boolalg import And, Boolean
@@ -1097,6 +1099,40 @@ class PolylogRule(AtomicRule):
         return polylog(self.b + 1, self.a * self.variable)
 
 
+class BoseFermiRule(AtomicRule):
+    """Integrate ``x**n/(exp(a*x + b) +- 1)`` for integer ``n >= 0``.
+
+    The ``k = 0`` term is ``polylog(1, ...)``; SymPy's ``limit`` may not
+    evaluate ``x*polylog(1, exp(-a*x))`` at 0 unless the term is rewritten
+    with ``expand_func``.
+    """
+
+    __slots__ = ("a", "b", "n", "sign", "coefficient")
+
+    a: Expr
+    b: Expr
+    n: Expr
+    sign: Expr
+    coefficient: Expr
+
+    def __init__(self, integrand: Expr, variable: Symbol, a: Expr, b: Expr,
+                 n: Expr, sign: Expr, coefficient: Expr) -> None:
+        super().__init__(integrand, variable)
+        self.a = a
+        self.b = b
+        self.n = n
+        self.sign = sign
+        self.coefficient = coefficient
+
+    def eval(self) -> Expr:
+        a, b, n, x = self.a, self.b, self.n, self.variable
+        total = S.Zero
+        for k in range(n + 1):
+            total += (factorial(n)/factorial(n - k) * x**(n - k)
+                      * polylog(k + 1, -self.sign*exp(-a*x - b))/a**(k + 1))
+        return self.coefficient*self.sign*total
+
+
 class UpperGammaRule(AtomicRule):
 
     __slots__ = ("a", "e")
@@ -1436,6 +1472,32 @@ def exp_rule(integral):
     integrand, symbol = integral
     if isinstance(integrand.args[0], Symbol):
         return ExpRule(integrand, symbol, E, integrand.args[0])
+
+
+def bose_fermi_rule(integral):
+    integrand, symbol = integral
+    if not integrand.has(exp):
+        return None
+
+    num, den = _split_num_den(integrand, symbol)
+    matched = _match_numerator(num, den, symbol)
+    if matched is None:
+        return None
+
+    coefficient, n, den = matched
+    if not (n.is_Integer and n >= 0):
+        return None
+
+    den_match = _match_denominator(den, symbol)
+    if den_match is None:
+        den_match = _match_denominator(powsimp(den), symbol)
+
+    if den_match is None:
+        return None
+
+    a, b, sign, scale = den_match
+    return BoseFermiRule(integrand, symbol, a, b, n, sign,
+                         coefficient*scale)
 
 
 def combine_power_rule(integral):
@@ -3940,6 +4002,7 @@ class IntegrationSolver:
         # log(cos(x) + 1) - log(cos(x)).
         return do_one(
             null_safe(w(special_function_rule)),
+            null_safe(w(bose_fermi_rule)),
             null_safe(switch(_integral_key, {
                 Pow: do_one(null_safe(w(power_rule)),
                             null_safe(w(trig_rule)),

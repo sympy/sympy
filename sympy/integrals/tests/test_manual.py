@@ -1,6 +1,6 @@
 from __future__ import annotations
 from sympy.core.function import (Derivative, Function, diff, expand)
-from sympy.core.numbers import (I, Rational, pi)
+from sympy.core.numbers import (E, I, Rational, pi, oo)
 from sympy.core.relational import Ne, Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
@@ -68,6 +68,39 @@ def test_manualintegrate_exponentials():
     assert manualintegrate(log(x)**2 / x, x) == log(x)**3 / 3
 
     assert_is_integral_of(x**x*(log(x)+1), x**x)
+
+
+def test_manualintegrate_bose_fermi():
+    assert_is_integral_of(1/(exp(x) + 1), polylog(1, -exp(-x)))
+    assert_is_integral_of(
+        x/(exp(x) + 1),
+        x*polylog(1, -exp(-x)) + polylog(2, -exp(-x)))
+    assert_is_integral_of(
+        x**2/(exp(x) + 1),
+        x**2*polylog(1, -exp(-x)) + 2*x*polylog(2, -exp(-x))
+        + 2*polylog(3, -exp(-x)))
+    assert_is_integral_of(
+        x/(exp(x) - 1),
+        -x*polylog(1, exp(-x)) - polylog(2, exp(-x)))
+    assert_is_integral_of(
+        x**2/(exp(2*x + 1) + 1),
+        x**2*polylog(1, -exp(-2*x - 1))/2
+        + x*polylog(2, -exp(-2*x - 1))/2
+        + polylog(3, -exp(-2*x - 1))/4)
+    assert_is_integral_of(
+        x**2/(E*exp(x) + 1),
+        x**2*polylog(1, -exp(-x - 1)) + 2*x*polylog(2, -exp(-x - 1))
+        + 2*polylog(3, -exp(-x - 1)))
+    assert_is_integral_of(
+        x/(exp(-3*x) - 1),
+        x*polylog(1, exp(3*x))/3 - polylog(2, exp(3*x))/9)
+    assert_is_integral_of(
+        x**3/(2*exp(x) - 2),
+        -x**3*polylog(1, exp(-x))/2 - 3*x**2*polylog(2, exp(-x))/2
+        - 3*x*polylog(3, exp(-x)) - 3*polylog(4, exp(-x)))
+
+    assert integrate(x/(exp(x) + 1), (x, 0, oo), manual=True) == pi**2/12
+    assert integrate(x/(exp(x) - 1), (x, 0, oo), manual=True) == pi**2/6
 
 
 def test_manualintegrate_parts():
