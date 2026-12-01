@@ -626,6 +626,7 @@ class bernoulli(DefinedFunction):
                 return b
         # Bernoulli polynomials
         elif n.is_Number:
+            n = as_int(n, strict=False)
             return bernoulli_poly(n, x)
 
     def _eval_rewrite_as_zeta(self, n, x=1, **kwargs):
@@ -1464,6 +1465,7 @@ class genocchi(DefinedFunction):
                 return 2 * (1-S(2)**n) * bernoulli(n)
         # Genocchi polynomials
         elif n.is_Number:
+            n = as_int(n, strict=False)
             return genocchi_poly(n, x)
 
     def _eval_rewrite_as_bernoulli(self, n, x=1, **kwargs):
