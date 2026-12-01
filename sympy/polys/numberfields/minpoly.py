@@ -593,15 +593,27 @@ def _minpoly_compose(ex, x, dom):
             neg1 = S.NegativeOne
             expn1 = r1.pop(neg1, S.Zero)
             nums = [base**(y.p*lcmdens // y.q) for base, y in r1.items()]
-            ex2 = Mul(*nums)
-            mp1 = minimal_polynomial(ex1, x)
+            radicand = Mul(*nums)
+            radical = radicand**Rational(1, lcmdens)
+            ex2 = neg1**expn1 * radical
             # use the fact that in SymPy canonicalization products of integers
             # raised to rational powers are organized in relatively prime
             # bases, and that in ``base**(n/d)`` a perfect power is
             # simplified with the root
             # Powers of -1 have to be treated separately to preserve sign.
-            mp2 = ex2.q*x**lcmdens - ex2.p*neg1**(expn1*lcmdens)
-            ex2 = neg1**expn1 * ex2**Rational(1, lcmdens)
+            if not expn1.is_Integer and radical.is_Rational:
+                # (-1)**expn1 is a primitive root of order denom(expn1/2).
+                phi = cyclotomic_poly((expn1/2).q, x, polys=True)
+                mp2 = phi.transform(Poly(radical.q*x, x), Poly(radical.p, x)).as_expr()
+            else:
+                mp2 = radicand.q*x**lcmdens - radicand.p*neg1**(expn1*lcmdens)
+                if not expn1.is_Integer:
+                    # Clearing the exponents can include roots not conjugate to ex2.
+                    _, factors = Poly(mp2, x, domain=dom).factor_list()
+                    mp2 = _choose_factor(factors, x, ex2, dom).as_expr()
+            if ex1 == 1:
+                return mp2
+            mp1 = minimal_polynomial(ex1, x)
             res = _minpoly_op_algebraic_element(Mul, ex1, ex2, x, dom, mp1=mp1, mp2=mp2)
         else:
             res = _minpoly_mul(x, dom, *ex.args)
