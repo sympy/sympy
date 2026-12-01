@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from sympy.core import S, Dummy, symbols
+from sympy.core.function import _mexpand
 from sympy.polys import Poly, parallel_poly_from_expr, factor, cancel
 from sympy.utilities.iterables import is_sequence
 
@@ -216,13 +217,13 @@ def gosper_sum(f, k):
         # the summand vanishes. Cancel the removable factor *before*
         # substituting, otherwise that endpoint contribution is lost.
         if getattr(f, 'is_rational_function', None) and f.is_rational_function(k):
-            at_b = f.subs(k, b)
-            at_a = f.subs(k, a)
-            # The zero can itself be hidden in an unexpanded polynomial.
-            if at_b.is_zero or (at_b.is_zero is None and at_b.expand().is_zero):
-                upper = cancel(upper)
-            if at_a.is_zero or (at_a.is_zero is None and at_a.expand().is_zero):
-                lower = cancel(lower)
+            def _safe_at(x, i):
+                fki = f.subs(k, i)
+                if fki.is_zero or fki.is_zero is None and _mexpand(fki).is_zero:
+                    x = cancel(x)
+                return x
+            upper = _safe_at(upper, b)
+            lower = _safe_at(lower, a)
         result = upper.subs(k, b) - lower.subs(k, a)
 
         if result is S.NaN:
