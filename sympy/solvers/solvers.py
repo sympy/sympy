@@ -1826,6 +1826,9 @@ def _check_unrad_zero(f, symbol, eq, isym, inv, v):
     p = p.sqf_part()
     if p.degree() < 2:
         return None
+    if symbol == isym and p.degree() == 4 and not (p.nth(1) or p.nth(3)):
+        # A direct biquadratic root has a simple radical representation.
+        return None
     # v is a root of p by construction. Its isolated-root representation
     # retains the polynomial that would otherwise have to be rediscovered.
     for root in p.all_roots(radicals=False):
