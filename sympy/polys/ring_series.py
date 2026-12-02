@@ -79,8 +79,6 @@ def _invert_monoms(p1):
 
     sympy.polys.densebasic.dup_reverse
     """
-    terms = list(p1.items())
-    terms.sort()
     deg = p1.degree()
     R = p1.ring
     p = R.zero
