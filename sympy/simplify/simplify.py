@@ -1081,7 +1081,7 @@ def logcombine(expr, force=False):
         for a in Add.make_args(rv):
             if isinstance(a, log) and goodlog(a):
                 log1[()].append(([], a))
-            elif not a.is_Mul:
+            elif not a.is_Mul or not any(isinstance(ai, log) for ai in a.args):
                 other.append(a)
             else:
                 ot = []
