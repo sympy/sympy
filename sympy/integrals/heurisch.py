@@ -13,7 +13,7 @@ from sympy.core.numbers import Rational, pi, I
 from sympy.core.relational import Eq, Ne
 from sympy.core.singleton import S
 from sympy.core.sorting import ordered
-from sympy.core.traversal import iterfreeargs
+from sympy.core.traversal import bottom_up, iterfreeargs
 
 from sympy.functions import exp, sin, cos, tan, cot, asin, atan
 from sympy.functions import log, sinh, cosh, tanh, coth, asinh
@@ -408,6 +408,19 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
         else:
             rewrite = True
 
+    # Cancellation of derivatives can expand a factored radicand,
+    # introducing a second, algebraically dependent generator.
+    def _normalize_radical(g):
+        if (g.is_Pow and g.exp.is_Rational and not g.exp.is_Integer
+                and g.base.is_Mul and g.has_free(x)):
+            b = g.base.ex
+            if b != g.base:
+                return b**g.exp
+        return g
+
+    f = bottom_up(f, _normalize_radical)
+    if hints:
+        hints = [bottom_up(h, _normalize_radical) for h in hints]
     terms = components(f, x)
     dcache = DiffCache(x)
 

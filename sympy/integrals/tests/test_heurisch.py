@@ -169,6 +169,14 @@ def test_heurisch_radicals():
         2*sqrt(x)*cos(y*sqrt(x))/y
 
 
+def test_heurisch_factored_radical():
+    # A factored radicand and its expanded form are the same generator.
+    f = 1/sqrt((-1)*(x + y))
+    assert heurisch(f, x) == -2*sqrt(-x - y)
+    f = x/sqrt((-1)*(x**2 + y))
+    assert heurisch(f, x) == -sqrt(-x**2 - y)
+
+
 def test_heurisch_special():
     assert heurisch(erf(x), x) == x*erf(x) + exp(-x**2)/sqrt(pi)
     assert heurisch(exp(-x**2)*erf(x), x) == sqrt(pi)*erf(x)**2 / 4
