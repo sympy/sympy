@@ -691,12 +691,28 @@ class Basic(Printable):
         {I*pi, 2*sin(y + I*pi)}
 
         """
-        nodes = _preorder_traversal(self)
-        if types:
-            types2 = tuple([t if isinstance(t, type) else type(t) for t in types])
-            return {node for node in nodes if isinstance(node, types2)}
-        else:
-            return {node for node in nodes if not node.args}
+        types2 = tuple(t if isinstance(t, type) else type(t) for t in types)
+        result: set[Basic] = set()
+        nodes = [self]
+        seen = set()
+        for node in nodes:
+            # Shared subexpressions only need to be visited once. The list
+            # keeps the objects alive even when args are computed on demand.
+            key = id(node)
+            if key in seen:
+                continue
+            seen.add(key)
+            if types2:
+                if isinstance(node, types2):
+                    result.add(node)
+            elif not node.args:
+                result.add(node)
+            if isinstance(node, Basic):
+                args = getattr(node, '_argset', None)
+                nodes.extend(node.args if args is None else args)
+            elif iterable(node):
+                nodes.extend(node)
+        return result
 
     @property
     def free_symbols(self) -> set[Basic]:
