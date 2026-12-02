@@ -1493,6 +1493,16 @@ def _solve(f, *symbols, **flags):
         # ****************************************
         return [{symbol: r} for r in result]
     else:
+        # Expose separate logarithmic terms before classifying generators.
+        if f.is_Add:
+            terms = []
+            for term in f.args:
+                c, rest = term.as_coeff_Mul()
+                if c.is_Rational and c is not S.One and rest.is_Add and rest.has(log):
+                    term = term.ex
+                terms.append(term)
+            if tuple(terms) != f.args:
+                f = Add(*terms)
         # first see if it really depends on symbol and whether there
         # is only a linear solution
         f_num, sol = solve_linear(f, symbols=symbols)
