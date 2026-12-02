@@ -80,12 +80,9 @@ def _invert_monoms(p1):
     sympy.polys.densebasic.dup_reverse
     """
     deg = p1.degree()
-    R = p1.ring
-    p = R.zero
-    cv = p1.listcoeffs()
-    mv = p1.listmonoms()
-    for mvi, cvi in zip(mv, cv):
-        p[(deg - mvi[0],)] = cvi
+    p = p1.ring.zero
+    for m, c in p1.items():
+        p[(deg - m[0],)] = c
     return p
 
 def _giant_steps(target):
