@@ -500,7 +500,7 @@ accessed from the muscle actuator models:
    :nofigs:
 
    >>> biceps.rhs()
-   Matrix([[(16.6666666666667*(3*a_biceps(t)/2 + 1/2)*(tanh(10.0*a_biceps(t) - 10.0*e_biceps(t))/2 + 1/2) + (1/2 - tanh(10.0*a_biceps(t) - 10.0*e_biceps(t))/2)/(0.0225*a_biceps(t) + 0.0075))*(e_biceps(t) - a_biceps(t))]])
+   Matrix([[(16.6666666666667*(3*a_biceps(t)/2 + 1/2)*(1/2 - tanh(10.0*(e_biceps(t) - a_biceps(t)))/2) + 66.6666666666667*(tanh(10.0*(e_biceps(t) - a_biceps(t)))/2 + 1/2)/(3*a_biceps(t)/2 + 1/2))*(e_biceps(t) - a_biceps(t))]])
 
 .. plot::
    :format: doctest
@@ -509,7 +509,7 @@ accessed from the muscle actuator models:
    :nofigs:
 
    >>> triceps.rhs()
-   Matrix([[(16.6666666666667*(3*a_triceps(t)/2 + 1/2)*(tanh(10.0*a_triceps(t) - 10.0*e_triceps(t))/2 + 1/2) + (1/2 - tanh(10.0*a_triceps(t) - 10.0*e_triceps(t))/2)/(0.0225*a_triceps(t) + 0.0075))*(e_triceps(t) - a_triceps(t))]])
+   Matrix([[(16.6666666666667*(3*a_triceps(t)/2 + 1/2)*(1/2 - tanh(10.0*(e_triceps(t) - a_triceps(t)))/2) + 66.6666666666667*(tanh(10.0*(e_triceps(t) - a_triceps(t)))/2 + 1/2)/(3*a_triceps(t)/2 + 1/2))*(e_triceps(t) - a_triceps(t))]])
 
 Store the muscle activation differential equations together in a matrix:
 
@@ -758,7 +758,8 @@ The muscle excitations will also initially be deactivated:
    ...     0.0,
    ... ])
 
-The system equations can be now be numerically evaluated:
+The system equations can now be numerically evaluated. For display, add
+positive zero to avoid negative zero in the output:
 
 .. plot::
    :format: doctest
@@ -766,13 +767,13 @@ The system equations can be now be numerically evaluated:
    :context: close-figs
    :nofigs:
 
-   >>> eval_diffeq(q_vals, u_vals, a_vals, e_vals, p_vals)
+   >>> tuple(value + 0.0 for value in eval_diffeq(q_vals, u_vals, a_vals, e_vals, p_vals))
    ([[ 0.00333333 -0.15174161 -0.00109772 -0.00152436]
     [ 0.19923894  0.31       -0.04923615  0.00996712]
     [ 0.01743115  0.          0.29585191  0.0011276 ]
     [ 0.         -0.29256885 -0.0005241  -0.29983226]], [[-0.9121071]
     [ 0.       ]
-    [-0.       ]
+    [ 0.       ]
     [ 0.       ]], [[0.]
     [0.]])
 

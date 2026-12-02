@@ -128,7 +128,7 @@ again are calculated automatically when first needed. ::
   >>> WF_mc.v2pt_theory(Steer, N, Fork)
   WRrad*(u1*sin(q2) + u3 + u4)*R.x - WRrad*u2*R.y + framelength*(u1*sin(q2) + u4)*Frame.x - framelength*(u2*cos(htangle + q4) - u1*sin(htangle + q4)*cos(q2))*Frame.y + forkoffset*((sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*u1 + u2*sin(htangle + q4)*sin(q5) + u4*cos(q5))*Fork.x + (forklength*((cos(htangle + q4)*cos(q2)*cos(q5) - sin(q2)*sin(q5))*u1 + u2*sin(htangle + q4)*cos(q5) - u4*sin(q5)) - forkoffset*(-u1*sin(htangle + q4)*cos(q2) + u2*cos(htangle + q4) + u5))*Fork.y - forklength*((sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*u1 + u2*sin(htangle + q4)*sin(q5) + u4*cos(q5))*Fork.z
   >>> WF_cont.v2pt_theory(WF_mc, N, WF)
-  - WFrad*((cos(q2)*cos(q5) - sin(q2)*sin(q5)*cos(htangle + q4))*u6 + u4*cos(q2) + u5*sin(htangle + q4)*sin(q2))/sqrt((-sin(q2)*cos(q5) - sin(q5)*cos(htangle + q4)*cos(q2))*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2)) + 1)*Y.x + WFrad*(u2 + u5*cos(htangle + q4) + u6*sin(htangle + q4)*sin(q5))/sqrt((-sin(q2)*cos(q5) - sin(q5)*cos(htangle + q4)*cos(q2))*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2)) + 1)*Y.y + WRrad*(u1*sin(q2) + u3 + u4)*R.x - WRrad*u2*R.y + framelength*(u1*sin(q2) + u4)*Frame.x - framelength*(u2*cos(htangle + q4) - u1*sin(htangle + q4)*cos(q2))*Frame.y + (forkoffset*((sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*u1 + u2*sin(htangle + q4)*sin(q5) + u4*cos(q5)) - WFrad*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*((cos(htangle + q4)*cos(q2)*cos(q5) - sin(q2)*sin(q5))*u1 + u2*sin(htangle + q4)*cos(q5) - u4*sin(q5))/sqrt((-sin(q2)*cos(q5) - sin(q5)*cos(htangle + q4)*cos(q2))*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2)) + 1))*Fork.x + (forklength*((cos(htangle + q4)*cos(q2)*cos(q5) - sin(q2)*sin(q5))*u1 + u2*sin(htangle + q4)*cos(q5) - u4*sin(q5)) - forkoffset*(-u1*sin(htangle + q4)*cos(q2) + u2*cos(htangle + q4) + u5))*Fork.y + (WFrad*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*(-u1*sin(htangle + q4)*cos(q2) + u2*cos(htangle + q4) + u5)/sqrt((-sin(q2)*cos(q5) - sin(q5)*cos(htangle + q4)*cos(q2))*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2)) + 1) - forklength*((sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*u1 + u2*sin(htangle + q4)*sin(q5) + u4*cos(q5)))*Fork.z
+  - WFrad*((cos(q2)*cos(q5) - sin(q2)*sin(q5)*cos(htangle + q4))*u6 + u4*cos(q2) + u5*sin(htangle + q4)*sin(q2))/sqrt(1 - (sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))**2)*Y.x + WFrad*(u2 + u5*cos(htangle + q4) + u6*sin(htangle + q4)*sin(q5))/sqrt(1 - (sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))**2)*Y.y + WRrad*(u1*sin(q2) + u3 + u4)*R.x - WRrad*u2*R.y + framelength*(u1*sin(q2) + u4)*Frame.x - framelength*(u2*cos(htangle + q4) - u1*sin(htangle + q4)*cos(q2))*Frame.y + (forkoffset*((sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*u1 + u2*sin(htangle + q4)*sin(q5) + u4*cos(q5)) - WFrad*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*((cos(htangle + q4)*cos(q2)*cos(q5) - sin(q2)*sin(q5))*u1 + u2*sin(htangle + q4)*cos(q5) - u4*sin(q5))/sqrt(1 - (sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))**2))*Fork.x + (forklength*((cos(htangle + q4)*cos(q2)*cos(q5) - sin(q2)*sin(q5))*u1 + u2*sin(htangle + q4)*cos(q5) - u4*sin(q5)) - forkoffset*(-u1*sin(htangle + q4)*cos(q2) + u2*cos(htangle + q4) + u5))*Fork.y + (WFrad*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*(-u1*sin(htangle + q4)*cos(q2) + u2*cos(htangle + q4) + u5)/sqrt(1 - (sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))**2) - forklength*((sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*u1 + u2*sin(htangle + q4)*sin(q5) + u4*cos(q5)))*Fork.z
 
 The kinematic differential equations are as follows. Each entry in this list is
 equal to zero. ::
@@ -324,37 +324,42 @@ Finally, we construct an "A" matrix for the form :math:`\dot{\mathbf{x}} =
 \mathbf{A} \mathbf{x}` (:math:`\mathbf{x}` being the state vector, although in
 this case, the sizes are a little off). The following line extracts only the
 minimum entries required for eigenvalue analysis, which correspond to rows and
-columns for lean, steer, lean rate, and steer rate.
+columns for lean, steer, lean rate, and steer rate. We display its expanded
+polynomial entries and numerical eigenvalues to six significant digits.
 
 ::
 
   >>> A = Amat.extract([1, 2, 3, 5], [1, 2, 3, 5])
-  >>> A
+  >>> A.expand().evalf(6)
   Matrix([
-  [               0,                                           0,                    1,                    0],
-  [               0,                                           0,                    0,                    1],
-  [9.48977444677355, -0.891197738059089*v**2 - 0.571523173729245, -0.105522449805691*v, -0.330515398992311*v],
-  [11.7194768719633,    30.9087533932407 - 1.97171508499972*v**2,   3.67680523332152*v,  -3.08486552743311*v]])
+  [      0,                         0,         1.0,           0],
+  [      0,                         0,           0,         1.0],
+  [9.48977, -0.891198*v**2 - 0.571523, -0.105522*v, -0.330515*v],
+  [11.7195,    30.9088 - 1.97171*v**2,   3.67681*v,  -3.08487*v]])
+  >>> def eigenvalues_at(speed):
+  ...     values = A.subs(v, speed).eigenvals(multiple=True)
+  ...     return sorted([val.evalf(6, chop=True) for val in values],
+  ...                   key=lambda val: (sm.re(val), sm.im(val)))
   >>> print('v = 1')
   v = 1
-  >>> print(A.subs(v, 1).eigenvals())
-  {-3.13423125066578 - 7.27862159457081e-65*I: 1, 3.52696170990069 - 0.807740275199311*I: 1, 3.52696170990069 + 0.807740275199311*I: 1, -7.11008014637441: 1}
+  >>> eigenvalues_at(1)
+  [-7.11008, -3.13423, 3.52696 - 0.80774*I, 3.52696 + 0.80774*I]
   >>> print('v = 2')
   v = 2
-  >>> print(A.subs(v, 2).eigenvals())
-  {2.68234517512745 - 1.68066296590676*I: 1, 2.68234517512745 + 1.68066296590676*I: 1, -3.07158645641514: 1, -8.67387984831737: 1}
+  >>> eigenvalues_at(2)
+  [-8.67388, -3.07159, 2.68235 - 1.68066*I, 2.68235 + 1.68066*I]
   >>> print('v = 3')
   v = 3
-  >>> print(A.subs(v, 3).eigenvals())
-  {1.70675605663973 - 2.31582447384324*I: 1, 1.70675605663973 + 2.31582447384324*I: 1, -2.63366137253665: 1, -10.3510146724592: 1}
+  >>> eigenvalues_at(3)
+  [-10.351, -2.63366, 1.70676 - 2.31582*I, 1.70676 + 2.31582*I]
   >>> print('v = 4')
   v = 4
-  >>> print(A.subs(v, 4).eigenvals())
-  {0.413253315211237 - 3.07910818603205*I: 1, 0.413253315211237 + 3.07910818603205*I: 1, -1.42944427361325 - 1.84306188338934e-64*I: 1, -12.1586142657644: 1}
+  >>> eigenvalues_at(4)
+  [-12.1586, -1.42944, 0.413253 - 3.07911*I, 0.413253 + 3.07911*I]
   >>> print('v = 5')
   v = 5
-  >>> print(A.subs(v, 5).eigenvals())
-  {-0.775341882195847 - 4.46486771378823*I: 1, -0.322866429004085 - 5.80197307773222e-65*I: 1, -0.775341882195847 + 4.46486771378823*I: 1, -14.0783896927982: 1}
+  >>> eigenvalues_at(5)
+  [-14.0784, -0.775342 - 4.46487*I, -0.775342 + 4.46487*I, -0.322866]
 
 The eigenvalues shown above match those in Table 2 on pg. 1971 of
 [Meijaard2007]_. This concludes the bicycle example.

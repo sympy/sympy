@@ -4664,10 +4664,10 @@ class MatrixBase(Printable):
         >>> m[0, 3] = 2
         >>> m.D
         Matrix([
-        [1 - I,     0,      0,      0],
-        [    0, 1 - I,      0,      0],
-        [    0,     0, -1 + I,      0],
-        [    2,     0,      0, -1 + I]])
+        [1 - I,     0,        0,        0],
+        [    0, 1 - I,        0,        0],
+        [    0,     0, -(1 - I),        0],
+        [    2,     0,        0, -(1 - I)]])
 
         If the matrix does not have 4 rows an AttributeError will be raised
         because this property is only defined for matrices with 4 rows.
@@ -5089,8 +5089,8 @@ class MatrixBase(Printable):
         >>> m = Matrix([[S(3)/4, S(5)/4], [S(5)/4, S(3)/4]])
         >>> m.log()
         Matrix([
-        [         I*pi/2, log(2) - I*pi/2],
-        [log(2) - I*pi/2,          I*pi/2]])
+        [             I*pi/2, (2*log(2) - I*pi)/2],
+        [(2*log(2) - I*pi)/2,              I*pi/2]])
 
         >>> m = Matrix(
         ...     [[0, 0, 0, 1],
