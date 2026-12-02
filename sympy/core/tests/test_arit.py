@@ -1883,7 +1883,7 @@ def test_Mod():
     assert unchanged(Mod, 5.0*x, 0.1*y)
     vals = Tuple(Mod(5.0*x, 0.1*y),
                  0.1*Mod(50*x, y, evaluate=False)).subs(
-        {x: Float('0.1'), y: Float('0.2')})
+        {x: Float('0.1'), y: Float('1.0')})
     assert vals[0] > 0 and vals[1] == 0
     delta = Rational(1, 10**20)
     assert Mod(x, Float(1)).subs(x, 1 + delta) == Float(delta)
