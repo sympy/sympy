@@ -2721,10 +2721,18 @@ def test_sqf():
 def test_factor():
     # issue 31410: factor() must not drop terms when a function argument
     # contains a Not(...)
-    from sympy import Function, Not
+    from sympy import Abs, Function, Not, exp_polar
     F_ = Function('F')
     assert factor(F_(a)*F_(Not(b)) + F_(a & Not(c))) == \
         F_(a)*F_(Not(b)) + F_(a & Not(c))
+
+    fb, fc = F_(Not(b)), F_(Not(c))
+    e = fb + fc + F_(a | Eq(Abs(fb), 0))
+    assert factor(e) == e
+
+    A, B = symbols('A B', commutative=False)
+    for func in (exp, exp_polar):
+        assert factor(func(2*x)*A - func(x)*B) == func(x)*(func(x)*A - B)
 
     f = x**5 - x**3 - x**2 + 1
 
