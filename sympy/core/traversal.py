@@ -34,6 +34,33 @@ def iterargs(expr):
         args.extend(i.args)
 
 
+def _iterargs_unique(expr, free=False):
+    """Breadth-first traversal for existence queries on a shared DAG.
+
+    A separate traversal of each canonicalized binder is needed because
+    the same expression can occur in different binding contexts.
+    """
+    args = [expr]
+    seen = set()
+    for node in args:
+        key = id(node)
+        if key in seen:
+            continue
+        seen.add(key)
+        yield node
+        if free and hasattr(node, 'bound_symbols'):
+            void = node.canonical_variables.values()
+            for sub in _iterargs_unique(node.as_dummy()):
+                if not sub.has(*void):
+                    yield sub
+        else:
+            args.extend(node.args)
+
+
+def _iterfreeargs_unique(expr):
+    return _iterargs_unique(expr, free=True)
+
+
 def iterfreeargs(expr, _first=True):
     """Yield the args of a Basic object in a breadth-first traversal.
     Depth-traversal stops if `arg.args` is either empty or is not

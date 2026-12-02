@@ -138,6 +138,33 @@ def test_has():
     assert not Symbol("x").has("x")
 
 
+def test_has_dag():
+    x, y, z = symbols('x y z')
+    expr = Basic(x + y + 1)
+    for _ in range(16):
+        expr = Basic(expr, expr)
+    assert expr.has(x)
+    assert expr.has(x + 1)
+    assert not expr.has(z)
+    assert expr.has_free(x + 1)
+    assert not expr.has_free(z)
+    assert expr.has_xfree({x})
+    assert not expr.has_xfree({z})
+    assert not expr.has()
+    assert not expr.has_xfree(set())
+
+    shared = x + y
+    bound = Integral(shared, (x, 0, 1))
+    expr = Basic(bound, bound)
+    assert expr.has(x)
+    assert not expr.has_free(x)
+    assert not expr.has_xfree({x})
+    assert expr.has_free(y)
+    assert expr.has_xfree({y})
+    assert Basic(bound, shared).has_free(x)
+    assert Basic(bound, shared).has_xfree({x})
+
+
 def test_subs():
     assert b21.subs(b2, b1) == Basic(b1, b1)
     assert b21.subs(b2, b21) == Basic(b21, b1)
