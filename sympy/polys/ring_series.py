@@ -1548,7 +1548,11 @@ def rs_cos_sin(p, x, prec):
     return (rs_series_from_list(p, c, x, prec), rs_series_from_list(p, s, x, prec))
 
 def _atanh(p, x, prec, denom):
-    """Compute atanh(p) when ``denom`` is ``1 - p**2``."""
+    """Compute atanh(p) using the precomputed denominator 1 - p**2.
+
+    Expand the derivative, dp/(1 - p**2), as a series and integrate
+    to obtain atanh(p), up to an additive constant.
+    """
     dp = rs_diff(p, x)
     inv = rs_series_inversion(denom, x, prec - 1)
     return rs_integrate(rs_mul(dp, inv, x, prec - 1), x)
@@ -1586,15 +1590,8 @@ def rs_atanh(p, x, prec):
         except ValueError:
             raise DomainError("The given series cannot be expanded in "
                 "this domain.")
-
-    # Instead of using a closed form formula, we differentiate atanh(p) to get
-    # `1/(1-p**2) * dp`, whose series expansion is much easier to calculate.
-    # Finally we integrate to get back atanh
-    dp = rs_diff(p, x)
-    p1 = - rs_square(p, x, prec) + 1
-    p1 = rs_series_inversion(p1, x, prec - 1)
-    p1 = rs_mul(dp, p1, x, prec - 1)
-    return rs_integrate(p1, x) + const
+    denom = 1 - rs_square(p, x, prec)
+    return _atanh(p, x, prec, denom) + const
 
 def rs_asinh(p, x, prec):
     """
