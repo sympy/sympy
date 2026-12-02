@@ -374,7 +374,7 @@ class sin(TrigonometricFunction):
                 # is_even-case handled above as then pi_coeff.is_integer,
                 # so check if known to be not even
                 if pi_coeff.is_even is False:
-                    return S.NegativeOne**(pi_coeff - S.Half)
+                    return S.NegativeOne**(pi_coeff - S.Half).ex
 
             if not pi_coeff.is_Rational:
                 narg = pi_coeff*pi
@@ -867,7 +867,7 @@ class cos(TrigonometricFunction):
             nval = cos(pico2 * pi).rewrite(sqrt, **kwargs)
             x = (pico2 + 1) / 2
             sign_cos = -1 if int(x) % 2 else 1
-            return sign_cos * sqrt((1 + nval) / 2)
+            return sign_cos * sqrt(((1 + nval) / 2).ex)
 
         FC = fermat_coords(pi_coeff.q)
         if FC:
@@ -2119,7 +2119,7 @@ class sinc(DefinedFunction):
                 if fuzzy_not(arg.is_zero):
                     return S.Zero
             elif (2*pi_coeff).is_integer:
-                return S.NegativeOne**(pi_coeff - S.Half)/arg
+                return S.NegativeOne**(pi_coeff - S.Half).ex/arg
 
     def _eval_nseries(self, x, n, logx, cdir=0):
         arg = self.args[0]
@@ -2162,7 +2162,7 @@ class InverseTrigonometricFunction(DefinedFunction):
     def _asin_table():
         # Only keys with could_extract_minus_sign() == False
         # are actually needed.
-        return {
+        table = {
             sqrt(3)/2: pi/3,
             sqrt(2)/2: pi/4,
             1/sqrt(2): pi/4,
@@ -2185,6 +2185,9 @@ class InverseTrigonometricFunction(DefinedFunction):
             sqrt(6)/4 + sqrt(2)/4: pi*Rational(5, 12),
             (1 + sqrt(3))/sqrt(8): pi*Rational(5, 12)
         }
+        # Include the exact forms returned by forward evaluation.
+        table.update({sin(a): a for a in set(table.values())})
+        return table
 
 
     @staticmethod

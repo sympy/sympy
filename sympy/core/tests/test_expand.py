@@ -138,8 +138,8 @@ def test_expand_frac():
         y*(x + y)/(x**2 + x)
     eq = (x + 1)**2/y
     assert expand_numer(eq, multinomial=False) == eq
-    # issue 26329
-    eq = (exp(x*z) - exp(y*z))/exp(z*(x + y))
+    # issue 26329: keep the negative coefficient visible to fraction
+    eq = (exp(x*z) - exp(y*z))*exp(-z*(x + y))
     ans = exp(-y*z) - exp(-x*z)
     assert eq.expand(numer=True) != ans
     assert eq.expand(numer=True, exact=True) == ans
@@ -179,6 +179,12 @@ def test_expand_power_base():
         (exp(x)*exp(y))**z, force=True) == exp(x)**z*exp(y)**z
     q = exp_polar(I*pi/2)
     assert expand_power_base(sqrt(z*q)) == sqrt(z)*exp_polar(I*pi/4)
+
+
+def test_expand_power_base_content():
+    assert expand_power_base((2 + 2*x)**y) == 2**y*(x + 1)**y
+    assert expand_power_base((2*x + 2*y)**z) == 2**z*(x + y)**z
+    assert expand_power_base((x + y)**z) == (x + y)**z
 
 
 def test_expand_arit():
