@@ -1747,24 +1747,30 @@ def _solve(f, *symbols, **flags):
                     inv = _vsolve(ieq, symbol, **flags)[0]
                     covsol = _solve(eq, isym, **flags)
                     if check:
-                        cov_roots = {inv.subs(xi): xi[isym] for xi in covsol}
-                        rv = set(cov_roots)
-
-                        def check_unrad_zero(sol):
-                            v = cov_roots.get(sol[symbol])
-                            if (v is not None and v.is_number
-                                    and not v.has(Float) and sqrt_depth(v) > 1):
-                                return _check_unrad_zero(f_num, symbol, eq,
-                                                         isym, inv, v)
-                        check_zero = check_unrad_zero
+                        unrad_roots = {inv.subs(xi): xi[isym] for xi in covsol}
+                        rv = set(unrad_roots)
                     else:
                         rv = {inv.subs(xi) for xi in covsol}
                 else:
+                    isym = inv = symbol
                     try:
                         rv = set(_vsolve(eq, symbol, **flags))
                     except NotImplementedError:
                         rv = None
+                    if check and rv is not None:
+                        unrad_roots = {v: v for v in rv}
                 if rv is not None:
+                    if check:
+                        def check_unrad_zero(sol):
+                            v = unrad_roots.get(sol[symbol])
+                            if (v is not None and v.is_number
+                                    and not v.has(Float) and any(
+                                        p.exp.is_Rational and not p.exp.is_Integer
+                                        and not p.base.is_Rational
+                                        for p in v.atoms(Pow))):
+                                return _check_unrad_zero(f_num, symbol, eq,
+                                                         isym, inv, v)
+                        check_zero = check_unrad_zero
                     result = [{symbol: v} for v in rv]
                     # if the flag wasn't set then unset it since unrad results
                     # can be quite long or of very high order
