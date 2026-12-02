@@ -563,7 +563,7 @@ class Extension(Option, metaclass=OptionType):
                 extension = {extension}
             else:
                 if not extension:
-                    extension = None
+                    raise OptionError("An empty list or tuple is an invalid argument for 'extension'")
                 else:
                     extension = set(extension)
 

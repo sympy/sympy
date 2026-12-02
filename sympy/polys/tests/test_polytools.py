@@ -389,6 +389,9 @@ def test_Poly__new__():
     raises(OptionError, lambda: Poly(x + 2, x, domain=ZZ, greedy=False))
     raises(OptionError, lambda: Poly(x + 2, x, domain=QQ, field=False))
 
+    raises(OptionError, lambda: Poly(x, extension=[]))
+    raises(OptionError, lambda: Poly(x ** 2 - 2, x, extension=()))
+
     raises(NotImplementedError, lambda: Poly(x + 1, x, modulus=3, order='grlex'))
     raises(NotImplementedError, lambda: Poly(x + 1, x, order='grlex'))
 
