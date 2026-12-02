@@ -1,9 +1,12 @@
 from __future__ import annotations
-from sympy.matrices.dense import eye, Matrix
+from sympy.matrices.dense import eye, zeros, diag, Matrix
 from sympy.tensor.tensor import tensor_indices, TensorHead, tensor_heads, \
     TensExpr, canon_bp
 from sympy.physics.hep.gamma_matrices import GammaMatrix as G, LorentzIndex, \
-    kahane_simplify, gamma_trace, _simplify_single_line, simplify_gamma_expression
+    kahane_simplify, gamma_trace, _simplify_single_line, simplify_gamma_expression, \
+    gamma_matrices_explicit, gamma5_explicit
+from sympy.physics.matrices import mgamma
+from sympy.testing.pytest import raises
 from sympy import Symbol
 
 
@@ -426,3 +429,69 @@ def test_bug_13636():
     )
     assert tb == -8 * x * ki(i0) * pf(-i0) * pi(i1) * pi(-i1)
     assert t_a_plus_b == ta + tb
+
+
+def test_gamma_matrices_explicit():
+    eta = diag(1, -1, -1, -1)
+    id4 = eye(4)
+    z4 = zeros(4, 4)
+
+    for rep in ('dirac', 'weyl', 'majorana'):
+        gammas = gamma_matrices_explicit(rep)
+        assert len(gammas) == 4
+        for mu in range(4):
+            for nu in range(4):
+                assert gammas[mu]*gammas[nu] + gammas[nu]*gammas[mu] == 2*eta[mu, nu]*id4
+            assert gammas[0]*gammas[mu]*gammas[0] == gammas[mu].H
+
+        gammas_lower = gamma_matrices_explicit(rep, lower=True)
+        assert gammas_lower[0] == gammas[0]
+        for i in range(1, 4):
+            assert gammas_lower[i] == -gammas[i]
+
+        g5 = gamma5_explicit(rep)
+        assert g5*g5 == id4
+        assert g5 == g5.H
+        for mu in range(4):
+            assert g5*gammas[mu] + gammas[mu]*g5 == z4
+
+    dirac_gammas = gamma_matrices_explicit('dirac')
+    for mu in range(4):
+        assert dirac_gammas[mu] == mgamma(mu)
+
+    for g in gamma_matrices_explicit('majorana'):
+        assert g.applyfunc(lambda x: x.as_real_imag()[0]) == z4
+
+    raises(ValueError, lambda: gamma_matrices_explicit('invalid'))
+
+def test_gamma5_explicit():
+    id4 = eye(4)
+    z4 = zeros(4, 4)
+
+    g5_dirac = gamma5_explicit('dirac')
+    assert g5_dirac == mgamma(5)
+    assert g5_dirac == Matrix([
+        [0, 0, 1, 0],
+        [0, 0, 0, 1],
+        [1, 0, 0, 0],
+        [0, 1, 0, 0],
+    ])
+
+    g5_weyl = gamma5_explicit('weyl')
+    assert g5_weyl == Matrix([
+        [-1,  0, 0, 0],
+        [ 0, -1, 0, 0],
+        [ 0,  0, 1, 0],
+        [ 0,  0, 0, 1],
+    ])
+
+    for rep in ('dirac', 'weyl', 'majorana'):
+        g5 = gamma5_explicit(rep)
+        p_left = (id4 - g5)/2
+        p_right = (id4 + g5)/2
+        assert p_left + p_right == id4
+        assert p_left*p_left == p_left
+        assert p_right*p_right == p_right
+        assert p_left*p_right == z4
+
+    raises(ValueError, lambda: gamma5_explicit('invalid'))

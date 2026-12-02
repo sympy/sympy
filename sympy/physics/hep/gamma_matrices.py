@@ -27,9 +27,11 @@
 """
 from __future__ import annotations
 from sympy.core.mul import Mul
+from sympy.core.numbers import I
 from sympy.core.singleton import S
-from sympy.matrices.dense import eye
+from sympy.matrices.dense import eye, zeros
 from sympy.matrices.expressions.trace import trace
+from sympy.matrices.immutable import ImmutableDenseMatrix
 from sympy.tensor.tensor import TensorIndexType, TensorIndex,\
     TensMul, TensAdd, tensor_mul, Tensor, TensorHead, TensorSymmetry
 
@@ -50,8 +52,8 @@ def extract_type_tens(expression, component):
 
     Returns two tensor expressions:
 
-    * the first contains all ``Tensor`` of having `component`.
-    * the second contains all remaining.
+- the first contains all ``Tensor`` of having `component`.
+- the second contains all remaining.
 
 
     """
@@ -715,3 +717,113 @@ def kahane_simplify(expression):
     else:
         t = eye(4)*t
     return t
+
+
+def gamma_matrices_explicit(representation='dirac', lower=False):
+    r"""
+    Return explicit 4x4 gamma matrices ``(gamma0, gamma1, gamma2, gamma3)``
+    in the given representation with metric signature ``(+, -, -, -)``.
+
+    Parameters
+    ==========
+
+    representation : str, optional
+        Representation name: ``'dirac'`` (standard), ``'weyl'`` (chiral),
+        or ``'majorana'``. Default is ``'dirac'``.
+    lower : bool, optional
+        If ``True``, return covariant matrices with lowered Lorentz indices.
+        Default is ``False``.
+
+    Examples
+    ========
+
+    >>> from sympy.physics.hep.gamma_matrices import gamma_matrices_explicit
+    >>> g0, g1, g2, g3 = gamma_matrices_explicit('dirac')
+    >>> g0
+    Matrix([
+    [1, 0,  0,  0],
+    [0, 1,  0,  0],
+    [0, 0, -1,  0],
+    [0, 0,  0, -1]])
+    >>> g0*g1 + g1*g0
+    Matrix([
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0]])
+    """
+    rep = representation.lower()
+    id2 = eye(2)
+    z2 = zeros(2, 2)
+    s1 = ImmutableDenseMatrix([[0, 1], [1, 0]])
+    s2 = ImmutableDenseMatrix([[0, -I], [I, 0]])
+    s3 = ImmutableDenseMatrix([[1, 0], [0, -1]])
+
+    spatial = [
+        ImmutableDenseMatrix.vstack(
+            ImmutableDenseMatrix.hstack(z2, s),
+            ImmutableDenseMatrix.hstack(-s, z2),
+        )
+        for s in (s1, s2, s3)
+    ]
+
+    if rep == 'dirac':
+        g0 = ImmutableDenseMatrix.vstack(
+            ImmutableDenseMatrix.hstack(id2, z2),
+            ImmutableDenseMatrix.hstack(z2, -id2),
+        )
+        gammas = [g0] + spatial
+    elif rep == 'weyl':
+        g0 = ImmutableDenseMatrix.vstack(
+            ImmutableDenseMatrix.hstack(z2, id2),
+            ImmutableDenseMatrix.hstack(id2, z2),
+        )
+        gammas = [g0] + spatial
+    elif rep == 'majorana':
+        g0 = ImmutableDenseMatrix.vstack(
+            ImmutableDenseMatrix.hstack(z2, s2),
+            ImmutableDenseMatrix.hstack(s2, z2),
+        )
+        g1 = ImmutableDenseMatrix.vstack(
+            ImmutableDenseMatrix.hstack(I*s3, z2),
+            ImmutableDenseMatrix.hstack(z2, I*s3),
+        )
+        g2 = ImmutableDenseMatrix.vstack(
+            ImmutableDenseMatrix.hstack(z2, -s2),
+            ImmutableDenseMatrix.hstack(s2, z2),
+        )
+        g3 = ImmutableDenseMatrix.vstack(
+            ImmutableDenseMatrix.hstack(-I*s1, z2),
+            ImmutableDenseMatrix.hstack(z2, -I*s1),
+        )
+        gammas = [g0, g1, g2, g3]
+    else:
+        raise ValueError(
+            "Unknown representation %r; expected 'dirac', 'weyl', or 'majorana'."
+            % (representation,)
+        )
+
+    if lower:
+        gammas = [gammas[0]] + [-g for g in gammas[1:]]
+
+    return tuple(gammas)
+
+
+def gamma5_explicit(representation='dirac'):
+    r"""
+    Return the explicit 4x4 matrix ``gamma^5 = i * gamma^0 * gamma^1 * gamma^2 * gamma^3``
+    in the given representation.
+
+    Examples
+    ========
+
+    >>> from sympy.physics.hep.gamma_matrices import gamma5_explicit
+    >>> gamma5_explicit('dirac')
+    Matrix([
+    [0, 0, 1, 0],
+    [0, 0, 0, 1],
+    [1, 0, 0, 0],
+    [0, 1, 0, 0]])
+    """
+    g0, g1, g2, g3 = gamma_matrices_explicit(representation=representation)
+    return ImmutableDenseMatrix(I*g0*g1*g2*g3)
