@@ -874,7 +874,7 @@ class harmonic(DefinedFunction):
     >>> H = harmonic(25/S(7))
     >>> He = simplify(expand_func(H).doit())
     >>> He
-    pi*tan(pi/14)/2 + log(sin(2*pi/7)**(2*cos(16*pi/7))/(14*sin(pi/7)**(2*cos(pi/7))*cos(pi/14)**(2*sin(pi/14)))) + 30247/9900
+    pi*tan(pi/14)/2 - log(14*sin(pi/7)**(2*cos(pi/7))*cos(pi/14)**(2*sin(pi/14))/sin(2*pi/7)**(2*cos(16*pi/7))) + 30247/9900
     >>> He.n(40)
     1.983697455232980674869851942390639915940
     >>> harmonic(25/S(7)).n(40)
@@ -892,7 +892,7 @@ class harmonic(DefinedFunction):
     EulerGamma + polygamma(0, n + 1)
 
     >>> harmonic(n,3).rewrite(polygamma)
-    polygamma(2, n + 1)/2 + zeta(3)
+    -(-polygamma(2, n + 1) - 2*zeta(3))/2
 
     >>> simplify(harmonic(n,m).rewrite(polygamma))
     Piecewise((EulerGamma + polygamma(0, n + 1), Eq(m, 1)), (zeta(m) - (-1)**m*polygamma(m - 1, n + 1)/factorial(m - 1), True))
@@ -1491,7 +1491,7 @@ class genocchi(DefinedFunction):
         if n.is_integer and n.is_nonnegative:
             if n.is_odd:
                 return fuzzy_not((n-1).is_positive)
-            return (n/2).is_odd
+            return (n/2).ex.is_odd
 
     def _eval_is_positive(self):
         if len(self.args) > 1 and self.args[1] != 1:
@@ -1500,7 +1500,7 @@ class genocchi(DefinedFunction):
         if n.is_integer and n.is_nonnegative:
             if n.is_zero or n.is_odd:
                 return False
-            return (n/2).is_even
+            return (n/2).ex.is_even
 
     def _eval_is_even(self):
         if len(self.args) > 1 and self.args[1] != 1:
