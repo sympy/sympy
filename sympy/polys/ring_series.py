@@ -1547,21 +1547,11 @@ def rs_cos_sin(p, x, prec):
     c, s = zip(*coeffs)
     return (rs_series_from_list(p, c, x, prec), rs_series_from_list(p, s, x, prec))
 
-def _atanh(p, x, prec):
-    """
-    Expansion using formula
-
-    Faster for very small and univariate series
-    """
-    R = p.ring
-    one = R(1)
-    c = [one]
-    p2 = rs_square(p, x, prec)
-    for k in range(1, prec):
-        c.append(one/(2*k + 1))
-    s = rs_series_from_list(p2, c, x, prec)
-    s = rs_mul(s, p, x, prec)
-    return s
+def _atanh(p, x, prec, denom):
+    """Compute atanh(p) when ``denom`` is ``1 - p**2``."""
+    dp = rs_diff(p, x)
+    inv = rs_series_inversion(denom, x, prec - 1)
+    return rs_integrate(rs_mul(dp, inv, x, prec - 1), x)
 
 def rs_atanh(p, x, prec):
     """
@@ -1806,9 +1796,9 @@ def _tanh(p, x, prec):
     R = p.ring
     p1 = R(0)
     for precx in _giant_steps(prec):
-        tmp = p - rs_atanh(p1, x, precx)
-        tmp = rs_mul(tmp, 1 - rs_square(p1, x, precx), x, precx)
-        p1 += tmp
+        denom = 1 - rs_square(p1, x, precx)
+        tmp = p - _atanh(p1, x, precx, denom)
+        p1 += rs_mul(tmp, denom, x, precx)
     return p1
 
 def rs_tanh(p, x, prec):
