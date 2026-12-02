@@ -7,7 +7,8 @@ and one-loop renormalization group running of the strong coupling.
 """
 from __future__ import annotations
 
-from sympy.core.expr import Expr
+from typing import TYPE_CHECKING
+
 from sympy.core.numbers import I, Integer, Rational, pi
 from sympy.core.symbol import Symbol
 from sympy.core.sympify import sympify
@@ -15,6 +16,9 @@ from sympy.functions.elementary.exponential import log
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions.trace import trace
+
+if TYPE_CHECKING:
+    from sympy.core.expr import Expr
 
 
 def gell_mann_matrices() -> list[Matrix]:
