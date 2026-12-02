@@ -1040,7 +1040,10 @@ def test_issue_7950():
 
 def test_issue_22020():
     expr = I*pi/2 -oo
-    assert simplify(expr) == expr
+    result = simplify(expr)
+    assert result.ex == expr
+    assert result.as_real_imag() == (-oo, pi/2)
+    assert result.evalf() == expr.evalf()
     # Used to throw an error
 
 

@@ -305,6 +305,11 @@ def _monotonic_sign(self):
                                         return Dummy('npos', nonpositive=True)
 
             n, d = self.as_numer_denom()
+            if n.is_Add and not n.is_number and not d.is_number:
+                # Without coefficient distribution, subtraction may hide a
+                # constant numerator, e.g. x - (x + 1). Normalize only
+                # the numerator needed for sign determination.
+                n = n.ex
             den = None
             if n.is_number:
                 den = _monotonic_sign(d)
@@ -1319,7 +1324,7 @@ def gcd_terms(terms, isprimitive=False, clear=True, fraction=True):
             c, _coeff = coeff.as_coeff_Mul()
             if not c.is_Integer and not clear and numer.is_Add:
                 n, d = c.as_numer_denom()
-                _numer = numer/d
+                _numer = (numer/d).ex
                 if any(a.as_coeff_Mul()[0].is_Integer
                         for a in _numer.args):
                     numer = _numer
@@ -1496,7 +1501,7 @@ def factor_terms(expr: Expr | complex, radical=False, clear=False, fraction=Fals
             special = {}
             for i, a in enumerate(list_args):
                 b, e = a.as_base_exp()
-                if e.is_Mul and e != Mul(*e.args):
+                if e.is_Mul and e.as_coeff_Mul()[1].is_Add:
                     list_args[i] = Dummy()
                     special[list_args[i]] = a
             # rebuild p not worrying about the order which gcd_terms will fix
