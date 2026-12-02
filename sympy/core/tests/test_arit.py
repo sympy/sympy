@@ -2671,6 +2671,10 @@ def test_issue_22453():
     assert 1/(r + I*i) is S.Zero
     assert 1/(3 + I*i) is S.Zero
     assert 1/(r + I*3) is S.Zero
+    # An unevaluated zero imaginary coefficient does not establish a
+    # complex infinity.
+    i = Add(oo, Mul(0, I, evaluate=False), evaluate=False)
+    assert unchanged(Pow, i, -1)
 
 
 def test_issue_22613():
