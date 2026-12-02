@@ -1099,16 +1099,19 @@ def rs_LambertW(p, x, prec):
     if _has_constant_term(p, x):
         raise NotImplementedError("Polynomial must not have constant term in "
                                   "the series variables")
-    if x in R.gens:
-        for precx in _giant_steps(prec):
-            e = rs_exp(p1, x, precx)
-            p2 = rs_mul(e, p1, x, precx)
-            p3 = rs_series_inversion(p2 + e, x, precx)
-            tmp = rs_mul(p2 - p, p3, x, precx)
-            p1 -= tmp
-        return p1
-    else:
+    if x not in R.gens:
         raise NotImplementedError
+    ix = R.gens.index(x)
+    for precx in _giant_steps(prec):
+        e = rs_exp(p1, x, precx)
+        p2 = rs_mul(e, p1, x, precx)
+        residual = rs_trunc(p2 - p, x, precx)
+        if not residual:
+            continue
+        v = min(m[ix] for m in residual)
+        p3 = rs_series_inversion(p2 + e, x, precx - v)
+        p1 -= rs_mul(residual, p3, x, precx)
+    return p1
 
 def _exp1(p, x, prec):
     r"""Helper function for `rs\_exp`. """
