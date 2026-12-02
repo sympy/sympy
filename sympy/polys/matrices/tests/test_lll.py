@@ -88,7 +88,11 @@ def test_lll_linear_dependent():
             [1, 2, 3, 6]], ZZ),
         DM([[3, -5, 1],
             [4, 6, 0],
-            [10, -4, 2]], ZZ)
+            [10, -4, 2]], ZZ),
+        # A single zero row has full-row-rank deficiency that no division
+        # ever exposes (see issue 31480).
+        DM([[0]], ZZ),
+        DM([[0, 0, 0]], ZZ)
     ]
     for not_basis in linear_dependent_test_data:
         raises(DMRankError, lambda: _ddm_lll(not_basis.rep.to_ddm()))
