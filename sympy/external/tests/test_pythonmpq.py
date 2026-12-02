@@ -70,6 +70,14 @@ def test_PythonMPQ():
         assert float(Q(5, 2)) == 2.5
         assert float(Q(-5, 2)) == -2.5
 
+        # __floor__/__ceil__ (#31479: exact for large values, no float fallback)
+        assert Q(5, 3).__floor__() == 1
+        assert Q(-5, 3).__floor__() == -2
+        assert Q(5, 3).__ceil__() == 2
+        assert Q(-5, 3).__ceil__() == -1
+        assert Q(2**60 + 1).__floor__() == 2**60 + 1
+        assert Q(2**60 + 1).__ceil__() == 2**60 + 1
+
         # __str__/__repr__
         assert str(Q(2, 1)) == "2"
         assert str(Q(1, 2)) == "1/2"
