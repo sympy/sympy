@@ -188,6 +188,20 @@ def test_free_symbols_empty():
     assert b21.free_symbols == set()
 
 
+def test_free_symbols_dag():
+    x, y = symbols('x y')
+    expr = Basic(x, y)
+    for _ in range(16):
+        expr = Basic(expr, expr)
+    assert expr.free_symbols == {x, y}
+
+    shared = x + y
+    bound = Integral(shared, (x, 0, 1))
+    assert Basic(bound).free_symbols == {y}
+    assert Basic(bound, shared).free_symbols == {x, y}
+    assert Basic(shared, bound).free_symbols == {x, y}
+
+
 def test_doit():
     assert b21.doit() == b21
     assert b21.doit(deep=False) == b21

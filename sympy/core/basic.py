@@ -761,8 +761,27 @@ class Basic(Printable):
         >>> Derivative(x, y).has_free(y)
         True
         """
-        empty: set[Basic] = set()
-        return empty.union(*(a.free_symbols for a in self.args))
+        args = self.args
+        if not args:
+            return set()
+        if len(args) == 1:
+            return set(args[0].free_symbols)
+        result: set[Basic] = set()
+        nodes = list(args)
+        seen = set()
+        standard = Basic.free_symbols
+        for node in nodes:
+            key = id(node)
+            if key in seen:
+                continue
+            seen.add(key)
+            # Bound variables and other special cases are handled by
+            # the corresponding subclass, rather than by descending.
+            if getattr(type(node), 'free_symbols', None) is standard:
+                nodes.extend(node.args)
+            else:
+                result.update(node.free_symbols)
+        return result
 
     @property
     def expr_free_symbols(self):
