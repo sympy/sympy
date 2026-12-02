@@ -1604,6 +1604,8 @@ def _mask_nc(eq, name=None):
         return eq, {}, []
 
     from sympy.functions.elementary.exponential import ExpBase
+    from sympy.functions.elementary.hyperbolic import HyperbolicFunction
+    from sympy.functions.elementary.trigonometric import TrigonometricFunction
 
     # Identify leaves to mask without traversing their contents.
     rep = {}
@@ -1613,7 +1615,8 @@ def _mask_nc(eq, name=None):
     pot = preorder_traversal(expr, keys=default_sort_key)
     for a in pot:
         if (a.is_Add or a.is_Mul or a.is_Pow
-                or isinstance(a, ExpBase) and a.is_commutative):
+                or isinstance(a, (ExpBase, TrigonometricFunction,
+                                  HyperbolicFunction)) and a.is_commutative):
             continue
         pot.skip()
         if not a.is_commutative:
