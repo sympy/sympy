@@ -504,14 +504,16 @@ def test_atanh():
     assert rs_atanh(p, x, 10).compose(x, 10) == EX(Rational(-733442653682135, 5079158784) \
         + atanh(5))
 
-    # Test for _atanh faster for small and univariate series
-    R,x  = ring('x', QQ)
+    # Test _atanh with a precomputed denominator
+    R, x = ring('x', QQ)
     p = x**2 + 2*x
-    assert _atanh(p, x, 5) == rs_atanh(p, x, 5)
+    denom = 1 - rs_square(p, x, 5)
+    assert _atanh(p, x, 5, denom) == rs_atanh(p, x, 5)
 
-    R,x = ring('x', EX)
+    R, x = ring('x', EX)
     p = x**2 + 2*x
-    assert _atanh(p, x, 9) == rs_atanh(p, x, 9)
+    denom = 1 - rs_square(p, x, 9)
+    assert _atanh(p, x, 9, denom) == rs_atanh(p, x, 9)
 
 
 def test_asinh():
