@@ -1260,7 +1260,9 @@ def _jordan_form(M: Tmat,
     # roots doesn't like Floats, so replace them with Rationals
     if has_floats:
         from sympy.simplify import nsimplify
-        mat = mat.applyfunc(lambda x: nsimplify(x, rational=True))
+        # Rationalize each distinct Float once across the whole matrix.
+        mat = mat.subs({f: nsimplify(f, rational=True) for f in mat.atoms(Float)},
+                       simultaneous=True)
 
     # check if matrix is rational
     has_rationals = all(num.is_number and num.is_rational for num in list(mat.iter_values()))
@@ -1396,9 +1398,8 @@ def _jordan_form_rational_matrix(M, calc_transform):
 
     def get_alg_number(factor):
         minpoly = Poly.from_list(factor, l, domain=domain)
-        algebraic_num = AlgebraicNumber((minpoly, eigenvals_by_factor[(factor, multiplicity)][0]),
-                                alias='a')
-        return algebraic_num
+        root = eigenvals_by_factor[(factor, multiplicity)][0].expand()
+        return AlgebraicNumber((minpoly, root), alias='a')
 
     nullspace_cache = {}
     def nullity_chain(fac, algebraic_multiplicity):
