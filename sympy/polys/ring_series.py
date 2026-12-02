@@ -46,8 +46,7 @@ from sympy.polys.domains import QQ, EX
 from sympy.polys.rings import PolyElement, ring, sring
 from sympy.polys.puiseux import PuiseuxPoly
 from sympy.polys.polyerrors import DomainError
-from sympy.polys.monomials import (monomial_min, monomial_mul, monomial_div,
-                                   monomial_ldiv)
+from sympy.polys.monomials import monomial_min, monomial_mul
 from sympy.external.gmpy import factorial as ifac
 from sympy.external.mpmath import giant_steps
 from sympy.core import PoleError, Function, Expr
@@ -591,16 +590,7 @@ def rs_series_inversion(p, x, prec):
 
 def _coefficient_t(p, t):
     r"""Coefficient of `x_i**j` in p, where ``t`` = (i, j)"""
-    i, j = t
-    R = p.ring
-    expv1 = [0]*R.ngens
-    expv1[i] = j
-    expv1 = tuple(expv1)
-    p1 = R(0)
-    for expv in p:
-        if expv[i] == j:
-            p1[monomial_div(expv, expv1)] = p[expv]
-    return p1
+    return p.coeff_wrt(*t)
 
 def rs_series_reversion(p, x, n, y):
     r"""
@@ -779,17 +769,7 @@ def rs_diff(p, x):
     >>> rs_diff(p, x)
     2*x*y**3 + 1
     """
-    R = p.ring
-    n = R.gens.index(x)
-    p1 = {}
-    mn = [0]*R.ngens
-    mn[n] = 1
-    mn = tuple(mn)
-    for expv in p:
-        if expv[n]:
-            e = monomial_ldiv(expv, mn)
-            p1[e] = R.domain_new(p[expv]*expv[n])
-    return R(p1)
+    return p.diff(x)
 
 def rs_integrate(p, x):
     """
