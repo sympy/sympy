@@ -1279,6 +1279,18 @@ def test_is_number():
     assert a.is_number is False
 
 
+def test_is_number_dag():
+    expr = Expr(S.One, S(2))
+    for _ in range(16):
+        expr = Expr(expr, expr)
+    assert expr.is_number is True
+    assert Expr(expr, x).is_number is False
+    assert Expr(Integral(x, (x, 0, 1)), expr).is_number is True
+    assert Expr(f(1), expr).is_number is False
+    assert Expr(f, S.One).is_number is False
+    assert Expr(sin, S.One).is_number is True
+
+
 def test_as_coeff_add():
     assert S(2).as_coeff_add() == (2, ())
     assert S(3.0).as_coeff_add() == (0, (S(3.0),))
