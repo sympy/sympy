@@ -283,7 +283,7 @@ class Pow(Expr):
                 if getattr(e, 'q', None) == 2:
                     return True
                 n, d = e.as_numer_denom()
-                if n.is_integer and d == 2:
+                if d == 2 and n.is_integer:
                     return True
             def _n2(e):
                 """Return ``e`` evaluated to a Number with 2 significant
@@ -318,7 +318,7 @@ class Pow(Expr):
                     s = 1  # floor = 0
                 elif b.is_extended_nonnegative:
                     s = 1  # floor = 0
-                elif re(b).is_extended_nonnegative and (abs(e) < 2) == True:
+                elif (abs(e) < 2) == True and re(b).is_extended_nonnegative:
                     s = 1  # floor = 0
                 elif _half(expt):
                     s = exp(2*S.Pi*S.ImaginaryUnit*expt*floor(

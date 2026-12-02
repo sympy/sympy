@@ -340,9 +340,8 @@ class bessely(BesselBase):
         if z == I*S.NegativeInfinity:
             return exp(-I*pi*(nu + 1)/2) * S.Infinity
 
-        if nu.is_integer:
-            if nu.could_extract_minus_sign():
-                return S.NegativeOne**(-nu)*bessely(-nu, z)
+        if nu.could_extract_minus_sign() and nu.is_integer:
+            return S.NegativeOne**(-nu)*bessely(-nu, z)
 
     def _eval_rewrite_as_besselj(self, nu, z, **kwargs):
         if nu.is_integer is False:
@@ -658,9 +657,8 @@ class besselk(BesselBase):
         if z in (S.Infinity, I*S.Infinity, I*S.NegativeInfinity):
             return S.Zero
 
-        if nu.is_integer:
-            if nu.could_extract_minus_sign():
-                return besselk(-nu, z)
+        if nu.could_extract_minus_sign() and nu.is_integer:
+            return besselk(-nu, z)
 
     def _eval_rewrite_as_besseli(self, nu, z, **kwargs):
         if nu.is_integer is False:
