@@ -46,8 +46,7 @@ from sympy.polys.domains import QQ, EX
 from sympy.polys.rings import PolyElement, ring, sring
 from sympy.polys.puiseux import PuiseuxPoly
 from sympy.polys.polyerrors import DomainError
-from sympy.polys.monomials import (monomial_min, monomial_mul, monomial_div,
-                                   monomial_ldiv)
+from sympy.polys.monomials import monomial_min, monomial_mul
 from sympy.external.gmpy import factorial as ifac
 from sympy.external.mpmath import giant_steps
 from sympy.core import PoleError, Function, Expr
