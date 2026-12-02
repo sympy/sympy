@@ -172,6 +172,17 @@ def test_subs_with_unicode_symbols():
 def test_atoms():
     assert b21.atoms() == {Basic()}
 
+    x, y = symbols('x y')
+    expr = Tuple(x, y)
+    nested = {expr}
+    for _ in range(16):
+        expr = Tuple(expr, expr)
+        nested.add(expr)
+    assert expr.atoms() == {x, y}
+    assert expr.atoms(Symbol) == {x, y}
+    assert expr.atoms(Tuple) == nested
+    assert expr.atoms(Tuple, x) == nested | {x, y}
+
 
 def test_free_symbols_empty():
     assert b21.free_symbols == set()
