@@ -89,7 +89,15 @@ class Standard_Cartan(Atom):
         """
         Returns the number of independent generators of the Lie algebra.
         """
-        return self.rank() + 2*len(self.positive_roots())
+        return self.rank() + self.roots()
+
+    def roots(self) -> int:
+        """
+        Returns the number of roots of the Lie algebra.
+        """
+        raise NotImplementedError(
+            "roots is implemented by subclasses of Standard_Cartan"
+        )
 
     @property
     def series(self) -> str:
