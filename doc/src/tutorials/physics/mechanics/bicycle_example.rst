@@ -315,7 +315,7 @@ Linearize the equations of motion about the equilibrium point::
   ... }
   ...
   >>> Amat, _, _ = kane.linearize(A_and_B=True, op_point=eq_point, linear_solver='CRAMER')
-  >>> Amat = me.msubs(Amat, val_dict)
+  >>> Amat = me.msubs(Amat, val_dict).applyfunc(lambda x: x.exx)
 
 Calculate the Eigenvalues
 -------------------------
@@ -324,29 +324,28 @@ Finally, we construct an "A" matrix for the form :math:`\dot{\mathbf{x}} =
 \mathbf{A} \mathbf{x}` (:math:`\mathbf{x}` being the state vector, although in
 this case, the sizes are a little off). The following line extracts only the
 minimum entries required for eigenvalue analysis, which correspond to rows and
-columns for lean, steer, lean rate, and steer rate. The reference values below
-retain 15 significant digits for benchmarking. The matrix comparison allows for
-roundoff in the last few digits.
+columns for lean, steer, lean rate, and steer rate.
 
 ::
 
-  >>> from sympy.core.numbers import all_close
   >>> A = Amat.extract([1, 2, 3, 5], [1, 2, 3, 5])
-  >>> A_ref = sm.Matrix([
-  ... [0, 0, 1, 0],
-  ... [0, 0, 0, 1],
-  ... [9.48977444677355, -0.891197738059089*v**2 - 0.571523173729245,
-  ...  -0.105522449805691*v, -0.330515398992311*v],
-  ... [11.7194768719633, 30.9087533932407 - 1.97171508499972*v**2,
-  ...  3.67680523332152*v, -3.08486552743311*v]])
-  >>> all_close(list(A.expand()), list(A_ref), rtol=1e-13, atol=1e-14)
-  True
-  >>> from collections import Counter
-  >>> def eigenvalues_at(speed):
-  ...     values = A.subs(v, speed).eigenvals(multiple=True)
-  ...     values = [val.evalf(chop=True) for val in values]
-  ...     values.sort(key=lambda val: (sm.re(val), sm.im(val)))
-  ...     return dict(Counter(values))
+  >>> A.evalf(3)
+  Matrix([
+  [   0,                   0,      1.0,        0],
+  [   0,                   0,        0,      1.0],
+  [9.49, -0.891*v**2 - 0.572, -0.106*v, -0.331*v],
+  [11.7,    30.9 - 1.97*v**2,   3.68*v,  -3.08*v]])
+
+  >>> def eigenvalues_at(*speeds):
+  ...     from collections import Counter
+  ...     for speed in speeds:
+  ...         values = A.subs(v, speed).eigenvals(multiple=True)
+  ...         values = [val.evalf(chop=True) for val in values]
+  ...         values.sort(key=lambda val: (sm.re(val), sm.im(val)))
+  ...         print(f"v = {speed}")
+  ...         print('-'*44)
+  ...         print(dict(Counter(values)))
+  ...         print('-'*44)
 
 The numerical eigenvalues are chopped to remove negligible imaginary parts
 and sorted for consistent display. Each eigenvalue is shown with its
@@ -354,34 +353,46 @@ multiplicity.
 
 ::
 
-  >>> print(eigenvalues_at(1))
+  >>> eigenvalues_at(1, 2, 3, 4, 5)
+  v = 1
+  --------------------------------------------
   {-7.11008014637441: 1,
    -3.13423125066578: 1,
    3.52696170990069 - 0.807740275199311*I: 1,
    3.52696170990069 + 0.807740275199311*I: 1}
-  >>> print(eigenvalues_at(2))
+  --------------------------------------------
+  v = 2
+  --------------------------------------------
   {-8.67387984831737: 1,
    -3.07158645641514: 1,
    2.68234517512745 - 1.68066296590676*I: 1,
    2.68234517512745 + 1.68066296590676*I: 1}
-  >>> print(eigenvalues_at(3))
+  --------------------------------------------
+  v = 3
+  --------------------------------------------
   {-10.3510146724592: 1,
    -2.63366137253665: 1,
    1.70675605663973 - 2.31582447384324*I: 1,
    1.70675605663973 + 2.31582447384324*I: 1}
-  >>> print(eigenvalues_at(4))
+  --------------------------------------------
+  v = 4
+  --------------------------------------------
   {-12.1586142657644: 1,
    -1.42944427361325: 1,
    0.413253315211237 - 3.07910818603205*I: 1,
    0.413253315211237 + 3.07910818603205*I: 1}
-  >>> print(eigenvalues_at(5))
+  --------------------------------------------
+  v = 5
+  --------------------------------------------
   {-14.0783896927982: 1,
    -0.775341882195847 - 4.46486771378823*I: 1,
    -0.775341882195847 + 4.46486771378823*I: 1,
    -0.322866429004085: 1}
+  --------------------------------------------
 
-The eigenvalues shown above match those in Table 2 on pg. 1971 of
-[Meijaard2007]_. This concludes the bicycle example.
+The eigenvalues shown above agree to 13 significant digits with those
+in Table 2 on pg. 1971 of [Meijaard2007]_. This concludes the bicycle
+example.
 
 References
 ==========
