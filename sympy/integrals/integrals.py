@@ -7,7 +7,7 @@ from sympy.core.add import Add
 from sympy.core.basic import Basic
 from sympy.core.expr import Expr
 from sympy.core.exprtools import factor_terms
-from sympy.core.function import diff
+from sympy.core.function import diff, expand_mul
 from sympy.core.logic import fuzzy_bool
 from sympy.core.mul import Mul
 from sympy.core.numbers import oo, pi
@@ -17,7 +17,7 @@ from sympy.core.sorting import ordered
 from sympy.core.symbol import (Dummy, Symbol, Wild)
 from sympy.core.sympify import sympify
 from sympy.functions import Piecewise, sqrt, piecewise_fold, tan, cot, atan
-from sympy.functions.elementary.exponential import log
+from sympy.functions.elementary.exponential import exp, log
 from sympy.functions.elementary.integers import floor
 from sympy.functions.elementary.complexes import Abs, sign
 from sympy.functions.elementary.miscellaneous import Min, Max
@@ -1210,6 +1210,12 @@ class Integral(AddWithLimits):
                     if result == 0:
                         return NonElementaryIntegral(f, x).doit(risch=False)
                     else:
+                        if (f.is_Add and i.function.is_Mul and i.function.has(exp)
+                                and any(a.is_Add for a in i.function.args)):
+                            # Expose additive terms for the non-Risch integrators.
+                            from sympy.simplify.powsimp import powsimp
+                            i = NonElementaryIntegral(powsimp(
+                                expand_mul(i.function), combine='exp'), x)
                         return result + i.doit(risch=False)
                 else:
                     return result
@@ -1471,18 +1477,18 @@ class Integral(AddWithLimits):
         interval:
 
         >>> e.as_sum(2, 'left')
-        2*sin(3) + 2*sin(5)
+        2*(sin(3) + sin(5))
 
         The midpoint rule uses evaluations at the center of each interval:
 
         >>> e.as_sum(2, 'midpoint')
-        2*sin(4) + 2*sin(6)
+        2*(sin(4) + sin(6))
 
         The right-hand rule uses function evaluations at the right of each
         interval:
 
         >>> e.as_sum(2, 'right')
-        2*sin(5) + 2*sin(7)
+        2*(sin(5) + sin(7))
 
         The trapezoid rule uses function evaluations on both sides of the
         intervals. This is equivalent to taking the average of the left and
@@ -1490,8 +1496,8 @@ class Integral(AddWithLimits):
 
         >>> s = e.as_sum(2, 'trapezoid')
         >>> s
-        sin(3) + 2*sin(5) + sin(7)
-        >>> (e.as_sum(2, 'left') + e.as_sum(2, 'right'))/2 == s
+        2*((sin(3) + sin(7))/2 + sin(5))
+        >>> (((e.as_sum(2, 'left') + e.as_sum(2, 'right'))/2) - s).expand() == 0
         True
 
         Here, the discontinuity at x = 0 can be avoided by using the
