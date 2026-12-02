@@ -1,4 +1,5 @@
 from __future__ import annotations
+from itertools import islice
 from sympy.concrete.summations import Sum
 from sympy.core.add import Add
 from sympy.core.containers import TupleKind
@@ -317,8 +318,8 @@ def test_union_iter():
     # Use Range because it is ordered
     u = Union(Range(3), Range(5), Range(4), evaluate=False)
 
-    # Round robin
-    assert list(u) == [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4]
+    # Round robin, with duplicates from overlapping parts removed
+    assert list(u) == [0, 1, 2, 3, 4]
 
 
 def test_union_is_empty():
@@ -1670,6 +1671,13 @@ def test_union_intersection_constructor():
 def test_Union_contains():
     assert zoo not in Union(
         Interval.open(-oo, 0), Interval.open(0, oo))
+
+def test_Union_iter_no_duplicates():
+    u = Union(Range(0, 5), Range(3, 8))
+    assert sorted(u) == list(range(8))
+    assert sum(u) == 28
+    u = Union(Range(0, oo, 2), Range(0, oo, 3))
+    assert list(islice(u, 6)) == [0, 2, 3, 4, 6, 9]
 
 
 @XFAIL
