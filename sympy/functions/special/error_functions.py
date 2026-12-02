@@ -433,7 +433,7 @@ class erfc(DefinedFunction):
             return False
 
     def _eval_rewrite_as_tractable(self, z, limitvar=None, **kwargs):
-        return self.rewrite(erf).rewrite("tractable", deep=True, limitvar=limitvar)
+        return self.rewrite(erf).rewrite("tractable", deep=True, limitvar=limitvar).ex
 
     def _eval_rewrite_as_erf(self, z, **kwargs):
         return S.One - erf(z)
@@ -1417,20 +1417,26 @@ class expint(DefinedFunction):
         from sympy.functions.special.gamma_functions import uppergamma
         return z**(nu - 1)*uppergamma(1 - nu, z)
 
+    def _expand_integer(self, nu, z, e1):
+        # DLMF, 8.19.7
+        x = -unpolarify(z)
+        return (x**(nu - 1)/factorial(nu - 1)*e1 +
+                exp(x)/factorial(nu - 1) *
+                Add(*[factorial(nu - k - 2)*x**k for k in range(nu - 1)]))
+
     def _eval_rewrite_as_Ei(self, nu, z, **kwargs):
         if nu == 1:
             return -Ei(z*exp_polar(-I*pi)) - I*pi
         elif nu.is_Integer and nu > 1:
-            # DLMF, 8.19.7
-            x = -unpolarify(z)
-            return x**(nu - 1)/factorial(nu - 1)*E1(z).rewrite(Ei) + \
-                exp(x)/factorial(nu - 1) * \
-                Add(*[factorial(nu - k - 2)*x**k for k in range(nu - 1)])
+            return self._expand_integer(nu, z, E1(z).rewrite(Ei))
         else:
             return self
 
     def _eval_expand_func(self, **hints):
-        return self.rewrite(Ei).rewrite(expint, **hints)
+        nu, z = self.args
+        if nu.is_Integer and nu > 1:
+            return self._expand_integer(nu, z, E1(z))
+        return self
 
     def _eval_rewrite_as_Si(self, nu, z, **kwargs):
         if nu != 1:
@@ -1574,13 +1580,13 @@ class li(DefinedFunction):
 
     >>> from sympy import Si, Ci, Shi, Chi
     >>> li(z).rewrite(Si)
-    -log(I*log(z)) - log(1/log(z))/2 + log(log(z))/2 + Ci(I*log(z)) + Shi(log(z))
+    -(log(1/log(z)) - log(log(z)))/2 - log(I*log(z)) + Ci(I*log(z)) + Shi(log(z))
     >>> li(z).rewrite(Ci)
-    -log(I*log(z)) - log(1/log(z))/2 + log(log(z))/2 + Ci(I*log(z)) + Shi(log(z))
+    -(log(1/log(z)) - log(log(z)))/2 - log(I*log(z)) + Ci(I*log(z)) + Shi(log(z))
     >>> li(z).rewrite(Shi)
-    -log(1/log(z))/2 - log(log(z))/2 + Chi(log(z)) + Shi(log(z))
+    -(log(1/log(z)) + log(log(z)))/2 + Chi(log(z)) + Shi(log(z))
     >>> li(z).rewrite(Chi)
-    -log(1/log(z))/2 - log(log(z))/2 + Chi(log(z)) + Shi(log(z))
+    -(log(1/log(z)) + log(log(z)))/2 + Chi(log(z)) + Shi(log(z))
 
     See Also
     ========
@@ -1873,7 +1879,7 @@ class Si(TrigonometricIntegral):
 
     >>> from sympy import expint
     >>> Si(z).rewrite(expint)
-    pi/2 - I*(expint(1, z*exp_polar(I*pi/2))/2 - expint(1, z*exp_polar(-I*pi/2))/2)
+    pi/2 - I*(expint(1, z*exp_polar(I*pi/2)) - expint(1, z*exp_polar(-I*pi/2)))/2
 
     It can be rewritten in the form of sinc function (by definition):
 
@@ -2025,7 +2031,7 @@ class Ci(TrigonometricIntegral):
 
     >>> from sympy import expint
     >>> Ci(z).rewrite(expint)
-    -expint(1, z*exp_polar(-I*pi/2))/2 - expint(1, z*exp_polar(I*pi/2))/2
+    (-expint(1, z*exp_polar(-I*pi/2)) - expint(1, z*exp_polar(I*pi/2)))/2
 
     See Also
     ========
@@ -2149,7 +2155,7 @@ class Shi(TrigonometricIntegral):
 
     >>> from sympy import expint
     >>> Shi(z).rewrite(expint)
-    -I*pi/2 + expint(1, z)/2 - expint(1, z*exp_polar(I*pi))/2
+    (expint(1, z) - expint(1, z*exp_polar(I*pi)))/2 - I*pi/2
 
     See Also
     ========
@@ -2266,7 +2272,7 @@ class Chi(TrigonometricIntegral):
 
     >>> from sympy import expint
     >>> Chi(z).rewrite(expint)
-    -I*pi/2 - expint(1, z)/2 - expint(1, z*exp_polar(I*pi))/2
+    -(expint(1, z) + expint(1, z*exp_polar(I*pi)))/2 - I*pi/2
 
     See Also
     ========
