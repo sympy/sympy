@@ -19,3 +19,4 @@ Quantum Chromodynamics (QCD)
 
 .. automodule:: sympy.physics.hep.qcd
    :members:
+   
