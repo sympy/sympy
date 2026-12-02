@@ -624,7 +624,7 @@ class KanesMethod(MethodBase):
                         # translational
                         MM[j, k] += M*tmp_vel.dot(partials[i][0][k])
                         # rotational
-                        MM[j, k] = (MM[j, k] + tmp_ang.dot(partials[i][1][k])).ex
+                        MM[j, k] += tmp_ang.dot(partials[i][1][k])
                     nonMM[j] += inertial_force.dot(partials[i][0][j])
                     nonMM[j] += inertial_torque.dot(partials[i][1][j])
             else:

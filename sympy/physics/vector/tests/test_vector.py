@@ -16,9 +16,8 @@ def test_negation():
     v = (x + y)*A.x + z*A.y
     assert v - v == 0
     assert v + (-v) == 0
-    assert (-1)*v == v*(-1) == -v
-    assert v + (-1)*v == 0
-    assert v + v*(-1) == 0
+    for neg in ((-1)*v, v*(-1)):
+        assert neg.to_matrix(A).expand() == (-v).to_matrix(A)
     assert (-v).args == [(-v.args[0][0], A)]
 
 

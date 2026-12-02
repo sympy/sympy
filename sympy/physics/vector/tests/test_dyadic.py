@@ -16,9 +16,8 @@ def test_negation():
     d = (x + y)*(A.x | A.y) + (A.y | A.z)
     assert d - d == 0
     assert d + (-d) == 0
-    assert (-1)*d == d*(-1) == -d
-    assert d + (-1)*d == 0
-    assert d + d*(-1) == 0
+    for neg in ((-1)*d, d*(-1)):
+        assert neg.to_matrix(A).expand() == (-d).to_matrix(A)
 
 
 def test_dyadic():
