@@ -355,7 +355,18 @@ def checksol(f, symbol, sol=None, **flags):
             val_n = val.n(18).n(12, chop=True)
             if val_n is S.NaN:
                 return False
-            return (abs(val_n) < 1e-9) is S.true
+            if (abs(val_n) < 1e-9) is not S.true:
+                return False
+            if not val.has(Float, LambertW):
+                # The solver may have a simpler exact representation of
+                # the candidate available for this check.
+                check_zero = flags.get('_check_zero')
+                zero = check_zero(sol) if check_zero is not None else None
+                if zero is None:
+                    zero = val.is_zero
+                if zero is False:
+                    return False
+            return True
 
     if flags.get('warn', False):
         warnings.warn("\n\tWarning: could not verify solution %s." % sol)
@@ -676,7 +687,7 @@ def solve(f, *symbols, **flags):
     instances will be returned instead:
 
         >>> solve(x**3 - x + 1)
-        [-1/((3*sqrt(69)/2 + 27/2)**(1/3)*(-1/2 - sqrt(3)*I/2)) - (3*sqrt(69)/2 + 27/2)**(1/3)*(-1/2 - sqrt(3)*I/2)/3, -1/((3*sqrt(69)/2 + 27/2)**(1/3)*(-1/2 + sqrt(3)*I/2)) - (3*sqrt(69)/2 + 27/2)**(1/3)*(-1/2 + sqrt(3)*I/2)/3, -1/(3*sqrt(69)/2 + 27/2)**(1/3) - (3*sqrt(69)/2 + 27/2)**(1/3)/3]
+        [(-3/((3*sqrt(69)/2 + 27/2)**(1/3)*(-1/2 - sqrt(3)*I/2)) - (3*sqrt(69)/2 + 27/2)**(1/3)*(-1/2 - sqrt(3)*I/2))/3, (-3/((3*sqrt(69)/2 + 27/2)**(1/3)*(-1/2 + sqrt(3)*I/2)) - (3*sqrt(69)/2 + 27/2)**(1/3)*(-1/2 + sqrt(3)*I/2))/3, (-3/(3*sqrt(69)/2 + 27/2)**(1/3) - (3*sqrt(69)/2 + 27/2)**(1/3))/3]
         >>> solve(x**3 - x + 1, cubics=False)
         [CRootOf(x**3 - x + 1, 0),
          CRootOf(x**3 - x + 1, 1),
@@ -986,8 +997,10 @@ def solve(f, *symbols, **flags):
 
         # rewrite hyperbolics in terms of exp if they have symbols of
         # interest
-        f[i] = f[i].replace(lambda w: isinstance(w, HyperbolicFunction) and \
+        rewritten = f[i].replace(lambda w: isinstance(w, HyperbolicFunction) and \
             w.has_free(*symbols), lambda w: w.rewrite(exp))
+        if rewritten != f[i]:
+            f[i] = rewritten.ex
 
         # if we have a Matrix, we need to iterate over its elements again
         if f[i].is_Matrix:
@@ -1709,6 +1722,7 @@ def _solve(f, *symbols, **flags):
 
     # fallback if above fails
     # -----------------------
+    check_zero = None
     if result is False:
         # try unrad
         if flags.pop('_unrad', True):
@@ -1721,7 +1735,20 @@ def _solve(f, *symbols, **flags):
                 if cov:
                     isym, ieq = cov
                     inv = _vsolve(ieq, symbol, **flags)[0]
-                    rv = {inv.subs(xi) for xi in _solve(eq, isym, **flags)}
+                    covsol = _solve(eq, isym, **flags)
+                    if check:
+                        cov_roots = {inv.subs(xi): xi[isym] for xi in covsol}
+                        rv = set(cov_roots)
+
+                        def check_unrad_zero(sol):
+                            v = cov_roots.get(sol[symbol])
+                            if (v is not None and v.is_number
+                                    and not v.has(Float) and sqrt_depth(v) > 1):
+                                return _check_unrad_zero(f_num, symbol, eq,
+                                                         isym, inv, v)
+                        check_zero = check_unrad_zero
+                    else:
+                        rv = {inv.subs(xi) for xi in covsol}
                 else:
                     try:
                         rv = set(_vsolve(eq, symbol, **flags))
@@ -1769,8 +1796,28 @@ def _solve(f, *symbols, **flags):
     if check:
         # keep only results if the check is not False
         result = [r for r in result if
-                  checksol(f_num, r, **flags) is not False]
+                  checksol(f_num, r, _check_zero=check_zero, **flags) is not False]
     return result
+
+
+def _check_unrad_zero(f, symbol, eq, isym, inv, v):
+    """Check a known polynomial root without expanding its nested radicals."""
+    p = eq.as_poly(isym)
+    if p is None or not (p.domain.is_ZZ or p.domain.is_QQ):
+        return None
+    if p.degree() > 4:
+        return None
+    p = p.sqf_part()
+    if p.degree() < 2:
+        return None
+    # v is a root of p by construction. Its isolated-root representation
+    # retains the polynomial that would otherwise have to be rediscovered.
+    for root in p.all_roots(radicals=False):
+        if p.same_root(v, root):
+            val = f.subs(symbol, inv.subs(isym, root))
+            if val.is_number and not (val.atoms() & set(_illegal)):
+                return val.is_zero
+            return None
 
 
 def _remove_duplicate_solutions(solutions: list[dict[Expr, Expr]]
@@ -2607,9 +2654,13 @@ def det_minor(M):
     if n == 2:
         return M[0, 0]*M[1, 1] - M[1, 0]*M[0, 1]
     else:
-        return sum((1, -1)[i % 2]*Add(*[M[0, i]*d for d in
-            Add.make_args(det_minor(M.minor_submatrix(0, i)))])
-            if M[0, i] else S.Zero for i in range(n))
+        terms = []
+        for i in range(n):
+            if M[0, i]:
+                term = Add(*(M[0, i]*d for d in
+                    Add.make_args(det_minor(M.minor_submatrix(0, i)))))
+                terms.append(-term if i % 2 else term)
+        return Add(*terms)
 
 
 def det_quick(M, method=None):
@@ -2878,6 +2929,9 @@ def _tsolve(eq, sym, **flags):
                 inv = _vsolve(p - u, sym)
                 return [i.subs(u, s) for i in inv for s in sol]
 
+        # Expose additive exponents for expand_power_exp.
+        eq = eq.replace(lambda e: isinstance(e, exp),
+                        lambda e: exp(e.exp.ex))
         g = _filtered_gens(eq.as_poly(), sym)
         up_or_log = set()
         for gi in g:
