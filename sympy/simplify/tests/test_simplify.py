@@ -364,10 +364,15 @@ def test_hypersimp():
     assert hypersimp(term, k) == (4*k + 5)/(16*k**2 + 28*k + 6)
 
     term = 1/((2*k - 1)*factorial(2*k + 1))
-    assert hypersimp(term, k) == (k - S.Half)/((k + 1)*(2*k + 1)*(2*k + 3))
+    assert hypersimp(term, k) == (2*k - 1)/(8*k**3 + 24*k**2 + 22*k + 6)
 
     term = binomial(n, k)*(-1)**k/factorial(k)
     assert hypersimp(term, k) == (k - n)/(k + 1)**2
+
+    assert hypersimp(2**(a*n + 1), n) == 2**a
+    assert hypersimp(gamma(a*(n + 1) - n*(a - 1)), n) == a + n
+    assert hypersimp(exp(a*n), n) == exp(a)
+    assert hypersimp(n*exp(-n)/factorial(n), n) == exp(-1)/n
 
 
 @slow
