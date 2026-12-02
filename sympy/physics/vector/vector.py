@@ -172,8 +172,10 @@ class Vector(Printable, EvalfMixin):
 
         """
 
-        newlist = list(self.args)
         other = sympify(other)
+        if other is S.NegativeOne:
+            return -self
+        newlist = list(self.args)
         for i in range(len(newlist)):
             newlist[i] = (other * newlist[i][0], newlist[i][1])
         return Vector(newlist)

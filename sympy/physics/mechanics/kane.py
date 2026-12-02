@@ -1,7 +1,6 @@
 from __future__ import annotations
-from sympy import zeros, Matrix, diff, eye, linear_eq_to_matrix
+from sympy import zeros, Matrix, diff, eye, linear_eq_to_matrix, expand_mul
 from sympy.core.sorting import default_sort_key
-from sympy.simplify.simplify import dotprodsimp
 from sympy.physics.vector import (ReferenceFrame, dynamicsymbols,
                                   partial_velocity)
 from sympy.physics.mechanics.method import MethodBase
@@ -398,10 +397,11 @@ class KanesMethod(MethodBase):
             # If no acceleration constraints given, calculate them.
             if not acc:
                 if not vel and self.holonomic_constraints:
-                    # Cancel terms in the derived constraints before differentiating.
+                    # Cancel terms in automatically derived constraint coefficients
+                    # before differentiating to avoid expression blowup.
                     n = len(self.holonomic_constraints)
-                    self._k_nh[:n, :] = self._k_nh[:n, :].applyfunc(dotprodsimp)
-                    self._f_nh[:n, :] = self._f_nh[:n, :].applyfunc(dotprodsimp)
+                    self._k_nh[:n, :] = self._k_nh[:n, :].applyfunc(expand_mul)
+                    self._f_nh[:n, :] = self._f_nh[:n, :].applyfunc(expand_mul)
                 _f_dnh = self._k_nh.diff(t)*self.u + self._f_nh.diff(t)
                 _f_dnh = msubs(_f_dnh, self._qdot_u_map)
                 self._f_dnh = _f_dnh
@@ -624,7 +624,7 @@ class KanesMethod(MethodBase):
                         # translational
                         MM[j, k] += M*tmp_vel.dot(partials[i][0][k])
                         # rotational
-                        MM[j, k] += tmp_ang.dot(partials[i][1][k])
+                        MM[j, k] = (MM[j, k] + tmp_ang.dot(partials[i][1][k])).ex
                     nonMM[j] += inertial_force.dot(partials[i][0][j])
                     nonMM[j] += inertial_torque.dot(partials[i][1][j])
             else:

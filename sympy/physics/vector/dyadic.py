@@ -93,8 +93,10 @@ class Dyadic(Printable, EvalfMixin):
         5*(N.x|N.x)
 
         """
-        newlist = list(self.args)
         other = sympify(other)
+        if other is S.NegativeOne:
+            return -self
+        newlist = list(self.args)
         for i in range(len(newlist)):
             newlist[i] = (other * newlist[i][0], newlist[i][1],
                           newlist[i][2])

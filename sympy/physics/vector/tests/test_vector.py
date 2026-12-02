@@ -16,6 +16,9 @@ def test_negation():
     v = (x + y)*A.x + z*A.y
     assert v - v == 0
     assert v + (-v) == 0
+    assert (-1)*v == v*(-1) == -v
+    assert v + (-1)*v == 0
+    assert v + v*(-1) == 0
     assert (-v).args == [(-v.args[0][0], A)]
 
 
