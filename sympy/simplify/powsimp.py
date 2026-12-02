@@ -397,12 +397,14 @@ def powsimp(expr, deep=False, combine='all', force=False, measure=count_ops):
         # e.g., 2**(2*x) => 4**x
         for i in range(len(c_powers)):
             b, e = c_powers[i]
-            if not (force or e.is_integer or
-                    all(x.is_nonnegative for x in b.as_numer_denom()) or b.is_polar):
+            exp_c, exp_t = e.as_coeff_Mul(rational=True)
+            if not e.is_Add and (exp_c is S.One or exp_t is S.One):
+                continue
+            if not (force or e.is_integer or b.is_polar or
+                    all(x.is_nonnegative for x in b.as_numer_denom())):
                 continue
             if e.is_Add and (b.is_positive or e.is_integer):
-                e = factor_terms(e)
-            exp_c, exp_t = e.as_coeff_Mul(rational=True)
+                exp_c, exp_t = factor_terms(e).as_coeff_Mul(rational=True)
             if exp_c is not S.One and exp_t is not S.One:
                 c_powers[i] = [Pow(b, exp_c), exp_t]
 
