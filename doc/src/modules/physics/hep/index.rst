@@ -12,4 +12,10 @@ Gamma matrices
 ==============
 
 .. automodule:: sympy.physics.hep.gamma_matrices
-    :members:
+   :members:
+
+Quantum Chromodynamics (QCD)
+============================
+
+.. automodule:: sympy.physics.hep.qcd
+   :members:
