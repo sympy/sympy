@@ -1102,10 +1102,9 @@ def rs_LambertW(p, x, prec):
     if x in R.gens:
         for precx in _giant_steps(prec):
             e = rs_exp(p1, x, precx)
-            p2 = rs_mul(e, p1, x, precx) - p
-            p3 = rs_mul(e, p1 + 1, x, precx)
-            p3 = rs_series_inversion(p3, x, precx)
-            tmp = rs_mul(p2, p3, x, precx)
+            p2 = rs_mul(e, p1, x, precx)
+            p3 = rs_series_inversion(p2 + e, x, precx)
+            tmp = rs_mul(p2 - p, p3, x, precx)
             p1 -= tmp
         return p1
     else:
