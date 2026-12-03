@@ -61,19 +61,22 @@ from sympy.core.add import Add
 from sympy.core.basic import _aresame
 from sympy.core.containers import Tuple
 from sympy.core.expr import Expr
-from sympy.core.function import (Derivative, diff, expand)
+from sympy.core.function import (Derivative, diff, expand, Function)
 from sympy.core.mul import _keep_coeff, Mul
 from sympy.core.numbers import (Float, I, Integer, Rational, oo, pi)
 from sympy.core.power import Pow
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol, symbols
-from sympy.functions.elementary.complexes import (im, re)
-from sympy.functions.elementary.exponential import exp
+from sympy.functions.elementary.complexes import (im, re, Abs)
+from sympy.functions.elementary.exponential import exp, exp_polar
 from sympy.functions.elementary.hyperbolic import tanh
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
+from sympy.functions.elementary.integers import ceiling
+from sympy.tensor.indexed import IndexedBase
 from sympy.functions.elementary.trigonometric import cos, sin
+from sympy.logic.boolalg import Not
 from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions.matexpr import MatrixSymbol
 from sympy.polys.rootoftools import rootof
@@ -2722,6 +2725,33 @@ def test_sqf():
 
 
 def test_factor():
+    # issue 31410
+    F_ = Function('F')
+    assert factor(F_(a)*F_(Not(b)) + F_(a & Not(c))) == \
+        F_(a)*F_(Not(b)) + F_(a & Not(c))
+    fb, fc = F_(Not(b)), F_(Not(c))
+    e = fb + fc + F_(a | Eq(Abs(fb), 0))
+    assert factor(e) == e
+    A, B = symbols('A B', commutative=False)
+    for func in (exp, exp_polar):
+        assert factor(func(2*x)*A - func(x)*B) == func(x)*(func(x)*A - B)
+
+    # Preserve factoring of ordinary commutative functions
+    e = A*F_(x*(y + z)) + A*F_(x*y + x*z)
+    assert factor(e) == 2*A*F_(x*y + x*z)
+
+    # Protect structured function arguments during nested traversal
+    e = sin(F_(F_(a | Eq(Abs(fb), 0)))) + fb + fc
+    assert factor(e) == e
+
+    # Handle opaque commutative objects
+    p = Piecewise((x, a), (y, True))
+    assert factor(p*A + p*B) == p*(A + B)
+
+    # Preserve structural information in indexed expressions
+    Q = IndexedBase('Q', shape=(ceiling(Abs(A)),))
+    assert factor(Q[0]*A + Q[0]*B) == Q[0]*(A + B)
+
     f = x**5 - x**3 - x**2 + 1
 
     u = x + 1
