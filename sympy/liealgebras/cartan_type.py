@@ -229,6 +229,8 @@ class Standard_Cartan(Atom):
         - https://en.wikipedia.org/wiki/Weight_(representation_theory)
         - http://www.math.columbia.edu/~woit/notes11.pdf
         """
+        if i < 1 or i > self.rank():
+            raise ValueError(f"Lie algebra {self.series}{self.rank()} has {self.rank()} fundamental weights")
         return self._omega_matrix().row(i - 1)
 
 
