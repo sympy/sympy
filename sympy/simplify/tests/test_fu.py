@@ -7,7 +7,7 @@ from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions.elementary.hyperbolic import (cosh, coth, csch, sech, sinh, tanh)
 from sympy.functions.elementary.miscellaneous import (root, sqrt)
-from sympy.functions.elementary.trigonometric import (cos, cot, csc, sec, sin, tan)
+from sympy.functions.elementary.trigonometric import (atan, cos, cot, csc, sec, sin, tan)
 from sympy.simplify.powsimp import powsimp
 from sympy.simplify.fu import (
     L, TR1, TR10, TR10i, TR11, _TR11, TR12, TR12i, TR13, TR14, TR15, TR16,
@@ -416,6 +416,15 @@ def test_hyper_as_trig():
     assert _osbornei(cot(x*y + z), y) == coth(x + z*I)*I
     assert _osbornei(sec(x*y + z), y) == sech(x + z*I)
     assert _osbornei(csc(x*y + z), y) == csch(x + z*I)*I
+
+
+def test_hyper_as_trig_odd():
+    a = atan(sinh(x/2))
+    expr = sinh(x/4 - I*a/2)*cosh(x/4 + I*a/2)
+    t, restore = hyper_as_trig(expr)
+    result = restore(fu(t))
+    assert result.free_symbols == {x}
+    assert result.equals((sinh(x/2) - I*sin(a))/2) is True
 
 
 def test_TR12i():
