@@ -204,6 +204,7 @@ def test_divmod():
     assert divmod(Float(-1), Rational(1, 10)) == Tuple(-10, 0.0)
     assert divmod(Float(-1), Float(0.1)) == Tuple(-10, 0.0)
     assert divmod(Float('-0.9'), Float('0.3'))[0] == -4
+    assert divmod(Rational(-39, 10), Float('3.9')) == Tuple(-1, Float(0))
 
     assert divmod(oo, 1) == (S.NaN, S.NaN)
     assert divmod(S.NaN, 1) == (S.NaN, S.NaN)
