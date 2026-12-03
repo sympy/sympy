@@ -9,10 +9,11 @@ from sympy.core.function import Function
 from sympy.core.mul import Mul
 from sympy.core.numbers import (I, Rational, oo)
 from sympy.core.power import Pow
+from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions.elementary.complexes import Abs
-from sympy.functions.elementary.exponential import (exp, log)
+from sympy.functions.elementary.exponential import (exp, exp_polar, log)
 from sympy.functions.elementary.miscellaneous import (root, sqrt)
 from sympy.functions.elementary.trigonometric import (cos, sin)
 from sympy.integrals.integrals import Integral
@@ -439,6 +440,40 @@ def test_issue_8263():
     for v in dummies.values():
         assert not v.is_commutative
     assert not expr.is_zero
+
+
+def test_issue_31410():
+    a, b, c = symbols('a b c')
+    F = Function('F')
+    fb, fc = F(~b), F(~c)
+    e = F(a)*fb + F(a & ~c)
+    assert e.factor() == e
+    e = fb + fc + F(a | Eq(Abs(fb), 0))
+    assert e.factor() == e
+
+
+def test_mask_nc():
+    A, B = symbols('A B', commutative=False)
+    F = Function('F')
+    e = A*F(x) + B*F(x + 1)
+    assert _mask_nc(e) == (e, {}, [A, B])
+
+    e = A + Abs(B)
+    masked, rep, nc = _mask_nc(e)
+    assert set(rep.values()) == {A}
+    assert masked.xreplace(rep) == e
+    assert not nc
+
+    e = A + B + Abs(A)
+    masked, rep, nc = _mask_nc(e)
+    assert set(rep.values()) == {Abs(A)}
+    assert masked.xreplace(rep) == e
+    assert nc == [A, B]
+
+    for func in (exp, exp_polar):
+        for arg in (x, Abs(A)):
+            e = func(2*arg)*A - func(arg)*B
+            assert e.factor() == func(arg)*(func(arg)*A - B)
 
 
 def test_monotonic_sign():
