@@ -1262,7 +1262,8 @@ class RootSum(Expr):
         else:
             q_monom, q_coeff = zip(*q.terms())
 
-        coeffs, mapping = symmetrize(p_coeff + q_coeff, formal=True)
+        coeffs, mapping = symmetrize(p_coeff + q_coeff, formal=True,
+            symbols=numbered_symbols('s', cls=Dummy, start=1))
         formulas, values = viete(poly, roots), []
 
         for (sym, _), (_, val) in zip(mapping, formulas):

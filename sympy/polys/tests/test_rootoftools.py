@@ -568,6 +568,8 @@ def test_RootSum_rational_symbol_names():
     assert RootSum(x**3 + x + 1, Lambda(z, z**2 + r0*z)) == -2
     assert RootSum(x**3 + x + 1, Lambda(z, 1/(z + r0))) == \
         (3*r0**2 + 1)/(r0**3 + r0 - 1)
+    s2 = Symbol('s2')
+    assert RootSum(x**3 + s2*x**2 + x + 1, Lambda(z, z), x) == -s2
 
 
 def test_RootSum_independent():
