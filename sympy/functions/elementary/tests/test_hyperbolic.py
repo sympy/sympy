@@ -1195,8 +1195,10 @@ def test_atanh_nseries():
     assert atanh(I*x - 2)._eval_nseries(x, 4, None, cdir=-1) == -atanh(2) - I*pi - \
     I*x/3 + 2*x**2/9 + 13*I*x**3/81 + O(x**4)
     # Tests concerning im(ndir) == 0
-    assert atanh(-I*x**2 + x - 2)._eval_nseries(x, 4, None).exx == -I*pi/2 - log(3)/2 - x/3 + \
-    x**2*(-S(1)/4 + I/2) + x**2*(S(1)/36 - I/6) + x**3*(-S(1)/6 + I/2) + x**3*(S(1)/162 - I/18) + O(x**4)
+    expected = (-I*pi/2 - log(3)/2 - x/3 +
+        x**2*(-S(1)/4 + I/2) + x**2*(S(1)/36 - I/6) +
+        x**3*(-S(1)/6 + I/2) + x**3*(S(1)/162 - I/18) + O(x**4))
+    assert expand_mul(atanh(-I*x**2 + x - 2)._eval_nseries(x, 4, None)) == expand_mul(expected)
 
 
 def test_atanh_fdiff():
@@ -1313,8 +1315,10 @@ def test_acoth_nseries():
     assert acoth(I*x - S(1)/2)._eval_nseries(x, 4, None, cdir=-1) == -acoth(S(1)/2) + \
     4*I*x/3 + 8*x**2/9 - 112*I*x**3/81 + O(x**4)
     # Tests concerning im(ndir) == 0
-    assert acoth(-I*x**2 - x - S(1)/2)._eval_nseries(x, 4, None).exx == I*pi/2 - log(3)/2 - \
-    4*x/3 + x**2*(-S(8)/9 + 2*I/3) - 2*I*x**2 + x**3*(S(104)/81 - 16*I/9) - 8*x**3/3 + O(x**4)
+    expected = (I*pi/2 - log(3)/2 - 4*x/3 +
+        x**2*(-S(8)/9 + 2*I/3) - 2*I*x**2 +
+        x**3*(S(104)/81 - 16*I/9) - 8*x**3/3 + O(x**4))
+    assert expand_mul(acoth(-I*x**2 - x - S(1)/2)._eval_nseries(x, 4, None)) == expand_mul(expected)
 
 
 def test_acoth_fdiff():

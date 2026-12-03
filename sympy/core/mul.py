@@ -2184,18 +2184,12 @@ def _keep_coeff(coeff, factors, clear=True, sign=False):
 
 
 def _expand_2arg_term(e):
-    if not e.is_Mul:
+    if not e.is_Mul or len(e.args) != 2:
         return e
-    c, factors = e.as_coeff_mul(rational=False)
-    if c is S.One:
+    c, a = e.args
+    if not c.is_Number or c is S.One or not a.is_Add:
         return e
-    adds = [i for i, f in enumerate(factors) if f.is_Add]
-    if len(adds) != 1:
-        return e
-    factors = list(factors)
-    i = adds[0]
-    factors[i] = _unevaluated_Add(*(c*a for a in factors[i].args))
-    return Mul(*factors)
+    return _unevaluated_Add(*(c*t for t in a.args))
 
 
 def _expand_2arg_once(e):

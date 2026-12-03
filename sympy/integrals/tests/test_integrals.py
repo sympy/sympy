@@ -1994,7 +1994,7 @@ def test_issue_21024():
     assert F == integrate(f, x)
 
     f = x**4/(x + exp(5))**2 + x
-    F = x**3/3 + x**2*(Rational(1, 2) - exp(5)) + 3*x*exp(10) - 4*exp(15)*log(x + exp(5)) - exp(20)/(x + exp(5))
+    F = x**3/3 + x**2*(1 - 2*exp(5))/2 + 3*x*exp(10) - 4*exp(15)*log(x + exp(5)) - exp(20)/(x + exp(5))
     assert F == integrate(f, x).ex
 
     f = x*(x + exp(10)/x**2) + x
@@ -2014,8 +2014,8 @@ def test_issue_21024():
     assert F == integrate(f, x).ex
 
     f = -x + 20*(exp(-5) - atan(4)/x)**3*sin(4)/x
-    F = (-x**2*exp(15)/2 + 20*log(x)*sin(4) - (-180*x**2*exp(5)*sin(4)*atan(4) + 90*x*exp(10)*sin(4)*atan(4)**2 - \
-        20*exp(15)*sin(4)*atan(4)**3)/(3*x**3))*exp(-15)
+    F = -exp(-15)*(x**2*exp(15)/2 - 20*log(x)*sin(4) + (-180*x**2*exp(5)*sin(4)*atan(4) + 90*x*exp(10)*sin(4)*atan(4)**2 - \
+        20*exp(15)*sin(4)*atan(4)**3)/(3*x**3))
     assert F == integrate(f, x).ex
 
     f = 2*x**2*exp(-4) + 6/x
@@ -2115,7 +2115,7 @@ def test_issue_9723():
         2*sqrt(sqrt(x) + x)*(sqrt(x)/12 + x/3 - S(1)/8) + log(2*sqrt(x) + 2*sqrt(sqrt(x) + x) + 1)/8
     assert integrate(sqrt(2*x+3+sqrt(4*x+5))**3).exx == \
         sqrt(2*x + sqrt(4*x + 5) + 3) * \
-           (9*x/20 + 11*(4*x + 5)**(S(3)/2)/80 + sqrt(4*x + 5)/80 + (4*x + 5)**2/20 + S(11)/20)
+           (9*x/10 + 11*(4*x + 5)**(S(3)/2)/40 + sqrt(4*x + 5)/40 + (4*x + 5)**2/10 + S(11)/10)/2
 
 
 def test_issue_23704():

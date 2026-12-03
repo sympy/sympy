@@ -3695,7 +3695,7 @@ class Expr(Basic, EvalfMixin):
 
     @property
     def ex(self):
-        """Distribute numeric coefficients over sums and canonicalize the outer Add.
+        """Distribute two-argument Number*Add products and canonicalize the outer Add.
 
         Examples
         ========
@@ -3711,7 +3711,7 @@ class Expr(Basic, EvalfMixin):
 
     @property
     def exx(self):
-        """Recursively distribute numeric coefficients over Add expressions."""
+        """Recursively distribute two-argument Number*Add products."""
         from .mul import expand_2arg
         return expand_2arg(self)
 

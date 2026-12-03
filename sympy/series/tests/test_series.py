@@ -220,9 +220,9 @@ def test_issue_9173():
 
     series = Q.series(y,n=3)
 
-    assert series.exx == (y*(b0*p2/p3+b0*(-p2/p3+b1/b0))+y**2*(b0*p1/p3+b0*p2*
+    assert series.expand() == (y*(b0*p2/p3+b0*(-p2/p3+b1/b0))+y**2*(b0*p1/p3+b0*p2*
             (-p2/p3+b1/b0)/p3+b0*(-p1/p3+(p2/p3-b1/b0)**2+b1*p2/(b0*p3)+
-            b2/b0-b1**2/b0**2))+b0+O(y**3)).exx
+            b2/b0-b1**2/b0**2))+b0+O(y**3)).expand()
     assert series.simplify() == b2*y**2 + b1*y + b0 + O(y**3)
 
 

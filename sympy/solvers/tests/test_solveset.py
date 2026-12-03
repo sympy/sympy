@@ -3,7 +3,7 @@ from math import isclose
 
 from sympy.calculus.util import stationary_points
 from sympy.core.containers import Tuple
-from sympy.core.function import (Function, Lambda, nfloat, diff)
+from sympy.core.function import (Function, Lambda, nfloat, diff, expand_mul)
 from sympy.core.mod import Mod
 from sympy.core.mul import expand_2arg
 from sympy.core.numbers import (E, I, Rational, oo, pi, Integer, all_close)
@@ -2337,7 +2337,7 @@ def test_issue_14642():
             atan(S(172)/49)/2)/2 + S(43)/2))/3)/6 - 4*im(1/((-S(1)/2 + sqrt(3)*I/2)*
             (S(43)/2 + 27*I + sqrt(-256 + (43 + 54*I)**2)/2)**(S(1)/3)))/3))
 
-    assert expand_2arg(solveset(n1, x)) == expand_2arg(res)
+    assert {expand_mul(r) for r in solveset(n1, x)} == {expand_mul(r) for r in res}
 
 
 def test_issue_13961():

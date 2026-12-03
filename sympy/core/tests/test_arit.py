@@ -99,9 +99,10 @@ def test_expand_2arg_property():
     # The newly created Add has the ordering expected by the ordinary Add.
     assert (2*(x - y)).ex.args == (2*x - 2*y).args
 
-    # The coefficient is distributed into the single Add factor while
-    # preserving other multiplicative factors.
-    assert (2*z*(x + y)).ex == z*(2*x + 2*y)
+    assert (2*z*(x + y)).ex == 2*z*(x + y)
+    e = Mul(x + y, 2, evaluate=False)
+    assert e.ex == e
+    assert Mul(*e.args).ex == 2*x + 2*y
 
 
 def test_arit0():
