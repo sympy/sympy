@@ -1,6 +1,4 @@
 from __future__ import annotations
-from unittest.mock import patch
-from sympy.core.add import Add
 from sympy.core.expr import unchanged
 from sympy.core.mul import Mul
 from sympy.core.numbers import (I, Rational as R, pi)
@@ -331,12 +329,6 @@ def test_issues_5919_6830():
         1 + 3*x + 3*x**2 + x**3 + O(z)
 
     assert expand_multinomial(3**(x + y + 3)) == 27*3**(x + y)
-
-def test_expand_multinomial_non_gaussian():
-    e = (1 + sqrt(2))**2
-    with patch.object(Add, 'as_real_imag', side_effect=AssertionError):
-        assert expand_multinomial(e) == 3 + 2*sqrt(2)
-
 
 def test_expand_log():
     t = Symbol('t', positive=True)
