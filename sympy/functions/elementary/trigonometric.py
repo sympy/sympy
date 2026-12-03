@@ -749,7 +749,8 @@ class cos(TrigonometricFunction):
                         return None
                     x = (2*pi_coeff + 1)/2
                     sign_cos = (-1)**((-1 if x < 0 else 1)*int(abs(x)))
-                    return sign_cos*sqrt( (1 + nval)/2 )
+                    c, r = (1 + nval).primitive()
+                    return sign_cos*sqrt(c/2)*sqrt(r)
             return None
 
         if arg.is_Add:

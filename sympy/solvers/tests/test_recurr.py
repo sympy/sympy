@@ -9,7 +9,7 @@ from sympy.functions.combinatorial.numbers import (fibonacci, euler, harmonic)
 from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import (cos, sin)
-from sympy.polys.polytools import factor
+from sympy.polys.polytools import cancel, factor
 from sympy.solvers.recurr import rsolve, rsolve_hyper, rsolve_poly, rsolve_ratio
 from sympy.testing.pytest import raises, slow, XFAIL
 from sympy.abc import a, b
@@ -74,8 +74,8 @@ def test_rsolve_hyper():
     assert rsolve_hyper([-a, 0, 1], 0, n).expand() == (-1)**n*C1*a**(n/2) + C0*a**(n/2)
 
     assert rsolve_hyper([1, 1, 1], 0, n).expand() in [
-        S.Half**n*C0*(-1 - sqrt(3)*I)**n + S.Half**n*C1*(-1 + sqrt(3)*I)**n,
-        S.Half**n*C1*(-1 - sqrt(3)*I)**n + S.Half**n*C0*(-1 + sqrt(3)*I)**n]
+        C0*(-S.Half - sqrt(3)*I/2)**n + C1*(-S.Half + sqrt(3)*I/2)**n,
+        C1*(-S.Half - sqrt(3)*I/2)**n + C0*(-S.Half + sqrt(3)*I/2)**n]
 
     assert rsolve_hyper([1, -2*n/a - 2/a, 1], 0, n) == 0
 
@@ -295,7 +295,7 @@ def test_issue_17990():
     for c in (C0, C1, C2):
         actual, target = sol.coeff(c), expected.coeff(c)
         assert actual.exp == target.exp == n
-        assert (actual.base - target.base).expand() == 0
+        assert cancel(actual.base - target.base) == 0
     e = sol.subs({C0: 1, C1: 1, C2: 1, n: 1}).evalf()
     assert abs(e + 0.130434782608696) < 1e-13
 

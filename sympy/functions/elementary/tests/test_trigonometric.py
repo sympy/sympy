@@ -368,7 +368,9 @@ def test_cos():
 
     assert cos(pi*Rational(-1273, 5)) == -cos(pi*Rational(2, 5))
 
-    assert cos(pi/8).equals(sqrt((2 + sqrt(2))/4))
+    assert cos(pi/8) == sqrt(2 + sqrt(2))/2
+    assert cos(pi/10) == sqrt(2)*sqrt(5 + sqrt(5))/4
+    assert cos(3*pi/10) == sqrt(2)*sqrt(5 - sqrt(5))/4
 
     assert cos(pi/12) == sqrt(2)/4 + sqrt(6)/4
     assert cos(pi*Rational(5, 12)) == -sqrt(2)/4 + sqrt(6)/4

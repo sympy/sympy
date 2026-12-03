@@ -1391,11 +1391,16 @@ def test_unrad1():
         + x*(3*x**2 - 34) + 90)**2/4 - 39304/27) - 45)**(1/3) + 34/(3*(1/2 -
         sqrt(3)*I/2)*(3*x**3/2 - x*(3*x**2 - 34)/2 + sqrt((-3*x**3 + x*(3*x**2
         - 34) + 90)**2/4 - 39304/27) - 45)**(1/3))''')
-    assert check(unrad(eq),
-        (s*(2**Rational(1, 3)*(1 - sqrt(3)*I)*(s**6 + 810*s**3 + 117912) +
+    # The auxiliary variable is scaled by the cube root of 2 when
+    # the rational content is left inside the radical.
+    poly, (p, cov) = unrad(eq)
+    expected = s*(2**Rational(1, 3)*(1 - sqrt(3)*I)*(s**6 + 810*s**3 + 117912) +
         102*(6**Rational(1, 3) + 2**Rational(1, 3)*3**Rational(5, 6)*I)*s**4 -
-        6936*18**Rational(1, 3)*s**2), [s, s**3 - 153*x -
-        sqrt(3)*sqrt(7803*x**2 - 41310*x + 15371) + 405]))
+        6936*18**Rational(1, 3)*s**2)
+    expected_cov = s**3 - 153*x - sqrt(3)*sqrt(7803*x**2 - 41310*x + 15371) + 405
+    scaled = 2**Rational(1, 3)*s
+    assert (poly.subs(p, scaled) + 4*expected).simplify() == 0
+    assert (cov.subs(p, scaled) - 2*expected_cov).simplify() == 0
 
     assert solve(eq) == [] # not other code errors
     eq = root(x, 3) - root(y, 3) + root(x, 5)

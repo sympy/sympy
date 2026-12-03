@@ -716,10 +716,10 @@ def test_multigamma():
     assert multigamma(x - 1, 1).expand(func=True) == gamma(x)/(x - 1)
     assert multigamma(x + 2, 1).expand(func=True, mul=False) == x*(x + 1)*\
         gamma(x)
-    assert multigamma(x - 1, 2).expand(func=True) == 4*sqrt(pi)*gamma(x)*\
-        gamma(x + S.Half)/(4*x**3 - 12*x**2 + 11*x - 3)
-    assert multigamma(x - 1, 3).expand(func=True) == 4*pi**Rational(3, 2)*gamma(x)**2*\
-        gamma(x + S.Half)/(4*x**5 - 24*x**4 + 55*x**3 - 60*x**2 + 31*x - 6)
+    assert multigamma(x - 1, 2).expand(func=True) == sqrt(pi)*gamma(x)*\
+        gamma(x + S.Half)/(x**3 - 3*x**2 + 11*x/4 - Rational(3, 4))
+    assert multigamma(x - 1, 3).expand(func=True) == pi**Rational(3, 2)*gamma(x)**2*\
+        gamma(x + S.Half)/(x**5 - 6*x**4 + 55*x**3/4 - 15*x**2 + 31*x/4 - Rational(3, 2))
 
     assert multigamma(n, 1).rewrite(factorial) == factorial(n - 1)
     assert multigamma(n, 2).rewrite(factorial) == sqrt(pi)*\
