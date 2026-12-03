@@ -413,14 +413,14 @@ class Number(AtomicExpr):
         else:
             rat = self/other
         if other.is_finite:
-            if isinstance(rat, Rational):
-                w = rat.p // rat.q
-            else:
-                w = int(math.floor(rat))
+            w = rat.floor()
             r = self - other*w
             if r == other or r == Float(other):
                 w += 1
                 r = 0
+            elif isinstance(r, Float) and r and (r < 0) != (other < 0):
+                w -= 1
+                r = self - other*w
             if isinstance(self, Float) or isinstance(other, Float):
                 r = Float(r)  # in case w or r is 0
         else:
