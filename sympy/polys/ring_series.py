@@ -1050,6 +1050,9 @@ def rs_nth_root(p, n, x, prec):
     else:
         shift = 0
 
+    if prec <= 0:
+        return R.zero
+
     if _has_constant_term(p - 1, x):
         zm = R.zero_monom
         c = p[zm]
