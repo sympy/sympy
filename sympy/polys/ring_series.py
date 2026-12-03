@@ -970,6 +970,7 @@ def _nth_root1(p, n, x, prec):
     else:
         sign = 0
     if not sign and n == 2: # from https://cr.yp.to/bib/1994/karp.pdf
+        p = rs_trunc(p, x, prec)
         index = R.gens.index(x)
         prec2 = math.ceil(prec)+1 >> 1
         g = _nth_root1(p, -2, x, prec2)
