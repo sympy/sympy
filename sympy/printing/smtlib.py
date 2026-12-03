@@ -571,17 +571,21 @@ def _auto_infer_smtlib_types(
            ]
     # Symbols linked by a chain of equalities must all get the same
     # type, so group them into connected components and infer a single
-    # type per component. This is independent of the order in which the
-    # equalities are given (issue 31492).
+    # type per component. All type evidence within a component is
+    # collected and validated before anything is assigned, so the
+    # result does not depend on the order in which the equalities are
+    # given (issue 31492).
     nodes = sorted({infer for infer, reltd in rels}, key=str)
     edges = [(infer, reltd) for infer, reltd in rels if reltd.is_Symbol]
-    for comp in connected_components((nodes, edges)):
-        comp = set(comp)
-        for infer, reltd in rels:
-            if infer not in comp:
-                continue
+    comps = [set(comp) for comp in connected_components((nodes, edges))]
+    comp_of = {s: i for i, comp in enumerate(comps) for s in comp}
+    rels_by_comp = [[] for _ in comps]
+    for infer, reltd in rels:
+        rels_by_comp[comp_of[infer]].append((infer, reltd))
+    for comp, comp_rels in zip(comps, rels_by_comp):
+        evidence = {_symbols[s] for s in comp if s in _symbols}
+        for infer, reltd in comp_rels:
             inference = (
-                _symbols[infer] if infer in _symbols else
                 _symbols[reltd] if reltd in _symbols else
 
                 _symbols[type(reltd)].__args__[-1]
@@ -593,17 +597,19 @@ def _auto_infer_smtlib_types(
                 None
             )
             if inference:
-                for s in comp:
-                    old_type = _symbols.get(s)
-                    if old_type is None:
-                        _symbols[s] = inference
-                    elif old_type != inference:
-                        # SMT permits mixing Int and Real, but Bool is
-                        # incompatible with any numeric sort.
-                        if {old_type, inference} <= {int, float}:
-                            continue
-                        raise TypeError(
-                            f"Could not infer type of `{s}`. Apparently both `{old_type}` and `{inference}`?")
-                break
+                evidence.add(inference)
+        if not evidence:
+            continue
+        # SMT permits mixing Int and Real, but Bool is incompatible
+        # with any numeric sort.
+        non_bool = evidence - {bool}
+        if bool in evidence and non_bool:
+            s = sorted(comp, key=str)[0]
+            raise TypeError(
+                f"Could not infer type of `{s}`. Apparently both `{bool}` and `{sorted(non_bool, key=str)[0]}`?")
+        inference = float if float in evidence else evidence.pop()
+        for s in comp:
+            if s not in _symbols:
+                _symbols[s] = inference
 
     return _symbols

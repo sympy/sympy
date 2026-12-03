@@ -577,6 +577,14 @@ def test_type_inference_equality_chain_order_independent():
     out5 = smtlib_code([Eq(y, z)], symbol_table={y: int},
                        log_warn=lambda _: None)
     assert '(declare-const z Int)' in out5
+    # conflicting evidence anywhere in a component raises in any order:
+    # x is Bool but f(z) is Real, so y cannot satisfy both equalities
+    f = Function('f')
+    table = {x: bool, f: Callable[[float], float]}
+    raises(TypeError, lambda: smtlib_code(
+        [Eq(x, y), Eq(y, f(z))], symbol_table=table, log_warn=lambda _: None))
+    raises(TypeError, lambda: smtlib_code(
+        [Eq(y, f(z)), Eq(x, y)], symbol_table=table, log_warn=lambda _: None))
 
 
 def test_not_supported():
