@@ -3144,6 +3144,9 @@ def test_refine_root():
 def test_count_roots():
     assert count_roots(x**2 - 2) == 2
 
+    p = Poly(8*x**2 + 12*x + 9, x)
+    assert p.count_roots(-S(3)/2, 3*I/4) == 1
+
     assert count_roots(x**2 - 2, inf=-oo) == 2
     assert count_roots(x**2 - 2, sup=+oo) == 2
     assert count_roots(x**2 - 2, inf=-oo, sup=+oo) == 2

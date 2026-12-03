@@ -19,8 +19,7 @@ from sympy.polys.densetools import (
     dup_sign_variations,
     dup_real_imag)
 from sympy.polys.euclidtools import (
-    dup_discriminant,
-    dup_gcd)
+    dup_discriminant)
 from sympy.polys.factortools import (
     dup_factor_list)
 from sympy.polys.polyerrors import (
@@ -1163,7 +1162,9 @@ def _intervals_to_quadrants(intervals, f1, f2, s, t, F):
     Q.append(sgn[(f1_sgn, f2_sgn)])
 
     for (a, b), indices, _ in intervals:
-        if a == b:
+        if len(indices) == 2:
+            Q.append(OO)
+        elif a == b:
             re = dup_eval(f1, a, F)
             im = dup_eval(f2, a, F)
 
@@ -1353,7 +1354,10 @@ def _vertical_bisection(N, a, b, I, Q, F1, F2, f1, f2, F):
     f1L1F, f1L2F, f1L3F, f1L4F = F1
     f2L1F, f2L2F, f2L3F, f2L4F = F2
 
-    x, f1V, f2V = _safe_bisection_point(u, s, v, t, f1, f2, 0, F)
+    x = (u + s) / 2
+
+    f1V = dmp_eval_in(f1, x, 0, 1, F)
+    f2V = dmp_eval_in(f2, x, 0, 1, F)
 
     I_V = dup_isolate_real_roots_list([f1V, f2V], F, inf=v, sup=t, fast=True, strict=True, basis=True)
 
@@ -1456,7 +1460,10 @@ def _horizontal_bisection(N, a, b, I, Q, F1, F2, f1, f2, F):
     f1L1F, f1L2F, f1L3F, f1L4F = F1
     f2L1F, f2L2F, f2L3F, f2L4F = F2
 
-    y, f1H, f2H = _safe_bisection_point(v, t, u, s, f1, f2, 1, F)
+    y = (v + t) / 2
+
+    f1H = dmp_eval_in(f1, y, 1, 1, F)
+    f2H = dmp_eval_in(f2, y, 1, 1, F)
 
     I_H = dup_isolate_real_roots_list([f1H, f2H], F, inf=u, sup=s, fast=True, strict=True, basis=True)
 
@@ -1548,23 +1555,6 @@ def _horizontal_bisection(N, a, b, I, Q, F1, F2, f1, f2, F):
     D_U = (N_U, c, d, I_U, Q_U, F1_U, F2_U)
 
     return D_B, D_U
-
-def _safe_bisection_point(a, b, inf, sup, f1, f2, j, F):
-    """Choose a bisection point that does not pass through a root."""
-    denominator = 2
-    while True:
-        x = a + (b - a) / denominator
-        f1x = dmp_eval_in(f1, x, j, 1, F)
-        f2x = dmp_eval_in(f2, x, j, 1, F)
-        common = dup_gcd(f1x, f2x, F)
-        if dup_degree(common) <= 0:
-            return x, f1x, f2x
-        count = dup_count_real_roots(common, F, inf=inf, sup=sup)
-        count -= not dup_eval(common, inf, F)
-        count -= not dup_eval(common, sup, F)
-        if count <= 0:
-            return x, f1x, f2x
-        denominator += 1
 
 def _depth_first_select(rectangles):
     """Find a rectangle of minimum area for bisection. """
