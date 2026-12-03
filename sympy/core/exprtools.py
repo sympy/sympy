@@ -7,7 +7,7 @@ from .mul import Mul, _keep_coeff
 from .power import Pow
 from .basic import Basic
 from .expr import Expr
-from .function import expand_power_exp
+from .function import expand_power_exp, Function
 from .sympify import sympify, _sympify
 from .numbers import Rational, Integer, Number, I, equal_valued
 from .singleton import S
@@ -1524,7 +1524,8 @@ def _mask_nc(eq, name=None):
     Explanation
     ===========
 
-    Traverse only Add, Mul, Pow and commutative exponential nodes.
+    Traverse only Add, Mul, Pow and commutative Functions
+    with commutative args which are of type Expr.
     All other nodes are treated as leaves. Leaves not known to be
     commutative are treated as non-commutative and, other than Symbols,
     are masked with non-commutative Dummies. Compound commutative
@@ -1603,10 +1604,6 @@ def _mask_nc(eq, name=None):
     if expr.is_commutative:
         return eq, {}, []
 
-    from sympy.functions.elementary.exponential import ExpBase
-    from sympy.functions.elementary.hyperbolic import HyperbolicFunction
-    from sympy.functions.elementary.trigonometric import TrigonometricFunction
-
     # Identify leaves to mask without traversing their contents.
     rep = {}
     nc_obj = set()
@@ -1615,8 +1612,9 @@ def _mask_nc(eq, name=None):
     pot = preorder_traversal(expr, keys=default_sort_key)
     for a in pot:
         if (a.is_Add or a.is_Mul or a.is_Pow
-                or isinstance(a, (ExpBase, TrigonometricFunction,
-                                  HyperbolicFunction)) and a.is_commutative):
+                or (isinstance(a, Function) and a.is_commutative and all(
+                    isinstance(arg, Expr) and arg.is_commutative
+                    for arg in a.args))):
             continue
         pot.skip()
         if not a.is_commutative:

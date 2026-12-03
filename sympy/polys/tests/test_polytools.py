@@ -73,6 +73,8 @@ from sympy.functions.elementary.exponential import exp, exp_polar
 from sympy.functions.elementary.hyperbolic import tanh
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
+from sympy.functions.elementary.integers import ceiling
+from sympy.tensor.indexed import IndexedBase
 from sympy.functions.elementary.trigonometric import cos, sin
 from sympy.logic.boolalg import Not
 from sympy.matrices.dense import Matrix
@@ -2730,6 +2732,22 @@ def test_factor():
     A, B = symbols('A B', commutative=False)
     for func in (exp, exp_polar):
         assert factor(func(2*x)*A - func(x)*B) == func(x)*(func(x)*A - B)
+
+    # Preserve factoring of ordinary commutative functions
+    e = A*F_(x*(y + z)) + A*F_(x*y + x*z)
+    assert factor(e) == 2*A*F_(x*y + x*z)
+
+    # Protect structured function arguments during nested traversal
+    e = sin(F_(F_(a | Eq(Abs(fb), 0)))) + fb + fc
+    assert factor(e) == e
+
+    # Handle opaque commutative objects
+    p = Piecewise((x, a), (y, True))
+    assert factor(p*A + p*B) == p*(A + B)
+
+    # Preserve structural information in indexed expressions
+    Q = IndexedBase('Q', shape=(ceiling(Abs(A)),))
+    assert factor(Q[0]*A + Q[0]*B) == Q[0]*(A + B)
 
     f = x**5 - x**3 - x**2 + 1
 
