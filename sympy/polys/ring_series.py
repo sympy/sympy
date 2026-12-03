@@ -46,8 +46,7 @@ from sympy.polys.domains import QQ, EX
 from sympy.polys.rings import PolyElement, ring, sring
 from sympy.polys.puiseux import PuiseuxPoly
 from sympy.polys.polyerrors import DomainError
-from sympy.polys.monomials import (monomial_min, monomial_mul, monomial_div,
-                                   monomial_ldiv)
+from sympy.polys.monomials import monomial_min, monomial_mul
 from sympy.external.gmpy import factorial as ifac
 from sympy.external.mpmath import giant_steps
 from sympy.core import PoleError, Function, Expr
@@ -79,15 +78,10 @@ def _invert_monoms(p1):
 
     sympy.polys.densebasic.dup_reverse
     """
-    terms = list(p1.items())
-    terms.sort()
     deg = p1.degree()
-    R = p1.ring
-    p = R.zero
-    cv = p1.listcoeffs()
-    mv = p1.listmonoms()
-    for mvi, cvi in zip(mv, cv):
-        p[(deg - mvi[0],)] = cvi
+    p = p1.ring.zero
+    for m, c in p1.items():
+        p[(deg - m[0],)] = c
     return p
 
 def _giant_steps(target):
@@ -591,16 +585,7 @@ def rs_series_inversion(p, x, prec):
 
 def _coefficient_t(p, t):
     r"""Coefficient of `x_i**j` in p, where ``t`` = (i, j)"""
-    i, j = t
-    R = p.ring
-    expv1 = [0]*R.ngens
-    expv1[i] = j
-    expv1 = tuple(expv1)
-    p1 = R(0)
-    for expv in p:
-        if expv[i] == j:
-            p1[monomial_div(expv, expv1)] = p[expv]
-    return p1
+    return p.coeff_wrt(*t)
 
 def rs_series_reversion(p, x, n, y):
     r"""
@@ -779,17 +764,7 @@ def rs_diff(p, x):
     >>> rs_diff(p, x)
     2*x*y**3 + 1
     """
-    R = p.ring
-    n = R.gens.index(x)
-    p1 = {}
-    mn = [0]*R.ngens
-    mn[n] = 1
-    mn = tuple(mn)
-    for expv in p:
-        if expv[n]:
-            e = monomial_ldiv(expv, mn)
-            p1[e] = R.domain_new(p[expv]*expv[n])
-    return R(p1)
+    return p.diff(x)
 
 def rs_integrate(p, x):
     """
@@ -1099,17 +1074,19 @@ def rs_LambertW(p, x, prec):
     if _has_constant_term(p, x):
         raise NotImplementedError("Polynomial must not have constant term in "
                                   "the series variables")
-    if x in R.gens:
-        for precx in _giant_steps(prec):
-            e = rs_exp(p1, x, precx)
-            p2 = rs_mul(e, p1, x, precx) - p
-            p3 = rs_mul(e, p1 + 1, x, precx)
-            p3 = rs_series_inversion(p3, x, precx)
-            tmp = rs_mul(p2, p3, x, precx)
-            p1 -= tmp
-        return p1
-    else:
+    if x not in R.gens:
         raise NotImplementedError
+    ix = R.gens.index(x)
+    for precx in _giant_steps(prec):
+        e = rs_exp(p1, x, precx)
+        p2 = rs_mul(e, p1, x, precx)
+        residual = rs_trunc(p2 - p, x, precx)
+        if not residual:
+            continue
+        v = min(m[ix] for m in residual)
+        p3 = rs_series_inversion(p2 + e, x, precx - v)
+        p1 -= rs_mul(residual, p3, x, precx)
+    return p1
 
 def _exp1(p, x, prec):
     r"""Helper function for `rs\_exp`. """
@@ -1827,7 +1804,7 @@ def _tanh(p, x, prec):
     p1 = R(0)
     for precx in _giant_steps(prec):
         tmp = p - rs_atanh(p1, x, precx)
-        tmp = rs_mul(tmp, 1 - rs_square(p1, x, prec), x, precx)
+        tmp = rs_mul(tmp, 1 - rs_square(p1, x, precx), x, precx)
         p1 += tmp
     return p1
 
@@ -2120,7 +2097,7 @@ def rs_series(expr, a, prec):
     -a*sin(c)*tan(b) + a*cos(c)*tan(b)**2 + a*cos(c) + cos(c)*tan(b)
     >>> series = rs_series(exp(a**QQ(1,3) + a**QQ(2, 5)), a, 1)
     >>> series.as_expr()
-    a**(11/15) + a**(4/5)/2 + a**(2/5) + a**(2/3)/2 + a**(1/3) + 1
+    a**(1/3) + a**(2/5) + a**(2/3)/2 + a**(11/15) + a**(4/5)/2 + 1
 
     """
     R, series = sring(expr, domain=QQ, expand=False, series=True)

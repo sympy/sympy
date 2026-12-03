@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     from sympy.functions.elementary.exponential import exp, log
     from sympy.functions.elementary.complexes import Abs, re, im
     from sympy.functions.elementary.integers import ceiling, floor
-    from sympy.functions.elementary.trigonometric import atan
+    from sympy.functions.elementary.trigonometric import atan, sin, cos, tan
     from .numbers import Float, Rational, Integer, AlgebraicNumber, Number
 
 LG10 = math.log2(10)
@@ -690,12 +690,17 @@ def evalf_mul(v: 'Mul', prec: int, options: OPT_DICT) -> TMP_RES:
 
         flat_factors.append(arg)
 
+    # XXX: big overestimate
+    working_prec = prec + len(flat_factors) + int(have_exact) + 5
+    results: list[TMP_RES] = []
+
     # see if any argument is NaN or oo and thus warrants a special return
     has_zero = False
     special = []
     from .numbers import Float
     for arg in flat_factors:
-        result = evalf(arg, prec, options)
+        result = evalf(arg, working_prec, options)
+        results.append(result)
         if result is S.ComplexInfinity:
             special.append(result)
             continue
@@ -722,9 +727,6 @@ def evalf_mul(v: 'Mul', prec: int, options: OPT_DICT) -> TMP_RES:
     # separately may be lower.
     acc = prec
 
-    # XXX: big overestimate
-    working_prec = prec + len(flat_factors) + int(have_exact) + 5
-
     # Empty product is 1
     start = man, exp, bc = MPZ(1), 0, 1
 
@@ -736,18 +738,13 @@ def evalf_mul(v: 'Mul', prec: int, options: OPT_DICT) -> TMP_RES:
     # are handled after all others.
     direction = 0
     complex_factors = []
-    LAST = len(flat_factors)
-    for i in range(LAST + 1):
-        if i != LAST:
-            re, im, re_acc, im_acc = evalf(
-                flat_factors[i], working_prec, options)
-        elif have_exact:
-            real, imag = coeff.as_rationals()
-            re, _, re_acc, _ = evalf(real, working_prec, options)
-            im, _, im_acc, _ = evalf(imag, working_prec, options)
-        else:
-            break
+    if have_exact:
+        real, imag = coeff.as_rationals()
+        re, _, re_acc, _ = evalf(real, working_prec, options)
+        im, _, im_acc, _ = evalf(imag, working_prec, options)
+        results.append((re, im, re_acc, im_acc))
 
+    for re, im, re_acc, im_acc in results:
         if re and im:
             complex_factors.append((re, im, re_acc, im_acc))
             continue
@@ -868,7 +865,12 @@ def evalf_pow(v: 'Pow', prec: int, options) -> TMP_RES:
 
     # Pure square root
     if exp is S.Half:
-        xre, xim, _, _ = result
+        xre, xim, re_acc, im_acc = result
+        if (xim and xre and mpf_lt(xre, fzero)
+                and im_acc is not None and im_acc < 2):
+            if base.as_real_imag()[1].is_zero:
+                # ^ or base.expand(complex=True).as_real_imag()[1].is_zero?
+                return None, mpf_sqrt(mpf_neg(xre), prec), None, prec
         # General complex square root
         if xim:
             re, im = mpc_sqrt((xre or fzero, xim), prec)
@@ -946,7 +948,7 @@ def evalf_exp(expr: 'exp', prec: int, options: OPT_DICT) -> TMP_RES:
     return evalf_pow(Pow(S.Exp1, expr.exp, evaluate=False), prec, options)
 
 
-def evalf_trig(v: Expr, prec: int, options: OPT_DICT) -> TMP_RES:
+def evalf_trig(v: cos | sin | tan, prec: int, options: OPT_DICT) -> TMP_RES:
     """
     This function handles sin , cos and tan of complex arguments.
 
@@ -967,7 +969,7 @@ def evalf_trig(v: Expr, prec: int, options: OPT_DICT) -> TMP_RES:
     re, im, re_acc, im_acc = evalf(arg, xprec, options)
     if im:
         if 'subs' in options:
-            v = v.subs(options['subs'])
+            v = v.subs(options['subs']) # type: ignore
         return evalf(v._eval_evalf(prec), prec, options) # type: ignore
     if not re:
         if isinstance(v, cos):

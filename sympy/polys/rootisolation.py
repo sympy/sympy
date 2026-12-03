@@ -1162,7 +1162,9 @@ def _intervals_to_quadrants(intervals, f1, f2, s, t, F):
     Q.append(sgn[(f1_sgn, f2_sgn)])
 
     for (a, b), indices, _ in intervals:
-        if a == b:
+        if len(indices) == 2:
+            Q.append(OO)
+        elif a == b:
             re = dup_eval(f1, a, F)
             im = dup_eval(f2, a, F)
 

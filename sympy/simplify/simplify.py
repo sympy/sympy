@@ -57,6 +57,7 @@ from sympy.external.mpmath import (
 
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from sympy.logic.boolalg import Boolean
     from sympy.sets.sets import Set
     from typing import Literal
@@ -333,7 +334,10 @@ def hypersimp(f, k):
         g = g.args[-1][0]
     g = expand_func(g)
     g = powsimp(g, deep=True, combine='exp')
-
+    if not g.is_rational_function(k):
+        g = expand_mul(g)
+        g = expand_func(g)
+        g = powsimp(g, deep=True, combine='exp')
     if g.is_rational_function(k):
         return simplify(g, ratio=S.Infinity)
     else:
@@ -381,11 +385,11 @@ def signsimp(expr, evaluate=None):
     >>> i = symbols('i', odd=True)
     >>> n = -1 + 1/x
     >>> n/x/(-n)**2 - 1/n/x
-    (-1 + 1/x)/(x*(1 - 1/x)**2) - 1/(x*(-1 + 1/x))
+    (1/x - 1)/(x*(1 - 1/x)**2) - 1/(x*(1/x - 1))
     >>> signsimp(_)
     0
     >>> x*n + x*-n
-    x*(-1 + 1/x) + x*(1 - 1/x)
+    x*(1/x - 1) + x*(1 - 1/x)
     >>> signsimp(_)
     0
 
@@ -398,7 +402,7 @@ def signsimp(expr, evaluate=None):
     exponent into canonical form:
 
     >>> n**i
-    (-1 + 1/x)**i
+    (1/x - 1)**i
 
     By default, signsimp does not leave behind any hollow simplification:
     if making an Add canonical wrt sign didn't change the expression, the
@@ -625,7 +629,8 @@ def simplify(expr, ratio=1.7, measure=count_ops, rational=False, inverse=False, 
     if _eval_simplify is not None:
         return _eval_simplify(**kwargs)
 
-    original_expr = expr = collect_abs(signsimp(expr))
+    original_expr = expr
+    expr = collect_abs(signsimp(expr))
 
     if not isinstance(expr, Basic) or not expr.args:  # XXX: temporary hack
         return expr
@@ -946,7 +951,7 @@ def product_simplify(s, **kwargs):
                     if not used[j] and i != j:
                         tmp_prod = product_mul(p_term1, p_term2, method)
                         if isinstance(tmp_prod, Product):
-                            p_t[i] = tmp_prod
+                            p_term1 = p_t[i] = tmp_prod
                             used[j] = True
 
     result = Mul(*o_t)
@@ -965,8 +970,8 @@ def product_mul(self, other, method=0):
             if self.limits == other.limits:
                 return Product(self.function * other.function, *self.limits)
         elif method == 1:
-            if simplify(self.function - other.function) == 0:
-                if len(self.limits) == len(other.limits) == 1:
+            if len(self.limits) == len(other.limits) == 1:
+                if simplify(self.function - other.function) == 0:
                     i = self.limits[0][0]
                     x1 = self.limits[0][1]
                     y1 = self.limits[0][2]
@@ -1074,7 +1079,7 @@ def logcombine(expr, force=False):
         for a in Add.make_args(rv):
             if isinstance(a, log) and goodlog(a):
                 log1[()].append(([], a))
-            elif not a.is_Mul:
+            elif not a.is_Mul or not any(isinstance(ai, log) for ai in a.args):
                 other.append(a)
             else:
                 ot = []
@@ -1434,8 +1439,21 @@ def nthroot(expr, n, max_len=4, prec=15):
     return expr
 
 
-def nsimplify(expr, constants=(), tolerance=None, full=False, rational=None,
-    rational_conversion='base10'):
+@overload
+def nsimplify(expr: Expr | complex, constants: Iterable[Expr | float] = (),
+    tolerance: float | Expr | None = None, full: bool = False,
+    rational: bool | None = None,
+    rational_conversion: Literal['base10', 'exact'] = 'base10') -> Expr: ...
+@overload
+def nsimplify(expr: Basic, constants: Iterable[Expr | float] = (),
+    tolerance: float | Expr | None = None, full: bool = False,
+    rational: bool | None = None,
+    rational_conversion: Literal['base10', 'exact'] = 'base10') -> Basic: ...
+
+def nsimplify(expr: Basic | complex, constants: Iterable[Expr | float] = (),
+    tolerance: float | Expr | None = None, full: bool = False,
+    rational: bool | None = None,
+    rational_conversion: Literal['base10', 'exact'] = 'base10') -> Basic:
     """
     Find a simple representation for a number or, if there are free symbols or
     if ``rational=True``, then replace Floats with their Rational equivalents. If
@@ -1469,7 +1487,7 @@ def nsimplify(expr, constants=(), tolerance=None, full=False, rational=None,
 
     >>> from sympy import nsimplify, sqrt, GoldenRatio, exp, I, pi
     >>> nsimplify(4/(1+sqrt(5)), [GoldenRatio])
-    -2 + 2*GoldenRatio
+    2*GoldenRatio - 2
     >>> nsimplify((1/(exp(3*pi*I/5)+1)))
     1/2 - I*sqrt(sqrt(5)/10 + 1/4)
     >>> nsimplify(I**I, [pi])
@@ -1518,6 +1536,8 @@ def nsimplify(expr, constants=(), tolerance=None, full=False, rational=None,
             raise ValueError("constants must be real-valued")
         constants_dict[str(constant)] = v._to_mpmath(bprec)
 
+    if not isinstance(expr, Expr):
+        return expr
     exprval = expr.evalf(prec, chop=True)
     re, im = exprval.as_real_imag()
 

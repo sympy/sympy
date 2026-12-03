@@ -230,6 +230,16 @@ def test_minimal_polynomial_sq():
     assert mp.subs({x: 0}) == -71965773323122507776
 
 
+def test_minpoly_scaled_root_of_unity():
+    w = S.NegativeOne**Rational(1, 3)
+    assert minimal_polynomial(2*w, x) == x**2 - 2*x + 4
+    assert minimal_polynomial(-w/2, x) == 4*x**2 + 2*x + 1
+
+
+def test_minpoly_root_of_unity_times_radical():
+    assert minimal_polynomial(S(-4)**Rational(1, 4), x) == x**2 - 2*x + 2
+
+
 def test_minpoly_compose():
     # issue 6868
     eq = S('''
@@ -437,10 +447,10 @@ def test_issue_18248():
 def test_issue_13230():
     c1 = Circle(Point2D(3, sqrt(5)), 5)
     c2 = Circle(Point2D(4, sqrt(7)), 6)
-    assert intersection(c1, c2) == [Point2D(-1 + (-sqrt(7) + sqrt(5))*(-2*sqrt(7)/29
+    assert set(intersection(c1, c2)) == {Point2D(-1 + (-sqrt(7) + sqrt(5))*(-2*sqrt(7)/29
     + 9*sqrt(5)/29 + sqrt(196*sqrt(35) + 1941)/29), -2*sqrt(7)/29 + 9*sqrt(5)/29
     + sqrt(196*sqrt(35) + 1941)/29), Point2D(-1 + (-sqrt(7) + sqrt(5))*(-sqrt(196*sqrt(35)
-    + 1941)/29 - 2*sqrt(7)/29 + 9*sqrt(5)/29), -sqrt(196*sqrt(35) + 1941)/29 - 2*sqrt(7)/29 + 9*sqrt(5)/29)]
+    + 1941)/29 - 2*sqrt(7)/29 + 9*sqrt(5)/29), -sqrt(196*sqrt(35) + 1941)/29 - 2*sqrt(7)/29 + 9*sqrt(5)/29)}
 
 def test_issue_19760():
     e = 1/(sqrt(1 + sqrt(2)) - sqrt(2)*sqrt(1 + sqrt(2))) + 1

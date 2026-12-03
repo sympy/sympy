@@ -31,9 +31,14 @@ def _could_extract_minus_sign(expr):
         return False
     elif positive_args < negative_args:
         return True
-    # choose based on .sort_key() to prefer
-    # x - 1 instead of 1 - x and
-    # 3 - sqrt(2) instead of -3 + sqrt(2)
+    # this is going to affect things like x - pi/4
+    # and f() - pi/4; trig funcs check for such args
+    if len(expr.args) == 2:
+        a, b = expr.args
+        if a.is_number != b.is_number:
+            return (b if a.is_number else a).could_extract_minus_sign()
+    # let the key decide between y - z and sqrt(3) - 2
+    # the negation here should not trigger evaluation
     return bool(expr.sort_key() < (-expr).sort_key())
 
 
@@ -496,19 +501,20 @@ class Add(Expr, AssocOp):
     def _eval_power(self, expt):
         from .evalf import pure_complex
         from .relational import is_eq
-        if len(self.args) == 2 and any(_.is_infinite for _ in self.args):
-            if expt.is_zero is False and is_eq(expt, S.One) is False:
-                # looking for literal a + I*b
-                a, b = self.args
-                if a.coeff(S.ImaginaryUnit):
-                    a, b = b, a
-                ico = b.coeff(S.ImaginaryUnit)
-                if ico and ico.is_extended_real and a.is_extended_real:
+        if len(self.args) == 2:
+            # Look for a literal a + I*b before testing for infinity.
+            a, b = self.args
+            if a.coeff(S.ImaginaryUnit):
+                a, b = b, a
+            ico = b.coeff(S.ImaginaryUnit)
+            if (ico or pure_complex(self)) and any(_.is_infinite for _ in self.args):
+                if (ico and expt.is_zero is False and is_eq(expt, S.One) is False
+                        and ico.is_extended_real and a.is_extended_real):
                     if expt.is_extended_negative:
                         return S.Zero
                     if expt.is_extended_positive:
                         return S.ComplexInfinity
-            return
+                return
         if expt.is_Rational and self.is_number:
             ri = pure_complex(self)
             if ri:
@@ -1221,12 +1227,12 @@ class Add(Expr, AssocOp):
 
         >>> from sympy import sqrt
         >>> (3 + 3*sqrt(2)).as_content_primitive()
-        (3, 1 + sqrt(2))
+        (3, sqrt(2) + 1)
 
         Radical content can also be factored out of the primitive:
 
         >>> (2*sqrt(2) + 4*sqrt(10)).as_content_primitive(radical=True)
-        (2, sqrt(2)*(1 + 2*sqrt(5)))
+        (2, sqrt(2)*(2*sqrt(5) + 1))
 
         See docstring of Expr.as_content_primitive for more examples.
         """
