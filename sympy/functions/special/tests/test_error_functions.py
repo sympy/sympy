@@ -1,5 +1,5 @@
 from __future__ import annotations
-from sympy.core.function import (diff, expand, expand_func)
+from sympy.core.function import (diff, expand, expand_func, expand_mul)
 from sympy.core import EulerGamma
 from sympy.core.numbers import (E, Float, I, Rational, nan, oo, pi)
 from sympy.core.singleton import S
@@ -390,7 +390,7 @@ def mytn(expr1, expr2, expr3, x, d=0):
     for a in expr1.free_symbols:
         if a != x:
             subs[a] = random_complex_number()
-    return expr2.exx == expr3.exx and verify_numerically(expr1.subs(subs),
+    return expand_mul(expr2) == expand_mul(expr3) and verify_numerically(expr1.subs(subs),
                                                expr2.subs(subs), x, d=d)
 
 

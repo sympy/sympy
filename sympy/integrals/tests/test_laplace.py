@@ -569,7 +569,7 @@ def test_inverse_laplace_transform():
     assert (ILTS(c/((s+a)*(s+b))) ==
             c*(exp(a*t) - exp(b*t))*exp(-t*(a + b))*Heaviside(t)/(a - b))
     assert (ILTS(c*s/((s+a)*(s+b))) ==
-            c*(a*exp(b*t) - b*exp(a*t))*exp(t*(-a - b))*Heaviside(t)/(a - b))
+            c*(a*exp(b*t) - b*exp(a*t))*exp(-t*(a + b))*Heaviside(t)/(a - b))
     assert ILTS(s/(a + s)**3) == t*(-a*t + 2)*exp(-a*t)*Heaviside(t)/2
     assert ILTS(1/(s*(a + s)**3)) == (
         -a**2*t**2 - 2*a*t + 2*exp(a*t) - 2)*exp(-a*t)*Heaviside(t)/(2*a**3)

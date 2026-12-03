@@ -220,7 +220,7 @@ def test_mellin_transform_bessel():
 
     # Section 8.4.20
     assert MT(bessely(a, 2*sqrt(x)), x, s) == \
-        (-cos(pi*(a/2 - s))*gamma(s - a/2)*gamma(s + a/2)/pi,
+        (-cos(pi*(a - 2*s)/2)*gamma(s - a/2)*gamma(s + a/2)/pi,
             (Max(-re(a)/2, re(a)/2), Rational(3, 4)), True)
     assert MT(sin(sqrt(x))*bessely(a, sqrt(x)), x, s) == \
         (-4**s*sin(pi*(a/2 - s))*gamma(S.Half - 2*s)

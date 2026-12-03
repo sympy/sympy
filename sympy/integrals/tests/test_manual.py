@@ -1,5 +1,5 @@
 from __future__ import annotations
-from sympy.core.function import (Derivative, Function, diff, expand)
+from sympy.core.function import (Derivative, Function, diff, expand, expand_mul)
 from sympy.core.numbers import (I, Rational, pi)
 from sympy.core.relational import Ne, Eq
 from sympy.core.singleton import S
@@ -34,9 +34,15 @@ f = Function('f')
 def assert_is_integral_of(f: Expr, F: Expr):
     result = manualintegrate(f, x)
     def canonical(expr):
-        return bottom_up(expr, lambda e: e.ex if e.is_Add or e.is_Mul else e)
-    assert result.exx == F.exx or canonical(result.exx) == canonical(F.exx)
-    assert F.diff(x).equals(f)
+        # Rebuild any unevaluated sums/products.
+        return bottom_up(expr,
+            lambda e: e.func(*e.args) if e.is_Add or e.is_Mul else e)
+    if result != F:
+        a, b = canonical(result.exx), canonical(F.exx)
+        assert a == b or canonical(expand_mul(a)) == canonical(expand_mul(b))
+    residual = F.diff(x) - f
+    # Exponential rewriting can prove identities that equals cannot.
+    assert residual.equals(0) or residual.rewrite(exp).expand() == 0
 
 
 def test_find_substitutions():

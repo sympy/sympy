@@ -1571,7 +1571,7 @@ def test_issue_20360():
     n = symbols("n", integer=True)
     lam = pi * (n - S.Half)
     eq = integrate(exp(lam * tau), (tau, 0, t))
-    assert eq.simplify() == 2*(exp(pi*t*(n - S.Half)) - 1)/(pi*(2*n - 1))
+    assert eq.simplify() == 2*(exp(pi*t*(2*n - 1)/2) - 1)/(pi*(2*n - 1))
 
 
 def test_piecewise_eval():

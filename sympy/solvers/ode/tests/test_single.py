@@ -33,8 +33,8 @@ Functions that are for internal use:
 
 """
 from __future__ import annotations
-from sympy.core.function import (Derivative, diff)
-from sympy.core.mul import Mul, expand_2arg
+from sympy.core.function import (Derivative, diff, expand_mul)
+from sympy.core.mul import Mul
 from sympy.core.numbers import (E, I, Float, Rational, pi)
 from sympy.core.relational import (Eq, Ne)
 from sympy.core.singleton import S
@@ -54,7 +54,7 @@ from sympy.core import Function, Symbol
 from sympy.functions import airyai, airybi, besselj, bessely, lowergamma, Abs
 from sympy.integrals.risch import NonElementaryIntegral
 from sympy.solvers.ode import classify_ode, dsolve
-from sympy.solvers.ode.ode import allhints, _remove_redundant_solutions
+from sympy.solvers.ode.ode import allhints, _remove_redundant_solutions, constant_renumber
 from sympy.solvers.ode.single import (FirstLinear, ODEMatchError,
     SingleODEProblem, SingleODESolver, NthOrderReducible)
 
@@ -271,8 +271,11 @@ def _test_particular_example(our_hint, ode_example, solver_flag=False):
             if expect_sol_check:
                 actual = dsolve_sol if isinstance(dsolve_sol, list) else [dsolve_sol]
                 if not any(sol.has(Float) for sol in expected_sol + actual):
-                    actual = [expand_2arg(sol) for sol in actual]
-                    expected = [expand_2arg(sol) for sol in expected_sol]
+                    # Distribution can change the order used to name arbitrary constants.
+                    def canonical(sol):
+                        return constant_renumber(expand_mul(sol), variables=eq.free_symbols)
+                    actual = [canonical(sol) for sol in actual]
+                    expected = [canonical(sol) for sol in expected_sol]
                     matches = [
                         any(e.dummy_eq(a) if e.has(Dummy) else e == a
                             for a in actual)

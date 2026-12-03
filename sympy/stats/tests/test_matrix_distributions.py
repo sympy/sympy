@@ -41,7 +41,7 @@ def test_MatrixGamma():
     M2 = MatrixGamma('M2', a, b, SM)
     M3 = MatrixGamma('M3', 2, 3, [[2, 1], [1, 2]])
     k = Dummy('k')
-    exprd = pi**(d*(S(1)/4 - d/4))*b**(-a*d)*exp(Trace((-1/b)*SM**(-1)*Y)
+    exprd = pi**(-d*(d - 1)/4)*b**(-a*d)*exp(Trace((-1/b)*SM**(-1)*Y)
         )*Determinant(SM)**(-a)*Determinant(Y)**(a - (d + 1)/2)/Product(
         gamma(a + (1 - k)/2), (k, 1, d))
     assert density(M2)(Y).dummy_eq(exprd)
@@ -65,7 +65,7 @@ def test_Wishart():
     SM = MatrixSymbol('SM', d, d)
     W = Wishart('W', n, SM)
     k = Dummy('k')
-    exprd = 2**(-d*n/2)*pi**(d*(S(1)/4 - d/4))*exp(Trace(-(S(1)/2)*SM**(-1)*Y)
+    exprd = 2**(-d*n/2)*pi**(-d*(d - 1)/4)*exp(Trace(-(S(1)/2)*SM**(-1)*Y)
     )*Determinant(SM)**(-n/2)*Determinant(Y)**(
     (-d + n - 1)/2)/Product(gamma(n/2 + (1 - k)/2), (k, 1, d))
     assert density(W)(Y).dummy_eq(exprd)

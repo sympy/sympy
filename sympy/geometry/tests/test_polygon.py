@@ -184,7 +184,7 @@ def test_polygon():
     assert p1.rotate(pi/3) == RegularPolygon(Point(0, 0), 10, 5, pi*Rational(2, 3))
     assert p1 == p1_old
 
-    assert p1.area.ex == ((-250*sqrt(5) + 1250)/(4*tan(pi/5))).ex
+    assert p1.area == 125*(5 - sqrt(5))/(2*tan(pi/5))
     assert p1.length.equals(20*sqrt(-sqrt(5)/8 + Rational(5, 8)))
     assert p1.scale(2, 2) == \
         RegularPolygon(p1.center, p1.radius*2, p1._n, p1.rotation)
