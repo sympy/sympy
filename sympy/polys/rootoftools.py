@@ -1237,7 +1237,7 @@ class RootSum(Expr):
     @classmethod
     def _rational_case(cls, poly, func):
         """Handle the rational function case. """
-        roots = symbols('r:%d' % poly.degree())
+        roots = symbols('r:%d' % poly.degree(), cls=Dummy)
         var, expr = func.variables[0], func.expr
 
         f = sum(expr.subs(var, r) for r in roots)
