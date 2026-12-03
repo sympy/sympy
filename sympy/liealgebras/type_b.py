@@ -66,7 +66,7 @@ class TypeB(Standard_Cartan):
 
         """
         n = self.rank()
-        if i < 0 or i > n:
+        if i < 1 or i > n:
             raise ValueError(f"Lie algebra B{n} has {n} simple roots")
 
         if i < n:
