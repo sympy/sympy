@@ -277,6 +277,7 @@ def test_Extension_preprocess():
     raises(OptionError, lambda: Extension.preprocess(0))
     raises(OptionError, lambda: Extension.preprocess(()))
     raises(OptionError, lambda: Extension.preprocess([]))
+    raises(OptionError, lambda: Extension.preprocess(iter(())))
 
 
 def test_Extension_postprocess():
