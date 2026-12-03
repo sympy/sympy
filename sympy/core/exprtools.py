@@ -1524,16 +1524,16 @@ def _mask_nc(eq, name=None):
     ===========
 
     Traverse Add, Mul and Pow and commutative nodes whose arguments are
-    all commutative Exprs. Other nodes are treated as leaves. Non-commutative
-    leaves other than Symbols are replaced with non-commutative Dummies.
+    all commutative Exprs. Other nodes are treated as leaves. Leaves not
+    known to be commutative, other than Symbols, are replaced with
+    non-commutative Dummies.
     Commutative leaves are masked only if they contain objects that might
     be replaced during factoring. Identical objects share a Dummy.
 
-    If there is only 1 non-commutative object in an expression it will
-    be replaced with a commutative symbol. Otherwise, the non-commutative
-    entities are retained and the calling routine should handle
-    replacements in this case since some care must be taken to keep
-    track of the ordering of symbols when they occur within Muls.
+    If there is only one distinct leaf not known to be commutative, it
+    will be replaced with a commutative Dummy. Otherwise, non-commutative
+    Symbols are retained and the calling routine should handle their
+    replacements, taking care to preserve their order within Muls.
 
     Parameters
     ==========
