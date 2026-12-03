@@ -1087,6 +1087,15 @@ def test_QQ_int():
     assert int(QQ(2**100, 3)) == 422550200076076467165567735125
 
 
+def test_QQ_from_Rational():
+    # https://github.com/sympy/sympy/issues/18711
+    assert QQ(QQ(2), QQ(1)) == QQ(2)
+    assert QQ(QQ(2), QQ(3)) == QQ(2, 3)
+    assert QQ(Rational(1, 2)) == QQ(1, 2)
+    assert QQ(Rational(2, 3), Rational(4, 5)) == QQ(5, 6)
+    assert QQ(Rational(2, 3), 2) == QQ(1, 3)
+
+
 def test_RR_double():
     assert RR(3.14) > 1e-50
     assert RR(1e-13) > 1e-50
