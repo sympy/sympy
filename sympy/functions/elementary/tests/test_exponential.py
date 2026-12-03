@@ -3,8 +3,10 @@ from sympy.assumptions.refine import refine
 from sympy.calculus.accumulationbounds import AccumBounds
 from sympy.concrete.products import Product
 from sympy.concrete.summations import Sum
+from sympy.core.add import Add
 from sympy.core.function import (
-    ArgumentIndexError, Derivative, expand, expand_log)
+    ArgumentIndexError, Derivative, Subs, expand, expand_log)
+from sympy.core.mul import Mul
 from sympy.core.numbers import (E, Float, I, Rational, nan, oo, pi, zoo)
 from sympy.core.parameters import global_parameters
 from sympy.core.power import Pow
@@ -13,7 +15,8 @@ from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.functions.elementary.complexes import (adjoint, conjugate, re, sign, transpose)
 from sympy.functions.elementary.exponential import (
-    LambertW, _linear_slope, exp, exp_polar, log, match_real_imag)
+    LambertW, _linear_slope, _split_by_dependence, exp, exp_polar, log,
+    match_real_imag)
 from sympy.functions.elementary.hyperbolic import (cosh, sinh, tanh)
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import (cos, sin, tan)
@@ -251,6 +254,21 @@ def test_exp_linear_slope():
     assert _linear_slope(x*(x + a), x) is None
     assert _linear_slope((x + 1)*(x + 2), x) is None
     assert _linear_slope(x + sin(x), x) is None
+    assert _linear_slope(Subs(x**2, x, 2*x), x) is None
+    assert _linear_slope(x + Subs(x**2, x, 2*x), x) is None
+    assert _linear_slope(x*Subs(x**2, x, 2*x), x) is None
+
+
+def test_split_by_dependence():
+    a, b = symbols('a b')
+    u = Subs(x**2, x, 2*x)
+
+    assert _split_by_dependence(a*x + b, x, Add) == (b, a*x)
+    assert _split_by_dependence(a*x, x, Mul) == (a, x)
+    assert _split_by_dependence(x + u, x, Add) == (0, x + u)
+    assert _split_by_dependence(x*u, x, Mul) == (1, x*u)
+    assert _split_by_dependence(Sum(b*x, (x, 0, 1)), x, Add) == (
+        Sum(b*x, (x, 0, 1)), 0)
 
 
 def test_exp_derivative_n_times_affine():
@@ -403,6 +421,23 @@ def test_exp_derivative_n_times_fallback():
     expr = exp(x**2 + x)
     expected = (8*x**3 + 12*x**2 + 18*x + 7)*exp(x**2 + x)
     assert expand(expr.diff(x, 3, simplify=False)) == expand(expected)
+
+
+def test_exp_derivative_n_times_subs():
+    n = Symbol('n', integer=True, nonnegative=True)
+    u = Subs(x**2, x, 2*x)
+    assert exp(x + u).diff(x, 2).doit().subs(x, 0) == 9
+    assert exp(x*u).diff(x, 3).doit().subs(x, 0) == 24
+    assert exp(x**2 + u).diff(x, 2).doit().subs(x, 0) == 10
+    assert exp(x**2*u).diff(x, 4).doit().subs(x, 0) == 96
+
+    c = Subs(sin(y**2), y**2, 1)
+    assert exp(x + c).diff(x, 2) == exp(x + c)
+    expr = exp(sin(x + c))
+    assert expr.diff((x, n)) == Derivative(expr, (x, n))
+    assert exp(c*x).diff((x, n)) == c**n*exp(c*x)
+    expr = exp(x*Subs(n**2, n, 2*n))
+    assert expr.diff((x, n)) == Derivative(expr, (x, n))
 
 
 def test_log_values():
