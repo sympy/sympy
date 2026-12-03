@@ -729,7 +729,7 @@ class FallingFactorial(CombinatorialFunction):
 
         if x is S.NaN or k is S.NaN:
             return S.NaN
-        elif k.is_integer and x == k:
+        elif x == k and k.is_integer:
             return factorial(x)
         elif k.is_Integer:
             if k.is_zero:
