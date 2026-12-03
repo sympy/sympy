@@ -546,6 +546,32 @@ def test_smtlib_boolean():
         assert smtlib_code(False, auto_assert=False, log_warn=w) == 'false'
 
 
+def test_type_inference_equality_chain_order_independent():
+    # issue 31492: the type of a symbol must propagate along a chain of
+    # symbol-to-symbol equalities regardless of the order the equalities
+    # are listed in, so both orderings must declare x, y and b as Bool.
+    x, y, b = symbols('x y b')
+    expected = (
+        '(declare-const b Bool)\n'
+        '(declare-const x Bool)\n'
+        '(declare-const y Bool)\n'
+    )
+    out1 = smtlib_code([Eq(x, y), Eq(y, b), b], log_warn=lambda _: None)
+    out2 = smtlib_code([Eq(y, b), Eq(x, y), b], log_warn=lambda _: None)
+    assert out1.split('\n')[:3] == expected.split('\n')[:3]
+    assert out2.split('\n')[:3] == expected.split('\n')[:3]
+    # longer chains propagate through multiple hops in any order
+    c, d = symbols('c d')
+    out3 = smtlib_code([Eq(c, d), Eq(b, c), Eq(d, y), b], log_warn=lambda _: None)
+    assert '(declare-const c Bool)' in out3
+    assert '(declare-const d Bool)' in out3
+    # an explicit type propagates the same way
+    out4 = smtlib_code([Eq(y, b), Eq(x, y)], symbol_table={x: bool},
+                       log_warn=lambda _: None)
+    assert '(declare-const b Bool)' in out4
+    assert '(declare-const y Bool)' in out4
+
+
 def test_not_supported():
     f = Function('f')
     with _check_warns([_W.DEFAULTING_TO_FLOAT, _W.WILL_NOT_ASSERT]) as w:

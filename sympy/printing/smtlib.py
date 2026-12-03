@@ -568,19 +568,28 @@ def _auto_infer_smtlib_types(
            ] + [
                (rel.rhs, rel.lhs) for rel in rels_eq if rel.rhs.is_Symbol
            ]
-    for infer, reltd in rels:
-        inference = (
-            _symbols[infer] if infer in _symbols else
-            _symbols[reltd] if reltd in _symbols else
+    # Propagate to a fixed point: a chain of equalities like
+    # Eq(x, y), Eq(y, b) must type x from b no matter which
+    # equality is visited first (issue 31492).
+    changed = True
+    while changed:
+        changed = False
+        for infer, reltd in rels:
+            inference = (
+                _symbols[infer] if infer in _symbols else
+                _symbols[reltd] if reltd in _symbols else
 
-            _symbols[type(reltd)].__args__[-1]
-            if reltd.is_Function and type(reltd) in _symbols else
+                _symbols[type(reltd)].__args__[-1]
+                if reltd.is_Function and type(reltd) in _symbols else
 
-            bool if reltd.is_Boolean else
-            int if reltd.is_integer or reltd.is_Integer else
-            float if reltd.is_real else
-            None
-        )
-        if inference: safe_update({infer}, inference)
+                bool if reltd.is_Boolean else
+                int if reltd.is_integer or reltd.is_Integer else
+                float if reltd.is_real else
+                None
+            )
+            if inference:
+                count = len(_symbols)
+                safe_update({infer}, inference)
+                changed = changed or len(_symbols) > count
 
     return _symbols
