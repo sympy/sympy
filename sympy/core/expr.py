@@ -3682,6 +3682,9 @@ class Expr(Basic, EvalfMixin):
 
             if hit:
                 expr = expr.func(*sargs)
+                if (hint == '_eval_expand_multinomial' and hints.get('mul')
+                        and (expr.is_Mul or expr.is_Add)):
+                    expr = expr.ex
 
         if hasattr(expr, hint):
             newexpr = getattr(expr, hint)(**hints)
