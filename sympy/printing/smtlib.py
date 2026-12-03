@@ -14,6 +14,7 @@ from sympy.functions.elementary.trigonometric import sin, cos, tan, asin, acos, 
 from sympy.logic.boolalg import And, Or, Xor, Implies, Boolean
 from sympy.logic.boolalg import BooleanTrue, BooleanFalse, BooleanFunction, Not, ITE
 from sympy.printing.printer import Printer
+from sympy.utilities.iterables import connected_components
 from sympy.external.mpmath import prec_to_dps, to_str as mlib_to_str
 from sympy.assumptions.relation.binrel import AppliedBinaryRelation
 from sympy.assumptions.ask import Q
@@ -568,13 +569,17 @@ def _auto_infer_smtlib_types(
            ] + [
                (rel.rhs, rel.lhs) for rel in rels_eq if rel.rhs.is_Symbol
            ]
-    # Propagate to a fixed point: a chain of equalities like
-    # Eq(x, y), Eq(y, b) must type x from b no matter which
-    # equality is visited first (issue 31492).
-    changed = True
-    while changed:
-        changed = False
+    # Symbols linked by a chain of equalities must all get the same
+    # type, so group them into connected components and infer a single
+    # type per component. This is independent of the order in which the
+    # equalities are given (issue 31492).
+    nodes = sorted({infer for infer, reltd in rels}, key=str)
+    edges = [(infer, reltd) for infer, reltd in rels if reltd.is_Symbol]
+    for comp in connected_components((nodes, edges)):
+        comp = set(comp)
         for infer, reltd in rels:
+            if infer not in comp:
+                continue
             inference = (
                 _symbols[infer] if infer in _symbols else
                 _symbols[reltd] if reltd in _symbols else
@@ -588,8 +593,17 @@ def _auto_infer_smtlib_types(
                 None
             )
             if inference:
-                count = len(_symbols)
-                safe_update({infer}, inference)
-                changed = changed or len(_symbols) > count
+                for s in comp:
+                    old_type = _symbols.get(s)
+                    if old_type is None:
+                        _symbols[s] = inference
+                    elif old_type != inference:
+                        # SMT permits mixing Int and Real, but Bool is
+                        # incompatible with any numeric sort.
+                        if {old_type, inference} <= {int, float}:
+                            continue
+                        raise TypeError(
+                            f"Could not infer type of `{s}`. Apparently both `{old_type}` and `{inference}`?")
+                break
 
     return _symbols

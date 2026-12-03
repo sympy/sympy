@@ -570,6 +570,13 @@ def test_type_inference_equality_chain_order_independent():
                        log_warn=lambda _: None)
     assert '(declare-const b Bool)' in out4
     assert '(declare-const y Bool)' in out4
+    # explicitly conflicting types in one equality chain raise, but
+    # mixing Int and Real is permitted since those sorts are compatible
+    raises(TypeError, lambda: smtlib_code(
+        [Eq(x, y)], symbol_table={x: bool, y: float}, log_warn=lambda _: None))
+    out5 = smtlib_code([Eq(y, z)], symbol_table={y: int},
+                       log_warn=lambda _: None)
+    assert '(declare-const z Int)' in out5
 
 
 def test_not_supported():
