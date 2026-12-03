@@ -3645,11 +3645,12 @@ class ComplexInfinity(AtomicExpr, metaclass=Singleton):
         if isinstance(expt, Number):
             if expt.is_zero:
                 return S.NaN
-            else:
-                if expt.is_positive:
-                    return S.ComplexInfinity
-                else:
-                    return S.Zero
+            elif expt.is_extended_positive:
+                return S.ComplexInfinity
+            elif expt.is_extended_negative:
+                return S.Zero
+            elif expt is S.NaN:
+                return S.NaN
 
 
 zoo = S.ComplexInfinity
