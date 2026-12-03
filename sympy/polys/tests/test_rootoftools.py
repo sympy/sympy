@@ -36,6 +36,14 @@ def test_CRootOf_srepr_roundtrip():
     assert sympify(srepr(CRootOf(x**3 - x + 1, 0))) == CRootOf(x**3 - x + 1, 0)
 
 
+def test_issue_31498():
+    p = (8*x**2 + 12*x + 9)*(x - 1)
+
+    assert Poly(p, x).all_roots() == [1, -Rational(3, 4) - 3*I/4,
+        -Rational(3, 4) + 3*I/4]
+    assert rootof(p, 1) == -Rational(3, 4) - 3*I/4
+
+
 def test_CRootOf___new__():
     assert rootof(x, 0) == 0
     assert rootof(x, -1) == 0
