@@ -894,12 +894,7 @@ class Pow(Expr):
 
         b = self.base
         e = self.exp
-        if b.is_Add:
-            c, p = b.primitive()
-            if c is S.One:
-                return self
-            b = Mul(c, p, evaluate=False)
-        elif not b.is_Mul:
+        if not b.is_Mul:
             return self
 
         cargs, nc = b.args_cnc(split_1=False)
