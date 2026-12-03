@@ -4,6 +4,7 @@ from sympy.core.mul import Mul
 from sympy.core.numbers import (E, I, Rational, oo, pi)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
+from sympy.functions.combinatorial.numbers import fibonacci
 from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.miscellaneous import (root, sqrt)
 from sympy.functions.elementary.trigonometric import sin
@@ -367,3 +368,9 @@ def test_issue_22546():
     ans = ref.subs(i, e)
     assert ans.is_Pow
     assert powsimp(x**e/y**e) == ans
+
+
+def test_powsimp_reciprocal_check():
+    b = S.GoldenRatio**300 - sqrt(5)*fibonacci(300)
+    expr = b*x
+    assert powsimp(expr, combine='exp') == expr
