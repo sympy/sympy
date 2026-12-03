@@ -18,6 +18,7 @@ from sympy.functions.elementary.complexes import arg, unpolarify, im, re, Abs
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.ntheory import multiplicity, perfect_power
 from sympy.ntheory.factor_ import factorint
+from sympy.utilities.iterables import _sift_true_false
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -212,17 +213,23 @@ class exp_polar(ExpBase):
         return ExpBase.as_base_exp(self)
 
 
+def _split_by_dependence(expr, s, operation):
+    independent, dependent = _sift_true_false(
+        operation.make_args(expr), lambda a: s not in a.free_symbols)
+    return operation(*independent), operation._from_args(tuple(dependent))
+
+
 def _linear_slope(expr, s):
     if expr == s:
         return S.One
-    if not expr.has_free(s):
+    if s not in expr.free_symbols:
         return S.Zero
     if expr.is_Add:
         coeffs = [_linear_slope(a, s) for a in expr.args]
         if all(c is not None for c in coeffs):
             return Add(*coeffs)
     elif expr.is_Mul:
-        independent, dependent = expr.as_independent(s, as_Add=False)
+        independent, dependent = _split_by_dependence(expr, s, Mul)
         if not dependent.is_Mul:
             coefficient = _linear_slope(dependent, s)
             if coefficient is not None:
@@ -594,20 +601,21 @@ class exp(ExpBase, metaclass=ExpMeta):
             return self
         if n is S.One:
             return self._eval_derivative(s)
+        free = arg.free_symbols
         if (n.is_integer and n.is_nonnegative
                 and s.is_Symbol and self.is_commutative
-                and not arg.has_free(*n.free_symbols)
+                and free.isdisjoint(n.free_symbols)
                 and not arg.has(S.NaN, S.Infinity, S.NegativeInfinity,
                                 S.ComplexInfinity)
-                and not any(v.is_infinite for v in arg.free_symbols)):
+                and not any(v.is_infinite for v in free)):
             slope = _linear_slope(arg, s)
             if slope is not None:
                 if not slope.is_zero and self.func(arg) == self:
                     return self*slope**n
             elif n.is_Integer and not arg.has(Float):
-                _, dependent = arg.as_independent(s, as_Add=True)
-                coefficient, monomial = dependent.as_independent(
-                    s, as_Add=False)
+                _, dependent = _split_by_dependence(arg, s, Add)
+                coefficient, monomial = _split_by_dependence(
+                    dependent, s, Mul)
                 base, exponent_of_s = monomial.as_base_exp()
                 if (base == s and exponent_of_s.is_Integer
                         and self.func(arg) == self):
