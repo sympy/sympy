@@ -334,7 +334,10 @@ def hypersimp(f, k):
         g = g.args[-1][0]
     g = expand_func(g)
     g = powsimp(g, deep=True, combine='exp')
-
+    if not g.is_rational_function(k):
+        g = expand_mul(g)
+        g = expand_func(g)
+        g = powsimp(g, deep=True, combine='exp')
     if g.is_rational_function(k):
         return simplify(g, ratio=S.Infinity)
     else:

@@ -1,8 +1,9 @@
 """Gosper's algorithm for hypergeometric summation. """
 from __future__ import annotations
 
-from sympy.core import S, Dummy, symbols
-from sympy.polys import Poly, parallel_poly_from_expr, factor
+from sympy.core import S, Dummy, symbols, sympify
+from sympy.core.function import _mexpand
+from sympy.polys import Poly, parallel_poly_from_expr, factor, cancel
 from sympy.utilities.iterables import is_sequence
 
 
@@ -203,6 +204,7 @@ def gosper_sum(f, k):
     else:
         indefinite = True
 
+    f = sympify(f)
     g = gosper_term(f, k)
 
     if g is None:
@@ -211,11 +213,22 @@ def gosper_sum(f, k):
     if indefinite:
         result = f*g
     else:
-        result = (f*(g + 1)).subs(k, b) - (f*g).subs(k, a)
+        upper, lower = f*(g + 1), f*g
+        d = g.as_numer_denom()[1]
+
+        def _safe_at(x, i):
+            xi = x.subs(k, i)
+            if xi is not S.NaN and d.has(k):
+                di = d.subs(k, i)
+                if di.is_zero or di.is_zero is None and _mexpand(di).is_zero:
+                    return cancel(x).subs(k, i)
+            return xi
+
+        result = _safe_at(upper, b) - _safe_at(lower, a)
 
         if result is S.NaN:
             try:
-                result = (f*(g + 1)).limit(k, b) - (f*g).limit(k, a)
+                result = upper.limit(k, b) - lower.limit(k, a)
             except NotImplementedError:
                 result = None
 
