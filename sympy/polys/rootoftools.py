@@ -1237,7 +1237,7 @@ class RootSum(Expr):
     @classmethod
     def _rational_case(cls, poly, func):
         """Handle the rational function case. """
-        roots = symbols('r:%d' % poly.degree())
+        roots = symbols('r:%d' % poly.degree(), cls=Dummy)
         var, expr = func.variables[0], func.expr
 
         f = sum(expr.subs(var, r) for r in roots)
@@ -1262,7 +1262,8 @@ class RootSum(Expr):
         else:
             q_monom, q_coeff = zip(*q.terms())
 
-        coeffs, mapping = symmetrize(p_coeff + q_coeff, formal=True)
+        coeffs, mapping = symmetrize(p_coeff + q_coeff, formal=True,
+            symbols=numbered_symbols('s', cls=Dummy, start=1))
         formulas, values = viete(poly, roots), []
 
         for (sym, _), (_, val) in zip(mapping, formulas):

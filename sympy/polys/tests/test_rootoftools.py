@@ -16,6 +16,7 @@ from sympy.core.function import (Function, Lambda)
 from sympy.core.numbers import (Float, I, Rational)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
+from sympy.core.symbol import Symbol
 from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import tan
@@ -568,6 +569,15 @@ def test_RootSum_rational():
 
     assert RootSum(f, g).diff(x) == -(
         (5*exp(2*x) - 6*exp(x) + 4)*exp(x)/(exp(3*x) - exp(2*x) + 1))/7
+
+
+def test_RootSum_rational_symbol_names():
+    r0 = Symbol('r0')
+    assert RootSum(x**3 + x + 1, Lambda(z, z**2 + r0*z)) == -2
+    assert RootSum(x**3 + x + 1, Lambda(z, 1/(z + r0))) == \
+        (3*r0**2 + 1)/(r0**3 + r0 - 1)
+    s2 = Symbol('s2')
+    assert RootSum(x**3 + s2*x**2 + x + 1, Lambda(z, z), x) == -s2
 
 
 def test_RootSum_independent():
