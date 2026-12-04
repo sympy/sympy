@@ -368,7 +368,7 @@ def smtlib_code(
 
     if not symbol_table: symbol_table = {}
     symbol_table = _auto_infer_smtlib_types(
-        *expr, symbol_table=symbol_table
+        *expr, symbol_table=symbol_table, known_types=known_types
     )
     # See [FALLBACK RULES]
     # Need SMTLibPrinter to populate known_functions and known_constants first.
@@ -493,7 +493,8 @@ def _auto_assert_smtlib(e: Expr, p: SMTLibPrinter, log_warn: typing.Callable[[st
 
 def _auto_infer_smtlib_types(
     *exprs: Basic,
-    symbol_table: dict | None = None
+    symbol_table: dict | None = None,
+    known_types: dict | None = None
 ) -> dict:
     # [TYPE INFERENCE RULES]
     # X is alone in an expr => X is bool
@@ -509,6 +510,7 @@ def _auto_infer_smtlib_types(
     # else (e.g. X is Function) => error. must be specified explicitly.
 
     _symbols = dict(symbol_table) if symbol_table else {}
+    known_types = known_types or SMTLibPrinter._default_settings['known_types']
 
     def safe_update(syms: set, inf):
         for s in syms:
@@ -601,13 +603,18 @@ def _auto_infer_smtlib_types(
                 evidence.add(inference)
         if not evidence:
             continue
-        # conflicting types are rejected unless they are a known
-        # compatible pair (SMT permits mixing Int and Real)
-        if len(evidence) > 1 and not evidence <= {int, float}:
-            s = min(comp, key=str)
-            types = ', '.join(sorted(map(func_name, evidence)))
-            raise TypeError(f"Conflicting types for `{s}`: {types}")
-        inference = float if float in evidence else evidence.pop()
+        if len(evidence) == 1:
+            inference = evidence.pop()
+        else:
+            # Compatibility depends on the SMT sorts, not Python types.
+            sorts = {known_types.get(t, t) for t in evidence}
+            if len(sorts) > 1 and sorts != {'Int', 'Real'}:
+                s = min(comp, key=str)
+                types = ', '.join(sorted(map(func_name, evidence)))
+                raise TypeError(f"Conflicting types for `{s}`: {types}")
+            # Prefer Real over Int; break ties consistently for aliases.
+            inference = min(evidence, key=lambda t: (
+                known_types.get(t) != 'Real', func_name(t)))
         for s in comp:
             if s not in _symbols:
                 _symbols[s] = inference

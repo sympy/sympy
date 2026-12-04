@@ -594,6 +594,28 @@ def test_type_inference_equality_chain_order_independent():
         [Eq(y, f(z)), Eq(x, y)], symbol_table=table, log_warn=lambda _: None))
 
 
+def test_type_inference_custom_sorts():
+    class A:
+        pass
+
+    class B:
+        pass
+
+    out = smtlib_code(
+        [Eq(x, y), Eq(y, z)],
+        symbol_table={x: A, z: B},
+        known_types={A: 'T', B: 'T'})
+    assert out.splitlines()[:3] == [
+        '(declare-const x T)',
+        '(declare-const y T)',
+        '(declare-const z T)',
+    ]
+
+    raises(TypeError, lambda: smtlib_code(
+        Eq(x, y), symbol_table={x: A, y: B},
+        known_types={A: 'A', B: 'B'}))
+
+
 def test_not_supported():
     f = Function('f')
     with _check_warns([_W.DEFAULTING_TO_FLOAT, _W.WILL_NOT_ASSERT]) as w:
