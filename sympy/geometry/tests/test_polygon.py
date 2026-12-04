@@ -554,6 +554,13 @@ def test_issue_12966():
         Point(5, 5), Point(10, 5), Point(10, 0), Point(5, 0)]
 
 
+def test_issue_31514():
+    # the parameter range of Polygon.arbitrary_point is closed, [0, 1]
+    t = Symbol('t', real=True)
+    tri = Triangle(Point(0, 0), Point(3, 0), Point(3, 4))
+    assert tri.arbitrary_point(t).subs(t, 1) == Point2D(0, 0)
+
+
 def test_second_moment_of_area():
     x, y = symbols('x, y')
     # triangle
