@@ -1420,7 +1420,7 @@ class assoc_laguerre(OrthogonalPolynomial):
             # Diff wrt alpha
             n, alpha, x = self.args
             k = Dummy("k")
-            return Sum(assoc_laguerre(k, alpha, x) / (n - alpha), (k, 0, n - 1))
+            return Sum(assoc_laguerre(k, alpha, x) / (n - k), (k, 0, n - 1))
         elif argindex == 3:
             # Diff wrt x
             n, alpha, x = self.args
