@@ -104,6 +104,11 @@ def test_pde_classify():
     for eq in [eq4, eq5, eq6]:
         assert classify_pde(eq) == ('1st_linear_variable_coeff',)
 
+    ux, uy = f(x, y).diff(x), f(x, y).diff(y)
+    d = classify_pde(Eq(ux + uy, 1), dict=True)
+    assert d == classify_pde(ux + uy - 1, dict=True)
+    assert d['default'] == '1st_linear_constant_coeff'
+
 
 def test_checkpdesol():
     f, F = map(Function, ['f', 'F'])

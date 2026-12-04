@@ -273,7 +273,7 @@ def classify_pde(eq, func=None, dict=False, *, prep=True, **kwargs):
 
     if isinstance(eq, Equality):
         if eq.rhs != 0:
-            return classify_pde(eq.lhs - eq.rhs, func)
+            return classify_pde(eq.lhs - eq.rhs, func, dict=dict, **kwargs)
         eq = eq.lhs
 
     f = func.func
