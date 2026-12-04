@@ -1139,7 +1139,7 @@ class SeqAdd(SeqExprOp):
                     # This returns None if s does not know how to add
                     # with t. Returns the newly added sequence otherwise
                     if new_seq is not None:
-                        new_args = [a for a in args if a not in (s, t)]
+                        new_args = [a for i, a in enumerate(args) if i not in (id1, id2)]
                         new_args.append(new_seq)
                         break
                 if new_args:
@@ -1252,7 +1252,7 @@ class SeqMul(SeqExprOp):
                     # This returns None if s does not know how to multiply
                     # with t. Returns the newly multiplied sequence otherwise
                     if new_seq is not None:
-                        new_args = [a for a in args if a not in (s, t)]
+                        new_args = [a for i, a in enumerate(args) if i not in (id1, id2)]
                         new_args.append(new_seq)
                         break
                 if new_args:

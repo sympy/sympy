@@ -211,6 +211,15 @@ def test_SeqPer_variable_unification():
     assert (s1 * s2).coeff(2) == 8
 
 
+def test_SeqAdd_SeqMul_repeated_args():
+    a = SeqFormula(n, (n, 0, oo))
+    b = SeqFormula(n**2, (n, 0, oo))
+    assert SeqAdd(a, b, a) == SeqFormula(n**2 + 2*n, (n, 0, oo))
+    assert SeqAdd(a, a, a) == SeqFormula(3*n, (n, 0, oo))
+    assert SeqMul(a, b, a) == SeqFormula(n**4, (n, 0, oo))
+    assert SeqMul(a, a, a)[:4] == [0, 1, 8, 27]
+
+
 def test_add():
     per = SeqPer((1, 2), (n, 0, oo))
     form = SeqFormula(n**2)
