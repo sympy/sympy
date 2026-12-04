@@ -1119,6 +1119,8 @@ def test_relational_simplification():
     assert Xor(And(A, Or(B, ~B)), A).simplify() is false
     assert (A ^ ~(A | ~A)).simplify() == A
     assert Xor(Or(A, ~A), And(A, ~A)).simplify() is true
+    assert Xor(A, B, A & B, A | B).simplify() is false
+    assert Xor(A & (B | ~B), A, C | D).simplify() == (C | D)
     assert And(x > 1, x < -1, Eq(x, y)).simplify() == S.false
     # From #16690
     assert And(x >= y, Eq(y, 0)).simplify() == And(x >= 0, Eq(y, 0))
