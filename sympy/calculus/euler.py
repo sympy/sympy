@@ -4,7 +4,7 @@ Euler-Lagrange Equations for given Lagrangian.
 """
 from __future__ import annotations
 from itertools import combinations_with_replacement
-from sympy.core.function import (Derivative, Function, diff)
+from sympy.core.function import (AppliedUndef, Derivative, Function, diff)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol
@@ -73,7 +73,7 @@ def euler_equations(L, funcs=(), vars=()):
     funcs = tuple(funcs) if iterable(funcs) else (funcs,)
 
     if not funcs:
-        funcs = tuple(L.atoms(Function))
+        funcs = tuple(L.atoms(AppliedUndef))
     else:
         for f in funcs:
             if not isinstance(f, Function):

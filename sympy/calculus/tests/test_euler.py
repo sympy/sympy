@@ -2,6 +2,7 @@ from __future__ import annotations
 from sympy.core.function import (Derivative as D, Function)
 from sympy.core.relational import Eq
 from sympy.core.symbol import (Symbol, symbols)
+from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.trigonometric import (cos, sin)
 from sympy.testing.pytest import raises
 from sympy.calculus.euler import euler_equations as euler
@@ -73,3 +74,16 @@ def test_issue_18653():
     f, g, h = f(), g(), h()
     expr2 = f.diff(x)*h.diff(z)
     assert euler(expr2, (f,), (x, y)) == []
+
+
+def test_euler_known_functions():
+    x = Symbol('x')
+    f = Function('f')
+    fx, fxx = D(f(x), x), D(f(x), x, x)
+    for L, rhs in [
+            (exp(x)*fx**2, -2*exp(x)*(fx + fxx)),
+            (fx**2 - cos(x)*f(x), -cos(x) - 2*fxx),
+            (fx**2/2 + sin(f(x)), cos(f(x)) - fxx)]:
+        eqs = euler(L)
+        assert eqs == euler(L, f(x), x)
+        assert len(eqs) == 1 and (eqs[0].lhs - rhs).expand() == 0
