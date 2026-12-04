@@ -3119,12 +3119,10 @@ class motzkin(DefinedFunction):
         try:
             n = as_int(n)
         except ValueError:
-            raise ValueError('The provided number must be a positive integer')
+            raise ValueError('The provided number must be a nonnegative integer')
         if n < 0:
-            raise ValueError('The provided number must be a positive integer')
-        motzkins = [1]
-        if n >= 1:
-            motzkins.append(1)
+            raise ValueError('The provided number must be a nonnegative integer')
+        motzkins = [1, 1][:n]
         tn1 = 1
         tn = 2
         i = 3
@@ -3150,7 +3148,7 @@ class motzkin(DefinedFunction):
             raise ValueError('The provided number must be a positive integer')
         if n < 0:
             raise ValueError('The provided number must be a positive integer')
-        return Integer(cls._motzkin(n - 1))
+        return Integer(cls._motzkin(n))
 
 
 def nD(i=None, brute=None, *, n=None, m=None):
