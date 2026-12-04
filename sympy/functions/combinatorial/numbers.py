@@ -3082,7 +3082,7 @@ class motzkin(DefinedFunction):
             tn = 2
             i = 3
             while tn < n:
-                a = ((2*i + 1)*tn + (3*i - 3)*tn1)/(i + 2)
+                a = ((2*i + 1)*tn + (3*i - 3)*tn1)//(i + 2)
                 i += 1
                 tn1 = tn
                 tn = a
@@ -3107,10 +3107,10 @@ class motzkin(DefinedFunction):
             while tn <= y:
                 if tn >= x:
                     motzkins.append(tn)
-                a = ((2*i + 1)*tn + (3*i - 3)*tn1)/(i + 2)
+                a = ((2*i + 1)*tn + (3*i - 3)*tn1)//(i + 2)
                 i += 1
                 tn1 = tn
-                tn = int(a)
+                tn = a
 
             return motzkins
 
@@ -3131,10 +3131,10 @@ class motzkin(DefinedFunction):
         i = 3
         while i <= n:
             motzkins.append(tn)
-            a = ((2*i + 1)*tn + (3*i - 3)*tn1)/(i + 2)
+            a = ((2*i + 1)*tn + (3*i - 3)*tn1)//(i + 2)
             i += 1
             tn1 = tn
-            tn = int(a)
+            tn = a
 
         return motzkins
 
