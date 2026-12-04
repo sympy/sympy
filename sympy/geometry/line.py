@@ -1515,11 +1515,18 @@ class Ray(LinearEntity):
         """
         if not isinstance(other, GeometryEntity):
             other = Point(other, dim=self.ambient_dimension)
+
         if isinstance(other, Point):
             v, w = Point._normalize_dimension(
                 self.direction, other - self.p1)
             t = Max(0, v.dot(w)/v.dot(v))
             return sqrt(sum((a - t*b)**2 for a, b in zip(w, v)))
+
+        if self.ambient_dimension == 3:
+            from .plane import Plane
+            if isinstance(other, Plane):
+                return other.distance(self)
+
         raise NotImplementedError()
 
     def equals(self, other):
@@ -1738,11 +1745,18 @@ class Segment(LinearEntity):
         """
         if not isinstance(other, GeometryEntity):
             other = Point(other, dim=self.ambient_dimension)
+
         if isinstance(other, Point):
             v, w = Point._normalize_dimension(
                 self.direction, other - self.p1)
             t = Min(1, Max(0, v.dot(w)/v.dot(v)))
             return sqrt(sum((a - t*b)**2 for a, b in zip(w, v)))
+
+        if self.ambient_dimension == 3:
+            from .plane import Plane
+            if isinstance(other, Plane):
+                return other.distance(self)
+
         raise NotImplementedError()
 
     @property

@@ -312,6 +312,14 @@ def test_plane_distance_parallel_segment_ray():
     assert p.distance(s_sym) == h
     assert p.distance(r_sym) == h
 
+    # Line to Point is like Point to Line
+    assert s1.distance(p) == 1
+    assert r1.distance(p) == 1
+    assert s_in.distance(p) == 0
+    assert r_in.distance(p) == 0
+    assert s_sym.distance(p) == h
+    assert r_sym.distance(p) == h
+
 
 def test_plane_distance_symbolic():
     # Issue #30790: direct symbolic formulas for Plane.distance
