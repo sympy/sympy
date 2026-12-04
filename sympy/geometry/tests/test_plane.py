@@ -342,10 +342,11 @@ def test_plane_distance_symbolic():
     assert dist_r.subs({z1: -3, z2: -1}) == 0
 
     # Line
-    l = Line3D((0, 0, z1), (0, 0, z2))
+    l = Line3D((0, 0, z1), (1, 0, z2))
     dist_l = p.distance(l)
     assert dist_l.subs({z1: 3, z2: 3}) == 3
     assert dist_l.subs({z1: 3, z2: 5}) == 0
+    assert l.distance(p) == dist_l
 
     # Plane
     p_par = Plane((0, 0, z1), normal_vector=(0, 0, 2))
