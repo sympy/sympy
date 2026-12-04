@@ -1116,7 +1116,7 @@ class Permutation(Atom):
             else:
                 # find first value from rhs where rv[i] != i
                 i = self.size - 1
-                while rv:
+                while rv and len(rv) > size:
                     if rv[-1] != i:
                         break
                     rv.pop()

@@ -414,6 +414,9 @@ def test_args():
     assert Permutation(3).list(5) == [0, 1, 2, 3, 4]
     assert Permutation(3).list(-1) == []
     assert Permutation(5)(1, 2).list(-1) == [0, 2, 1]
+    assert Permutation(5)(1, 2).list(4) == [0, 2, 1, 3]
+    assert Permutation([1, 0, 2, 3, 4]).list(4) == [1, 0, 2, 3]
+    assert Permutation(Cycle(0, 1)(4)).list(3) == Cycle(0, 1)(4).list(3)
     assert Permutation(5)(1, 2).list() == [0, 2, 1, 3, 4, 5]
     raises(ValueError, lambda: Permutation([1, 2], [0]))
            # enclosing brackets needed
