@@ -2642,7 +2642,7 @@ class Line3D(LinearEntity3D, Line):
         >>> l1 = Line3D((0, 0, 0), (0, 0, 1))
         >>> l2 = Line3D((0, x, 0), (y, x, 1))
         >>> l1.distance(l2)
-        Abs(x*y)/sqrt(y**2)
+        Piecewise((sqrt(x**2), Eq(y**2, 0)), (Abs(x*y)/sqrt(y**2), True))
 
         """
 
@@ -2660,15 +2660,21 @@ class Line3D(LinearEntity3D, Line):
         if isinstance(other, Line3D):
             if self == other:
                 return S.Zero
-            if self.is_parallel(other):
+
+            normal = Matrix(self.direction_ratio).cross(
+                Matrix(other.direction_ratio))
+            delta = normal.dot(normal)
+            zero = delta.is_zero
+
+            if zero is True:
                 return super().distance(other.p1)
 
-            # Skew lines
-            self_direction = Matrix(self.direction_ratio)
-            other_direction = Matrix(other.direction_ratio)
-            normal = self_direction.cross(other_direction)
-            plane_through_self = Plane(p1=self.p1, normal_vector=normal)
-            return other.p1.distance(plane_through_self)
+            skew = abs(normal.dot(other.p1 - self.p1))/sqrt(delta)
+            if zero is False:
+                return skew
+
+            parallel = super().distance(other.p1)
+            return Piecewise((parallel, Eq(delta, 0)), (skew, True))
 
         if isinstance(other, Plane):
             return other.distance(self)

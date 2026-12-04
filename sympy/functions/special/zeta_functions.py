@@ -690,10 +690,13 @@ class riemann_xi(DefinedFunction):
     @classmethod
     def eval(cls, s):
         from sympy.functions.special.gamma_functions import gamma
-        z = zeta(s)
         if s in (S.Zero, S.One):
             return S.Half
 
+        if s.is_Integer and s.is_negative and s.is_even:
+            return cls(1 - s)
+
+        z = zeta(s)
         if not isinstance(z, zeta):
             return s*(s - 1)*gamma(s/2)*z/(2*pi**(s/2))
 
