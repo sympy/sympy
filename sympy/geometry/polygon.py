@@ -858,7 +858,7 @@ class Polygon(GeometrySet):
             pt = s.arbitrary_point(parameter).subs(
                 t, (t - perim_fraction_start)/side_perim_fraction)
             sides.append(
-                (pt, (And(perim_fraction_start <= t, t < perim_fraction_end))))
+                (pt, (And(perim_fraction_start <= t, t <= perim_fraction_end))))
             perim_fraction_start = perim_fraction_end
         return Piecewise(*sides)
 
