@@ -181,6 +181,20 @@ class ExprWithIntLimits(ExprWithLimits):
         else:
             return variables.index(x)
 
+    def _normalize_limit_index(expr, indx, allow_symbol=False):
+        """Resolve a limit index (and optionally symbol) to a valid non-negative index."""
+        if not isinstance(indx, int):
+            if allow_symbol:
+                indx = expr.index(indx)
+            else:
+                raise TypeError("Limit index must be an integer")
+        n = len(expr.limits)
+        if indx < 0:
+            indx += n
+        if not (0 <= indx < n):
+            raise IndexError("Limit index out of range")
+        return indx
+
     def reorder(expr, *arg):
         """
         Reorder limits in a expression containing a Sum or a Product.
@@ -233,13 +247,8 @@ class ExprWithIntLimits(ExprWithLimits):
             if len(r) != 2:
                 raise ValueError(r, "Invalid number of arguments")
 
-            index1 = r[0]
-            index2 = r[1]
-
-            if not isinstance(r[0], int):
-                index1 = expr.index(r[0])
-            if not isinstance(r[1], int):
-                index2 = expr.index(r[1])
+            index1 = new_expr._normalize_limit_index(r[0], allow_symbol=True)
+            index2 = new_expr._normalize_limit_index(r[1], allow_symbol=True)
 
             new_expr = new_expr.reorder_limit(index1, index2)
 
@@ -278,27 +287,28 @@ class ExprWithIntLimits(ExprWithLimits):
         index, reorder, sympy.concrete.summations.Sum.reverse_order,
         sympy.concrete.products.Product.reverse_order
         """
-        var = {limit[0] for limit in expr.limits}
-        limit_x = expr.limits[x]
-        limit_y = expr.limits[y]
+        limits = list(expr.limits)
+        x = expr._normalize_limit_index(x)
+        y = expr._normalize_limit_index(y)
+        if x == y:
+            return expr
 
-        if (len(set(limit_x[1].free_symbols).intersection(var)) == 0 and
-            len(set(limit_x[2].free_symbols).intersection(var)) == 0 and
-            len(set(limit_y[1].free_symbols).intersection(var)) == 0 and
-            len(set(limit_y[2].free_symbols).intersection(var)) == 0):
+        lo, hi = (x, y) if x < y else (y, x)
+        var_lo = limits[lo][0]
+        var_hi = limits[hi][0]
+        vars_between_lo = {limits[k][0] for k in range(lo + 1, hi + 1)}
+        vars_between_hi = {limits[k][0] for k in range(lo, hi)}
 
-            limits = []
-            for i, limit in enumerate(expr.limits):
-                if i == x:
-                    limits.append(limit_y)
-                elif i == y:
-                    limits.append(limit_x)
-                else:
-                    limits.append(limit)
+        def _uses_any(limit, syms):
+            return bool(limit[1].free_symbols & syms or limit[2].free_symbols & syms)
 
-            return type(expr)(expr.function, *limits)
-        else:
+        if (_uses_any(limits[lo], vars_between_lo) or
+                _uses_any(limits[hi], vars_between_hi) or
+                any(_uses_any(limits[k], {var_lo, var_hi}) for k in range(lo + 1, hi))):
             raise ReorderError(expr, "could not interchange the two limits specified")
+
+        limits[lo], limits[hi] = limits[hi], limits[lo]
+        return type(expr)(expr.function, *limits)
 
     @property
     def has_empty_sequence(self):

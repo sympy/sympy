@@ -550,11 +550,7 @@ class Product(ExprWithIntLimits):
                https://dl.acm.org/doi/10.1145/322248.322255
 
         """
-        l_indices = list(indices)
-
-        for i, indx in enumerate(l_indices):
-            if not isinstance(indx, int):
-                l_indices[i] = expr.index(indx)
+        l_indices = [expr._normalize_limit_index(indx, allow_symbol=True) for indx in indices]
 
         e = 1
         limits = []
