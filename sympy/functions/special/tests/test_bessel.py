@@ -577,6 +577,8 @@ def test_conjugate():
     assert hankel2(n, z).conjugate() == hankel1(conjugate(n), conjugate(z))
     assert tn(hankel2(n, rz).conjugate(), hankel1(conjugate(n), conjugate(rz)))
 
+    assert hn1(0, -1).conjugate() == hn2(0, -1)
+    assert hn2(0, -1).conjugate() == hn1(0, -1)
     for f, g in [(hn1, hn2), (hn2, hn1)]:
         assert f(n, t).conjugate() != g(conjugate(n), t)
         assert f(n, 1 + I).conjugate() == g(conjugate(n), 1 - I)

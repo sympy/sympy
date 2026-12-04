@@ -1204,7 +1204,7 @@ class hn1(SphericalHankelBase):
 
     def _eval_conjugate(self):
         z = self.argument
-        if z.is_extended_negative is False:
+        if self.order.is_integer or z.is_extended_negative is False:
             return hn2(self.order.conjugate(), z.conjugate())
 
 
@@ -1265,7 +1265,7 @@ class hn2(SphericalHankelBase):
 
     def _eval_conjugate(self):
         z = self.argument
-        if z.is_extended_negative is False:
+        if self.order.is_integer or z.is_extended_negative is False:
             return hn1(self.order.conjugate(), z.conjugate())
 
 
