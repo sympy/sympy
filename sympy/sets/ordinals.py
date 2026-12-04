@@ -125,7 +125,7 @@ class Ordinal(Basic):
     def convert(cls, integer_value: Integer | int) -> Ordinal:
         if integer_value == 0:
             return ord0
-        return Ordinal(OmegaPower(0, integer_value))
+        return Ordinal(OmegaPower(ord0, integer_value))
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Ordinal):
