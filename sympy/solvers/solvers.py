@@ -2604,6 +2604,8 @@ def det_minor(M):
 
     """
     n = M.rows
+    if n == 1:
+        return M[0, 0]
     if n == 2:
         return M[0, 0]*M[1, 1] - M[1, 0]*M[0, 1]
     else:
@@ -2655,7 +2657,7 @@ def inv_quick(M):
     for i in range(n):
         s = s1 = -s1
         for j in range(n):
-            di = det(M.minor_submatrix(i, j))
+            di = det(M.minor_submatrix(i, j)) if n > 1 else S.One
             ret[j, i] = s*di/d
             s = -s
     return ret

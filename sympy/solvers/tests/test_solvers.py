@@ -24,7 +24,7 @@ from sympy.integrals.integrals import Integral
 from sympy.logic.boolalg import (And, Or)
 from sympy.matrices.dense import Matrix
 from sympy.matrices import MatrixSymbol, SparseMatrix
-from sympy.polys.polytools import Poly, groebner
+from sympy.polys.polytools import Poly, cancel, groebner
 from sympy.printing.str import sstr
 from sympy.simplify.radsimp import denom
 from sympy.solvers.solvers import (nsolve, solve, solve_linear)
@@ -34,7 +34,7 @@ from sympy.solvers import solve_linear_system, solve_linear_system_LU, \
     solve_undetermined_coeffs
 from sympy.solvers.bivariate import _filtered_gens, _solve_lambert, _lambert
 from sympy.solvers.solvers import _invert, unrad, checksol, posify, _ispow, \
-    det_quick, det_perm, det_minor, _simple_dens, denoms, _tsolve
+    det_quick, det_perm, det_minor, inv_quick, _simple_dens, denoms, _tsolve
 
 from sympy.physics.units import cm
 from sympy.polys.rootoftools import CRootOf
@@ -2168,6 +2168,14 @@ def test_det_quick():
     # make sure they work with Sparse
     s = SparseMatrix(2, 2, (1, 2, 1, 4))
     assert det_perm(s) == det_minor(s) == s.det()
+
+
+def test_det_minor_inv_quick_small():
+    assert det_minor(Matrix([[x]])) == x
+    for M in [Matrix([[x]]), Matrix([[x, 0], [0, y]]),
+              Matrix([[x, 1], [2, y]]), Matrix([[x, y], [z, 1]]),
+              Matrix([[x, 1, 0], [2, y, 0], [0, 3, z]])]:
+        assert (inv_quick(M) - M.inv()).applyfunc(cancel).is_zero_matrix
 
 
 def test_real_imag_splitting():
