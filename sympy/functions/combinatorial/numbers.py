@@ -3150,7 +3150,7 @@ class motzkin(DefinedFunction):
             raise ValueError('The provided number must be a positive integer')
         if n < 0:
             raise ValueError('The provided number must be a positive integer')
-        return Integer(cls._motzkin(n - 1))
+        return Integer(cls._motzkin(n))
 
 
 def nD(i=None, brute=None, *, n=None, m=None):

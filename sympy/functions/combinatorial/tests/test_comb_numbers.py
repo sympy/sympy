@@ -1187,6 +1187,8 @@ def test_motzkin():
     assert motzkin.find_first_n_motzkins(5) == [1, 1, 2, 4, 9]
     assert motzkin.find_first_n_motzkins(7) == [1, 1, 2, 4, 9, 21, 51]
     assert motzkin.find_first_n_motzkins(10) == [1, 1, 2, 4, 9, 21, 51, 127, 323, 835]
+    assert [motzkin(i) for i in range(10)] == [1, 1, 2, 4, 9, 21, 51, 127, 323, 835]
+    assert motzkin(0) == 1
     raises(ValueError, lambda: motzkin.eval(77.58))
     raises(ValueError, lambda: motzkin.eval(-8))
     raises(ValueError, lambda: motzkin.find_motzkin_numbers_in_range(-2,7))
