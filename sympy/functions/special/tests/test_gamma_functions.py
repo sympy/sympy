@@ -1,5 +1,5 @@
 from __future__ import annotations
-from sympy.core.function import expand_func, Subs
+from sympy.core.function import Derivative, expand, expand_func, Subs
 from sympy.core import EulerGamma
 from sympy.core.numbers import (I, Rational, nan, oo, pi, zoo)
 from sympy.core.singleton import S
@@ -18,6 +18,7 @@ from sympy.series.order import O
 
 from sympy.core.expr import unchanged
 from sympy.core.function import ArgumentIndexError
+from sympy.concrete.summations import Sum
 from sympy.testing.pytest import raises
 from sympy.core.random import (test_derivative_numerically as td,
                                       random_complex_number as randcplx,
@@ -712,6 +713,11 @@ def test_multigamma():
     assert multigamma(x, 1).diff(x) == gamma(x)*polygamma(0, x)
     assert multigamma(x, 2).diff(x) == sqrt(pi)*gamma(x)*gamma(x - S.Half)*\
         polygamma(0, x) + sqrt(pi)*gamma(x)*gamma(x - S.Half)*polygamma(0, x - S.Half)
+    q = Symbol('q', integer=True, positive=True)
+    d = multigamma(x, q, evaluate=False).diff(x)
+    assert d.has(Sum) and not d.has(Derivative)
+    assert expand(d.subs(q, 3).doit() - multigamma(x, 3).diff(x)) == 0
+    raises(ArgumentIndexError, lambda: multigamma(x, q, evaluate=False).fdiff(2))
 
     assert multigamma(x - 1, 1).expand(func=True) == gamma(x)/(x - 1)
     assert multigamma(x + 2, 1).expand(func=True, mul=False) == x*(x + 1)*\

@@ -1314,9 +1314,9 @@ class multigamma(DefinedFunction):
     """
     unbranched = True
 
-    def fdiff(self, argindex=2):
+    def fdiff(self, argindex=1):
         from sympy.concrete.summations import Sum
-        if argindex == 2:
+        if argindex == 1:
             x, p = self.args
             k = Dummy("k")
             return self.func(x, p)*Sum(polygamma(0, x + (1 - k)/2), (k, 1, p))
