@@ -3122,8 +3122,6 @@ class motzkin(DefinedFunction):
             raise ValueError('The provided number must be a nonnegative integer')
         if n < 0:
             raise ValueError('The provided number must be a nonnegative integer')
-        motzkins = [1]
-        if n >= 1:
         motzkins = [1, 1][:n]
         tn1 = 1
         tn = 2
