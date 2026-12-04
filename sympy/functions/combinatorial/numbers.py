@@ -2045,7 +2045,7 @@ class mobius(DefinedFunction):
     >>> n = Symbol("n", integer=True, positive=True)
     >>> mobius(4*n)
     0
-    >>> mobius(n**2)
+    >>> mobius((n + 1)**2)
     0
 
     References
@@ -2075,7 +2075,7 @@ class mobius(DefinedFunction):
             if m.is_integer is True and m.is_positive is True and \
                e.is_integer is True and e.is_positive is True:
                 lt = is_lt(S.One, e) # 1 < e
-                if lt is True:
+                if lt is True and is_lt(S.One, m) is True:
                     result = S.Zero
                 elif m.is_Integer is True:
                     factors = factorint(m)
