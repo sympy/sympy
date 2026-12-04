@@ -877,6 +877,7 @@ def cse(exprs, symbols=None, optimizations=None, postprocess=None,
     if isinstance(exprs, (Basic, MatrixBase)):
         exprs = [exprs]
 
+    exprs = tuple(exprs)
     copy = exprs
     temp = []
     for e in exprs:

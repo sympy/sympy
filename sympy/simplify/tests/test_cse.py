@@ -710,6 +710,16 @@ def test_cse_list():
     d = {x: 1}
     assert _cse(d) == ([], d)
 
+def test_cse_iterator_of_matrices():
+    x0 = Symbol('x0')
+    for cls in (Matrix, ImmutableDenseMatrix, MutableSparseMatrix,
+                ImmutableSparseMatrix):
+        m = cls([[x + y, sin(x + y)]])
+        r = cse(i for i in [m, x + y])
+        assert r == ([(x0, x + y)], [cls([[x0, sin(x0)]]), x0])
+        assert type(r[1][0]) is type(m)
+
+
 def test_issue_18991():
     A = MatrixSymbol('A', 2, 2)
     assert signsimp(-A * A - A) == -A * A - A
