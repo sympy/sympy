@@ -2,6 +2,7 @@
 of Basic or Atom."""
 from __future__ import annotations
 import collections
+import math
 from typing import TypeVar, Generic
 
 from sympy.assumptions.ask import Q
@@ -9,7 +10,7 @@ from sympy.core.basic import (Basic, Atom, as_Basic,
     _atomic, _aresame)
 from sympy.core.containers import Tuple
 from sympy.core.function import Function, Lambda
-from sympy.core.numbers import I, pi, Float
+from sympy.core.numbers import I, pi, Float, equal_valued
 from sympy.core.singleton import S
 from sympy.core.symbol import symbols, Symbol, Dummy, Wild
 from sympy.concrete.summations import Sum
@@ -37,6 +38,17 @@ def test__aresame():
             assert not _aresame(Basic(i), Basic(j))
             assert not _aresame(i, j)
             i, j = j, i
+
+
+def test_is_same_approx():
+    x, y = symbols('x y')
+    assert not (x + 1).is_same(y + 1, equal_valued)
+    assert not (x + 1).is_same(y + 1, math.isclose)
+    assert not (2*x).is_same(2*x*y, math.isclose)
+    assert not (2.0*sin(x)).is_same(2.0*cos(x), math.isclose)
+    assert not (2.0*sin(x) + 1).is_same(2.1*sin(x) + 1, math.isclose)
+    assert (2.0*sin(x) + 1).is_same(2.0000000000000004*sin(x) + 1, math.isclose)
+    assert (S.Half*x).is_same(Float(0.5, 3)*x, equal_valued)
 
 
 def test_structure():

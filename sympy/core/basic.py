@@ -2367,7 +2367,13 @@ class Basic(Printable):
                 if not isinstance(b, Number):
                     return False
                 if approx:
-                    return approx(a, b)
+                    if not approx(a, b):
+                        return False
+                    continue
+            elif approx and isinstance(a, Basic) and a.args:
+                if a.__class__ != b.__class__ or len(a.args) != len(b.args):
+                    return False
+                continue
             if not (a is b or a == b and a.__class__ == b.__class__):
                 return False
         return True

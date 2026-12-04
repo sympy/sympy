@@ -6,6 +6,7 @@ from sympy.core.containers import Tuple
 from sympy.core.expr import Expr
 from sympy.core.function import (Derivative, Function, Lambda, diff)
 from sympy.core import EulerGamma
+from sympy.core.mul import Mul
 from sympy.core.numbers import (E, I, Rational, nan, oo, pi, zoo, all_close)
 from sympy.core.relational import (Eq, Ne)
 from sympy.core.singleton import S
@@ -2252,12 +2253,13 @@ def test_issue_23942():
 def test_issue_25886():
     # https://github.com/sympy/sympy/issues/25886
     f = (1-x)*exp(0.937098661j*x)
-    F_exp = (1.0*(-1.0671234968289*I*y
-             + 1.13875255748434
-             + 1.0671234968289*I)*exp(0.937098661*I*y)
+    F_exp = (Mul(1.0, -1.0671234968289*I*y + 1.13875255748434
+                 + 1.0671234968289*I, exp(0.937098661*I*y), evaluate=False)
             - 1.13875255748434*exp(0.937098661*I))
     F = integrate(f, (x, y, 1.0))
     assert F.is_same(F_exp, math.isclose)
+    assert not F.is_same(1.0*(-7*I*y + 3)*sin(y)
+                         - 1.13875255748434*exp(5*I), math.isclose)
 
 
 def test_old_issues():
