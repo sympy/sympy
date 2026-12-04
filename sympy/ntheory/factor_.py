@@ -561,7 +561,7 @@ def perfect_power(n, candidates=None, big=True, factor=True):
 
         if candidates:
             valid_candidates = [i for i in candidates
-                                if num_exp % i == 0 and den_exp % i == 0]
+                                if i > 1 and num_exp % i == 0 and den_exp % i == 0]
             if not valid_candidates:
                 return False
 
