@@ -375,7 +375,9 @@ def test_hermite_prob():
         Sum((-S.Half)**_k * x**(n-2*_k) / (factorial(_k) * factorial(n-2*_k)),
         (_k, 0, floor(n/2))))
 
-    assert diff(hermite_prob(n, x), x) == n*hermite_prob(n-1, x)
+    assert diff(hermite_prob(n, x), x) == x*hermite_prob(n, x) - hermite_prob(n + 1, x)
+    k = Symbol('k', integer=True, nonnegative=True)
+    assert diff(hermite_prob(k, x), x).subs(k, 0) == 0
     assert diff(hermite_prob(n, x), n) == Derivative(hermite_prob(n, x), n)
     raises(ArgumentIndexError, lambda: hermite_prob(n, x).fdiff(3))
     raises(ValueError, lambda: hermite_prob(-2, x))

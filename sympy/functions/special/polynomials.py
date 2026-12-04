@@ -1130,7 +1130,7 @@ class hermite_prob(OrthogonalPolynomial):
     >>> hermite_prob(5, x)
     x**5 - 10*x**3 + 15*x
     >>> diff(hermite_prob(n,x), x)
-    n*hermite_prob(n - 1, x)
+    x*hermite_prob(n, x) - hermite_prob(n + 1, x)
     >>> hermite_prob(n, -x)
     (-1)**n*hermite_prob(n, x)
 
@@ -1184,7 +1184,7 @@ class hermite_prob(OrthogonalPolynomial):
     def fdiff(self, argindex=2):
         if argindex == 2:
             n, x = self.args
-            return n*hermite_prob(n-1, x)
+            return x*hermite_prob(n, x) - hermite_prob(n + 1, x)
         else:
             raise ArgumentIndexError(self, argindex)
 
