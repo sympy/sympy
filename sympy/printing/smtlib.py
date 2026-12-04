@@ -14,6 +14,7 @@ from sympy.functions.elementary.trigonometric import sin, cos, tan, asin, acos, 
 from sympy.logic.boolalg import And, Or, Xor, Implies, Boolean
 from sympy.logic.boolalg import BooleanTrue, BooleanFalse, BooleanFunction, Not, ITE
 from sympy.printing.printer import Printer
+from sympy.utilities.misc import func_name
 from sympy.utilities.iterables import connected_components
 from sympy.external.mpmath import prec_to_dps, to_str as mlib_to_str
 from sympy.assumptions.relation.binrel import AppliedBinaryRelation
@@ -600,13 +601,12 @@ def _auto_infer_smtlib_types(
                 evidence.add(inference)
         if not evidence:
             continue
-        # SMT permits mixing Int and Real, but Bool is incompatible
-        # with any numeric sort.
-        non_bool = evidence - {bool}
-        if bool in evidence and non_bool:
+        # conflicting types are rejected unless they are a known
+        # compatible pair (SMT permits mixing Int and Real)
+        if len(evidence) > 1 and not evidence <= {int, float}:
             s = min(comp, key=str)
-            raise TypeError(
-                f"Could not infer type of `{s}`. Apparently both `{bool}` and `{min(non_bool, key=str)}`?")
+            types = ', '.join(sorted(map(func_name, evidence)))
+            raise TypeError(f"Conflicting types for `{s}`: {types}")
         inference = float if float in evidence else evidence.pop()
         for s in comp:
             if s not in _symbols:

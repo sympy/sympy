@@ -574,6 +574,13 @@ def test_type_inference_equality_chain_order_independent():
     # mixing Int and Real is permitted since those sorts are compatible
     raises(TypeError, lambda: smtlib_code(
         [Eq(x, y)], symbol_table={x: bool, y: float}, log_warn=lambda _: None))
+    # Int and Real are compatible: the wider type propagates to the
+    # untyped members while explicitly typed symbols keep their types
+    out = smtlib_code(
+        [Eq(x, y), Eq(y, z)], symbol_table={x: int, z: float})
+    assert '(declare-const x Int)' in out
+    assert '(declare-const y Real)' in out
+    assert '(declare-const z Real)' in out
     out5 = smtlib_code([Eq(y, z)], symbol_table={y: int},
                        log_warn=lambda _: None)
     assert '(declare-const z Int)' in out5
