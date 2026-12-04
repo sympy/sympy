@@ -2152,7 +2152,7 @@ class Lambda(Expr):
                 if par.is_symbol:
                     symargmap[par] = arg
                 elif isinstance(par, Tuple):
-                    if not isinstance(arg, (tuple, Tuple)) or len(args) != len(pars):
+                    if not isinstance(arg, (tuple, Tuple)) or len(arg) != len(par):
                         raise BadArgumentsError("Can't match %s and %s" % (args, pars))
                     rmatch(par, arg)
 

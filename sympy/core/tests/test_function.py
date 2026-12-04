@@ -322,6 +322,15 @@ def test_Lambda():
     flam = Lambda( ((x,),), (x, x))
     raises(BadArgumentsError, lambda: flam(1))
     assert flam((1,)) == (1, 1)
+    flam = Lambda(((x, y), z), x + y + z)
+    raises(BadArgumentsError, lambda: flam((1, 2, 3), 4))
+    raises(BadArgumentsError, lambda: flam((1,), 4))
+    flam = Lambda(((x, y),), x + y)
+    raises(BadArgumentsError, lambda: flam((1,)))
+    raises(BadArgumentsError, lambda: flam((1, 2, 3)))
+    flam = Lambda((((x, y), z),), x + y + z)
+    raises(BadArgumentsError, lambda: flam(((2, 3, 4), 1)))
+    assert flam(((2, 3), 1)) == 6
 
     # Previously TypeError was raised so this is potentially needed for
     # backwards compatibility.
