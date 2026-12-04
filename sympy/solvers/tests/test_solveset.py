@@ -3,7 +3,7 @@ from math import isclose
 
 from sympy.calculus.util import stationary_points
 from sympy.core.containers import Tuple
-from sympy.core.function import (Function, Lambda, nfloat, diff)
+from sympy.core.function import (Function, Lambda, expand, nfloat, diff)
 from sympy.core.mod import Mod
 from sympy.core.numbers import (E, I, Rational, oo, pi, Integer, all_close)
 from sympy.core.relational import (Eq, Gt, Ne, Ge)
@@ -2167,6 +2167,11 @@ def test_nonlinsolve_complex():
 
 def test_nonlinsolve_radical():
     assert nonlinsolve([sqrt(y) - x - z, y - 1], [x, y, z]) == {(1 - z, 1, z)}
+
+    sol = nonlinsolve([sqrt(x) - y, sin(y)], [x, y])
+    assert {Y.lamda(n) for X, Y in sol} == {2*n*pi, 2*n*pi + pi}
+    assert all(expand(X.lamda(n) - Y.lamda(n)**2) == 0 for X, Y in sol)
+    assert (0, 0) in nonlinsolve([x + sqrt(y), exp(x) - 1], [x, y])
 
 
 def test_nonlinsolve_inexact():
