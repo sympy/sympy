@@ -208,6 +208,7 @@ def test_perfect_power():
     assert perfect_power(Rational(4, 9), [1]) is False
     assert perfect_power(Rational(4, 9), [1, 2], big=False) == (Rational(2, 3), 2)
     assert perfect_power(Rational(4, 9), [0, 2]) == (Rational(2, 3), 2)
+    assert perfect_power(Rational(4, 9), [-2]) is False
 
 
 @pytest.mark.thread_unsafe(reason="test relies on mutating a global cache")
