@@ -373,6 +373,20 @@ def test_distance_2d():
     assert r.distance((1, 1)) == 0
 
 
+def test_ray_segment_distance_symbolic():
+    p = Point(x, 1)
+    r = Ray((0, 0), (1, 0))
+    s = Segment((0, 0), (1, 0))
+
+    dr = r.distance(p)
+    ds = s.distance(p)
+
+    assert dr.subs(x, -2) == ds.subs(x, -2) == sqrt(5)
+    assert dr.subs(x, S.Half) == ds.subs(x, S.Half) == 1
+    assert dr.subs(x, 2) == 1
+    assert ds.subs(x, 2) == sqrt(2)
+
+
 def test_line_distance_symbolic():
     line = Line((0, 5), slope=m)
     expected = abs(2*m + 2)/sqrt(m**2 + 1)
