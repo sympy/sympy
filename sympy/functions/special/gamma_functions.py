@@ -831,11 +831,13 @@ class polygamma(DefinedFunction):
             # We return terms to order higher than O(x**n) on purpose
             # -- otherwise we would not be able to return any terms for
             #    quite a long time!
-            fac = gamma(N)
+            N = int(N)
+            fac = int(gamma(N))
             e0 = fac + N*fac/(2*z)
             m = ceiling((n + 1)//2)
             for k in range(1, m):
-                fac = fac*(2*k + N - 1)*(2*k + N - 2) / ((2*k)*(2*k - 1))
+                # fac = (N - 1)!*binomial(N + 2*k - 1, 2*k) is integral.
+                fac = (2*k + N - 1)*(2*k + N - 2)*fac // ((2*k)*(2*k - 1))
                 e0 += bernoulli(2*k)*fac/z**(2*k)
             o = Order(1/z**(2*m), x)
             if n == 0:

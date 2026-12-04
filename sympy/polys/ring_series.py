@@ -1539,7 +1539,7 @@ def rs_cos_sin(p, x, prec):
     cn, sn = 1, 1
     for k in range(2, prec+2, 2):
         coeffs.extend([(one/cn, 0), (0, one/sn)])
-        cn, sn = -cn*k*(k - 1), -sn*k*(k + 1)
+        cn, sn = -k*(k - 1)*cn, -k*(k + 1)*sn
 
     c, s = zip(*coeffs)
     return (rs_series_from_list(p, c, x, prec), rs_series_from_list(p, s, x, prec))

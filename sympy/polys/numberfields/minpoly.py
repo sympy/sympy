@@ -472,7 +472,7 @@ def _minpoly_tan(ex, x):
             terms = []
             for k in range((c.p+1)%2, n+1, 2):
                 terms.append(a*x**k)
-                a = -(a*(n-k-1)*(n-k)) // ((k+1)*(k+2))
+                a = -(n-k-1)*(n-k)*a // ((k+1)*(k+2))
 
             r = Add(*terms)
             _, factors = factor_list(r)
