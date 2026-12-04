@@ -815,6 +815,11 @@ def test_mobius():
     assert isinstance(mobius(n**k), mobius)
     assert mobius(n**(k+1)) == 0
     assert isinstance(mobius(3**k), mobius)
+    assert isinstance(mobius(2*n), mobius)
+    assert isinstance(mobius(6*n), mobius)
+    assert isinstance(mobius(3*p), mobius)
+    assert isinstance(mobius(5*3**k), mobius)
+    assert mobius(12*n) == 0
     assert mobius(3**(k+1)) == 0
     m = Symbol('m')
     assert isinstance(mobius(4*m), mobius)
