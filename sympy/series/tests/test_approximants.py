@@ -4,7 +4,7 @@ from sympy.series.approximants import pade_approximants_gcdex, pade_approximant,
 from sympy.core.symbol import symbols
 from sympy.functions.combinatorial.factorials import binomial
 from sympy.functions.combinatorial.numbers import (fibonacci, lucas)
-from sympy import exp, sin, log, Poly
+from sympy import exp, sin, log, Poly, S
 from sympy.testing.pytest import raises
 
 
@@ -113,6 +113,12 @@ def test_pade_approximant():
         pade_approximant(exp(x)/x, x, 0, 2, 3) - \
         (x**2/4 + 3*x/2 + 3)/(x*(x**2/4 - 3*x/2 + 3))
     ).simplify() == 0
+
+    assert pade_approximant(sin(x)**5, x, 0, 1, 1) == 0
+    assert pade_approximant(x**4, x, 0, 1, 1) == 0
+    assert pade_approximant(sin(x), x, 0, 0, 0) == 0
+    assert pade_approximant(S.Zero, x, 0, 2, 2) == 0
+    assert pade_approximant((x - 1)**3, x, 1, 1, 1) == 0
 
     with raises(ValueError):
         pade_approximant(sin(x), x, 0, 0, 4)

@@ -395,6 +395,9 @@ def pade_approximant(
     if f_taylor_poly is None:
         raise ValueError(f"{f=} does not have a laurent expansion in x around x0.")
 
+    if f_taylor_poly.is_zero:
+        return S.Zero
+
     highest_order_pole = f_taylor_poly.degree(gen=1/x)
 
     if n < highest_order_pole:
