@@ -1,7 +1,7 @@
 from __future__ import annotations
 from sympy.core.function import (Derivative, Function, diff)
 from sympy.core.mul import Mul
-from sympy.core.numbers import (I, Rational, pi)
+from sympy.core.numbers import (Float, I, Rational, pi)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
@@ -2608,3 +2608,14 @@ def test_dsolve_linsystem_symbol():
     sol1 = [Eq(f(x), -C1*eps*cos(eps*x) - C2*eps*sin(eps*x)),
             Eq(g(x), -C1*eps*sin(eps*x) + C2*eps*cos(eps*x))]
     assert checksysodesol(eq1, sol1) == (True, [0, 0])
+
+
+def test_second_order_type2_exact_coefficients():
+    t = Symbol('t')
+    x, y = symbols('x y', cls=Function)
+    q = (t**2 + 1)**2
+    eqs = [Eq(x(t).diff(t, 2), (2*x(t) + y(t))/q),
+           Eq(y(t).diff(t, 2), (x(t) + 2*y(t))/q)]
+    sol = dsolve(eqs)
+    assert not any(s.has(Float) for s in sol)
+    assert checksysodesol(eqs, sol) == (True, [0, 0])
