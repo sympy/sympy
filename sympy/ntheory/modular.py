@@ -26,8 +26,8 @@ def crt(m, v, symmetric=False, check=True):
     r"""Chinese Remainder Theorem.
 
     Return an integer f such that f % m_i == v_i % m_i for every
-    corresponding pair of elements in v and m. If ``symmetric`` is False a 
-    positive integer will be returned, else \|f\| will be less than or 
+    corresponding pair of elements in v and m. If ``symmetric`` is False a
+    positive integer will be returned, else \|f\| will be less than or
     equal to the LCM of the moduli, and thus f may be negative.
 
     If the moduli are not co-prime, ``solve_congruence`` is used to return
