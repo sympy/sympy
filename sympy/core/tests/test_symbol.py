@@ -1,5 +1,8 @@
 from __future__ import annotations
+import copy
+import pickle
 import threading
+from operator import attrgetter
 
 from sympy.core.function import Function, UndefinedFunction
 from sympy.core.numbers import (I, Rational, pi)
@@ -212,6 +215,27 @@ def test_Wild_properties():
                 assert d[A] in goodmatch[A]
             else:
                 assert d is None
+
+
+def test_Wild_pickle_copy():
+    x, y = Symbol('x'), Symbol('y')
+    w = Wild('a', exclude=[x], positive=True)
+    p = Wild('p', properties=[attrgetter('is_Integer')])
+    for v in (w, p):
+        copies = [pickle.loads(pickle.dumps(v, proto))
+                  for proto in range(2, pickle.HIGHEST_PROTOCOL + 1)]
+        copies += [copy.copy(v), copy.deepcopy(v)]
+        for c in copies:
+            assert c.exclude == v.exclude
+            assert len(c.properties) == len(v.properties)
+            assert c.assumptions0 == v.assumptions0
+            if v is w:
+                assert c == w
+                assert x.match(c) is None
+                assert (2*y).match(c) == {c: 2*y}
+            else:
+                assert y.match(c) is None
+                assert sympify(3).match(c) == {c: 3}
 
 
 def test_symbols():

@@ -646,8 +646,9 @@ class Wild(Symbol):
         cls._sanitize(assumptions, cls)
         return Wild.__xnew__(cls, name, exclude, properties, **assumptions)
 
-    def __getnewargs__(self):
-        return (self.name, self.exclude, self.properties)
+    def __getnewargs_ex__(self):
+        return ((self.name, self.exclude, self.properties),
+                self._assumptions_orig)
 
     @staticmethod
     @cacheit
