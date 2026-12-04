@@ -144,3 +144,9 @@ def test_lll_wrong_domain():
     raises(DMDomainError, lambda: wrong_domain_matrix.rep.lll_transform())
     raises(DMDomainError, lambda: wrong_domain_matrix.rep.to_sdm().lll_transform())
     raises(DMDomainError, lambda: wrong_domain_matrix.lll_transform())
+
+
+def test_lll_large_integer():
+    M = DM([[1, 0], [2**60 + 1, 1]], ZZ)
+    assert ddm_lll(M.rep.to_ddm()) == DM(
+        [[1, 0], [0, 1]], ZZ).rep.to_ddm()

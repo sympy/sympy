@@ -283,7 +283,7 @@ class Pow(Expr):
                 if getattr(e, 'q', None) == 2:
                     return True
                 n, d = e.as_numer_denom()
-                if n.is_integer and d == 2:
+                if d == 2 and n.is_integer:
                     return True
             def _n2(e):
                 """Return ``e`` evaluated to a Number with 2 significant
@@ -318,7 +318,7 @@ class Pow(Expr):
                     s = 1  # floor = 0
                 elif b.is_extended_nonnegative:
                     s = 1  # floor = 0
-                elif re(b).is_extended_nonnegative and (abs(e) < 2) == True:
+                elif (abs(e) < 2) == True and re(b).is_extended_nonnegative:
                     s = 1  # floor = 0
                 elif _half(expt):
                     s = exp(2*S.Pi*S.ImaginaryUnit*expt*floor(
@@ -403,7 +403,7 @@ class Pow(Expr):
                     return Mod(Pow(base, exp, evaluate=False), q)
 
     def _eval_is_even(self):
-        if self.exp.is_integer and self.exp.is_positive:
+        if self.exp.is_integer and self.exp.is_positive and self.base.is_integer:
             return self.base.is_even
 
     def _eval_is_negative(self):
@@ -634,7 +634,7 @@ class Pow(Expr):
 
     def _eval_is_odd(self):
         if self.exp.is_integer:
-            if self.exp.is_positive:
+            if self.exp.is_positive and self.base.is_integer:
                 return self.base.is_odd
             elif self.exp.is_nonnegative and self.base.is_odd:
                 return True
@@ -1274,7 +1274,10 @@ class Pow(Expr):
                 if b == e:  # always rational, even for 0**0
                     return True
             elif b.is_irrational:
-                return e.is_zero
+                if e.is_zero:
+                    return True
+                if e is S.NegativeOne:
+                    return False
         if b is S.Exp1:
             if e.is_rational and e.is_nonzero:
                 return False

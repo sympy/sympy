@@ -107,6 +107,7 @@ def test_hermite_prob_poly():
 
 def test_legendre_poly():
     raises(ValueError, lambda: legendre_poly(-1, x))
+    raises(ValueError, lambda: legendre_poly(Q(5, 2), x))
 
 
     assert legendre_poly(0, x) == 1
