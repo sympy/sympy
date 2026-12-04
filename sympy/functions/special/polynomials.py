@@ -1350,7 +1350,7 @@ class assoc_laguerre(OrthogonalPolynomial):
     -assoc_laguerre(n - 1, a + 1, x)
 
     >>> diff(assoc_laguerre(n, a, x), a)
-    Sum(assoc_laguerre(_k, a, x)/(n - a), (_k, 0, n - 1))
+    Sum(assoc_laguerre(_k, a, x)/(n - _k), (_k, 0, n - 1))
 
     Parameters
     ==========
