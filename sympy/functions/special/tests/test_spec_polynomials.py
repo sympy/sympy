@@ -378,6 +378,7 @@ def test_hermite_prob():
     assert diff(hermite_prob(n, x), x) == n*hermite_prob(n-1, x)
     assert diff(hermite_prob(n, x), n) == Derivative(hermite_prob(n, x), n)
     raises(ArgumentIndexError, lambda: hermite_prob(n, x).fdiff(3))
+    raises(ValueError, lambda: hermite_prob(-2, x))
 
     assert hermite_prob(n, x).rewrite(hermite) == \
             sqrt(2)**(-n) * hermite(n, x/sqrt(2))
