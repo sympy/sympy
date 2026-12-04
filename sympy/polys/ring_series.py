@@ -275,37 +275,23 @@ def _rs_mul_high(p1, p2, x, low, prec):
         raise ValueError('p1 and p2 must have the same ring')
     iv = R.gens.index(x)
     items1 = sorted(p1.iterterms(), key=lambda e: e[0][iv])
-    items2 = p2.terms()
-    items2.sort(key=lambda e: e[0][iv])
+    items2 = sorted(p2.iterterms(), key=lambda e: e[0][iv])
     start = end = len(items2)
     p = {}
     get = p.get
-    if R.ngens == 1:
-        for (e1,), v1 in items1:
-            lower = low - e1
-            upper = prec - e1
-            while start and items2[start - 1][0][0] >= lower:
-                start -= 1
-            while end and items2[end - 1][0][0] >= upper:
-                end -= 1
-            for i in range(start, end):
-                (e2,), v2 = items2[i]
-                exp = (e1 + e2,)
-                p[exp] = get(exp, 0) + v1*v2
-    else:
-        mul = R.monomial_mul
-        for exp1, v1 in items1:
-            e1 = exp1[iv]
-            lower = low - e1
-            upper = prec - e1
-            while start and items2[start - 1][0][iv] >= lower:
-                start -= 1
-            while end and items2[end - 1][0][iv] >= upper:
-                end -= 1
-            for i in range(start, end):
-                exp2, v2 = items2[i]
-                exp = mul(exp1, exp2)
-                p[exp] = get(exp, 0) + v1*v2
+    mul = R.monomial_mul
+    for exp1, v1 in items1:
+        e1 = exp1[iv]
+        lower = low - e1
+        upper = prec - e1
+        while start and items2[start - 1][0][iv] >= lower:
+            start -= 1
+        while end and items2[end - 1][0][iv] >= upper:
+            end -= 1
+        for i in range(start, end):
+            exp2, v2 = items2[i]
+            exp = mul(exp1, exp2)
+            p[exp] = get(exp, 0) + v1*v2
 
     return R(p)
 
