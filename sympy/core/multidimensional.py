@@ -8,6 +8,10 @@ from __future__ import annotations
 from functools import wraps
 
 
+def _is_structure(x):
+    return hasattr(x, "__iter__") and not isinstance(x, str)
+
+
 def apply_on_element(f, args, kwargs, n):
     """
     Returns a structure with the same dimension as the specified argument,
@@ -24,7 +28,7 @@ def apply_on_element(f, args, kwargs, n):
 
     # Define reduced function that is only dependent on the specified argument.
     def f_reduced(x):
-        if hasattr(x, "__iter__"):
+        if _is_structure(x):
             return list(map(f_reduced, x))
         else:
             if is_arg:
@@ -42,7 +46,7 @@ def iter_copy(structure):
     """
     Returns a copy of an iterable object (also copying all embedded iterables).
     """
-    return [iter_copy(i) if hasattr(i, "__iter__") else i for i in structure]
+    return [iter_copy(i) if _is_structure(i) else i for i in structure]
 
 
 def structure_copy(structure):
@@ -110,7 +114,7 @@ class vectorize:
             if self.mdargs:
                 mdargs = self.mdargs
             else:
-                mdargs = range(len(args)) + kwargs.keys()
+                mdargs = list(range(len(args))) + list(kwargs)
 
             arglength = len(args)
 
@@ -126,7 +130,7 @@ class vectorize:
                     except KeyError:
                         continue
                     is_arg = False
-                if hasattr(entry, "__iter__"):
+                if _is_structure(entry):
                     # Create now a copy of the given array and manipulate then
                     # the entries directly.
                     if is_arg:
