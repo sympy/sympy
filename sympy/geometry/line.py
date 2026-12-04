@@ -1315,6 +1315,17 @@ class Line(LinearEntity):
                 b = v.z*w.x - v.x*w.z
                 c = v.x*w.y - v.y*w.x
                 return sqrt((a**2 + b**2 + c**2)/v.dot(v))
+        if isinstance(other, Line) and \
+                self.ambient_dimension == other.ambient_dimension == 2:
+            v, u = self.direction, other.direction
+            det = v.x*u.y - v.y*u.x
+            zero = det.is_zero
+            if zero is False:
+                return S.Zero
+            parallel = self.distance(other.p1)
+            if zero is True:
+                return parallel
+            return Piecewise((parallel, Eq(det, 0)), (S.Zero, True))
         if self.contains(other):
             return S.Zero
         return self.perpendicular_segment(other).length

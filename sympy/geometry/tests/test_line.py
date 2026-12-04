@@ -387,6 +387,16 @@ def test_line_distance_symbolic():
     assert line.distance(line.p1) == 0
 
 
+def test_line_line_distance_2d():
+    l1 = Line((0, 0), (1, 0))
+    l2 = Line((0, 1), (1, 1 + t))
+    for d in (l1.distance(l2), l2.distance(l1)):
+        assert d.subs(t, 0) == 1
+        assert d.subs(t, 1) == 0
+        assert d.subs(t, -1) == 0
+    assert l1.distance(l1) == 0
+
+
 def test_dimension_normalization():
     with warns(UserWarning, test_stacklevel=False):
         assert Ray((1, 1), (2, 1, 2)) == Ray((1, 1, 0), (2, 1, 2))
