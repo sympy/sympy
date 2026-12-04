@@ -604,9 +604,9 @@ def _auto_infer_smtlib_types(
         # with any numeric sort.
         non_bool = evidence - {bool}
         if bool in evidence and non_bool:
-            s = sorted(comp, key=str)[0]
+            s = min(comp, key=str)
             raise TypeError(
-                f"Could not infer type of `{s}`. Apparently both `{bool}` and `{sorted(non_bool, key=str)[0]}`?")
+                f"Could not infer type of `{s}`. Apparently both `{bool}` and `{min(non_bool, key=str)}`?")
         inference = float if float in evidence else evidence.pop()
         for s in comp:
             if s not in _symbols:
