@@ -576,9 +576,9 @@ def _auto_infer_smtlib_types(
            ] + [
                (rel.rhs, rel.lhs) for rel in rels_eq if rel.rhs.is_Symbol
            ]
-    # Symbols linked by a chain of equalities must all get the same
-    # type, so group them into connected components and infer a single
-    # type per component. All type evidence within a component is
+    # Symbols linked by a chain of equalities must have compatible
+    # sorts, so group them into connected components for type inference.
+    # All type evidence within a component is
     # collected and validated before anything is assigned, so the
     # result does not depend on the order in which the equalities are
     # given (issue 31492).
