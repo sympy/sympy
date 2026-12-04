@@ -327,10 +327,11 @@ class subfactorial(CombinatorialFunction):
     @classmethod
     @cacheit
     def _eval(cls, n):
-        d = 1
-        for k in range(1, n + 1):
-            d = k*d + (-1)**k
-        return d
+        n = int(n)
+        for k in range(2, n + 1, 2):
+            d = (k - 1)*(k*d - 1)
+        return n*d - 1 if n % 2 else d
+
 
     @classmethod
     def eval(cls, arg):
