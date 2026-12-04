@@ -1181,6 +1181,8 @@ def test_motzkin():
     assert motzkin.is_motzkin(4) == True
     assert motzkin.is_motzkin(9) == True
     assert motzkin.is_motzkin(10) == False
+    assert motzkin.find_first_n_motzkins(0) == []
+    assert motzkin.find_first_n_motzkins(1) == [1]
     assert motzkin.find_motzkin_numbers_in_range(10,200) == [21, 51, 127]
     assert motzkin.find_motzkin_numbers_in_range(10,400) == [21, 51, 127, 323]
     assert motzkin.find_motzkin_numbers_in_range(10,1600) == [21, 51, 127, 323, 835]
