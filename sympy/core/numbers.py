@@ -4475,7 +4475,7 @@ def all_close(expr1, expr2, rtol=1e-5, atol=1e-8):
             s1 -= common
             s2 -= common
             if not s1:
-                return True
+                return not s2
             if not any(i.has(Float) for j in (s1, s2) for i in j):
                 return False
             # factors might not be matching, e.g.
