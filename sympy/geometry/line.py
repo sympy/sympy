@@ -1301,14 +1301,20 @@ class Line(LinearEntity):
         """
         if not isinstance(other, GeometryEntity):
             other = Point(other, dim=self.ambient_dimension)
-        if isinstance(other, Point) and \
-                self.ambient_dimension == other.ambient_dimension == 2:
+        if isinstance(other, Point):
             v = self.direction
             w = other - self.p1
-            d = v.x*w.y - v.y*w.x
-            if d.could_extract_minus_sign():
-                d = -d
-            return sqrt(d**2/v.dot(v))
+            dim = self.ambient_dimension
+            if dim == other.ambient_dimension == 2:
+                d = v.x*w.y - v.y*w.x
+                if d.could_extract_minus_sign():
+                    d = -d
+                return sqrt(d**2/v.dot(v))
+            if dim == other.ambient_dimension == 3:
+                a = v.y*w.z - v.z*w.y
+                b = v.z*w.x - v.x*w.z
+                c = v.x*w.y - v.y*w.x
+                return sqrt((a**2 + b**2 + c**2)/v.dot(v))
         if self.contains(other):
             return S.Zero
         return self.perpendicular_segment(other).length

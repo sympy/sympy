@@ -379,6 +379,12 @@ def test_line_distance_symbolic():
     assert line.distance((2, 3)) == expected
     assert Line(line.p2, line.p1).distance((2, 3)) == expected
     assert line.distance(line.p1) == 0
+    line = Line3D((0, 0, 0), (1, m, 2))
+    p = Point3D(0, 1, 1)
+    expected = sqrt(((m - 2)**2 + 2)/(m**2 + 5))
+    assert line.distance(p) == expected
+    assert p.distance(line) == expected
+    assert line.distance(line.p1) == 0
 
 
 def test_dimension_normalization():
