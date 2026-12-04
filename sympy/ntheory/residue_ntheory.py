@@ -1786,7 +1786,7 @@ def quadratic_congruence(a, b, c, n):
     c %= n
 
     if a == 0:
-        return linear_congruence(b, -c, n)
+        return sorted(linear_congruence(b, -c, n))
     if n == 2:
         # assert a == 1
         roots = []
