@@ -823,7 +823,7 @@ def _minpoly_groebner(ex, x, cls):
                         return update_mapping(expr, 1 / exp, -base)
                 else:
                     return symbols[expr]
-        elif ex.func is conjugate:
+        elif isinstance(ex.func, conjugate):
             if ex not in mapping:
                 return update_mapping(
                     ex, minimal_polynomial(ex.args[0], polys=True))
