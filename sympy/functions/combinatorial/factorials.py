@@ -330,7 +330,7 @@ class subfactorial(CombinatorialFunction):
         n = int(n)
         d = 1
         for k in range(2, n + 1, 2):
-            d = (k - 1)*(k*d - 1)
+            d = k*(k - 1)*d - (k - 1)
         return n*d - 1 if n % 2 else d
 
 
