@@ -461,7 +461,7 @@ def test_assoc_laguerre():
     _k = Dummy('k')
     assert diff(assoc_laguerre(n, alpha, x), alpha).dummy_eq(
         Sum(assoc_laguerre(_k, alpha, x)/(n - _k), (_k, 0, n - 1)))
-    for i in range(1, 5):
+    for i in range(5):
         assert expand(diff(assoc_laguerre(n, alpha, x), alpha).subs(n, i).doit()
             - diff(assoc_laguerre(i, alpha, x), alpha)) == 0
 
