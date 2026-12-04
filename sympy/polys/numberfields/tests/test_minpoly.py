@@ -180,7 +180,7 @@ def test_minimal_polynomial():
 
 
 def test_minpoly_conjugate():
-    a = AlgebraicNumber(sqrt(2)*(1 + I))
+    a = AlgebraicNumber(sqrt(2) + sqrt(2)*I)
     b = conjugate(a, evaluate=False)
     assert minimal_polynomial(b, x) == x**4 + 16
     assert minimal_polynomial(a + b, x) == x**2 - 8

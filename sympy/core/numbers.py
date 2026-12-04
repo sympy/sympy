@@ -2623,6 +2623,12 @@ class AlgebraicNumber(Expr):
     def _eval_evalf(self, prec):
         return self.as_expr()._evalf(prec)
 
+    def _eval_conjugate(self):
+        root = self.root.conjugate()
+        if root == self.root or self.is_extended_real:
+            return self
+        return self.func((self.minpoly, root), self.coeffs(), alias=self.alias)
+
     @property
     def is_aliased(self):
         """Returns ``True`` if ``alias`` was set. """
