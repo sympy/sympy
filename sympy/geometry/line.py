@@ -27,6 +27,7 @@ from sympy.core.singleton import S
 from sympy.core.sorting import ordered
 from sympy.core.symbol import _symbol, Dummy, uniquely_named_symbol
 from sympy.core.sympify import sympify
+from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (_pi_coeff, acos, tan, atan2)
 from .entity import GeometryEntity, GeometrySet
@@ -1300,6 +1301,14 @@ class Line(LinearEntity):
         """
         if not isinstance(other, GeometryEntity):
             other = Point(other, dim=self.ambient_dimension)
+        if isinstance(other, Point) and \
+                self.ambient_dimension == other.ambient_dimension == 2:
+            v = self.direction
+            w = other - self.p1
+            d = v.x*w.y - v.y*w.x
+            if d.could_extract_minus_sign():
+                d = -d
+            return sqrt(d**2/v.dot(v))
         if self.contains(other):
             return S.Zero
         return self.perpendicular_segment(other).length
@@ -2633,7 +2642,7 @@ class Line3D(LinearEntity3D, Line):
         >>> l1 = Line3D((0, 0, 0), (0, 0, 1))
         >>> l2 = Line3D((0, x, 0), (y, x, 1))
         >>> l1.distance(l2)
-        Abs(x*y)/sqrt(y**2)
+        Piecewise((sqrt(x**2), Eq(y**2, 0)), (Abs(x*y)/sqrt(y**2), True))
 
         """
 
@@ -2651,15 +2660,21 @@ class Line3D(LinearEntity3D, Line):
         if isinstance(other, Line3D):
             if self == other:
                 return S.Zero
-            if self.is_parallel(other):
+
+            normal = Matrix(self.direction_ratio).cross(
+                Matrix(other.direction_ratio))
+            delta = normal.dot(normal)
+            zero = delta.is_zero
+
+            if zero is True:
                 return super().distance(other.p1)
 
-            # Skew lines
-            self_direction = Matrix(self.direction_ratio)
-            other_direction = Matrix(other.direction_ratio)
-            normal = self_direction.cross(other_direction)
-            plane_through_self = Plane(p1=self.p1, normal_vector=normal)
-            return other.p1.distance(plane_through_self)
+            skew = abs(normal.dot(other.p1 - self.p1))/sqrt(delta)
+            if zero is False:
+                return skew
+
+            parallel = super().distance(other.p1)
+            return Piecewise((parallel, Eq(delta, 0)), (skew, True))
 
         if isinstance(other, Plane):
             return other.distance(self)
