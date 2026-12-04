@@ -193,8 +193,8 @@ def _ecm_one_factor(n, B1=10000, B2=100000, max_curve=200, seed=None):
     ==========
 
     n : Number to be Factored. Assume that it is a composite number.
-    B1 : Stage 1 Bound. Must be an even number.
-    B2 : Stage 2 Bound. Must be an even number.
+    B1 : Stage 1 Bound. Must be an even number at least 6.
+    B2 : Stage 2 Bound. Must be an even number at least 4.
     max_curve : Maximum number of curves generated
 
     Returns
@@ -211,7 +211,10 @@ def _ecm_one_factor(n, B1=10000, B2=100000, max_curve=200, seed=None):
     randint = _randint(seed)
 
     # When calculating T, if (B1 - 2*D) is negative, it cannot be calculated.
+    # Stage 2 also needs D >= 2, since S[1] and beta[1] are always assigned.
     D = min(sqrt(B2), B1 // 2 - 1)
+    if D < 2:
+        raise ValueError("B1 must be at least 6 and B2 must be at least 4")
     sieve.extend(D)
     beta = [0] * D
     S = [0] * D
@@ -304,8 +307,8 @@ def ecm(n, B1=10000, B2=100000, max_curve=200, seed=1234):
     ==========
 
     n : Number to be Factored
-    B1 : Stage 1 Bound. Must be an even number.
-    B2 : Stage 2 Bound. Must be an even number.
+    B1 : Stage 1 Bound. Must be an even number at least 6.
+    B2 : Stage 2 Bound. Must be an even number at least 4.
     max_curve : Maximum number of curves generated
     seed : Initialize pseudorandom generator
 
@@ -313,6 +316,10 @@ def ecm(n, B1=10000, B2=100000, max_curve=200, seed=1234):
     ========
 
     >>> from sympy.ntheory import ecm
+    >>> ecm(12)
+    {2, 3}
+    >>> ecm(1)
+    set()
     >>> ecm(25645121643901801)
     {5394769, 4753701529}
     >>> ecm(9804659461513846513)
@@ -320,8 +327,14 @@ def ecm(n, B1=10000, B2=100000, max_curve=200, seed=1234):
     """
     from .factor_ import _perfect_power
     n = as_int(n)
+    if n <= 0:
+        raise ValueError("n must be a positive integer")
     if B1 % 2 != 0 or B2 % 2 != 0:
         raise ValueError("both bounds must be even")
+    if B1 < 6:
+        raise ValueError("B1 must be at least 6")
+    if B2 < 4:
+        raise ValueError("B2 must be at least 4")
     TF_LIMIT = 100000
     factors = set()
     for prime in sieve.primerange(2, TF_LIMIT):
@@ -332,6 +345,8 @@ def ecm(n, B1=10000, B2=100000, max_curve=200, seed=1234):
 
     queue = []
     def check(m):
+        if m == 1:
+            return
         if isprime(m):
             factors.add(m)
             return

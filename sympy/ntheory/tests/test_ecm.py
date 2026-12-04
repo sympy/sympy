@@ -1,7 +1,7 @@
 from __future__ import annotations
 from sympy.external.gmpy import invert
-from sympy.ntheory.ecm import ecm, Point
-from sympy.testing.pytest import slow
+from sympy.ntheory.ecm import ecm, Point, _ecm_one_factor
+from sympy.testing.pytest import raises, slow
 
 @slow
 def test_ecm():
@@ -16,6 +16,23 @@ def test_ecm():
     assert ecm(168541512131094651323) == {79, 113, 11011069, 1714635721}
     #This takes ~10secs while factorint is not able to factorize this even in ~10mins
     assert ecm(7060005655815754299976961394452809, B1=100000, B2=1000000) == {6988699669998001, 1010203040506070809}
+
+
+def test_ecm_edge_cases():
+    # Trial division leaves a cofactor of 1
+    assert ecm(12) == {2, 3}
+    assert ecm(2*3*99991) == {2, 3, 99991}
+    assert ecm(99991*99989) == {99989, 99991}
+    assert ecm(97) == {97}
+    assert ecm(1) == set()
+    raises(ValueError, lambda: ecm(0))
+    raises(ValueError, lambda: ecm(-12))
+    # Smallest valid bounds
+    assert ecm(12, B1=6, B2=4) == {2, 3}
+    raises(ValueError, lambda: ecm(25645121643901801, B1=4))
+    raises(ValueError, lambda: ecm(25645121643901801, B1=2))
+    raises(ValueError, lambda: ecm(25645121643901801, B2=2))
+    raises(ValueError, lambda: _ecm_one_factor(25645121643901801, B1=4))
 
 
 def test_Point():
