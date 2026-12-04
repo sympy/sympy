@@ -58,6 +58,11 @@ def test_TR2i():
     assert TR2i((cos(2) + 1)**a*sin(2)**(-a), half=True) == tan(1)**(-a)
     assert TR2i((cos(4) + 1)**a*sin(4)**(-a), half=True) == (cos(4) + 1)**a*sin(4)**(-a)
     assert TR2i((cos(5) + 1)**a*sin(5)**(-a), half=True) == (cos(5) + 1)**a*sin(5)**(-a)
+    assert TR2i(sin(x)**2/(2*cos(x) + 2)**2, half=True) == tan(x/2)**2/4
+    assert TR2i(sin(x)/((2*cos(x) + 2)**2*cos(x)), half=True) == \
+        tan(x)/(4*(cos(x) + 1)**2)
+    e = sin(x)/(2*cos(x) + 2)**2
+    assert TR2i(e, half=True) == e
 
     i = symbols('i', integer=True)
     assert TR2i(((cos(5) + 1)**i*sin(5)**(-i)), half=True) == tan(5*S.Half)**(-i)
