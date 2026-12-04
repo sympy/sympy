@@ -510,7 +510,11 @@ def _auto_infer_smtlib_types(
     # else (e.g. X is Function) => error. must be specified explicitly.
 
     _symbols = dict(symbol_table) if symbol_table else {}
-    known_types = known_types or SMTLibPrinter._default_settings['known_types']
+    default_types = SMTLibPrinter._default_settings['known_types']
+    known_types = known_types or default_types
+
+    def sort_of(t):
+        return known_types.get(t, default_types.get(t, t))
 
     def safe_update(syms: set, inf):
         for s in syms:
@@ -607,14 +611,14 @@ def _auto_infer_smtlib_types(
             inference = evidence.pop()
         else:
             # Compatibility depends on the SMT sorts, not Python types.
-            sorts = {known_types.get(t, t) for t in evidence}
+            sorts = {sort_of(t) for t in evidence}
             if len(sorts) > 1 and sorts != {'Int', 'Real'}:
                 s = min(comp, key=str)
                 types = ', '.join(sorted(map(func_name, evidence)))
                 raise TypeError(f"Conflicting types for `{s}`: {types}")
             # Prefer Real over Int; break ties consistently for aliases.
             inference = min(evidence, key=lambda t: (
-                known_types.get(t) != 'Real', func_name(t)))
+                sort_of(t) != 'Real', t not in known_types, func_name(t)))
         for s in comp:
             if s not in _symbols:
                 _symbols[s] = inference

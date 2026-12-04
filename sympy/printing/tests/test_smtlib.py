@@ -615,6 +615,20 @@ def test_type_inference_custom_sorts():
         Eq(x, y), symbol_table={x: A, y: B},
         known_types={A: 'A', B: 'B'}))
 
+    out = smtlib_code(
+        Eq(x, 1), symbol_table={x: A}, known_types={A: 'Int'})
+    assert out.splitlines() == [
+        '(declare-const x Int)',
+        '(assert (= x 1))',
+    ]
+
+    out = smtlib_code(
+        [Eq(x, y), Eq(y, 1)],
+        symbol_table={x: A}, known_types={A: 'Int'})
+    assert out.splitlines()[:2] == [
+        '(declare-const x Int)',
+        '(declare-const y Int)',
+    ]
 
 def test_not_supported():
     f = Function('f')
