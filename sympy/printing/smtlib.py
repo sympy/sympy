@@ -579,7 +579,7 @@ def _auto_infer_smtlib_types(
     edges = [(infer, reltd) for infer, reltd in rels if reltd.is_Symbol]
     comps = [set(comp) for comp in connected_components((nodes, edges))]
     comp_of = {s: i for i, comp in enumerate(comps) for s in comp}
-    rels_by_comp = [[] for _ in comps]
+    rels_by_comp: list[list[tuple[Basic, Basic]]] = [[] for _ in comps]
     for infer, reltd in rels:
         rels_by_comp[comp_of[infer]].append((infer, reltd))
     for comp, comp_rels in zip(comps, rels_by_comp):
