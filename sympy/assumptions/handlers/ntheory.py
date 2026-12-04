@@ -24,14 +24,17 @@ def _PrimePredicate_number(expr, assumptions):
     exact = not expr.atoms(Float)
     try:
         i = int(expr.round())
-        if (expr - i).equals(0) is False:
-            raise TypeError
+        eq = (expr - i).equals(0)
     except TypeError:
         return False
-    if exact:
+    if eq is False:
+        return False
+    if exact and eq is True:
         return isprime(i)
-    # when not exact, we won't give a True or False
-    # since the number represents an approximate value
+    if _ask_recursive(Q.real(expr), assumptions) is False:
+        return False
+    # when not exact or equality is undecidable, we won't give a True or False
+    return None
 
 @PrimePredicate.register(Expr)
 def _(expr, assumptions):
