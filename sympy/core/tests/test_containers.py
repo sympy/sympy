@@ -11,7 +11,7 @@ from sympy.core.symbol import symbols
 from sympy.core.sympify import sympify
 from sympy.matrices.dense import Matrix
 from sympy.sets.sets import FiniteSet
-from sympy.core.containers import tuple_wrapper, TupleKind
+from sympy.core.containers import tuple_wrapper, TupleKind, OrderedSet
 from sympy.core.expr import unchanged
 from sympy.core.function import Function, Lambda
 from sympy.core.relational import Eq
@@ -217,3 +217,14 @@ def test_issue_5788():
         pair_rev = pair[::-1]
         assert sorted(pair) == sorted(pair_rev)
         assert set(o(*args))  # doesn't fail
+
+
+def test_OrderedSet_discard():
+    s = OrderedSet([1, 2, 3])
+    s.discard(5)
+    assert list(s) == [1, 2, 3]
+    s.discard(2)
+    assert list(s) == [1, 3]
+    raises(KeyError, lambda: s.remove(2))
+    s.remove(1)
+    assert list(s) == [3]
