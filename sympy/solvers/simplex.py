@@ -997,6 +997,9 @@ def linprog(c, A=None, b=None, A_eq=None, b_eq=None, bounds=None):
         else:
             raise ValueError("unexpected bounds %s" % bounds)
         A_, b_ = _handle_bounds(bounds)
+    else:
+        A_ = None
+    if A_:
         aux = A_.cols - A.cols
         if A:
             A = Matrix([[A, zeros(A.rows, aux)], [A_]])

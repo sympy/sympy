@@ -271,3 +271,12 @@ def test_29368():
     raises(UnboundedLPError, lambda: linprog([-1]))
     assert linprog([1], bounds=(0, None)) == (0, [0])
     raises(UnboundedLPError, lambda: linprog([-1], bounds=(0, None)))
+
+
+def test_linprog_default_bounds_list():
+    assert linprog([1, 1], bounds=[(0, None), (0, None)]) == (0, [0, 0])
+    assert linprog([1, 1], bounds={0: (0, None)}) == (0, [0, 0])
+    assert linprog([-2], [[1], [-1]], [4, 1], bounds=[(0, None)]) == \
+        linprog([-2], [[1], [-1]], [4, 1]) == (-8, [4])
+    assert linprog([1, -1], [[1, 1]], [2], bounds=[(0, None), (0, None)]) == \
+        (-2, [0, 2])
