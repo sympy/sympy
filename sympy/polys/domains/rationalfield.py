@@ -81,6 +81,29 @@ class RationalField(Field[MPQ], CharacteristicZero, SimpleDomain, ConjugateDomai
         else:
             raise CoercionFailed("expected `Rational` object, got %s" % a)
 
+    def new(self, *args) -> MPQ:
+        """Construct an element of ``self`` domain from ``args``.
+
+        Each argument may be a domain element, an integer, a string or a
+        SymPy ``Rational``/``Float``; with two arguments the second one is
+        used as the denominator.
+        """
+        def _convert(x):
+            if isinstance(x, self.tp):
+                return x
+            if type(x) is int or isinstance(x, str):
+                return self.dtype(x)
+            if getattr(x, "is_Rational", False) or getattr(x, "is_Float", False):
+                return self.from_sympy(x)
+            return self.convert(x)
+
+        if len(args) == 1:
+            return _convert(args[0])
+        if len(args) == 2:
+            a, b = args
+            return _convert(a) / _convert(b)
+        raise TypeError("QQ() takes 1 or 2 arguments (%s given)" % len(args))
+
     def algebraic_field(self, *extension, alias=None):
         r"""Returns an algebraic field, i.e. `\mathbb{Q}(\alpha, \ldots)`.
 
