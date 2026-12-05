@@ -4,6 +4,7 @@ from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.elementary.miscellaneous import sqrt
+from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (acos, cos, sin)
 from sympy.sets import EmptySet
 from sympy.simplify.simplify import simplify
@@ -390,6 +391,7 @@ def test_line_distance_symbolic():
 def test_line_line_distance_2d():
     l1 = Line((0, 0), (1, 0))
     l2 = Line((0, 1), (1, 1 + t))
+    assert l1.distance(l2) == Piecewise((1, Eq(t, 0)), (0, True))
     for d in (l1.distance(l2), l2.distance(l1)):
         assert d.subs(t, 0) == 1
         assert d.subs(t, 1) == 0

@@ -1274,12 +1274,15 @@ class Line(LinearEntity):
 
     def distance(self, other):
         """
-        Finds the shortest distance between a line and a point.
+        Find the shortest distance from the line to a point, or to
+        another line in 2D. A Piecewise expression is returned if
+        parallelism of the 2D lines cannot be determined.
 
         Raises
         ======
 
-        NotImplementedError is raised if `other` is not a Point
+        NotImplementedError
+            If the distance to `other` is not supported.
 
         Examples
         ========
