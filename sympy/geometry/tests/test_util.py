@@ -89,6 +89,12 @@ def test_centroid():
     p = Polygon((0, 0), (10, 0), (10, 10))
     q = p.translate(0, 20)
     assert centroid(p, q) == Point(20, 40)/3
+    # Reversing a polygon's vertex order must not change its area weight.
+    square = Polygon((0, 0), (2, 0), (2, 2), (0, 2))
+    reversed_square = Polygon((10, 2), (12, 2), (12, 0), (10, 0))
+    assert centroid(square, reversed_square) == Point(6, 1)
+    small_reversed = Polygon((10, 0), (10, 1), (11, 1), (11, 0))
+    assert centroid(square, small_reversed) == Point(29, 9)/10
     p = Segment((0, 0), (2, 0))
     q = Segment((0, 0), (2, 2))
     assert centroid(p, q) == Point(1, -sqrt(2) + 2)
