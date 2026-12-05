@@ -14,7 +14,6 @@ from sympy.core.containers import Tuple
 from sympy.core.decorators import sympify_method_args, sympify_return
 from sympy.core.function import Application, Derivative
 from sympy.core.kind import BooleanKind, NumberKind
-from sympy.core.numbers import Number
 from sympy.core.operations import AssocOp, LatticeOp
 from sympy.core.parameters import global_parameters
 from sympy.core.singleton import Singleton, S
@@ -29,7 +28,7 @@ if TYPE_CHECKING:
     from sympy.core.expr import Expr, Texpr
 
 
-def as_Boolean(e):
+def as_Boolean(e: Boolean | bool) -> Boolean:
     """Like ``bool``, return the Boolean value of an expression, e,
     which can be any instance of :py:class:`~.Boolean` or ``bool``.
 
@@ -61,6 +60,8 @@ def as_Boolean(e):
     if e == False:
         return false
     if isinstance(e, Symbol):
+        if not e.is_commutative:
+            raise TypeError("Non-commutative symbols not allowed in logic.")
         z = e.is_zero
         if z is None:
             return e
@@ -502,11 +503,27 @@ _sympy_converter[bool] = lambda x: true if x else false
 
 
 class BooleanFunction(Application, Boolean):
-    """Boolean function is a function that lives in a boolean space
-    It is used as base class for :py:class:`~.And`, :py:class:`~.Or`,
-    :py:class:`~.Not`, etc.
-    """
+    """BooleanFunction is a Boolean function of Boolean args."""
     is_Boolean = True
+
+    if TYPE_CHECKING:
+
+        @property
+        def args(self) -> tuple[Boolean, ...]:
+            ...
+
+    def __new__(  # type: ignore
+        cls, *args: Boolean | bool, evaluate: bool | None = None, **kwargs
+    ) -> Boolean:
+        if evaluate is None:
+            evaluate = global_parameters.evaluate
+        operands = [as_Boolean(_sympify(a)) for a in args]
+        return super().__new__(cls, *operands, evaluate=evaluate, **kwargs)
+
+    # Redundant method not needed any more:
+    @classmethod
+    def binary_check_and_simplify(cls, *args):
+        return [as_Boolean(i) for i in args]
 
     def _eval_simplify(self, **kwargs):
         rv = simplify_univariate(self)
@@ -528,10 +545,6 @@ class BooleanFunction(Application, Boolean):
     __le__ = __lt__
     __ge__ = __lt__
     __gt__ = __lt__
-
-    @classmethod
-    def binary_check_and_simplify(self, *args):
-        return [as_Boolean(i) for i in args]
 
     def to_nnf(self, simplify=True, form=None):
         return self._to_nnf(*self.args, simplify=simplify, form=form)
@@ -623,14 +636,13 @@ class And(LatticeOp, BooleanFunction):
 
     nargs = None
 
-    if TYPE_CHECKING:
-
-        def __new__(cls, *args: Boolean | bool, evaluate: bool | None = None) -> Boolean: # type: ignore
-            ...
-
-        @property
-        def args(self) -> tuple[Boolean, ...]:
-            ...
+    def __new__(  # type: ignore
+        cls, *args: Boolean | bool, evaluate: bool | None = None, **kwargs
+    ) -> Boolean:
+        if evaluate is None:
+            evaluate = global_parameters.evaluate
+        operands = [as_Boolean(_sympify(a)) for a in args]
+        return super().__new__(cls, *operands, evaluate=evaluate, **kwargs)
 
     @classmethod
     def _from_args(cls, args, is_commutative=None):
@@ -638,7 +650,6 @@ class And(LatticeOp, BooleanFunction):
 
     @classmethod
     def _new_args_filter(cls, args):
-        args = BooleanFunction.binary_check_and_simplify(*args)
         args = LatticeOp._new_args_filter(args, And)
         newargs = []
         rel = set()
@@ -794,14 +805,13 @@ class Or(LatticeOp, BooleanFunction):
     zero = true
     identity = false
 
-    if TYPE_CHECKING:
-
-        def __new__(cls, *args: Boolean | bool, evaluate: bool | None = None) -> Boolean: # type: ignore
-            ...
-
-        @property
-        def args(self) -> tuple[Boolean, ...]:
-            ...
+    def __new__(  # type: ignore
+        cls, *args: Boolean | bool, evaluate: bool | None = None, **kwargs
+    ) -> Boolean:
+        if evaluate is None:
+            evaluate = global_parameters.evaluate
+        operands = [as_Boolean(_sympify(a)) for a in args]
+        return super().__new__(cls, *operands, evaluate=evaluate, **kwargs)
 
     @classmethod
     def _from_args(cls, args, is_commutative=None):
@@ -811,7 +821,6 @@ class Or(LatticeOp, BooleanFunction):
     def _new_args_filter(cls, args):
         newargs = []
         rel = []
-        args = BooleanFunction.binary_check_and_simplify(*args)
         for x in args:
             if x.is_Relational:
                 c = x.canonical
@@ -935,15 +944,26 @@ class Not(BooleanFunction):
 
     is_Not = True
 
+    if TYPE_CHECKING:
+
+        @property
+        def args(self) -> tuple[Boolean]:
+            ...
+
+    def __new__(cls, arg, /, **kwargs):
+        return super().__new__(cls, arg, **kwargs)
+
     @classmethod
-    def eval(cls, arg):
-        if isinstance(arg, Number) or arg in (True, False):
+    def eval(cls, arg: Boolean) -> Boolean | None:
+        if arg in (true, false):
             return false if arg else true
-        if arg.is_Not:
+        if isinstance(arg, Not):
             return arg.args[0]
         # Simplify Relational objects.
-        if arg.is_Relational:
+        from sympy.core.relational import Relational
+        if isinstance(arg, Relational):
             return arg.negated
+        return None
 
     def _eval_as_set(self):
         """
@@ -1042,16 +1062,14 @@ class Xor(BooleanFunction):
     def __new__(cls, *args, remove_true=True, evaluate=None, **kwargs):
         if evaluate is None:
             evaluate = global_parameters.evaluate
+        args = cls.binary_check_and_simplify(*map(_sympify, args))
         if not evaluate:
             return super().__new__(cls, *args, evaluate=evaluate, **kwargs)
 
         argset = set()
-        for arg in map(_sympify, args):
-            if isinstance(arg, Number) or arg in (True, False):
-                if arg:
-                    arg = true
-                else:
-                    continue
+        for arg in args:
+            if arg is false:
+                continue
             if isinstance(arg, Xor):
                 for a in arg.args:
                     argset.remove(a) if a in argset else argset.add(a)
@@ -1163,8 +1181,9 @@ class Nand(BooleanFunction):
     ~(x & y)
 
     """
+
     @classmethod
-    def eval(cls, *args):
+    def eval(cls, *args: Boolean) -> Boolean:
         return Not(And(*args))
 
 
@@ -1197,8 +1216,9 @@ class Nor(BooleanFunction):
     ~(x | y)
 
     """
+
     @classmethod
-    def eval(cls, *args):
+    def eval(cls, *args: Boolean) -> Boolean:
         return Not(Or(*args))
 
 
@@ -1228,8 +1248,9 @@ class Xnor(BooleanFunction):
     True
 
     """
+
     @classmethod
-    def eval(cls, *args):
+    def eval(cls, *args: Boolean) -> Boolean:
         return Not(Xor(*args))
 
 
@@ -1282,31 +1303,35 @@ class Implies(BooleanFunction):
     False
 
     """
-    @classmethod
-    def eval(cls, *args):
-        try:
-            newargs = []
-            for x in args:
-                if isinstance(x, Number) or x in (0, 1):
-                    newargs.append(bool(x))
-                else:
-                    newargs.append(x)
-            A, B = newargs
-        except ValueError:
+
+    if TYPE_CHECKING:
+
+        @property
+        def args(self) -> tuple[Boolean, Boolean]:
+            ...
+
+    def __new__(cls, *args, **kwargs):
+        if len(args) != 2:
             raise ValueError(
                 "%d operand(s) used for an Implies "
                 "(pairs are required): %s" % (len(args), str(args)))
+        return super().__new__(cls, *args, **kwargs)
+
+    @classmethod
+    def eval(cls, A: Boolean, B: Boolean) -> Boolean | None:
         if A in (True, False) or B in (True, False):
             return Or(Not(A), B)
         elif A == B:
             return true
-        elif A.is_Relational and B.is_Relational:
+
+        from sympy.core.relational import Relational
+        if isinstance(A, Relational) and isinstance(B, Relational):
             if A.canonical == B.canonical:
                 return true
             if A.negated.canonical == B.canonical:
                 return B
-        else:
-            return Basic.__new__(cls, *args)
+
+        return None
 
     def to_nnf(self, simplify=True, form=None):
         a, b = self.args
@@ -1341,20 +1366,10 @@ class Equivalent(BooleanFunction):
     True
 
     """
-    def __new__(cls, *args, evaluate=None, **kwargs):
-        if evaluate is None:
-            evaluate = global_parameters.evaluate
-        if not evaluate:
-            return super().__new__(cls, *args, evaluate=evaluate, **kwargs)
-
+    @classmethod
+    def eval(cls, *args: Boolean) -> Boolean | None:
         from sympy.core.relational import Relational
-        args = [_sympify(arg) for arg in args]
-
         argset = set(args)
-        for x in args:
-            if isinstance(x, Number) or x in [True, False]:  # Includes 0, 1
-                argset.discard(x)
-                argset.add(bool(x))
         rel = []
         for r in argset:
             if isinstance(r, Relational):
@@ -1371,16 +1386,19 @@ class Equivalent(BooleanFunction):
         for a, b in remove:
             argset.remove(a)
             argset.remove(b)
-            argset.add(True)
+            argset.add(true)
         if len(argset) <= 1:
             return true
-        if True in argset:
-            argset.discard(True)
+        if true in argset:
+            argset.discard(true)
             return And(*argset)
-        if False in argset:
-            argset.discard(False)
+        if false in argset:
+            argset.discard(false)
             return And(*[Not(arg) for arg in argset])
-        return super().__new__(cls, *ordered(argset))
+        canonical_args = tuple(ordered(argset))
+        if canonical_args != args:
+            return cls(*canonical_args, evaluate=False)
+        return None
 
     def to_nnf(self, simplify=True, form=None):
         args = []
@@ -1424,82 +1442,49 @@ class ITE(BooleanFunction):
     >>> ITE(x, y, y)
     y
 
-    Trying to use non-Boolean args will generate a TypeError:
-
-    >>> ITE(True, [], ())
-    Traceback (most recent call last):
-    ...
-    TypeError: expecting bool, Boolean or ITE, not `[]`
-
     """
+    if TYPE_CHECKING:
+
+        @property
+        def args(self) -> tuple[Boolean, Boolean, Boolean]:
+            ...
+
     def __new__(cls, *args, **kwargs):
-        from sympy.core.relational import Eq, Ne
         if len(args) != 3:
             raise ValueError('expecting exactly 3 args')
-        a, b, c = args
-        # check use of binary symbols
-        if isinstance(a, (Eq, Ne)):
-            # in this context, we can evaluate the Eq/Ne
-            # if one arg is a binary symbol and the other
-            # is true/false
-            b, c = map(as_Boolean, (b, c))
-            bin_syms = set().union(*[i.binary_symbols for i in (b, c)])
-            if len(set(a.args) - bin_syms) == 1:
-                # one arg is a binary_symbols
-                _a = a
-                if a.lhs is true:
-                    a = a.rhs
-                elif a.rhs is true:
-                    a = a.lhs
-                elif a.lhs is false:
-                    a = Not(a.rhs)
-                elif a.rhs is false:
-                    a = Not(a.lhs)
-                else:
-                    # binary can only equal True or False
-                    a = false
-                if isinstance(_a, Ne):
-                    a = Not(a)
-        else:
-            a, b, c = BooleanFunction.binary_check_and_simplify(
-                a, b, c)
-        rv = None
-        if kwargs.get('evaluate', True):
-            rv = cls.eval(a, b, c)
-        if rv is None:
-            rv = BooleanFunction.__new__(cls, a, b, c, evaluate=False)
-        return rv
+        return super().__new__(cls, *args, **kwargs)
 
     @classmethod
-    def eval(cls, *args):
+    def eval(cls, a: Boolean, b: Boolean, c: Boolean) -> Boolean | None:
         from sympy.core.relational import Eq, Ne
-        # do the args give a singular result?
-        a, b, c = args
-        if isinstance(a, (Ne, Eq)):
-            _a = a
-            if true in a.args:
-                a = a.lhs if a.rhs is true else a.rhs
-            elif false in a.args:
-                a = Not(a.lhs) if a.rhs is false else Not(a.rhs)
-            else:
-                _a = None
-            if _a is not None and isinstance(_a, Ne):
-                a = Not(a)
-        if a is true:
+
+        condition = a
+        if isinstance(a, (Eq, Ne)):
+            lhs, rhs = a.args
+            if rhs is true or rhs is false:
+                lhs, rhs = rhs, lhs
+            if lhs is true or lhs is false:
+                if isinstance(rhs, Boolean) and (not rhs.is_Symbol or rhs.is_commutative):
+                    condition = as_Boolean(rhs)
+                    if (lhs is false) != isinstance(a, Ne):
+                        condition = Not(condition)
+            elif lhs.is_Number or rhs.is_Number:
+                symbol = rhs if lhs.is_Number else lhs
+                if symbol in (b.binary_symbols | c.binary_symbols):
+                    condition = true if isinstance(a, Ne) else false
+        if condition is true:
             return b
-        if a is false:
+        if condition is false:
             return c
         if b == c:
             return b
-        else:
-            # or maybe the results allow the answer to be expressed
-            # in terms of the condition
-            if b is true and c is false:
-                return a
-            if b is false and c is true:
-                return Not(a)
-        if [a, b, c] != args:
-            return cls(a, b, c, evaluate=False)
+        if b is true and c is false:
+            return condition
+        if b is false and c is true:
+            return Not(condition)
+        if condition != a:
+            return cls(condition, b, c, evaluate=False)
+        return None
 
     def to_nnf(self, simplify=True, form=None):
         a, b, c = self.args
@@ -1533,8 +1518,9 @@ class Exclusive(BooleanFunction):
     False
 
     """
+
     @classmethod
-    def eval(cls, *args):
+    def eval(cls, *args: Boolean) -> Boolean:
         and_args = []
         for a, b in combinations(args, 2):
             and_args.append(Not(And(a, b)))
