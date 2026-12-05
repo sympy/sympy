@@ -171,6 +171,64 @@ def test_squareBlockMatrix():
     assert not Z.is_Identity
 
 
+def test_BlockMatrix_inverse_without_block_collapse():
+    A = MatrixSymbol('A', n, n)
+    B = MatrixSymbol('B', n, n)
+    D = MatrixSymbol('D', n, n)
+    Z = ZeroMatrix(n, n)
+
+    Y = BlockMatrix([[A]])
+    assert Y.inverse() == BlockMatrix([[A.I]])
+
+    upper = BlockMatrix([[A, B], [Z, D]])
+    expected_upper = BlockMatrix([[A.I, -A.I * B * D.I], [Z, D.I]])
+    assert upper.inverse() == expected_upper
+    assert Inverse(upper).doit() == expected_upper
+
+    lower = BlockMatrix([[A, Z], [B, D]])
+    expected_lower = BlockMatrix([[A.I, Z], [-D.I * B * A.I, D.I]])
+    assert lower.inverse() == expected_lower
+    assert Inverse(lower).doit() == expected_lower
+
+
+def test_BlockMatrix_inverse_not_block_triangular():
+    A = MatrixSymbol('A', 2, 3)
+    B = MatrixSymbol('B', 2, 2)
+    D = MatrixSymbol('D', 3, 2)
+    X = BlockMatrix([[A, B], [ZeroMatrix(3, 3), D]])
+    assert isinstance(X.inverse(), Inverse)
+
+    X = BlockMatrix([[Matrix([[1, 0], [0, 0]]), Identity(2)],
+                     [Identity(2), Identity(2)]])
+    assert isinstance(X.inverse(), Inverse)
+
+
+def test_BlockMatrix_inverse_block_triangular_3x3():
+    a, b, c = symbols('a b c')
+    Z = ZeroMatrix
+    X = BlockMatrix([
+        [Matrix([[a]]), Z(1, 2), Z(1, 1)],
+        [Z(2, 1), Matrix([[b, 1], [0, b]]), Z(2, 1)],
+        [Z(1, 1), Z(1, 2), Matrix([[c]])]])
+    Xi = X.inverse()
+    assert Xi == BlockMatrix([
+        [Matrix([[1/a]]), Z(1, 2), Z(1, 1)],
+        [Z(2, 1), Matrix([[1/b, -1/b**2], [0, 1/b]]), Z(2, 1)],
+        [Z(1, 1), Z(1, 2), Matrix([[1/c]])]])
+    assert (X.as_explicit()*Xi.as_explicit()).applyfunc(
+        lambda e: e.simplify()) == Matrix.eye(4)
+
+    X = BlockMatrix([
+        [Matrix([[2, 1], [0, 3]]), Matrix([[1], [4]]), Matrix([[1, 0], [2, 1]])],
+        [Z(1, 2), Matrix([[5]]), Matrix([[1, 2]])],
+        [Z(2, 2), Z(2, 1), Matrix([[1, 1], [0, 2]])]])
+    assert X.inverse().as_explicit() == X.as_explicit().inv()
+
+    X = BlockMatrix([[Matrix([[1, 2], [2, 4]]), Identity(2)],
+                     [Z(2, 2), Identity(2)]])
+    raises(NonInvertibleMatrixError, lambda: X.inverse())
+
+
 def test_BlockMatrix_2x2_inverse_symbolic():
     A = MatrixSymbol('A', n, m)
     B = MatrixSymbol('B', n, k - m)
