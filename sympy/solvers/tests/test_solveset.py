@@ -893,6 +893,12 @@ def test_solveset_complex_exp():
     assert solveset_complex(1/exp(x), x) == S.EmptySet
     assert dumeq(solveset_complex(sinh(x).rewrite(exp), x),
         imageset(Lambda(n, n*pi*I), S.Integers))
+    # The polynomial in exp(x) has 0 as a root, but exp(x) = 0 has no
+    # solution, so no NaN may appear in the result (issue 23101).
+    assert dumeq(solveset_complex(4*exp(5*x) - 7*exp(4*x), x),
+        imageset(Lambda(n, log(Rational(7, 4)) + I*2*n*pi), S.Integers))
+    assert dumeq(solveset_complex(exp(2*x) - 2*exp(x), x),
+        imageset(Lambda(n, log(2) + I*2*n*pi), S.Integers))
 
 
 def test_solveset_real_exp():

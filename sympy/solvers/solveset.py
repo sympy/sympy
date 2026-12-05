@@ -1060,7 +1060,17 @@ def _solve_as_poly(f, symbol, domain=S.Complexes):
                 inverter = invert_real if domain.is_subset(S.Reals) else invert_complex
                 lhs, rhs_s = inverter(gen, y, symbol)
                 if lhs == symbol:
-                    result = Union(*[rhs_s.subs(y, s) for s in poly_solns])
+                    sol_sets = []
+                    for s in poly_solns:
+                        sol_set = rhs_s.subs(y, s)
+                        if isinstance(sol_set, FiniteSet):
+                            # Substituting a root can make the inverted
+                            # expression undefined, e.g. exp(x) = 0 inverts
+                            # to log(0); NaN is not a solution.
+                            sol_set = FiniteSet(*[i for i in sol_set
+                                                  if i is not S.NaN])
+                        sol_sets.append(sol_set)
+                    result = Union(*sol_sets)
                     if isinstance(result, FiniteSet) and isinstance(gen, Pow
                             ) and gen.base.is_Rational:
                         result = FiniteSet(*[expand_log(i) for i in result])
