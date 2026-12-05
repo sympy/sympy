@@ -3,7 +3,7 @@ from sympy.core.numbers import (Float, Rational, oo, pi)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
-from sympy.functions.elementary.miscellaneous import sqrt
+from sympy.functions.elementary.miscellaneous import Max, Min, sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (acos, cos, sin)
 from sympy.sets import EmptySet
@@ -374,6 +374,26 @@ def test_distance_2d():
     assert r.distance((1, 1)) == 0
 
 
+def test_ray_segment_distance_symbolic():
+    p = Point(x, 1)
+    r = Ray((0, 0), (1, 0))
+    s = Segment((0, 0), (1, 0))
+
+    dr = r.distance(p)
+    ds = s.distance(p)
+
+    assert dr.subs(x, -2) == ds.subs(x, -2) == sqrt(5)
+    assert dr.subs(x, S.Half) == ds.subs(x, S.Half) == 1
+    assert dr.subs(x, 2) == 1
+    assert ds.subs(x, 2) == sqrt(2)
+
+    p = Point3D(1, 1, x)
+    r = Ray3D((0, 0, 0), (0, 0, 1))
+    s = Segment3D((0, 0, 0), (0, 0, 1))
+    assert r.distance(p) == sqrt((x - Max(0, x))**2 + 2)
+    assert s.distance(p) == sqrt((x - Min(1, Max(0, x)))**2 + 2)
+
+
 def test_line_distance_symbolic():
     line = Line((0, 5), slope=m)
     expected = abs(2*m + 2)/sqrt(m**2 + 1)
@@ -397,6 +417,16 @@ def test_line_line_distance_2d():
         assert d.subs(t, 1) == 0
         assert d.subs(t, -1) == 0
     assert l1.distance(l1) == 0
+
+
+def test_line_distance_symbolic_parallel():
+    l1 = Line3D((0, 0, 0), (0, 0, 1))
+    l2 = Line3D((1, 1, 0), (1 + t, 1, 1))
+
+    for d in (l1.distance(l2), l2.distance(l1)):
+        assert d.subs(t, 0) == sqrt(2)
+        assert d.subs(t, 1) == 1
+        assert d.subs(t, -1) == 1
 
 
 def test_dimension_normalization():

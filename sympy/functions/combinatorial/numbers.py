@@ -2045,7 +2045,7 @@ class mobius(DefinedFunction):
     >>> n = Symbol("n", integer=True, positive=True)
     >>> mobius(4*n)
     0
-    >>> mobius(n**2)
+    >>> mobius((n + 1)**2)
     0
 
     References
@@ -2069,26 +2069,29 @@ class mobius(DefinedFunction):
             return S.NegativeOne
         if n is S.One:
             return S.One
-        result = None
+        result = S.One
+        known = True
         for m, e in (_.as_base_exp() for _ in Mul.make_args(n)):
             if m.is_integer is True and m.is_positive is True and \
                e.is_integer is True and e.is_positive is True:
                 lt = is_lt(S.One, e) # 1 < e
-                if lt is True:
+                if lt is True and is_lt(S.One, m) is True:
                     result = S.Zero
                 elif m.is_Integer is True:
                     factors = factorint(m)
                     if any(v > 1 for v in factors.values()):
                         result = S.Zero
                     elif lt is False:
-                        s = S.NegativeOne if len(factors) % 2 else S.One
-                        if result is None:
-                            result = s
-                        else:
-                            result *= s
+                        if len(factors) % 2:
+                            result = -result
+                    else:
+                        known = False
+                else:
+                    known = False
             else:
                 return
-        return result
+        if known or result is S.Zero:
+            return result
 
 
 class primenu(DefinedFunction):
@@ -3079,7 +3082,7 @@ class motzkin(DefinedFunction):
             tn = 2
             i = 3
             while tn < n:
-                a = ((2*i + 1)*tn + (3*i - 3)*tn1)/(i + 2)
+                a = ((2*i + 1)*tn + (3*i - 3)*tn1)//(i + 2)
                 i += 1
                 tn1 = tn
                 tn = a
@@ -3104,10 +3107,10 @@ class motzkin(DefinedFunction):
             while tn <= y:
                 if tn >= x:
                     motzkins.append(tn)
-                a = ((2*i + 1)*tn + (3*i - 3)*tn1)/(i + 2)
+                a = ((2*i + 1)*tn + (3*i - 3)*tn1)//(i + 2)
                 i += 1
                 tn1 = tn
-                tn = int(a)
+                tn = a
 
             return motzkins
 
@@ -3119,21 +3122,19 @@ class motzkin(DefinedFunction):
         try:
             n = as_int(n)
         except ValueError:
-            raise ValueError('The provided number must be a positive integer')
+            raise ValueError('The provided number must be a nonnegative integer')
         if n < 0:
-            raise ValueError('The provided number must be a positive integer')
-        motzkins = [1]
-        if n >= 1:
-            motzkins.append(1)
+            raise ValueError('The provided number must be a nonnegative integer')
+        motzkins = [1, 1][:n]
         tn1 = 1
         tn = 2
         i = 3
         while i <= n:
             motzkins.append(tn)
-            a = ((2*i + 1)*tn + (3*i - 3)*tn1)/(i + 2)
+            a = ((2*i + 1)*tn + (3*i - 3)*tn1)//(i + 2)
             i += 1
             tn1 = tn
-            tn = int(a)
+            tn = a
 
         return motzkins
 
@@ -3150,7 +3151,7 @@ class motzkin(DefinedFunction):
             raise ValueError('The provided number must be a positive integer')
         if n < 0:
             raise ValueError('The provided number must be a positive integer')
-        return Integer(cls._motzkin(n - 1))
+        return Integer(cls._motzkin(n))
 
 
 def nD(i=None, brute=None, *, n=None, m=None):

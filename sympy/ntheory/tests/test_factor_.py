@@ -89,6 +89,9 @@ def test_multiplicity():
     assert multiplicity(Rational(2, 7), Rational(4, 7)) == 1
     assert multiplicity(Rational(1, 7), Rational(3, 49)) == 2
     assert multiplicity(Rational(2, 7), Rational(7, 2)) == -1
+    assert multiplicity(Rational(1, 7), 7) == -1
+    assert multiplicity(Rational(1, 7), 49) == -2
+    assert multiplicity(Rational(1, 7), Rational(49, 5)) == -2
     assert multiplicity(3, Rational(1, 9)) == -2
 
 
@@ -615,6 +618,7 @@ def test_mersenne_prime_exponent():
     assert mersenne_prime_exponent(4) == 7
     assert mersenne_prime_exponent(10) == 89
     assert mersenne_prime_exponent(25) == 21701
+    assert mersenne_prime_exponent(51) == 82589933
     raises(ValueError, lambda: mersenne_prime_exponent(52))
     raises(ValueError, lambda: mersenne_prime_exponent(0))
 
