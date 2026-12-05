@@ -191,6 +191,16 @@ def test_quaternion_evalf():
             Quaternion((1/sqrt(2)).evalf(), 0, 0, (1/sqrt(2)).evalf()))
 
 
+def test_quaternion_log_negative_real():
+    q = Quaternion(-2, 0, 0, 0)
+    assert q.log() == Quaternion(log(2), pi, 0, 0)
+    assert q.log().exp() == q
+
+    q = Quaternion(-1, 0, 0, 0)
+    assert q.log() == Quaternion(0, pi, 0, 0)
+    assert q.log().exp() == q
+
+
 def test_quaternion_functions():
     q = Quaternion(w, x, y, z)
     q1 = Quaternion(1, 2, 3, 4)
