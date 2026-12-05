@@ -6745,9 +6745,55 @@ def _factors_product(factors):
     return Mul(*[f.as_expr()**k for f, k in factors])
 
 
-def _symbolic_factor_list(expr, opt, method):
-    """Helper function for :func:`_symbolic_factor`. """
-    coeff, factors = S.One, []
+def _ground_domain(dom):
+    """Return the underlying non-composite ground domain of ``dom``. """
+    while dom.is_Composite:
+        dom = dom.dom
+    return dom
+
+
+def _unify_poly_domains(polys):
+    """Unify exact ground domains across ``(poly, exp)`` pairs for factoring.
+
+    Only exact, non-expression ground domains are unified so that factors over
+    ``ZZ``/``QQ`` are not degraded into ``RR``/``CC``/``EX`` (which lose exact
+    factorization), and composite domains keep their own coefficient symbols to
+    avoid injecting unused variables into unrelated polynomial factors.
+    """
+    if len(polys) <= 1:
+        return polys
+
+    ground = None
+    mixed = False
+    for poly, _ in polys:
+        dom = _ground_domain(poly.domain)
+        if not dom.is_Exact or dom.is_EX or dom.is_EXRAW:
+            continue
+        if ground is None:
+            ground = dom
+        elif dom != ground:
+            mixed = True
+            try:
+                ground = ground.unify(dom)
+            except UnificationFailed:
+                return polys
+
+    if not mixed or ground.is_EX or ground.is_EXRAW:
+        return polys
+
+    unified = []
+    for poly, exp in polys:
+        dom = poly.domain
+        g = _ground_domain(dom)
+        if g.is_Exact and not g.is_EX and not g.is_EXRAW and g != ground:
+            poly = poly.set_domain(dom.unify(ground))
+        unified.append((poly, exp))
+    return unified
+
+
+def _extract_symbolic_factors(expr, opt):
+    """Split ``expr`` into scalar coefficient, non-poly factors, and polys. """
+    coeff, factors, polys = S.One, [], []
 
     args = [i._eval_factor() if hasattr(i, '_eval_factor') else i
         for i in Mul.make_args(expr)]
@@ -6771,31 +6817,40 @@ def _symbolic_factor_list(expr, opt, method):
         except PolificationFailed as exc:
             factors.append((exc.expr, exp))
         else:
-            func = getattr(poly, method + '_list')
+            polys.append((poly, exp))
 
-            _coeff, _factors = func()
-            if _coeff is not S.One:
-                if exp.is_Integer:
-                    coeff *= _coeff**exp
-                elif _coeff.is_positive:
-                    factors.append((_coeff, exp))
-                else:
-                    _factors.append((_coeff, S.One))
+    return coeff, factors, polys
 
-            if exp is S.One:
-                factors.extend(_factors)
-            elif exp.is_integer:
-                factors.extend([(f, k*exp) for f, k in _factors])
+
+def _factor_symbolic_polys(coeff, factors, polys, method):
+    """Factor extracted ``(poly, exp)`` pairs and combine with ``factors``. """
+    for poly, exp in polys:
+        func = getattr(poly, method + '_list')
+
+        _coeff, _factors = func()
+        if _coeff is not S.One:
+            if exp.is_Integer:
+                coeff *= _coeff**exp
+            elif _coeff.is_positive:
+                factors.append((_coeff, exp))
             else:
-                other = []
+                _factors.append((_coeff, S.One))
 
-                for f, k in _factors:
-                    if f.as_expr().is_positive:
-                        factors.append((f, k*exp))
-                    else:
-                        other.append((f, k))
+        if exp is S.One:
+            factors.extend(_factors)
+        elif exp.is_integer:
+            factors.extend([(f, k*exp) for f, k in _factors])
+        else:
+            other = []
 
-                factors.append((_factors_product(other), exp))
+            for f, k in _factors:
+                if f.as_expr().is_positive:
+                    factors.append((f, k*exp))
+                else:
+                    other.append((f, k))
+
+            factors.append((_factors_product(other), exp))
+
     if method == 'sqf':
         factors = [(reduce(mul, (f for f, _ in factors if _ == k)), k)
                    for k in {i for _, i in factors}]
@@ -6804,6 +6859,13 @@ def _symbolic_factor_list(expr, opt, method):
     for k, v in factors:
         rv[k] += v
     return coeff, list(rv.items())
+
+
+def _symbolic_factor_list(expr, opt, method):
+    """Helper function for :func:`_symbolic_factor`. """
+    coeff, factors, polys = _extract_symbolic_factors(expr, opt)
+    polys = _unify_poly_domains(polys)
+    return _factor_symbolic_polys(coeff, factors, polys, method)
 
 
 def _symbolic_factor(expr, opt, method):
@@ -6834,8 +6896,12 @@ def _generic_factor_list(expr, gens, args, method):
         else:
             numer, denom = together(expr).as_numer_denom()
 
-        cp, fp = _symbolic_factor_list(numer, opt, method)
-        cq, fq = _symbolic_factor_list(denom, opt, method)
+        cp, fp_nonpoly, fp_polys = _extract_symbolic_factors(numer, opt)
+        cq, fq_nonpoly, fq_polys = _extract_symbolic_factors(denom, opt)
+        all_polys = _unify_poly_domains(fp_polys + fq_polys)
+        n_num = len(fp_polys)
+        cp, fp = _factor_symbolic_polys(cp, fp_nonpoly, all_polys[:n_num], method)
+        cq, fq = _factor_symbolic_polys(cq, fq_nonpoly, all_polys[n_num:], method)
 
         if fq and not opt.frac:
             raise PolynomialError("a polynomial expected, got %s" % expr)

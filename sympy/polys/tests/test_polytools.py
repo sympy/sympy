@@ -2957,6 +2957,7 @@ def test_factor():
         1, [(x - sqrt(2)*pi, 1), (x + sqrt(2)*pi, 1)])
 
     # https://github.com/sympy/sympy/issues/26497
+    # https://github.com/sympy/sympy/issues/26577
     p = ((y - I)**2 * (y + I) * (x + 1))
     assert factor(expand(p)) == p
 
@@ -2972,7 +2973,25 @@ def test_factor():
         4*I*x*y/(y**2 + 1) + 2*x/(y**2 + 1) - y**4 - y**4/(y**2 + 1) + 2*I*y**3
         + 2*I*y**3/(y**2 + 1) + 2*I*y + 2*I*y/(y**2 + 1) + 1 + 1/(y**2 + 1)
     )
-    assert factor(e) == -(y - I)**3*(y + I)*(x**2 + 2*x + y**2 + 2)/(y**2 + 1)
+    assert factor(e) == -(y - I)**2*(x**2 + 2*x + y**2 + 2)
+
+    # https://github.com/sympy/sympy/issues/26577
+    assert factor((x - I)/(x**2 + 1)) == 1/(x + I)
+    assert factor((x**2 + 1)/(x - I)) == x + I
+    assert factor((x**2 + 2*I*x - 1)/(x**2 + 1)) == (x + I)/(x - I)
+    assert factor((x**2 + y**2)/(x + I*y)) == x - I*y
+    assert factor((x**2 + y**2)/(x + I*y), x) == x - I*y
+    assert factor((x - I/2)/(4*x**2 + 1)) == S.Half/(2*x + I)
+    assert factor((x - I)*(x**2 + 1)) == (x - I)**2*(x + I)
+    assert factor((x - sqrt(2))/(x**2 - 2), extension=True) == 1/(x + sqrt(2))
+    assert factor((x - sqrt(2))*(y - sqrt(3))/(x**2 - 2), extension=True) == (
+        (y - sqrt(3))/(x + sqrt(2)))
+    assert factor_list((x - I)/(x**2 + 1), frac=True) == (
+        1, [(x - I, 1)], [(x - I, 1), (x + I, 1)])
+    assert factor((x**2 - 1)/(x + 1.0*I)) == (x - 1)*(x + 1)/(1.0*x + 1.0*I)
+    assert factor((x**2 + 1)*(y + 1.0*I)/(x - I)) == (x + I)*(1.0*y + 1.0*I)
+    assert factor_list((x**2 - 1)/(x + 0.5), frac=True) == (
+        1.0, [(x - 1, 1), (x + 1, 1)], [(1.0*x + 0.5, 1)])
 
     # issue 27506
     e = (I*t*x*y - 3*I*t - I*x*y*z - 6*x*y + 3*I*z + 18)
