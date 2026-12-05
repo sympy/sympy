@@ -1683,6 +1683,31 @@ def test_mathml_Range():
     assert mpp.doprint(Range(-2, -oo, -1)) == \
         '<mrow><mo>{</mo><mn>-2</mn><mo>,</mo><mn>-3</mn><mo>,</mo><mi>&#8230;</mi><mo>}</mo></mrow>'
 
+    a, b, c = symbols('a:c')
+    assert mpp.doprint(Range(0, b, 1)) == \
+        '<mrow><mi>range</mi><mrow><mo>(</mo><mi>b</mi><mo>)</mo></mrow></mrow>'
+    assert mpp.doprint(Range(a, 10, 1)) == \
+        '<mrow><mi>range</mi><mrow><mo>(</mo><mi>a</mi><mo>,</mo><mn>10</mn><mo>)</mo></mrow></mrow>'
+    assert mpp.doprint(Range(a, b, c)) == \
+        '<mrow><mi>range</mi><mrow><mo>(</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo>,</mo><mi>c</mi><mo>)</mo></mrow></mrow>'
+    assert mpp.doprint(Range(-oo, a)) == \
+        '<mrow><mi>range</mi><mrow><mo>(</mo><mrow><mo>-</mo><mi>&#x221E;</mi></mrow><mo>,</mo><mi>a</mi><mo>)</mo></mrow></mrow>'
+    assert mpp.doprint(Range(a, oo)) == \
+        '<mrow><mi>range</mi><mrow><mo>(</mo><mi>a</mi><mo>,</mo><mi>&#x221E;</mi><mo>)</mo></mrow></mrow>'
+
+    i, j = symbols('i j', integer=True)
+    pos = Symbol('p', positive=True, integer=True)
+    assert mpp.doprint(Range(i, i + 3)) == \
+        '<mrow><mo>{</mo><mi>i</mi><mo>,</mo><mrow><mi>i</mi><mo>+</mo><mn>1</mn></mrow><mo>,</mo><mrow><mi>i</mi><mo>+</mo><mn>2</mn></mrow><mo>}</mo></mrow>'
+    assert mpp.doprint(Range(0, pos)) == \
+        '<mrow><mi>range</mi><mrow><mo>(</mo><mi>p</mi><mo>)</mo></mrow></mrow>'
+    assert mpp.doprint(Range(-oo, oo, pos)) == \
+        '<mrow><mi>range</mi><mrow><mo>(</mo><mrow><mo>-</mo><mi>&#x221E;</mi></mrow><mo>,</mo><mi>&#x221E;</mi><mo>,</mo><mi>p</mi><mo>)</mo></mrow></mrow>'
+    assert mpp.doprint(Range(-oo, i, j)) == \
+        '<mrow><mi>range</mi><mrow><mo>(</mo><mrow><mo>-</mo><mi>&#x221E;</mi></mrow><mo>,</mo><mi>i</mi><mo>,</mo><mi>j</mi><mo>)</mo></mrow></mrow>'
+    assert mpp.doprint(Range(i, oo, j)) == \
+        '<mrow><mi>range</mi><mrow><mo>(</mo><mi>i</mi><mo>,</mo><mi>&#x221E;</mi><mo>,</mo><mi>j</mi><mo>)</mo></mrow></mrow>'
+
 
 def test_print_exp():
     assert mpp.doprint(exp(x)) == \

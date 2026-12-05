@@ -2249,23 +2249,40 @@ class PrettyPrinter(Printer):
         return self._print_seq(items, '{', '}', ', ' )
 
     def _print_Range(self, s):
+        def _print_symbolic_range():
+            if s.args[2] == 1:
+                args = (s.args[1],) if s.args[0] == 0 else s.args[:2]
+            else:
+                args = s.args
+            return self._helper_print_function(s.func, args)
 
         if self._use_unicode:
             dots = pretty_atom('Dots')
         else:
             dots = '...'
 
+        if s.is_empty is None:
+            return _print_symbolic_range()
+
         if s.start.is_infinite and s.stop.is_infinite:
-            if s.step.is_positive:
+            if s.step == 1:
                 printset = dots, -1, 0, 1, dots
-            else:
+            elif s.step == -1:
                 printset = dots, 1, 0, -1, dots
+            else:
+                return _print_symbolic_range()
         elif s.start.is_infinite:
+            if not ((s.stop - s.start)/s.step).is_extended_positive:
+                return _print_symbolic_range()
             printset = dots, s[-1] - s.step, s[-1]
         elif s.stop.is_infinite:
+            if not ((s.stop - s.start)/s.step).is_extended_positive:
+                return _print_symbolic_range()
             it = iter(s)
             printset = next(it), next(it), dots
-        elif len(s) > 4:
+        elif not s.is_iterable:
+            return _print_symbolic_range()
+        elif s.size > 4:
             it = iter(s)
             printset = next(it), next(it), dots, s[-1]
         else:

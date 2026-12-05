@@ -4530,6 +4530,30 @@ frozenset({x , x*y})\
     assert pretty(Range(-2, -oo, -1)) == ascii_str
     assert upretty(Range(-2, -oo, -1)) == ucode_str
 
+    assert pretty(Range(0, b, 1)) == 'Range(b)'
+    assert pretty(Range(a, 10, 1)) == 'Range(a, 10)'
+    assert pretty(Range(0, 10, c)) == 'Range(0, 10, c)'
+    assert pretty(Range(a, b, c)) == 'Range(a, b, c)'
+    assert pretty(Range(-oo, a)) == 'Range(-oo, a)'
+    assert pretty(Range(a, oo)) == 'Range(a, oo)'
+    assert upretty(Range(-oo, a)) == 'Range(-∞, a)'
+    assert upretty(Range(a, oo)) == 'Range(a, ∞)'
+    assert pretty(Range(-oo, oo, c)) == 'Range(-oo, oo, c)'
+
+    i = Symbol('i', integer=True)
+    j = Symbol('j', integer=True)
+    neg = Symbol('n', negative=True, integer=True)
+    pos = Symbol('p', positive=True, integer=True)
+    assert pretty(Range(i, i + 3)) == '{i, i + 1, i + 2}'
+    assert pretty(Range(i, i + 5)) == '{i, i + 1, ..., i + 4}'
+    assert upretty(Range(i, i + 5)) == '{i, i + 1, …, i + 4}'
+    assert pretty(Range(-oo, neg, 2)) == '{..., n - 4, n - 2}'
+    assert pretty(Range(pos, oo)) == '{p, p + 1, ...}'
+    assert pretty(Range(0, pos)) == 'Range(p)'
+    assert pretty(Range(-oo, oo, pos)) == 'Range(-oo, oo, p)'
+    assert pretty(Range(-oo, i, j)) == 'Range(-oo, i, j)'
+    assert pretty(Range(i, oo, j)) == 'Range(i, oo, j)'
+
 
 def test_pretty_SetExpr():
     iv = Interval(1, 3)

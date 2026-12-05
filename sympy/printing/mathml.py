@@ -1481,18 +1481,40 @@ class MathMLPresentationPrinter(MathMLPrinterBase):
         return mi
 
     def _print_Range(self, s):
-        dots = "\u2026"
-        if s.start.is_infinite and s.stop.is_infinite:
-            if s.step.is_positive:
-                printset = dots, -1, 0, 1, dots
+        def _print_symbolic_range():
+            if s.args[2] == 1:
+                args = (s.args[1],) if s.args[0] == 0 else s.args[:2]
             else:
+                args = s.args
+            mrow = self.dom.createElement('mrow')
+            mi = self.dom.createElement('mi')
+            mi.appendChild(self.dom.createTextNode(self.mathml_tag(s)))
+            mrow.appendChild(mi)
+            mrow.appendChild(self._paren_comma_separated(*args))
+            return mrow
+
+        dots = "\u2026"
+        if s.is_empty is None:
+            return _print_symbolic_range()
+        if s.start.is_infinite and s.stop.is_infinite:
+            if s.step == 1:
+                printset = dots, -1, 0, 1, dots
+            elif s.step == -1:
                 printset = dots, 1, 0, -1, dots
+            else:
+                return _print_symbolic_range()
         elif s.start.is_infinite:
+            if not ((s.stop - s.start)/s.step).is_extended_positive:
+                return _print_symbolic_range()
             printset = dots, s[-1] - s.step, s[-1]
         elif s.stop.is_infinite:
+            if not ((s.stop - s.start)/s.step).is_extended_positive:
+                return _print_symbolic_range()
             it = iter(s)
             printset = next(it), next(it), dots
-        elif len(s) > 4:
+        elif not s.is_iterable:
+            return _print_symbolic_range()
+        elif s.size > 4:
             it = iter(s)
             printset = next(it), next(it), dots, s[-1]
         else:

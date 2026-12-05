@@ -1111,6 +1111,13 @@ def test_latex_Range():
     # assert latex(Range(-3, p + 7)) == r'\left\{-3, -2,  \ldots, p + 6\right\}'
     # Must have integer assumptions
     assert latex(Range(a, a + 3)) == r'\text{Range}\left(a, a + 3\right)'
+    assert latex(Range(-oo, a)) == r'\text{Range}\left(-\infty, a\right)'
+    assert latex(Range(a, oo)) == r'\text{Range}\left(a, \infty\right)'
+    assert latex(Range(-oo, oo, c)) == r'\text{Range}\left(-\infty, \infty, c\right)'
+    assert latex(Range(-oo, oo, p)) == r'\text{Range}\left(-\infty, \infty, p\right)'
+    j = Symbol('j', integer=True)
+    assert latex(Range(-oo, i, j)) == r'\text{Range}\left(-\infty, i, j\right)'
+    assert latex(Range(i, oo, j)) == r'\text{Range}\left(i, \infty, j\right)'
 
 
 def test_latex_sequences():
