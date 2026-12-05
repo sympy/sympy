@@ -756,6 +756,50 @@ class bell(DefinedFunction):
 #                                                                            #
 #----------------------------------------------------------------------------#
 
+_harmonic_leaf_size = 32  # must be a power of 2
+
+def _harmonic_range(l, m, start, stop):
+    return sum((S.One / (2**l + 1 + 2*i)**m for i in range(start, stop)), S.Zero)
+
+def _harmonic(l, m, i):
+    size = i+1 & ~i
+    return _harmonic_tree(l, m, i) \
+        if size > _harmonic_leaf_size else _harmonic_range(l, m, i+1-size, i+1)
+
+@cacheit
+def _harmonic_tree(l, m, i):
+    size = i+1 & ~i
+    start = i + 1 - size
+    j = i + 1 - 2*_harmonic_leaf_size
+    odd = _harmonic_range(l, m, j, i + 1)
+
+    while j > start:
+        odd += _harmonic(l, m, j - 1)
+        j -= j & -j
+    return odd
+
+@cacheit
+def _harmonic_block(l, m): # H_(2**(l+1)-1) - H_(2**l-1)
+    return _harmonic(l, m, (1 << l-1) - 1) + _harmonic_block(l - 1, m) / 2**m \
+        if l else S.One
+
+@cacheit
+def _harmonic_stem(l, m): # H_(2**(l+1)-1)
+    if l < 0:
+        return S.Zero
+    if l == 0:
+        return S.One
+    return _harmonic_stem(l - 1, m) + _harmonic_block(l, m)
+
+def _harmonic_tail(l, r, m): # Sum_{j=0..r} 1/(2**l + j)**m, r in [0..2**l)
+    if l == 0:
+        return S.One
+    odd = S.Zero
+    n = r+1 >> 1
+    while n:
+        odd += _harmonic(l, m, n - 1)
+        n &= n - 1
+    return odd + _harmonic_tail(l - 1, r >> 1, m) / 2**m
 
 class harmonic(DefinedFunction):
     r"""
@@ -889,61 +933,14 @@ class harmonic(DefinedFunction):
 
     """
 
-    class HarmonicTree:
-        def __init__(t, l, m):
-            t.n = 1 << (l - 1)
-            t.tree = [S.One / (2**l + 1 + 2*i)**m for i in range(t.n)]
-            t.done = -1
-
-        def __getitem__(t, i):
-            if i < 0: i += t.n
-
-            while t.done < i:
-                t.done += 1
-                j = t.done | t.done+1
-                if j < t.n:
-                    t.tree[j] += t.tree[t.done]
-
-            return t.tree[i]
-
-
-    @classmethod
-    @cacheit
-    def __eval_tree(cls, l, m): return cls.HarmonicTree(l, m)
-
-    @classmethod
-    @cacheit
-    def __eval_block(cls, l, m): # H_(2**(l+1)-1) - H_(2**l-1)
-        if l == 0: return S.One
-
-        return cls.__eval_tree(l, m)[-1] + cls.__eval_block(l - 1, m) / 2**m
-
-    @classmethod
-    @cacheit
-    def __eval_stem(cls, l, m): # H_(2**(l+1)-1)
-        if l < 0: return S.Zero
-        if l == 0: return S.One
-
-        return cls.__eval_stem(l - 1, m) + cls.__eval_block(l, m)
-
-    @classmethod
-    def __eval_tail(cls, l, r, m): # Sum_{j=0..r} 1/(2**l + j)^m, r in [0..2**l)
-        if l == 0: return S.One
-        odd = S.Zero
-        n = r+1>>1
-        tree = cls.__eval_tree(l, m)
-        while n: # sums over odd j except tree-ified
-            odd += tree[n - 1]
-            n &= n - 1
-        return odd + cls.__eval_tail(l - 1, r>>1, m) / 2**m #even
-
     @classmethod
     def _eval(cls, n, m=1):
-        if n == 0: return S.Zero
-
-        l = int(n).bit_length() - 1
-
-        return cls.__eval_stem(l - 1, m) + cls.__eval_tail(l, n - (1<<l), m)
+        n = int(n)
+        if n == 0:
+            return S.Zero
+        l = n.bit_length() - 1
+        return _harmonic_stem(l - 1, m) + \
+            _harmonic_tail(l, n - (1 << l), m)
 
     @classmethod
     def eval(cls, n, m=None):
