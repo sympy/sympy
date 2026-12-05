@@ -29,9 +29,10 @@ MERSENNE_PRIME_EXPONENTS = (2, 3, 5, 7, 13, 17, 19, 31, 61, 89, 107, 127, 521, 6
  25964951, 30402457, 32582657, 37156667, 42643801, 43112609, 57885161, 74207281, 77232917, 82589933,
  136279841)
 
-# Largest Mersenne prime exponent whose sequence position is confirmed.
+# Index in MERSENNE_PRIME_EXPONENTS of the largest exponent whose
+# sequence position is confirmed.
 # https://www.mersenne.org/report_milestones/
-MAX_ORDERED_MERSENNE_EXPONENT = 82589933
+MAX_ORDERED_MERSENNE_EXPONENT = MERSENNE_PRIME_EXPONENTS.index(82589933)
 
 def is_fermat_pseudoprime(n: SupportsIndex, a: SupportsIndex) -> bool:
     r"""Returns True if ``n`` is prime or is an odd composite integer that

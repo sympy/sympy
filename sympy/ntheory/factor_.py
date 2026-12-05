@@ -2614,7 +2614,7 @@ def mersenne_prime_exponent(nth):
     n = as_int(nth)
     if n < 1:
         raise ValueError("nth must be a positive integer; mersenne_prime_exponent(1) == 2")
-    known = MERSENNE_PRIME_EXPONENTS.index(MAX_ORDERED_MERSENNE_EXPONENT) + 1
+    known = MAX_ORDERED_MERSENNE_EXPONENT + 1
     if n > known:
         raise ValueError(f"Only the first {known} Mersenne primes are known in order; nth must be less than or equal to {known}")
     return MERSENNE_PRIME_EXPONENTS[n - 1]
