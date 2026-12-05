@@ -102,6 +102,23 @@ def test_centroid():
     assert centroid(Point(0, 0), Segment((0, 0), (1, 1))) is None
 
 
+def test_centroid_ellipse():
+    # issue 31567: Ellipse and Polygon can be mixed since both contribute
+    # signed area; an ellipse's weight is its area positioned at its center
+    from sympy.geometry import Circle
+    from sympy import pi
+    c1, c2 = Circle((0, 0), 1), Circle((4, 0), 1)
+    assert centroid(c1, c2) == Point(2, 0)
+    e = Ellipse((0, 0), 3, 1)
+    p = Polygon((10, 0), (12, 0), (12, 2), (10, 2))
+    assert (e.area, p.area, p.centroid) == (3*pi, 4, Point(11, 1))
+    assert centroid(e, p) == Point(44, 4)/(3*pi + 4)
+    assert centroid(p, e) == Point(44, 4)/(3*pi + 4)
+    # mixtures with other entity types are still None
+    assert centroid(e, Point(0, 0)) is None
+    assert centroid(e, Segment((0, 0), (1, 1))) is None
+
+
 def test_farthest_points_closest_points():
     from sympy.core.random import randint
     from sympy.utilities.iterables import subsets

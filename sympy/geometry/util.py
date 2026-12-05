@@ -207,9 +207,9 @@ def are_similar(e1, e2):
 
 def centroid(*args):
     """Find the centroid (center of mass) of a collection containing only Points,
-    Segments or Polygons. The centroid is the weighted average of the individual
+    Segments, Polygons or Ellipses. The centroid is the weighted average of the individual
     centroids, where the weights are the lengths (of segments) or signed areas
-    (of polygons).
+    (of polygons and ellipses).
 
     For polygons, the sign of the area depends on vertex orientation. An
     oppositely oriented polygon contributes negatively and can represent a
@@ -224,7 +224,7 @@ def centroid(*args):
     ========
 
     sympy.geometry.point.Point, sympy.geometry.line.Segment,
-    sympy.geometry.polygon.Polygon
+    sympy.geometry.polygon.Polygon, sympy.geometry.ellipse.Ellipse
 
     Examples
     ========
@@ -272,6 +272,7 @@ def centroid(*args):
     """
     from .line import Segment
     from .polygon import Polygon
+    from .ellipse import Ellipse
     if args:
         if all(isinstance(g, Point) for g in args):
             c = Point(0, 0)
@@ -286,12 +287,13 @@ def centroid(*args):
                 c += g.midpoint*l
                 L += l
             den = L
-        elif all(isinstance(g, Polygon) for g in args):
+        elif all(isinstance(g, (Polygon, Ellipse)) for g in args):
             c = Point(0, 0)
             A = 0
             for g in args:
                 a = g.area
-                c += g.centroid*a
+                center = g.center if isinstance(g, Ellipse) else g.centroid
+                c += center*a
                 A += a
             den = A
         else:
