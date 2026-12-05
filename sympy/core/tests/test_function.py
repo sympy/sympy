@@ -554,6 +554,55 @@ def test_Subs():
 
 
 
+def test_Subs_as_dummy():
+    _0, _1 = symbols('_0 _1')
+    s = Subs(x**2, x, 2*x)
+    t = Subs(x**2, x, 2*y)
+    u = Subs(y**2, y, 2*x)
+    assert s == u
+    for e, point in [(s, 2*x), (t, 2*y), (u, 2*x)]:
+        assert e.as_dummy().args == Subs(_0**2, _0, point).args
+        assert e.as_dummy().free_symbols == e.free_symbols
+        assert e.as_dummy().doit() == e.doit()
+    e = Subs(_0**2, _0, 2*_0)
+    assert e.as_dummy().args == Subs(_1**2, _1, 2*_0).args
+    e = Subs(x + y, (x, y), (y, x))
+    assert e.as_dummy().doit() == e.doit()
+    e = Subs(Subs(x, x, 2*x), x, y)
+    assert e.as_dummy().doit() == e.doit() == 2*y
+    assert not e.has_free(x)
+    assert e.has_free(y)
+    e = Integral(s, (x, 0, 1))
+    assert e.as_dummy().doit() == e.doit() == Rational(4, 3)
+    e = Subs(x**4, x**2, x)
+    assert e.as_dummy().doit() == e.doit()
+    e = Subs(x*y, (x, y**2), (y, 1))
+    assert e.as_dummy().doit() == e.doit() == 1
+
+
+def test_Subs_has_free():
+    s = Subs(x**2, x, 2*x)
+    t = Subs(x**2, x, 2*y)
+    u = Subs(y**2, y, 2*x)
+    for pair in [(s, u), (u, s)]:
+        clear_cache()
+        for e in pair:
+            assert e.has_xfree({x})
+            assert e.has_free(x)
+            assert not e.has_free(y)
+    assert not t.has_free(x)
+    assert t.has_free(y)
+    assert (x + t).has_free(x)
+    assert not exp(t).has_free(x)
+    assert not Lambda(z, exp(t)).has_free(x)
+    assert Lambda(z, exp(t)).has_free(y)
+    assert not Lambda(x, s).has_free(x)
+    c = Subs(sin(y**2), y**2, 1)
+    assert not c.has_free(y)
+    assert (x + c).as_independent(x, as_Add=True) == (c, x)
+    assert (x + s).as_independent(x, as_Add=True) == (0, x + s)
+
+
 def test_Subs_composite_arguments_derivative():
     x, y, z = symbols('x y z')
     f = Function('f')

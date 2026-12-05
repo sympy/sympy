@@ -2523,6 +2523,26 @@ class Subs(Expr):
         ) + tuple(ordered([(v, p) for v, p in
             zip(self.variables, self.point) if not self.expr.has(v)]))
 
+    def _freshen_bound_symbols(self, *, for_traversal=False):
+        # A compound substitution pattern can acquire new matches after
+        # an earlier substitution. Only mask it for structural traversal.
+        if not for_traversal and any(not v.is_Symbol for v in self.variables):
+            return self, {}
+
+        variables = tuple(
+            Dummy(getattr(v, 'name', None), commutative=v.is_commutative)
+            for v in self.variables
+        )
+        # Later substitutions bind occurrences in earlier points, but not
+        # in their own points.
+        later = {}
+        points = []
+        for v, d, p in reversed(list(zip(self.variables, variables, self.point))):
+            points.append(p.xreplace(later))
+            later[v] = d
+        return self.func(self.expr.xreplace(later), variables,
+                         points[::-1]), dict(zip(variables, self.variables))
+
     def _eval_subs(self, old, new):
         # Subs doit will do the variables in order; the semantics
         # of subs for Subs is have the following invariant for
