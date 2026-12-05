@@ -2,6 +2,7 @@ from __future__ import annotations
 from sympy.core.function import Function
 from sympy.core.mul import Mul
 from sympy.core.numbers import (E, I, Rational, oo, pi)
+from sympy.core.parameters import distribute
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions.elementary.exponential import (exp, log)
@@ -125,6 +126,13 @@ def test_powsimp():
 
     #issue 27380
     assert powsimp(1.0**(x+1)/1.0**x) == 1.0
+
+def test_powsimp_complex_exponential_phase():
+    with distribute(False):
+        expr = -I*exp((log(3) - I*pi)/2)
+        result = powsimp(expr, deep=True, combine='exp')
+    assert result.equals(-sqrt(3)) is True
+
 
 def test_powsimp_negated_base():
     assert powsimp((-x + y)/sqrt(x - y)) == -sqrt(x - y)
