@@ -72,7 +72,7 @@ def test_characteristic_function():
     t = symbols('_t')
     P = Lambda(t, exp(-t**2/2))
     Q = Lambda(t, exp(7*t*I)/3 + exp(2*t*I)/3 + exp(t*I)/3)
-    R = Lambda(t, exp(2 * exp(t*I) - 2))
+    R = Lambda(t, exp(2*(exp(t*I) - 1)))
 
 
     assert characteristic_function(X).dummy_eq(P)
@@ -88,7 +88,7 @@ def test_moment_generating_function():
     t = symbols('_t')
     P = Lambda(t, exp(t**2/2))
     Q = Lambda(t, (exp(7*t)/3 + exp(2*t)/3 + exp(t)/3))
-    R = Lambda(t, exp(2 * exp(t) - 2))
+    R = Lambda(t, exp(2*(exp(t) - 1)))
 
 
     assert moment_generating_function(X).dummy_eq(P)
@@ -259,6 +259,8 @@ def test_factorial_moment():
     Y = Binomial('Y', 2, S.Half)
     Z = Hypergeometric('Z', 4, 2, 2)
     assert factorial_moment(X, 2) == 4
+    lamda = Symbol('lamda', positive=True)
+    assert factorial_moment(Poisson('X', lamda), 2) == lamda**2
     assert factorial_moment(Y, 2) == S.Half
     assert factorial_moment(Z, 2) == Rational(1, 3)
 

@@ -163,7 +163,7 @@ class SingleDiscreteDistribution(DiscreteDistribution, NamedArgsMixin):
                 taylor = poly(series(mgf, t, 0, deg + 1).removeO(), t)
                 result = 0
                 for k in range(deg+1):
-                    result += p.coeff_monomial(var ** k) * taylor.coeff_monomial(t ** k) * factorial(k)
+                    result += (p.coeff_monomial(var ** k) * taylor.coeff_monomial(t ** k) * factorial(k)).ex
 
                 return result
 

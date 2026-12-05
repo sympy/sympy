@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from sympy.assumptions import Q, assuming
 from sympy.core.expr import unchanged
 from sympy.sets.contains import Contains
 from sympy.sets.fancysets import (ImageSet, Range, normalize_theta_set,
@@ -493,6 +494,17 @@ def test_Range_symbolic():
     assert Range(8, 0, -2).contains(o) == False
     assert Range(9, 1, -2).contains(o) == And(o >= 3, o <= 9)
     assert Range(-oo, 8, 2).contains(i) == Contains(i, Range(-oo, 8, 2))
+
+
+def test_Range_global_assumptions():
+    i, j = symbols('i j', integer=True)
+    r = Range(i, j)
+    raises(ValueError, lambda: bool(r))
+    with assuming(Q.zero(i - j)):
+        assert not r
+    with assuming(Q.nonzero(i - j)):
+        assert r
+    raises(ValueError, lambda: bool(r))
 
 
 def test_range_range_intersection():

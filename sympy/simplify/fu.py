@@ -321,6 +321,11 @@ def _TR56(rv, f, g, h, max, pow):
         # or only those expressible as powers of 2. Also, should it only
         # make the changes in powers that appear in sums -- making an isolated
         # change is not going to allow a simplification as far as I can tell.
+        # A replaced power can be part of a negated sum. Distribute its
+        # sign so the constant terms can cancel.
+        if (rv.is_Mul and rv.args[0] is S.NegativeOne and
+                len(rv.args) == 2 and rv.args[1].is_Add and rv.args[1].has(g)):
+            return rv.ex
         if not (rv.is_Pow and rv.base.func == f):
             return rv
         if not rv.exp.is_real:
@@ -406,9 +411,9 @@ def TR7(rv):
     >>> from sympy.abc import x
     >>> from sympy import cos
     >>> TR7(cos(x)**2)
-    cos(2*x)/2 + 1/2
+    (cos(2*x) + 1)/2
     >>> TR7(cos(x)**2 + 1)
-    cos(2*x)/2 + 3/2
+    (cos(2*x) + 1)/2 + 1
 
     """
 
@@ -430,11 +435,11 @@ def TR8(rv, first=True):
     >>> from sympy.simplify.fu import TR8
     >>> from sympy import cos, sin
     >>> TR8(cos(2)*cos(3))
-    cos(1)/2 + cos(5)/2
+    (cos(1) + cos(5))/2
     >>> TR8(cos(2)*sin(3))
-    sin(1)/2 + sin(5)/2
+    (sin(1) + sin(5))/2
     >>> TR8(sin(2)*sin(3))
-    cos(1)/2 - cos(5)/2
+    (cos(1) - cos(5))/2
     """
 
     def f(rv):
@@ -451,9 +456,6 @@ def TR8(rv, first=True):
             newd = TR8(d, first=False)
             if newn != n or newd != d:
                 rv = gcd_terms(newn/newd)
-                if rv.is_Mul and rv.args[0].is_Rational and \
-                        len(rv.args) == 2 and rv.args[1].is_Add:
-                    rv = Mul(*rv.as_coeff_Mul())
             return rv
 
         args = {cos: [], sin: [], None: []}
@@ -492,8 +494,14 @@ def TR8(rv, first=True):
             args.append(sin(s.pop()))
         return TR8(expand_mul(Mul(*args)))
 
-    return bottom_up(rv, f)
-
+    result = bottom_up(rv, f)
+    if result != rv and result.is_Add:
+        previous = set(Add.make_args(rv))
+        result = Add(*(
+            expand_mul(t) if t not in previous and t.has(cos, sin) else t
+            for t in result.args
+        ))
+    return result
 
 def TR9(rv):
     """Sum of ``cos`` or ``sin`` terms as a product of ``cos`` or ``sin``.
@@ -802,7 +810,7 @@ def TR11(rv, base=None):
     the 3*pi/7 base:
 
     >>> TR11(_, 3*pi/7)
-    -sin(3*pi/7)**2 + cos(3*pi/7)**2 + cos(3*pi/7)
+    cos(3*pi/7) - (sin(3*pi/7)**2 - cos(3*pi/7)**2)
 
     """
 
@@ -822,7 +830,7 @@ def TR11(rv, base=None):
                 c = cos(base)
                 s = sin(base)
                 if f is cos:
-                    return (c**2 - s**2)/co
+                    return -(c**2 - s**2) if co is S.NegativeOne else (c**2 - s**2)/co
                 else:
                     return 2*c*s/co
             return rv
@@ -1380,7 +1388,11 @@ def TR15(rv, max=4, pow=False):
             rv = a
         return rv
 
-    return bottom_up(rv, f)
+    result = bottom_up(rv, f)
+    if result != rv and result.is_Add:
+        previous = set(Add.make_args(rv))
+        result = Add(*(t.ex if t not in previous else t for t in result.args))
+    return result
 
 
 def TR16(rv, max=4, pow=False):
@@ -1413,7 +1425,11 @@ def TR16(rv, max=4, pow=False):
             rv = a
         return rv
 
-    return bottom_up(rv, f)
+    result = bottom_up(rv, f)
+    if result != rv and result.is_Add:
+        previous = set(Add.make_args(rv))
+        result = Add(*(t.ex if t not in previous else t for t in result.args))
+    return result
 
 
 def TR111(rv):
@@ -1487,9 +1503,10 @@ def TRpower(rv):
     >>> from sympy.abc import x
     >>> from sympy import cos, sin
     >>> TRpower(sin(x)**6)
-    -15*cos(2*x)/32 + 3*cos(4*x)/16 - cos(6*x)/32 + 5/16
+    5/16 - (15*cos(2*x) - 6*cos(4*x) + cos(6*x))/32
     >>> TRpower(sin(x)**3*cos(2*x)**4)
-    (3*sin(x)/4 - sin(3*x)/4)*(cos(4*x)/2 + cos(8*x)/8 + 3/8)
+    -((4*cos(4*x) + cos(8*x))/8 + 3/8)*(sin(3*x) - 3*sin(x))/4
+
 
     References
     ==========
@@ -2025,7 +2042,7 @@ def _osbornei(e, d):
         if not isinstance(rv, (TrigonometricFunction, HyperbolicFunction)):
             return rv
         if isinstance(rv, HyperbolicFunction):
-            a = rv.args[0].xreplace({d: I})
+            a = rv.args[0].xreplace({d: -I})
             return rv.func(a)
         const, x = rv.args[0].as_independent(d, as_Add=True)
         a = x.xreplace({d: S.One}) + const*I
@@ -2087,7 +2104,7 @@ def hyper_as_trig(rv):
     d = Dummy()
 
     return _osborne(masked, d), lambda x: collect(signsimp(
-        _osbornei(x, d).xreplace(dict(reps))), S.ImaginaryUnit)
+        _osbornei(x, d).xreplace({d: -I}).xreplace(dict(reps))), I)
 
 
 def sincos_to_sum(expr):

@@ -160,6 +160,8 @@ def roots_cubic(f, trig=False):
 
     u1 = None
     if p is S.Zero:
+        aon3 = factor_terms(aon3)
+        q = q.ex
         if q is S.Zero:
             return [-aon3]*3
         u1 = -root(q, 3) if q.is_positive else root(-q, 3)
@@ -177,7 +179,7 @@ def roots_cubic(f, trig=False):
         b, c, d = a, b, c  # a, b, c, d = S.One, a, b, c
         D0 = b**2 - 3*c  # b**2 - 3*a*c
         D1 = 2*b**3 - 9*b*c + 27*d  # 2*b**3 - 9*a*b*c + 27*a**2*d
-        C = root((D1 + sqrt(D1**2 - 4*D0**3))/2, 3)
+        C = root(((D1 + sqrt(D1**2 - 4*D0**3))/2).ex, 3)
         return [-(b + uk*C + D0/C/uk)/3 for uk in [u1, u2, u3]]  # -(b + uk*C + D0/C/uk)/3/a
 
     u2 = u1*(Rational(-1, 2) + coeff)
@@ -340,8 +342,10 @@ def roots_quartic(f):
             TH = Rational(1, 3)
 
             def _ans(y):
-                w = sqrt(e + 2*y)
-                arg1 = 3*e + 2*y
+                # Collect the terms before forming the radical.
+                y2 = (2*y).ex
+                w = sqrt(e + y2)
+                arg1 = 3*e + y2
                 arg2 = 2*f/w
                 ans = []
                 for s in [-1, 1]:

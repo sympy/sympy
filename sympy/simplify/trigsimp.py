@@ -640,11 +640,14 @@ def exptrigsimp(expr):
             # if e is an Add, we can try to factor it
             # helps with expressions with leading factors
             if e.is_Add:
-                choices.append(factor_terms(op))
+                choices.append(factor_terms(op.ex))
             else:
                 choices.append(op)
             choices.append(e.rewrite(sin))
-        choices.append(e.rewrite(cos))
+        op = e.rewrite(cos)
+        # Canonicalize any shallow numerical distribution introduced by
+        # rewriting before comparing operation counts.
+        choices.append(op.ex if isinstance(op, Expr) else op)
         return min(*choices, key=count_ops)
     newexpr = bottom_up(expr, exp_trig)
 

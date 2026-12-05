@@ -14,7 +14,6 @@ from .cache import cacheit
 from .intfunc import integer_nthroot, trailing
 from .logic import fuzzy_not, fuzzy_or, _fuzzy_group
 from .expr import Expr
-from .parameters import global_parameters
 from .kind import KindDispatcher
 from .traversal import bottom_up
 from sympy.utilities.iterables import sift
@@ -218,21 +217,21 @@ class Mul(Expr, AssocOp):
             * In an expression like ``a*b*c``, Python process this through SymPy
               as ``Mul(Mul(a, b), c)``. This can have undesirable consequences.
 
-              -  Sometimes terms are not combined as one would like:
-                 {c.f. https://github.com/sympy/sympy/issues/4596}
+              -  A numeric factor is not distributed over an Add during
+                 multiplication, regardless of the order of evaluation:
 
-                >>> from sympy import Mul, sqrt
-                >>> from sympy.abc import x, y, z
-                >>> 2*(x + 1) # this is the 2-arg Mul behavior
-                2*x + 2
-                >>> y*(x + 1)*2
-                2*y*(x + 1)
-                >>> 2*(x + 1)*y # 2-arg result will be obtained first
-                y*(2*x + 2)
-                >>> Mul(2, x + 1, y) # all 3 args simultaneously processed
-                2*y*(x + 1)
-                >>> 2*((x + 1)*y) # parentheses can control this behavior
-                2*y*(x + 1)
+                 >>> from sympy import Mul, sqrt
+                 >>> from sympy.abc import x, y, z
+                 >>> 2*(x + 1)
+                 2*(x + 1)
+                 >>> y*(x + 1)*2
+                 2*y*(x + 1)
+                 >>> 2*(x + 1)*y
+                 2*y*(x + 1)
+                 >>> Mul(2, x + 1, y)
+                 2*y*(x + 1)
+                 >>> 2*((x + 1)*y)
+                 2*y*(x + 1)
 
                 Powers with compound bases may not find a single base to
                 combine with unless all arguments are processed at once.
@@ -289,30 +288,6 @@ class Mul(Expr, AssocOp):
 
         from sympy.calculus.accumulationbounds import AccumBounds
         from sympy.matrices.expressions import MatrixExpr
-        rv = None
-        if len(seq) == 2:
-            a, b = seq
-            if b.is_Rational:
-                a, b = b, a
-                seq = [a, b]
-            assert a is not S.One
-            if a.is_Rational and not a.is_zero:
-                r, b = b.as_coeff_Mul()
-                if b.is_Add:
-                    if r is not S.One:  # 2-arg hack
-                        # leave the Mul as a Mul?
-                        ar = a*r
-                        if ar is S.One:
-                            arb = b
-                        else:
-                            arb = cls(a*r, b, evaluate=False)
-                        rv = [arb], [], None
-                    elif global_parameters.distribute and b.is_commutative:
-                        newb = Add(*[_keep_coeff(a, bi) for bi in b.args])
-                        rv = [newb], [], None
-            if rv:
-                return rv
-
         # apply associativity, separate commutative part of seq
         c_part = []         # out: commutative factors
         nc_part = []        # out: non-commutative factors
@@ -731,13 +706,6 @@ class Mul(Expr, AssocOp):
         if coeff is not S.One:
             c_part.insert(0, coeff)
 
-        # we are done
-        if (global_parameters.distribute and not nc_part and len(c_part) == 2 and
-                c_part[0].is_Number and c_part[0].is_finite and c_part[1].is_Add):
-            # 2*(1+a) -> 2 + 2 * a
-            coeff = c_part[0]
-            c_part = [Add(*[coeff*f for f in c_part[1].args])]
-
         return c_part, nc_part, order_symbols
 
     def _eval_power(self, expt):
@@ -918,6 +886,10 @@ class Mul(Expr, AssocOp):
             return (-imco*i, imco*r)
         from .function import expand_mul
         addre, addim = expand_mul(addterms, deep=False).as_real_imag()
+        if m is S.One and imco is S.Zero:
+            # A real factor scales each component independently. Avoid 0*oo
+            # cross terms when the additive factor has an infinite component.
+            return reco*addre, reco*addim
         if imco is S.Zero:
             return (r*addre - i*addim, i*addre + r*addim)
         else:
@@ -2210,14 +2182,24 @@ def _keep_coeff(coeff, factors, clear=True, sign=False):
             m = Mul._from_args((coeff, factors))
         return m
 
-def expand_2arg(e):
-    def do(e):
-        if e.is_Mul:
-            c, r = e.as_coeff_Mul()
-            if c.is_Number and r.is_Add:
-                return _unevaluated_Add(*[c*ri for ri in r.args])
+
+def _expand_2arg_term(e):
+    if not e.is_Mul or len(e.args) != 2:
         return e
-    return bottom_up(e, do)
+    c, a = e.args
+    if not c.is_Number or c is S.One or not a.is_Add:
+        return e
+    return _unevaluated_Add(*(c*t for t in a.args))
+
+
+def _expand_2arg_once(e):
+    if e.is_Add:
+        return Add._from_args([_expand_2arg_term(a) for a in e.args])
+    return _expand_2arg_term(e)
+
+
+def expand_2arg(e):
+    return bottom_up(e, _expand_2arg_once)
 
 
 from .numbers import Rational

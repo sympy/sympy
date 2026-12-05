@@ -313,7 +313,13 @@ class exp(ExpBase, metaclass=ExpMeta):
         elif arg.is_Mul:
             coeff = arg.as_coefficient(pi*I)
             if coeff:
-                if (2*coeff).is_integer:
+                if coeff.is_Mul:
+                    coeff = coeff.ex
+                twice = 2*coeff
+                integer = twice.is_integer
+                if integer is None:
+                    integer = twice.ex.is_integer
+                if integer:
                     if coeff.is_even:
                         return S.One
                     elif coeff.is_odd:
@@ -1031,7 +1037,14 @@ class log(DefinedFunction):
             except ValueError:
                 a, b = s.removeO().as_leading_term(t, cdir=1), S.Zero
 
-        p = (z/(a*t**b) - 1).cancel()._eval_nseries(t, n=n, logx=logx, cdir=1)
+        poly = (z/(a*t**b) - 1).cancel()
+        p = poly._eval_nseries(t, n=n, logx=logx, cdir=1)
+        order = p.getO()
+        if not p.is_Order and order is not None and order.getn() < n:
+            # An internal series can terminate before the requested order,
+            # leaving terms of the logarithm's series undetermined.
+            # A pure Order has no coefficients to recover by retrying.
+            p = poly.series(t, 0, n)
         if p.has(exp):
             p = logcombine(p)
         if isinstance(p, Order):
@@ -1286,7 +1299,7 @@ class LambertW(DefinedFunction):
             if ceiling(n/lte) >= 1:
                 s = Add(*[(-S.One)**(k - 1)*Integer(k)**(k - 2)/
                           factorial(k - 1)*arg**k for k in range(1, ceiling(n/lte))])
-                s = expand_multinomial(s)
+                s = expand_multinomial(s).ex
             else:
                 s = S.Zero
 

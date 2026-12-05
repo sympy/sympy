@@ -197,9 +197,9 @@ def test_xreplace():
     raises(TypeError, lambda: b1.xreplace([b1, b2]))
     for f in (exp, Function('f')):
         assert f.xreplace({}) == f
-        assert f.xreplace({}, hack2=True) == f
+        assert f.xreplace({}, unused=True) == f
         assert f.xreplace({f: b1}) == b1
-        assert f.xreplace({f: b1}, hack2=True) == b1
+        assert f.xreplace({f: b1}, unused=True) == b1
 
 
 def test_sorted_args():
@@ -233,7 +233,7 @@ def test_rewrite():
     x, y, z = symbols('x y z')
     a, b = symbols('a b')
     f1 = sin(x) + cos(x)
-    assert f1.rewrite(cos,exp) == exp(I*x)/2 + sin(x) + exp(-I*x)/2
+    assert f1.rewrite(cos,exp) == (exp(I*x) + exp(-I*x))/2 + sin(x)
     assert f1.rewrite([cos],sin) == sin(x) + sin(x + pi/2, evaluate=False)
     f2 = sin(x) + cos(y)/gamma(z)
     assert f2.rewrite(sin,exp) == -I*(exp(I*x) - exp(-I*x))/2 + cos(y)/gamma(z)

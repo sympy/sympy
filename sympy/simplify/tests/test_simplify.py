@@ -256,8 +256,8 @@ def test_nthroot():
     q = 1 + sqrt(2) + 7*sqrt(6) + 2*sqrt(10)
     assert nthroot(expand_multinomial(q**5), 5, 8) == q
     q = 1 + sqrt(2) - 2*sqrt(3) + 1171*sqrt(6)
-    assert nthroot(expand_multinomial(q**3), 3) == q
-    assert nthroot(expand_multinomial(q**6), 6) == q
+    assert nthroot(expand_multinomial(q**3), 3).ex == q
+    assert nthroot(expand_multinomial(q**6), 6).ex == q
 
 
 def test_nthroot1():
@@ -364,7 +364,7 @@ def test_hypersimp():
     assert hypersimp(term, k) == (4*k + 5)/(16*k**2 + 28*k + 6)
 
     term = 1/((2*k - 1)*factorial(2*k + 1))
-    assert hypersimp(term, k) == (k - S.Half)/((k + 1)*(2*k + 1)*(2*k + 3))
+    assert hypersimp(term, k) == (2*k - 1)/(8*k**3 + 24*k**2 + 22*k + 6)
 
     term = binomial(n, k)*(-1)**k/factorial(k)
     assert hypersimp(term, k) == (k - n)/(k + 1)**2
@@ -378,18 +378,19 @@ def test_hypersimp():
 @slow
 def test_nsimplify():
     x = Symbol("x")
+    assert nsimplify(1/(exp(3*pi*I/5) + 1)) == S.Half - I*sqrt(sqrt(5)/10 + S.One/4)
     assert nsimplify(0) == 0
     assert nsimplify(-1) == -1
     assert nsimplify(1) == 1
     assert nsimplify(1 + x) == 1 + x
     assert nsimplify(2.7) == Rational(27, 10)
-    assert nsimplify(1 - GoldenRatio) == (1 - sqrt(5))/2
+    assert nsimplify(1 - GoldenRatio).ex == S.Half - sqrt(5)/2
     assert nsimplify((1 + sqrt(5))/4, [GoldenRatio]) == GoldenRatio/2
     assert nsimplify(2/GoldenRatio, [GoldenRatio]) == 2*GoldenRatio - 2
     assert nsimplify(exp(pi*I*Rational(5, 3), evaluate=False)) == \
         sympify('1/2 - sqrt(3)*I/2')
-    assert nsimplify(sin(pi*Rational(3, 5), evaluate=False)) == \
-        sympify('sqrt(sqrt(5)/8 + 5/8)')
+    assert nsimplify(sin(pi*Rational(3, 5), evaluate=False)).equals(
+        sympify('sqrt(sqrt(5)/8 + 5/8)'))
     assert nsimplify(sqrt(atan('1', evaluate=False))*(2 + I), [pi]) == \
         sqrt(pi) + sqrt(pi)/2*I
     assert nsimplify(2 + exp(2*atan('1/4')*I)) == sympify('49/17 + 8*I/17')
@@ -650,7 +651,10 @@ def test_signsimp():
     assert signsimp(Eq(e, 0)) is S.true
     assert Abs(x - 1) == Abs(1 - x)
     assert signsimp(y - x) == y - x
-    assert signsimp(y - x, evaluate=False) == Mul(-1, x - y, evaluate=False)
+    assert signsimp(y - x, evaluate=False) == -1*(x - y)
+    e = sqrt(7 - 2*x) - 2
+    assert signsimp(e, evaluate=False) == e
+    assert signsimp(-e, evaluate=False) == -1*e
 
 
 def test_besselsimp():
@@ -721,9 +725,8 @@ def test_issue_from_PR1599():
 def test_issue_6811():
     eq = (x + 2*y)*(2*x + 2)
     assert simplify(eq) == (x + 1)*(x + 2*y)*2
-    # reject the 2-arg Mul -- these are a headache for test writing
-    assert simplify(eq.expand()) == \
-        2*x**2 + 4*x*y + 2*x + 4*y
+    # Preserve the common numeric factor.
+    assert simplify(eq.expand()) == 2*(x**2 + 2*x*y + x + 2*y)
 
 
 def test_issue_6920():
@@ -838,13 +841,13 @@ def test_clear_coefficients():
     from sympy.simplify.simplify import clear_coefficients
     assert clear_coefficients(4*y*(6*x + 3)) == (y*(2*x + 1), 0)
     assert clear_coefficients(4*y*(6*x + 3) - 2) == (y*(2*x + 1), Rational(1, 6))
-    assert clear_coefficients(4*y*(6*x + 3) - 2, x) == (y*(2*x + 1), x/12 + Rational(1, 6))
+    assert clear_coefficients(4*y*(6*x + 3) - 2, x) == (y*(2*x + 1), (x/2 + 1)/6)
     assert clear_coefficients(sqrt(2) - 2) == (sqrt(2), 2)
     assert clear_coefficients(4*sqrt(2) - 2) == (sqrt(2), S.Half)
     assert clear_coefficients(S(3), x) == (0, x - 3)
     assert clear_coefficients(S.Infinity, x) == (S.Infinity, x)
     assert clear_coefficients(-S.Pi, x) == (S.Pi, -x)
-    assert clear_coefficients(2 - S.Pi/3, x) == (pi, -3*x + 6)
+    assert clear_coefficients(2 - S.Pi/3, x) == (pi, -3*(x - 2))
 
 def test_nc_simplify():
     from sympy.simplify.simplify import nc_simplify
@@ -962,7 +965,7 @@ def test_issue_7971_21740():
 def test_issue_17141():
     # Check that there is no RecursionError
     assert simplify(x**(1 / acos(I))) == x**(2/(pi - 2*I*log(sqrt(2) + 1)))
-    assert simplify(acos(-I)**2*acos(I)**2) == \
+    assert simplify(acos(-I)**2*acos(I)**2).expand() == \
            log(1 + sqrt(2))**4 + pi**2*log(1 + sqrt(2))**2/2 + pi**4/16
     assert simplify(2**acos(I)**2) == 2**((pi - 2*I*log(sqrt(2) + 1))**2/4)
     p = 2**acos(I+1)**2
@@ -1045,7 +1048,10 @@ def test_issue_7950():
 
 def test_issue_22020():
     expr = I*pi/2 -oo
-    assert simplify(expr) == expr
+    result = simplify(expr)
+    assert result.ex == expr
+    assert result.as_real_imag() == (-oo, pi/2)
+    assert result.evalf() == expr.evalf()
     # Used to throw an error
 
 
@@ -1177,7 +1183,7 @@ def test_simplify_ratsimp_noncommutative():
 def test_logcombine_affine_rational_log():
     for multiplier in [1, -1]:
         expr = Mul(Rational(multiplier, 3), 1 + 2*log(2), evaluate=False)
-        expected = multiplier*(Rational(1, 3) + log(2**Rational(2, 3)))
+        expected = multiplier*Rational(1, 3) + multiplier*log(2**Rational(2, 3))
         assert logcombine(expr) == expected
     expr = Mul(Rational(1, 3), 1 - 2*log(2), evaluate=False)
     assert logcombine(expr) == Rational(1, 3) - log(2**Rational(2, 3))

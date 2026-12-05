@@ -1,6 +1,7 @@
 """Tests for Gosper's algorithm for hypergeometric summation. """
 from __future__ import annotations
 
+from sympy.core.mul import Mul
 from sympy.core.numbers import (Rational, pi)
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol
@@ -24,7 +25,7 @@ def test_gosper_normal():
 
 def test_gosper_term():
     assert gosper_term((4*k + 1)*factorial(
-        k)/factorial(2*k + 1), k) == (-k - S.Half)/(k + Rational(1, 4))
+        k)/factorial(2*k + 1), k) == -1*(k + S.Half)/(k + Rational(1, 4))
 
 
 def test_gosper_sum():
@@ -58,6 +59,18 @@ def test_gosper_sum():
         (n, 0, m)).simplify() == -exp(m*log(a) + m*log(b))*gamma(a + 1) \
         *gamma(b + 1)/(gamma(a)*gamma(b)*gamma(a + m + 1)*gamma(b + m + 1)) \
         + 1/(gamma(a)*gamma(b))
+
+
+def test_gosper_sum_removable_endpoint_unevaluated():
+    # Do not treat the zero of an unevaluated factor as zero for the
+    # endpoint contribution when the Gosper certificate has a pole there.
+    f = Mul(-1, k - n, evaluate=False)
+    assert gosper_sum(f, (k, 1, n)) == n*(n - 1)/2
+
+    # Even recognizing the vanishing endpoint may require distribution:
+    # f(n) = 0, but f(n).is_zero is indeterminate without expansion.
+    f = Mul(-1, k*(2*n + 2) - 2*n**2 - 2*n, evaluate=False)
+    assert gosper_sum(f, (k, 1, n)) == n*(n - 1)*(n + 1)
 
 
 def test_gosper_sum_removable_endpoint():

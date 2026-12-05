@@ -186,21 +186,19 @@ def powsimp(expr, deep=False, combine='all', force=False, measure=count_ops):
         for b, e in be:
             if b in skip:
                 continue
-            bpos = b.is_positive or b.is_polar
-            if bpos:
-                binv = 1/b
-                #Special case for float 1
-                if b.is_Float and equal_valued(b, 1):
-                    c_powers[b] = S.One
-                    continue
-                if b != binv and binv in c_powers:
-                    if b.as_numer_denom()[0] is S.One:
-                        c_powers.pop(b)
-                        c_powers[binv] -= e
-                    else:
-                        skip.add(binv)
-                        e = c_powers.pop(binv)
-                        c_powers[b] -= e
+            # Special case for float 1
+            if b.is_Float and equal_valued(b, 1):
+                c_powers[b] = S.One
+                continue
+            binv = 1/b
+            if b != binv and binv in c_powers and (b.is_positive or b.is_polar):
+                if b.as_numer_denom()[0] is S.One:
+                    c_powers.pop(b)
+                    c_powers[binv] -= e
+                else:
+                    skip.add(binv)
+                    e = c_powers.pop(binv)
+                    c_powers[b] -= e
 
         # check for base and negated base pairs
         be = list(c_powers.items())
@@ -252,6 +250,11 @@ def powsimp(expr, deep=False, combine='all', force=False, measure=count_ops):
                     if c is not S.One:
                         if m.is_integer:
                             return (b, Integer(c.q)), m*Integer(c.p)
+                        if b is S.Exp1 and c.q != 1 and m.is_Add and m.is_real is not True:
+                            # Splitting a complex exponential with an additive
+                            # exponent can change its principal-root branch.
+                            # Preserve the entire phase in that case.
+                            return (b**e, S.One), S.One
                         return (b**m, Integer(c.q)), Integer(c.p)
                     else:
                         return (b**e, S.One), S.One
@@ -395,10 +398,14 @@ def powsimp(expr, deep=False, combine='all', force=False, measure=count_ops):
         for i in range(len(c_powers)):
             b, e = c_powers[i]
             exp_c, exp_t = e.as_coeff_Mul(rational=True)
-            if exp_c is S.One or exp_t is S.One:
+            if not e.is_Add and (exp_c is S.One or exp_t is S.One):
                 continue
-            if force or e.is_integer or b.is_polar or all(
-                    x.is_nonnegative for x in b.as_numer_denom()):
+            if not (force or e.is_integer or b.is_polar or
+                    all(x.is_nonnegative for x in b.as_numer_denom())):
+                continue
+            if e.is_Add and (b.is_positive or e.is_integer):
+                exp_c, exp_t = factor_terms(e).as_coeff_Mul(rational=True)
+            if exp_c is not S.One and exp_t is not S.One:
                 c_powers[i] = [Pow(b, exp_c), exp_t]
 
         # Combine bases whenever they have the same exponent and

@@ -76,10 +76,15 @@ can run :meth:`~.System.validate_system` to do some basic consistency checks. ::
    >>> system.validate_system()
 
 As we have the entire system ready, we can now form the equations of motion
-using :class:`~.KanesMethod` as the backend. ::
+using :class:`~.KanesMethod` as the backend. Collect the resulting terms in
+the generalized accelerations and quadratic products of the generalized speeds. ::
 
-   >>> simplify(system.form_eoms())
-    Matrix([[l2*rho*(-2*l2**2*sin(q3)*u1' + 3*l2*l3*u1**2*sin(q2 + q3)*sin(q2) + 3*l2*l3*sin(q2)*cos(q2 + q3)*u1' - 3*l2*l3*sin(q3)*u1' + 3*l2*l4*u1**2*sin(q2 + q3)*sin(q2) + 3*l2*l4*sin(q2)*cos(q2 + q3)*u1' + 3*l3**2*u1**2*sin(q2)*sin(q3) + 6*l3**2*u1*u2*sin(q2)*sin(q3) + 3*l3**2*u2**2*sin(q2)*sin(q3) + 2*l3**2*sin(q2)*cos(q3)*u1' + 2*l3**2*sin(q2)*cos(q3)*u2' - l3**2*sin(q3)*cos(q2)*u1' - l3**2*sin(q3)*cos(q2)*u2' + 3*l3*l4*u1**2*sin(q2)*sin(q3) + 6*l3*l4*u1*u2*sin(q2)*sin(q3) + 3*l3*l4*u2**2*sin(q2)*sin(q3) + 3*l3*l4*sin(q2)*cos(q3)*u1' + 3*l3*l4*sin(q2)*cos(q3)*u2' + l4**2*sin(q2)*u1' + l4**2*sin(q2)*u2' + l4**2*sin(q2)*u3')/(6*sin(q3))]])
+   >>> from sympy import collect, factor, trigsimp
+   >>> eoms = simplify(system.form_eoms())
+   >>> terms = [u1.diff(), u2.diff(), u3.diff(), u1**2, u1*u2, u2**2]
+   >>> eoms.applyfunc(
+   ...     lambda e: collect(e, terms, func=lambda c: trigsimp(factor(c)), exact=True))
+   Matrix([[l2*rho*(6*l3*(l3 + l4)*u1*u2*sin(q2)*sin(q3) + 3*l3*(l3 + l4)*u2**2*sin(q2)*sin(q3) + l4**2*sin(q2)*u3' + 3*(l3 + l4)*(l2*sin(q2 + q3) + l3*sin(q3))*u1**2*sin(q2) + (3*l3**2*sin(q2 - q3) + l3**2*sin(q2 + q3) + 3*l3*l4*sin(q2 - q3) + 3*l3*l4*sin(q2 + q3) + 2*l4**2*sin(q2))*u2'/2 - (4*l2**2*sin(q3) - 3*l2*l3*sin(2*q2 + q3) + 9*l2*l3*sin(q3) - 3*l2*l4*sin(2*q2 + q3) + 3*l2*l4*sin(q3) - 3*l3**2*sin(q2 - q3) - l3**2*sin(q2 + q3) - 3*l3*l4*sin(q2 - q3) - 3*l3*l4*sin(q2 + q3) - 2*l4**2*sin(q2))*u1'/2)/(6*sin(q3))]])
 
 Revealing noncontributing forces
 --------------------------------

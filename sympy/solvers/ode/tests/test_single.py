@@ -33,9 +33,9 @@ Functions that are for internal use:
 
 """
 from __future__ import annotations
-from sympy.core.function import (Derivative, diff)
+from sympy.core.function import (Derivative, diff, expand_mul)
 from sympy.core.mul import Mul
-from sympy.core.numbers import (E, I, Rational, pi)
+from sympy.core.numbers import (E, I, Float, Rational, pi)
 from sympy.core.relational import (Eq, Ne)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, symbols)
@@ -54,7 +54,7 @@ from sympy.core import Function, Symbol
 from sympy.functions import airyai, airybi, besselj, bessely, lowergamma, Abs
 from sympy.integrals.risch import NonElementaryIntegral
 from sympy.solvers.ode import classify_ode, dsolve
-from sympy.solvers.ode.ode import allhints, _remove_redundant_solutions
+from sympy.solvers.ode.ode import allhints, _remove_redundant_solutions, constant_renumber
 from sympy.solvers.ode.single import (FirstLinear, ODEMatchError,
     SingleODEProblem, SingleODESolver, NthOrderReducible)
 
@@ -268,6 +268,20 @@ def _test_particular_example(our_hint, ode_example, solver_flag=False):
                     if sub_sol.has(Dummy):
                         expect_sol_check = not _test_dummy_sol(sub_sol, dsolve_sol)
 
+            if expect_sol_check:
+                actual = dsolve_sol if isinstance(dsolve_sol, list) else [dsolve_sol]
+                if not any(sol.has(Float) for sol in expected_sol + actual):
+                    # Distribution can change the order used to name arbitrary constants.
+                    def canonical(sol):
+                        return constant_renumber(expand_mul(sol), variables=eq.free_symbols)
+                    actual = [canonical(sol) for sol in actual]
+                    expected = [canonical(sol) for sol in expected_sol]
+                    matches = [
+                        any(e.dummy_eq(a) if e.has(Dummy) else e == a
+                            for a in actual)
+                        for e in expected]
+                    expect_sol_check = not (all(matches) if isinstance(
+                        dsolve_sol, list) else any(matches))
             if expect_sol_check:
                 message = expected_sol_message.format(example=example, eq=eq, sol=expected_sol, dsolve_sol=dsolve_sol)
                 raise AssertionError(message)
@@ -1292,7 +1306,7 @@ def _get_examples_ode_sol_nth_algebraic():
     # https://github.com/sympy/sympy/issues/4838
     'algeb_23': {
         'eq': f(x).diff(x) - 3*C1 - 3*x**2,
-        'sol': [Eq(f(x), C2 + 3*C1*x + x**3)],
+        'sol': [Eq(f(x), C2 + 3*x*(C1 + x**2/3))],
     },
 
     # kamke ode 1.1
@@ -1324,8 +1338,8 @@ def _get_examples_ode_sol_nth_order_reducible():
             'examples':{
     'reducible_01': {
         'eq': Eq(x*Derivative(f(x), x)**2 + Derivative(f(x), x, 2), 0),
-        'sol': [Eq(f(x),C1 - sqrt(-1/C2)*log(-C2*sqrt(-1/C2) + x) +
-        sqrt(-1/C2)*log(C2*sqrt(-1/C2) + x))],
+        'sol': [Eq(f(x),C1 + sqrt(-1/C2)*(log(C2*sqrt(-1/C2) + x) -
+        log(x - C2*sqrt(-1/C2))))],
         'slow': True,
     },
 
@@ -1443,7 +1457,7 @@ def _get_examples_ode_sol_nth_linear_undetermined_coefficients():
 
     'undet_05': {
         'eq': f2 + 3*f(x).diff(x) + 2*f(x) - exp(I*x),
-        'sol': [Eq(f(x), (S(3)/10 + I/10)*(C1*exp(-2*x) + C2*exp(-x) - I*exp(I*x)))],
+        'sol': [Eq(f(x), (3 + I)*(C1*exp(-2*x) + C2*exp(-x) - I*exp(I*x))/10)],
         'slow': True,
     },
 
@@ -1644,15 +1658,15 @@ def _get_examples_ode_sol_nth_linear_undetermined_coefficients():
     # https://github.com/sympy/sympy/issues/12623
     'undet_38': {
         'eq': Eq( u(t).diff(t,t) + R /L*u(t).diff(t) + 1/(L*C)*u(t), alpha),
-        'sol': [Eq(u(t), C*L*alpha + C2*exp(-t*(R + sqrt(C*R**2 - 4*L)/sqrt(C))/(2*L))
-        + C1*exp(t*(-R + sqrt(C*R**2 - 4*L)/sqrt(C))/(2*L)))],
+        'sol': [Eq(u(t), C*L*alpha + C1*exp(t*(-R - sqrt(C*R**2 - 4*L)/sqrt(C))/(2*L))
+        + C2*exp(t*(-R + sqrt(C*R**2 - 4*L)/sqrt(C))/(2*L)))],
         'func': u(t)
     },
 
     'undet_39': {
         'eq': Eq( L*C*u(t).diff(t,t) + R*C*u(t).diff(t) + u(t), E_0*exp(I*omega*t) ),
-        'sol': [Eq(u(t), C2*exp(-t*(R + sqrt(C*R**2 - 4*L)/sqrt(C))/(2*L))
-        + C1*exp(t*(-R + sqrt(C*R**2 - 4*L)/sqrt(C))/(2*L))
+        'sol': [Eq(u(t), C1*exp(t*(-R - sqrt(C*R**2 - 4*L)/sqrt(C))/(2*L))
+        + C2*exp(t*(-R + sqrt(C*R**2 - 4*L)/sqrt(C))/(2*L))
         - E_0*exp(I*omega*t)/(C*L*omega**2 - I*C*R*omega - 1))],
         'func': u(t),
     },
@@ -1801,8 +1815,8 @@ def _get_examples_ode_sol_separable():
 
     'separable_21': {
         'eq': f(x)*diff(f(x), x) + x - 3*x*f(x)**2,
-        'sol': [Eq(f(x), -sqrt(3)*sqrt(C1*exp(3*x**2) + 1)/3),
-        Eq(f(x), sqrt(3)*sqrt(C1*exp(3*x**2) + 1)/3)],
+        'sol': [Eq(f(x), -sqrt(C1*exp(3*x**2) + 3)/3),
+        Eq(f(x), sqrt(C1*exp(3*x**2) + 3)/3)],
     },
 
     'separable_22': {
@@ -1820,7 +1834,7 @@ def _get_examples_ode_sol_separable():
     # https://github.com/sympy/sympy/issues/10379
     'separable_24': {
         'eq': f(t).diff(t)-(1-51.05*y*f(t)),
-        'sol': [Eq(f(t), (0.019588638589618023*exp(y*(C1 - 51.049999999999997*t)) + 0.019588638589618023)/y)],
+        'sol': [Eq(f(t), (1.0*exp(y*(C1 - 51.049999999999997*t)) + 0.019588638589618023)/y)],
         'func': f(t),
     },
 
@@ -1832,7 +1846,7 @@ def _get_examples_ode_sol_separable():
 
     'separable_26': {
         'eq': f1 - k * (v(t) ** 2) - m * Derivative(v(t)),
-        'sol': [Eq(v(t), -68.585712797928991/tanh(C1 - 0.14288690166235204*t))],
+        'sol': [Eq(v(t), -68.585712797928991/tanh(C1 - 0.14288690166235207*t))],
         'func': v(t),
         'checkodesol_XFAIL': True,
     },
@@ -2391,13 +2405,13 @@ def _get_examples_ode_sol_lie_group():
 
     'lie_group_07': {
         'eq': f(x).diff(x) + a*f(x) - c*exp(b*x),
-        'sol': [Eq(f(x), Piecewise(((-C1*(a + b) + c*exp(x*(a + b)))*exp(-a*x)/(a + b),\
+        'sol': [Eq(f(x), Piecewise((-1*(C1*(a + b) - c*exp(x*(a + b)))*exp(-a*x)/(a + b),\
         Ne(a, -b)), ((-C1 + c*x)*exp(-a*x), True)))],
     },
 
     'lie_group_08': {
         'eq': f(x).diff(x) + 2*x*f(x) - x*exp(-x**2),
-        'sol': [Eq(f(x), (C1 + x**2/2)*exp(-x**2))],
+        'sol': [Eq(f(x), (C1 + x**2)*exp(-x**2)/2)],
     },
 
     'lie_group_09': {
@@ -2418,7 +2432,7 @@ def _get_examples_ode_sol_lie_group():
 
     'lie_group_12': {
         'eq': diff(f(x),x) + 2*x*f(x) - x*exp(-x**2),
-        'sol': [Eq(f(x), exp(-x**2)*(C1 + x**2/2))],
+        'sol': [Eq(f(x), (C1 + x**2)*exp(-x**2)/2)],
     },
 
     'lie_group_13': {
@@ -2557,13 +2571,13 @@ def _get_examples_ode_sol_nth_linear_constant_coeff_homogeneous():
 
     'lin_const_coeff_hom_06': {
         'eq': Eq(f(x).diff(x, 2) + 2*f(x).diff(x) - f(x), 0),
-        'sol': [Eq(f(x), C1*exp(x*(-1 + sqrt(2))) + C2*exp(-x*(sqrt(2) + 1)))],
+        'sol': [Eq(f(x), C1*exp(x*(-sqrt(2) - 1)) + C2*exp(x*(sqrt(2) - 1)))],
         'slow': True,
     },
 
     'lin_const_coeff_hom_07': {
         'eq': diff(f(x), x, 3) + diff(f(x), x, 2) - 10*diff(f(x), x) - 6*f(x),
-        'sol': [Eq(f(x), C1*exp(3*x) + C3*exp(-x*(2 + sqrt(2))) + C2*exp(x*(-2 + sqrt(2))))],
+        'sol': [Eq(f(x), C1*exp(3*x) + C2*exp(x*(-sqrt(2) - 2)) + C3*exp(x*(sqrt(2) - 2)))],
         'slow': True,
     },
 
@@ -2850,7 +2864,7 @@ def _get_examples_ode_sol_1st_homogeneous_coeff_subs_dep_div_indep():
 
     'dep_div_indep_03': {
         'eq': x*exp(f(x)/x) - f(x)*sin(f(x)/x) + x*sin(f(x)/x)*f(x).diff(x),
-        'sol': [Eq(log(x), C1 + exp(-f(x)/x)*sin(f(x)/x)/2 + exp(-f(x)/x)*cos(f(x)/x)/2)],
+        'sol': [Eq(log(x), C1 - (-sin(f(x)/x) - cos(f(x)/x))*exp(-f(x)/x)/2)],
         'slow': True
     },
 
