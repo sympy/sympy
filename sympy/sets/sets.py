@@ -18,7 +18,7 @@ from sympy.core.logic import (FuzzyBool, fuzzy_bool, fuzzy_or, fuzzy_and,
 from sympy.core.numbers import Float, Integer
 from sympy.core.operations import LatticeOp
 from sympy.core.parameters import global_parameters
-from sympy.core.relational import Eq, Ne, is_lt
+from sympy.core.relational import Eq, Ne, is_eq, is_lt
 from sympy.core.singleton import Singleton, S
 from sympy.core.sorting import ordered
 from sympy.core.symbol import symbols, Symbol, Dummy, uniquely_named_symbol
@@ -1111,9 +1111,9 @@ class Interval(Set):
         elif (end - start).is_negative:
             return S.EmptySet
 
-        if end == start and (left_open or right_open):
-            return S.EmptySet
-        if end == start and not (left_open or right_open):
+        if is_eq(end, start):
+            if left_open or right_open:
+                return S.EmptySet
             if start is S.Infinity or start is S.NegativeInfinity:
                 return S.EmptySet
             return FiniteSet(end)
