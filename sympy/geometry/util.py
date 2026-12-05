@@ -273,7 +273,7 @@ def centroid(*args):
             c = Point(0, 0)
             A = 0
             for g in args:
-                a = g.area
+                a = abs(g.area)
                 c += g.centroid*a
                 A += a
             den = A
