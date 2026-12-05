@@ -3,7 +3,7 @@ from sympy.core.numbers import (Float, Rational, oo, pi)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
-from sympy.functions.elementary.miscellaneous import sqrt
+from sympy.functions.elementary.miscellaneous import Max, Min, sqrt
 from sympy.functions.elementary.trigonometric import (acos, cos, sin)
 from sympy.sets import EmptySet
 from sympy.simplify.simplify import simplify
@@ -385,6 +385,12 @@ def test_ray_segment_distance_symbolic():
     assert dr.subs(x, S.Half) == ds.subs(x, S.Half) == 1
     assert dr.subs(x, 2) == 1
     assert ds.subs(x, 2) == sqrt(2)
+
+    p = Point3D(1, 1, x)
+    r = Ray3D((0, 0, 0), (0, 0, 1))
+    s = Segment3D((0, 0, 0), (0, 0, 1))
+    assert r.distance(p) == sqrt((x - Max(0, x))**2 + 2)
+    assert s.distance(p) == sqrt((x - Min(1, Max(0, x)))**2 + 2)
 
 
 def test_line_distance_symbolic():

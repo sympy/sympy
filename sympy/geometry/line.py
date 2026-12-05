@@ -1486,12 +1486,14 @@ class Ray(LinearEntity):
 
     def distance(self, other):
         """
-        Finds the shortest distance between the ray and a point.
+        Find the shortest distance from the ray to a point, or to
+        a plane in 3D.
 
         Raises
         ======
 
-        NotImplementedError is raised if `other` is not a Point
+        NotImplementedError
+            If the distance to `other` is not supported.
 
         Examples
         ========
@@ -1718,12 +1720,14 @@ class Segment(LinearEntity):
 
     def distance(self, other):
         """
-        Finds the shortest distance between a line segment and a point.
+        Find the shortest distance from the segment to a point, or to
+        a plane in 3D.
 
         Raises
         ======
 
-        NotImplementedError is raised if `other` is not a Point
+        NotImplementedError
+            If the distance to `other` is not supported.
 
         Examples
         ========
