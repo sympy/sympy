@@ -168,6 +168,20 @@ def test_issue_30644():
         f(x), hint='all')
 
 
+def test_issue_30643():
+    # Kamke 1.471: (x + y*y')*(y' - 1) = 0. The generator xi=0, eta=1 is a
+    # symmetry of the y' = 1 branch only, not of the full equation.
+    df = f(x).diff(x)
+    eq = f(x)*df**2 - (f(x) - x)*df - x
+    bad = [{xi(x, f(x)): 0, eta(x, f(x)): 1}]
+    assert checkinfsol(eq, bad) == [(False, -x/f(x)**2)]
+    try:
+        result = infinitesimals(eq)
+    except NotImplementedError:
+        result = []
+    assert bad[0] not in result
+
+
 def test_abaco2_unique_general_nonzero_D():
     eq = f(x).diff(x) - x/f(x)
     assert infinitesimals(
