@@ -1,6 +1,7 @@
 from __future__ import annotations
 import random
 import pytest
+from sympy.core.mul import Mul
 from sympy.core.numbers import I
 from sympy.core.numbers import Rational
 from sympy.core.symbol import (Symbol, symbols)
@@ -87,12 +88,10 @@ def test_determinant(method, M, sol):
 
 
 def test_laplace_sparse():
-    w = Symbol('w')
-    M = Matrix([[x, 1, 0, 0],
-                [0, y, 2, 0],
-                [0, 0, z, 3],
-                [4, 0, 0, w]])
-    assert M.det(method='laplace') == w*x*y*z - 24
+    n = 15
+    a = symbols('a:15')
+    M = Matrix(n, n, lambda i, j: a[i] if i == j else int(j == (i + 1) % n))
+    assert M.det(method='laplace') == Mul(*a) + 1
 
 
 def test_issue_13835():
