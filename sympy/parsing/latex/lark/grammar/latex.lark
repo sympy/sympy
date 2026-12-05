@@ -29,6 +29,8 @@ L_CEIL: "\\lceil"
 R_CEIL: "\\rceil"
 L_FLOOR: "\\lfloor"
 R_FLOOR: "\\rfloor"
+L_VERT: "\\lvert"
+R_VERT: "\\rvert"
 L_PAREN: "("
 R_PAREN: ")"
 
@@ -452,6 +454,7 @@ named_function: FUNC_OPERATORNAME function_argument
     | FUNC_OPERATORNAME L_PAREN _expression ("," _expression)+ R_PAREN
 
 abs: BAR _expression BAR
+    | L_VERT _expression R_VERT
 floor: L_FLOOR _expression R_FLOOR
 ceil: L_CEIL _expression R_CEIL
 
