@@ -889,8 +889,26 @@ class Integral(AddWithLimits):
                 antideriv = _add_atan_floor_terms(antideriv, xab[0])
 
             if antideriv is None:
+                had_abs = function.has(Abs, sign)
+                factored = self.func(*([function] + [xab])).factor()
+                if (not had_abs and len(xab) == 3 and
+                        all(i.is_extended_real and not i.is_infinite
+                            for i in xab[1:])):
+                    int_args = [
+                        arg for arg in Mul.make_args(factored)
+                        if isinstance(arg, Integral) and arg.function.has(Abs, sign)
+                    ]
+                    if int_args:
+                        did_args = [
+                            arg.doit(**hints) if arg in int_args else arg
+                            for arg in Mul.make_args(factored)
+                        ]
+                        if all(not isinstance(a, tuple) and not a.has(Integral)
+                               for a in did_args):
+                            function = Mul(*did_args)
+                            continue
                 undone_limits.append(xab)
-                function = self.func(*([function] + [xab])).factor()
+                function = factored
                 factored_function = function.factor()
                 if not isinstance(factored_function, Integral):
                     function = factored_function

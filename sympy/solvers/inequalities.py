@@ -515,7 +515,13 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
         Inequalities in the complex domain are
         not supported. Try the real domain by
         setting domain=S.Reals'''))
-    elif domain is not S.Reals:
+    elif domain is not S.Reals and not (
+            isinstance(domain, Interval) and
+            domain.inf.is_number and domain.sup.is_number and
+            domain.inf.is_finite and domain.sup.is_finite and
+            expr.free_symbols <= {gen} and
+            isinstance(expr, Relational) and
+            periodicity(expr.lhs - expr.rhs, gen) not in (None, S.Zero)):
         rv = solve_univariate_inequality(
         expr, gen, relational=False, continuous=continuous).intersection(domain)
         if relational:

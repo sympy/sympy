@@ -584,7 +584,12 @@ class Piecewise(DefinedFunction):
 
         # handle a Piecewise with lo <= hi and no x-independent relationals
         # -----------------------------------------------------------------
-        ok, abei = self._intervals(x)
+        domain = None
+        if (lo.is_number and hi.is_number and
+                lo.is_finite and hi.is_finite and (lo < hi) is S.true):
+            from sympy.sets.sets import Interval
+            domain = Interval(lo, hi)
+        ok, abei = self._intervals(x, domain=domain)
         if not ok:
             from sympy.integrals.integrals import Integral
             # not being able to do the interval of f(x) can
@@ -626,7 +631,7 @@ class Piecewise(DefinedFunction):
                 upto = b
         return sum
 
-    def _intervals(self, sym, err_on_Eq=False):
+    def _intervals(self, sym, err_on_Eq=False, domain=None):
         r"""Return a bool and a message (when bool is False), else a
         list of unique tuples, (a, b, e, i), where a and b
         are the lower and upper bounds in which the expression e of
@@ -643,10 +648,34 @@ class Piecewise(DefinedFunction):
         Discontinuous ranges will be returned separately with
         identical expressions. The first condition that evaluates to
         True will be returned as the last tuple with a, b = -oo, oo.
+
+        When ``domain`` is given (default ``S.Reals``), periodic
+        relational conditions without extra free symbols are solved
+        over ``domain`` rather than ``S.Reals``; the returned intervals
+        for such conditions are only valid inside ``domain``.
         """
-        from sympy.solvers.inequalities import _solve_inequality
+        from sympy.calculus.util import periodicity
+        from sympy.core.mod import Mod
+        from sympy.functions.elementary.exponential import exp
+        from sympy.functions.elementary.trigonometric import TrigonometricFunction
+        from sympy.solvers.inequalities import (
+            _solve_inequality, solve_univariate_inequality)
 
         assert isinstance(self, Piecewise)
+        if domain is None:
+            domain = S.Reals
+
+        def _is_dnf_of_relationals(c):
+            if isinstance(c, Relational):
+                return True
+            if isinstance(c, And):
+                return all(isinstance(a, Relational) for a in c.args)
+            if isinstance(c, Or):
+                return all(
+                    isinstance(a, Relational) or
+                    (isinstance(a, And) and all(isinstance(b, Relational) for b in a.args))
+                    for a in c.args)
+            return False
 
         def nonsymfail(cond):
             return False, filldedent('''
@@ -656,8 +685,16 @@ class Piecewise(DefinedFunction):
         def _solve_relational(r):
             if sym not in r.free_symbols:
                 return nonsymfail(r)
+            if r.has(TrigonometricFunction, exp, Mod):
+                period = periodicity(r.lhs - r.rhs, sym)
+            else:
+                period = None
+            is_periodic = period is not None and period != S.Zero
             try:
-                rv = _solve_inequality(r, sym)
+                if is_periodic and domain is not S.Reals and r.free_symbols == {sym}:
+                    rv = solve_univariate_inequality(r, sym, domain=domain)
+                else:
+                    rv = _solve_inequality(r, sym)
             except NotImplementedError:
                 return False, 'Unable to solve relational %s for %s.' % (r, sym)
             if isinstance(rv, Relational):
@@ -679,6 +716,8 @@ class Piecewise(DefinedFunction):
                         rv = S.true
             elif rv == (S.NegativeInfinity < sym) & (sym < S.Infinity):
                 rv = S.true
+            if is_periodic and (domain is S.Reals or r.free_symbols != {sym}) and rv not in (S.true, S.false):
+                return False, 'Unable to solve periodic relational %s for %s.' % (r, sym)
             return True, rv
 
         args = list(self.args)
@@ -711,9 +750,10 @@ class Piecewise(DefinedFunction):
                     return False, 'encountered Eq condition: %s' % cond
                 continue  # zero width interval
 
-            cond = to_cnf(cond)
-            if isinstance(cond, And):
-                cond = distribute_or_over_and(cond)
+            if not _is_dnf_of_relationals(cond):
+                cond = to_cnf(cond)
+                if isinstance(cond, And):
+                    cond = distribute_or_over_and(cond)
 
             if isinstance(cond, Or):
                 expr_cond.extend(
