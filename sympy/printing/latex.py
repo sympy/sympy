@@ -2267,26 +2267,32 @@ class LatexPrinter(Printer):
 
         dots = object()
 
+        if s.is_empty is None:
+            return _print_symbolic_range()
+
         if s.start.is_infinite and s.stop.is_infinite:
-            if s.step.is_positive:
+            if s.step == 1:
                 printset = dots, -1, 0, 1, dots
-            else:
+            elif s.step == -1:
                 printset = dots, 1, 0, -1, dots
-        elif s.start.is_infinite:
-            printset = dots, s[-1] - s.step, s[-1]
-        elif s.stop.is_infinite:
-            it = iter(s)
-            printset = next(it), next(it), dots
-        elif s.is_empty is not None:
-            if (s.size < 4) == True:
-                printset = tuple(s)
-            elif s.is_iterable:
-                it = iter(s)
-                printset = next(it), next(it), dots, s[-1]
             else:
                 return _print_symbolic_range()
-        else:
+        elif s.start.is_infinite:
+            if not ((s.stop - s.start)/s.step).is_extended_positive:
+                return _print_symbolic_range()
+            printset = dots, s[-1] - s.step, s[-1]
+        elif s.stop.is_infinite:
+            if not ((s.stop - s.start)/s.step).is_extended_positive:
+                return _print_symbolic_range()
+            it = iter(s)
+            printset = next(it), next(it), dots
+        elif not s.is_iterable:
             return _print_symbolic_range()
+        elif s.size < 4:
+            printset = tuple(s)
+        else:
+            it = iter(s)
+            printset = next(it), next(it), dots, s[-1]
         return (r"\left\{" +
                 r", ".join(self._print(el) if el is not dots else r'\ldots' for el in printset) +
                 r"\right\}")
