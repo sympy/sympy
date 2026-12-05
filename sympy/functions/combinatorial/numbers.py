@@ -270,11 +270,14 @@ class fibonacci(DefinedFunction):
         return (S.GoldenRatio**n - cos(S.Pi*n)/S.GoldenRatio**n)/sqrt(5)
 
     def _eval_rewrite_as_sqrt(self, n, **kwargs):
-        from sympy.functions.elementary.miscellaneous import sqrt
-        return 2**(-n)*sqrt(5)*((1 + sqrt(5))**n - (-sqrt(5) + 1)**n) / 5
+        from sympy.functions import cos, sqrt
+        return (2**(-n)*sqrt(5)
+                * ((1 + sqrt(5))**n - cos(S.Pi*n)*(sqrt(5) - 1)**n) / 5)
 
-    def _eval_rewrite_as_GoldenRatio(self,n, **kwargs):
-        return (S.GoldenRatio**n - 1/(-S.GoldenRatio)**n)/(2*S.GoldenRatio-1)
+    def _eval_rewrite_as_GoldenRatio(self, n, **kwargs):
+        from sympy.functions import cos
+        return ((S.GoldenRatio**n - cos(S.Pi*n)/S.GoldenRatio**n)
+                / (2*S.GoldenRatio - 1))
 
 
 #----------------------------------------------------------------------------#
@@ -325,8 +328,9 @@ class lucas(DefinedFunction):
             return fibonacci(n + 1) + fibonacci(n - 1)
 
     def _eval_rewrite_as_sqrt(self, n, **kwargs):
-        from sympy.functions.elementary.miscellaneous import sqrt
-        return 2**(-n)*((1 + sqrt(5))**n + (-sqrt(5) + 1)**n)
+        from sympy.functions import cos, sqrt
+        return 2**(-n)*((1 + sqrt(5))**n
+                        + cos(S.Pi*n)*(sqrt(5) - 1)**n)
 
 
 #----------------------------------------------------------------------------#
