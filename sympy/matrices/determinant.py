@@ -901,7 +901,8 @@ def __det_laplace(M):
         return M[0, 0] * M[1, 1] - M[0, 1] * M[1, 0]
     else:
         minor = lambda i: __det_laplace(M.minor_submatrix(0, i))
-        return Add(*((-1)**i * M[0, i] * minor(i) for i in range(n)))
+        return Add(*((-1)**i * M[0, i] * minor(i)
+                     for i in range(n) if M[0, i] != S.Zero))
 
 
 def _det_laplace(M):

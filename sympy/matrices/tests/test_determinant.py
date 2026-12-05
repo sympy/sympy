@@ -86,6 +86,15 @@ def test_determinant(method, M, sol):
     assert M.det(method=method) == sol
 
 
+def test_laplace_sparse():
+    w = Symbol('w')
+    M = Matrix([[x, 1, 0, 0],
+                [0, y, 2, 0],
+                [0, 0, z, 3],
+                [4, 0, 0, w]])
+    assert M.det(method='laplace') == w*x*y*z - 24
+
+
 def test_issue_13835():
     a = symbols('a')
     M = lambda n: Matrix([[i + a*j for i in range(n)]
