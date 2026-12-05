@@ -831,8 +831,8 @@ def dmp_resultant(
     return dmp_prs_resultant(f, g, u, K)[0]
 
 
-def _discriminant_small(f, K):
-    """Division-free discriminant formulas for degrees 2, 3, and 4."""
+def _dup_low_degree_discriminant(f, K):
+    """Discriminant of ``f`` of degree 2, 3 or 4 in ``K[x]`` by formula. """
     if len(f) == 3:
         a, b, c = f
         return b*b - (a*c)*K(4)
@@ -860,6 +860,48 @@ def _discriminant_small(f, K):
         )
 
 
+def _dmp_low_degree_discriminant(f, u, K):
+    """Discriminant of ``f`` of degree 2, 3 or 4 in ``K[X]`` by formula. """
+    v = u - 1
+
+    def add(p, q):
+        return dmp_add(p, q, v, K)
+
+    def sub(p, q):
+        return dmp_sub(p, q, v, K)
+
+    def mul(p, q):
+        return dmp_mul(p, q, v, K)
+
+    def mulc(p, c):
+        return dmp_mul_ground(p, K(c), v, K)
+
+    if len(f) == 3:
+        a, b, c = f
+        return sub(mul(b, b), mulc(mul(a, c), 4))
+    elif len(f) == 4:
+        a, b, c, d = f
+        bc = mul(b, c)
+        ad = mul(a, d)
+        r = sub(mul(bc, bc), mulc(mul(mul(a, c), mul(c, c)), 4))
+        r = sub(r, mulc(mul(mul(b, b), mul(b, d)), 4))
+        return add(r, mul(ad, sub(mulc(bc, 18), mulc(ad, 27))))
+    else:
+        a, b, c, d, e = f
+        ae = mul(a, e)
+        bd = mul(b, d)
+        c2 = mul(c, c)
+        aec2 = mul(ae, c2)
+        s = add(mul(a, mul(d, d)), mul(mul(b, b), e))
+        r1 = sub(mul(ae, sub(mulc(ae, 16), mulc(bd, 12))), mulc(aec2, 8))
+        r1 = mulc(mul(ae, add(r1, mul(c2, c2))), 16)
+        r2 = sub(add(mulc(ae, 144), mulc(bd, 18)), mulc(c2, 4))
+        r2 = mul(s, sub(mul(c, r2), mulc(s, 27)))
+        r3 = sub(add(mulc(ae, 48), c2), mulc(bd, 4))
+        r3 = mul(bd, sub(mul(bd, r3), mulc(aec2, 80)))
+        return add(add(r1, r2), r3)
+
+
 def dup_discriminant(f, K):
     """
     Computes discriminant of a polynomial in `K[x]`.
@@ -880,8 +922,9 @@ def dup_discriminant(f, K):
         return K.zero
     elif d == 1:
         return K.one
-    elif 2 <= d <= 4:
-        return _discriminant_small(f, K)
+    elif d <= 4 and K.is_Exact:
+        # The explicit formulas suffer from cancellation in inexact domains.
+        return _dup_low_degree_discriminant(f, K)
     else:
         s = (-1)**((d*(d - 1)) // 2)
         c = dup_LC(f, K)
@@ -914,10 +957,9 @@ def dmp_discriminant(f, u, K):
         return dmp_zero(v, K)
     elif d == 1:
         return dmp_one(v, K)
-    elif 2 <= d <= 4:
-        from sympy.polys.polyclasses import DMP
-        coeffs = [DMP.new(c, K, v) for c in f]
-        return _discriminant_small(coeffs, K).to_list()
+    elif d <= 4 and K.is_Exact:
+        # The explicit formulas suffer from cancellation in inexact domains.
+        return _dmp_low_degree_discriminant(f, u, K)
     else:
         s = (-1)**((d*(d - 1)) // 2)
         c = dmp_LC(f, K)
