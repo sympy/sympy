@@ -147,6 +147,8 @@ def test_quadratic_parabolic_case():
     assert check_solutions(x**2 + 2*x*y + y**2 + 2*x + 2*y + 1)
     assert check_solutions(x**2 - 2*x*y + y**2 + 2*x + 2*y + 1)
     assert check_solutions(y**2 - 41*x + 40)
+    assert check_solutions(x**2 + 2*x*y + y**2 + (10**12 + 40)*x + y + 1)
+    assert check_solutions((10**9*x + y)**2 + y)
 
 
 def test_quadratic_perfect_square():
