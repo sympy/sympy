@@ -1274,12 +1274,15 @@ class Line(LinearEntity):
 
     def distance(self, other):
         """
-        Finds the shortest distance between a line and a point.
+        Find the shortest distance from the line to a point, or to
+        another line in 2D. A Piecewise expression is returned if
+        parallelism of the 2D lines cannot be determined.
 
         Raises
         ======
 
-        NotImplementedError is raised if `other` is not a Point
+        NotImplementedError
+            If the distance to `other` is not supported.
 
         Examples
         ========
@@ -1301,14 +1304,31 @@ class Line(LinearEntity):
         """
         if not isinstance(other, GeometryEntity):
             other = Point(other, dim=self.ambient_dimension)
-        if isinstance(other, Point) and \
-                self.ambient_dimension == other.ambient_dimension == 2:
+        if isinstance(other, Point):
             v = self.direction
             w = other - self.p1
-            d = v.x*w.y - v.y*w.x
-            if d.could_extract_minus_sign():
-                d = -d
-            return sqrt(d**2/v.dot(v))
+            dim = self.ambient_dimension
+            if dim == other.ambient_dimension == 2:
+                d = v.x*w.y - v.y*w.x
+                if d.could_extract_minus_sign():
+                    d = -d
+                return sqrt(d**2/v.dot(v))
+            if dim == other.ambient_dimension == 3:
+                a = v.y*w.z - v.z*w.y
+                b = v.z*w.x - v.x*w.z
+                c = v.x*w.y - v.y*w.x
+                return sqrt((a**2 + b**2 + c**2)/v.dot(v))
+        if isinstance(other, Line) and \
+                self.ambient_dimension == other.ambient_dimension == 2:
+            v, u = self.direction, other.direction
+            det = v.x*u.y - v.y*u.x
+            zero = det.is_zero
+            if zero is False:
+                return S.Zero
+            parallel = self.distance(other.p1)
+            if zero is True:
+                return parallel
+            return Piecewise((parallel, Eq(det, 0)), (S.Zero, True))
         if self.contains(other):
             return S.Zero
         return self.perpendicular_segment(other).length
