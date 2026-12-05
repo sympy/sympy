@@ -10,7 +10,7 @@ from sympy.polys.densearith import (
     dmp_add,
     dmp_sub,
     dup_mul, dmp_mul,
-    dmp_pow,
+    dmp_sqr, dmp_pow,
     dup_div, dmp_div,
     dup_rem,
     dup_quo, dmp_quo,
@@ -831,78 +831,28 @@ def dmp_resultant(
     return dmp_prs_resultant(f, g, u, K)[0]
 
 
-def _dup_low_degree_discriminant(f, K):
+
+def _dup_discriminant_explicit(f: dup[Er], K: Domain[Er]) -> Er:
     """Discriminant of ``f`` of degree 2, 3 or 4 in ``K[x]`` by formula. """
     if len(f) == 3:
         a, b, c = f
-        return b*b - (a*c)*K(4)
+        return b*b - 4*a*c
     elif len(f) == 4:
         a, b, c, d = f
-        bc = b*c
         ad = a*d
-        return (
-            bc*bc
-            - ((a*c)*(c*c))*K(4)
-            - ((b*b)*(b*d))*K(4)
-            + ad*(bc*K(18) - ad*K(27))
-        )
-    else:
+        return (b*b - 4*a*c)*(c*c - 4*b*d) + ad*(2*b*c - 27*ad)
+    elif len(f) == 5:
         a, b, c, d, e = f
-        ae = a*e
-        bd = b*d
-        c2 = c*c
-        aec2 = ae*c2
-        s = a*(d*d) + (b*b)*e
-        return (
-            (ae*(ae*(ae*K(16) - bd*K(12)) - aec2*K(8) + c2*c2))*K(16)
-            + s*(c*(ae*K(144) + bd*K(18) - c2*K(4)) - s*K(27))
-            + bd*(bd*(ae*K(48) + c2 - bd*K(4)) - aec2*K(80))
-        )
-
-
-def _dmp_low_degree_discriminant(f, u, K):
-    """Discriminant of ``f`` of degree 2, 3 or 4 in ``K[X]`` by formula. """
-    v = u - 1
-
-    def add(p, q):
-        return dmp_add(p, q, v, K)
-
-    def sub(p, q):
-        return dmp_sub(p, q, v, K)
-
-    def mul(p, q):
-        return dmp_mul(p, q, v, K)
-
-    def mulc(p, c):
-        return dmp_mul_ground(p, K(c), v, K)
-
-    if len(f) == 3:
-        a, b, c = f
-        return sub(mul(b, b), mulc(mul(a, c), 4))
-    elif len(f) == 4:
-        a, b, c, d = f
-        bc = mul(b, c)
-        ad = mul(a, d)
-        r = sub(mul(bc, bc), mulc(mul(mul(a, c), mul(c, c)), 4))
-        r = sub(r, mulc(mul(mul(b, b), mul(b, d)), 4))
-        return add(r, mul(ad, sub(mulc(bc, 18), mulc(ad, 27))))
+        ae4 = 4*a*e
+        p = b*d - ae4
+        q = ae4*c - a*d**2 - b**2*e
+        csqr = c**2
+        return p**2*(csqr - 4*p) + q*(c*(4*csqr - 18*p) - 27*q)
     else:
-        a, b, c, d, e = f
-        ae = mul(a, e)
-        bd = mul(b, d)
-        c2 = mul(c, c)
-        aec2 = mul(ae, c2)
-        s = add(mul(a, mul(d, d)), mul(mul(b, b), e))
-        r1 = sub(mul(ae, sub(mulc(ae, 16), mulc(bd, 12))), mulc(aec2, 8))
-        r1 = mulc(mul(ae, add(r1, mul(c2, c2))), 16)
-        r2 = sub(add(mulc(ae, 144), mulc(bd, 18)), mulc(c2, 4))
-        r2 = mul(s, sub(mul(c, r2), mulc(s, 27)))
-        r3 = sub(add(mulc(ae, 48), c2), mulc(bd, 4))
-        r3 = mul(bd, sub(mul(bd, r3), mulc(aec2, 80)))
-        return add(add(r1, r2), r3)
+        assert False
 
 
-def dup_discriminant(f, K):
+def dup_discriminant(f: dup[Er], K: Domain[Er]) -> Er:
     """
     Computes discriminant of a polynomial in `K[x]`.
 
@@ -923,8 +873,7 @@ def dup_discriminant(f, K):
     elif d == 1:
         return K.one
     elif d <= 4 and K.is_Exact:
-        # The explicit formulas suffer from cancellation in inexact domains.
-        return _dup_low_degree_discriminant(f, K)
+        return _dup_discriminant_explicit(f, K)
     else:
         s = (-1)**((d*(d - 1)) // 2)
         c = dup_LC(f, K)
@@ -934,7 +883,49 @@ def dup_discriminant(f, K):
         return K.quo(r, c*K(s))
 
 
-def dmp_discriminant(f, u, K):
+def _dmp_discriminant_explicit(f: dmp[Er], u: int, K: Domain[Er]) -> dmp[Er]:
+    """Discriminant of ``f`` of degree 2, 3 or 4 in ``K[X]`` by formula. """
+    assert u
+    v = u - 1
+
+    if len(f) == 3:
+        a, b, c = f
+        ac = dmp_mul(a, c, v, K)
+        return dmp_sub(dmp_sqr(b, v, K), dmp_mul_ground(ac, K(4), v, K), v, K)
+    elif len(f) == 4:
+        a, b, c, d = f
+        ad = dmp_mul(a, d, v, K)
+        ac4 = dmp_mul_ground(dmp_mul(a, c, v, K), K(4), v, K)
+        bd4 = dmp_mul_ground(dmp_mul(b, d, v, K), K(4), v, K)
+        bc2 = dmp_mul_ground(dmp_mul(b, c, v, K), K(2), v, K)
+
+        # (b^2 - 4ac)(c^2 - 4bd) + ad(2bc - 27ad)
+        left = dmp_sub(dmp_sqr(b, v, K), ac4, v, K)
+        right = dmp_sub(dmp_sqr(c, v, K), bd4, v, K)
+        cross = dmp_sub(bc2, dmp_mul_ground(ad, K(27), v, K), v, K)
+        return dmp_add(dmp_mul(left, right, v, K), dmp_mul(ad, cross, v, K), v, K)
+    elif len(f) == 5:
+        a, b, c, d, e = f
+        ae4 = dmp_mul_ground(dmp_mul(a, e, v, K), K(4), v, K)
+        p = dmp_sub(dmp_mul(b, d, v, K), ae4, v, K)
+        ad2 = dmp_mul(a, dmp_sqr(d, v, K), v, K)
+        b2e = dmp_mul(dmp_sqr(b, v, K), e, v, K)
+        q = dmp_sub(dmp_mul(ae4, c, v, K), dmp_add(ad2, b2e, v, K), v, K)
+
+        # p^2(c^2 - 4p) + q(c(4c^2 - 18p) - 27q)
+        csqr = dmp_sqr(c, v, K)
+        psqr = dmp_sqr(p, v, K)
+        csqr4 = dmp_mul_ground(csqr, K(4), v, K)
+        p18 = dmp_mul_ground(p, K(18), v, K)
+        left = dmp_sub(csqr, dmp_mul_ground(p, K(4), v, K), v, K)
+        inner = dmp_sub(csqr4, p18, v, K)
+        right = dmp_sub(dmp_mul(c, inner, v, K), dmp_mul_ground(q, K(27), v, K), v, K)
+        return dmp_add(dmp_mul(psqr, left, v, K), dmp_mul(q, right, v, K), v, K)
+    else:
+        assert False
+
+
+def dmp_discriminant(f: dmp[Er], u: int, K: Domain[Er]) -> dmp[Er] | Er:
     """
     Computes discriminant of a polynomial in `K[X]`.
 
@@ -949,7 +940,7 @@ def dmp_discriminant(f, u, K):
 
     """
     if not u:
-        return dup_discriminant(f, K)
+        return dup_discriminant(_dup(f), K)
 
     d, v = dmp_degree(f, u), u - 1
 
@@ -958,8 +949,7 @@ def dmp_discriminant(f, u, K):
     elif d == 1:
         return dmp_one(v, K)
     elif d <= 4 and K.is_Exact:
-        # The explicit formulas suffer from cancellation in inexact domains.
-        return _dmp_low_degree_discriminant(f, u, K)
+        return _dmp_discriminant_explicit(f, u, K)
     else:
         s = (-1)**((d*(d - 1)) // 2)
         c = dmp_LC(f, K)
