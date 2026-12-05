@@ -603,6 +603,31 @@ def test_Subs_has_free():
     assert (x + s).as_independent(x, as_Add=True) == (0, x + s)
 
 
+def test_Subs_sequential():
+    a, b = symbols('a b')
+    e = Subs(x + y, (x, y), (a + y, b))
+    f = Subs(x + y, (y, x), (b, a + y))
+    assert e != f
+    assert e.doit() == a + 2*b
+    assert f.doit() == a + b + y
+    assert e.free_symbols == {a, b}
+    assert f.free_symbols == {a, b, y}
+    for s in (e, f):
+        assert s.as_dummy().free_symbols == s.free_symbols
+        assert s.as_dummy().doit() == s.doit()
+    for pair in ((e, f), (f, e)):
+        clear_cache()
+        for s in pair:
+            assert s.has_free(y) == (s is f)
+            assert s.has_xfree({y}) == (s is f)
+
+    e = Subs(x*y, (x, y**2), (y, 1))
+    f = Subs(x*y, (y**2, x), (1, y))
+    assert e.doit() == 1
+    assert f.doit() == y**2
+    assert e != f
+
+
 def test_Subs_composite_arguments_derivative():
     x, y, z = symbols('x y z')
     f = Function('f')

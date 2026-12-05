@@ -2486,8 +2486,11 @@ class Subs(Expr):
 
     @property
     def free_symbols(self):
-        return (self.expr.free_symbols - set(self.variables) |
-            set(self.point.free_symbols))
+        free = set(self.expr.free_symbols)
+        for v, p in zip(self.variables, self.point):
+            free.discard(v)
+            free.update(p.free_symbols)
+        return free
 
     @property
     def expr_free_symbols(self):
@@ -2514,10 +2517,18 @@ class Subs(Expr):
         return super().__hash__()
 
     def _hashable_content(self):
-        # Include substitution metadata to distinguish Subs objects that may otherwise have identical canonicalized expressions.
+        # Dependent substitutions cannot be reordered, and compound
+        # patterns can acquire matches after an earlier substitution.
+        variables = self.variables
+        if len(variables) > 1 and (
+            any(not v.is_Symbol for v in variables) or
+            any(p.free_symbols.intersection(variables[i + 1:])
+                for i, p in enumerate(self.point[:-1]))
+        ):
+            return (1,) + self.args
 
         return (
-            self._expr.xreplace(self.canonical_variables),
+            0, self._expr.xreplace(self.canonical_variables),
             len(self.variables),
             tuple(sorted(self.point, key=default_sort_key)),
         ) + tuple(ordered([(v, p) for v, p in
