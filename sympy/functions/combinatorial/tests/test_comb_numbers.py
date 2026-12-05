@@ -119,9 +119,9 @@ def test_fibonacci():
 
     # The documented extension to real and complex arguments uses cos(pi*n).
     for arg in (S.Half, Rational(1, 3), S(3)/2, I/2):
-        expected_fibonacci = (GoldenRatio**arg -
-                              cos(pi*arg)/GoldenRatio**arg)/sqrt(5)
-        expected_lucas = GoldenRatio**arg + cos(pi*arg)/GoldenRatio**arg
+        phi = (1 + sqrt(5))/2
+        expected_fibonacci = (phi**arg - cos(pi*arg)/phi**arg)/sqrt(5)
+        expected_lucas = phi**arg + cos(pi*arg)/phi**arg
         assert abs((fibonacci(arg).rewrite(sqrt) -
                     expected_fibonacci).evalf(30)) < S(1)/10**25
         assert abs((fibonacci(arg).rewrite(GoldenRatio) -
