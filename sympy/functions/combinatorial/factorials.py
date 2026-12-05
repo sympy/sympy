@@ -309,16 +309,14 @@ def _subfactorial_fenwick(i):
     start = i - size
 
     j = i - 2*_subfactorial_leaf_size
-    p, q = _subfactorial_range(j, i - 1)
+    p, q = _subfactorial_range(j, i)
 
     while j > start:
         a, b = _subfactorial(j)
         p, q = p*a, p*b + q
         j -= j&-j
 
-    k = 2*i
-    a = k*(k - 1)
-    return a*p, a*q - k + 1
+    return p, q
 
 class subfactorial(CombinatorialFunction):
     r"""The subfactorial counts the derangements of $n$ items and is
@@ -368,14 +366,13 @@ class subfactorial(CombinatorialFunction):
         m = n >> 1
 
         j = m & -2*_subfactorial_leaf_size
-        p, q = _subfactorial_range(j, m)
-
+        blocks = [_subfactorial_range(j, m)]
         while j:
-            a, b = _subfactorial(j)
-            p, q = p*a, p*b + q
+            blocks.append(_subfactorial(j))
             j -= j&-j
-
-        d = p + q
+        d = 1
+        for p, q in reversed(blocks):
+            d = p*d + q
         return n*d - 1 if n&1 else d
 
     @classmethod
