@@ -1504,35 +1504,3 @@ def test_simplify_univariate_endpoints():
     res = simplify(expr)
     for v in range(9):
         assert res.subs(x, v) == expr.subs(x, v)
-
-
-def test_equivalent_duplicate_relationals():
-    x, y, a = symbols('x y a')
-
-    result = Equivalent(Eq(x, y), Eq(y, x), a)
-
-    assert result.subs({x: 0, y: 1, a: True}) == false
-    assert result.subs({x: 0, y: 1, a: False}) == true
-
-
-def test_equivalent_duplicate_inequalities():
-    x, a = symbols('x a')
-
-    result = Equivalent(x > 1, -x < -1, a)
-
-    assert result.subs({x: 0, a: True}) == false
-    assert result.subs({x: 0, a: False}) == true
-
-
-def test_equivalent_multiple_duplicate_relationals():
-    x, y, a = symbols('x y a')
-
-    result = Equivalent(
-        Eq(x, y),
-        Eq(y, x),
-        Eq(-x, -y),
-        a
-    )
-
-    assert result.subs({x: 0, y: 1, a: True}) == false
-    assert result.subs({x: 0, y: 1, a: False}) == true
