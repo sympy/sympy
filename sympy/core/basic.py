@@ -691,12 +691,28 @@ class Basic(Printable):
         {I*pi, 2*sin(y + I*pi)}
 
         """
-        nodes = _preorder_traversal(self)
-        if types:
-            types2 = tuple([t if isinstance(t, type) else type(t) for t in types])
-            return {node for node in nodes if isinstance(node, types2)}
-        else:
-            return {node for node in nodes if not node.args}
+        types2 = tuple(t if isinstance(t, type) else type(t) for t in types)
+        result: set[Basic] = set()
+        nodes = [self]
+        seen = set()
+        for node in nodes:
+            # Shared subexpressions only need to be visited once. The list
+            # keeps the objects alive even when args are computed on demand.
+            key = id(node)
+            if key in seen:
+                continue
+            seen.add(key)
+            if types2:
+                if isinstance(node, types2):
+                    result.add(node)
+            elif not node.args:
+                result.add(node)
+            if isinstance(node, Basic):
+                args = getattr(node, '_argset', None)
+                nodes.extend(node.args if args is None else args)
+            elif iterable(node):
+                nodes.extend(node)
+        return result
 
     @property
     def free_symbols(self) -> set[Basic]:
@@ -745,8 +761,27 @@ class Basic(Printable):
         >>> Derivative(x, y).has_free(y)
         True
         """
-        empty: set[Basic] = set()
-        return empty.union(*(a.free_symbols for a in self.args))
+        args = self.args
+        if not args:
+            return set()
+        if len(args) == 1:
+            return set(args[0].free_symbols)
+        result: set[Basic] = set()
+        nodes = list(args)
+        seen = set()
+        standard = Basic.free_symbols
+        for node in nodes:
+            key = id(node)
+            if key in seen:
+                continue
+            seen.add(key)
+            # Bound variables and other special cases are handled by
+            # the corresponding subclass, rather than by descending.
+            if getattr(type(node), 'free_symbols', None) is standard:
+                nodes.extend(node.args)
+            else:
+                result.update(node.free_symbols)
+        return result
 
     @property
     def expr_free_symbols(self):
@@ -1505,7 +1540,7 @@ class Basic(Printable):
         False
 
         """
-        return self._has(iterargs, *patterns)
+        return self._has(_iterargs_unique, *patterns)
 
     def has_xfree(self, s: set[Basic]):
         """Return True if self has any of the patterns in s as a
@@ -1532,7 +1567,7 @@ class Basic(Printable):
         # protect O(1) containment check by requiring:
         if type(s) is not set:
             raise TypeError('expecting set argument')
-        return any(a in s for a in iterfreeargs(self))
+        return bool(s) and any(a in s for a in _iterfreeargs_unique(self))
 
     @cacheit
     def has_free(self, *patterns):
@@ -1577,7 +1612,7 @@ class Basic(Printable):
         if rv:
             return rv
         # now try matching through slower _has
-        return self._has(iterfreeargs, *patterns)
+        return self._has(_iterfreeargs_unique, *patterns)
 
     def _has(self, iterargs, *patterns):
         # separate out types and unhashable objects
@@ -1594,8 +1629,10 @@ class Basic(Printable):
                     continue  # Basic won't have this in it
             p_set.add(p)  # fails if object defines __eq__ but
                           # doesn't define __hash__
-        types = tuple(type_set)   #
-        for i in iterargs(self):  #
+        if not (type_set or p_set):
+            return False
+        types = tuple(type_set)
+        for i in iterargs(self):
             if i in p_set:        # <--- here, too
                 return True
             if isinstance(i, types):
@@ -2498,7 +2535,7 @@ def _make_find_query(query):
 # Delayed to avoid cyclic import
 from .singleton import S
 from .traversal import (preorder_traversal as _preorder_traversal,
-   iterargs, iterfreeargs)
+   _iterargs_unique, _iterfreeargs_unique)
 
 preorder_traversal = deprecated(
     """

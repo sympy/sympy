@@ -48,6 +48,28 @@ def _corem(eq, c):  # helper for extract_additively
     return Add(*co), Add(*non)
 
 
+def _is_number_args(args: tuple[Basic, ...],
+        seen: dict[int, Basic] | None = None) -> bool:
+    for obj in args:
+        prop = getattr(type(obj), "is_number", None)
+        if prop is True or prop is False:
+            if not obj.is_number:
+                return False
+            continue
+        if seen is None:
+            seen = {}
+        key = id(obj)
+        if key in seen:
+            continue
+        seen[key] = obj
+        if prop is Expr.is_number:
+            if not _is_number_args(obj.args, seen):
+                return False
+        elif not obj.is_number:
+            return False
+    return True
+
+
 @sympify_method_args
 class Expr(Basic, EvalfMixin):
     """
@@ -515,7 +537,10 @@ class Expr(Basic, EvalfMixin):
 
         sympy.core.basic.Basic.is_comparable
         """
-        return all(obj.is_number for obj in self.args)
+        args = self.args
+        if len(args) < 2:
+            return not args or bool(args[0].is_number)
+        return _is_number_args(args)
 
     def _eval_is_comparable(self):
         # Basic._eval_is_comparable always returns False, so we override it

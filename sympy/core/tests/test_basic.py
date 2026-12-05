@@ -138,6 +138,33 @@ def test_has():
     assert not Symbol("x").has("x")
 
 
+def test_has_dag():
+    x, y, z = symbols('x y z')
+    expr = Basic(x + y + 1)
+    for _ in range(16):
+        expr = Basic(expr, expr)
+    assert expr.has(x)
+    assert expr.has(x + 1)
+    assert not expr.has(z)
+    assert expr.has_free(x + 1)
+    assert not expr.has_free(z)
+    assert expr.has_xfree({x})
+    assert not expr.has_xfree({z})
+    assert not expr.has()
+    assert not expr.has_xfree(set())
+
+    shared = x + y
+    bound = Integral(shared, (x, 0, 1))
+    expr = Basic(bound, bound)
+    assert expr.has(x)
+    assert not expr.has_free(x)
+    assert not expr.has_xfree({x})
+    assert expr.has_free(y)
+    assert expr.has_xfree({y})
+    assert Basic(bound, shared).has_free(x)
+    assert Basic(bound, shared).has_xfree({x})
+
+
 def test_subs():
     assert b21.subs(b2, b1) == Basic(b1, b1)
     assert b21.subs(b2, b21) == Basic(b21, b1)
@@ -172,9 +199,34 @@ def test_subs_with_unicode_symbols():
 def test_atoms():
     assert b21.atoms() == {Basic()}
 
+    x, y = symbols('x y')
+    expr = Tuple(x, y)
+    nested = {expr}
+    for _ in range(16):
+        expr = Tuple(expr, expr)
+        nested.add(expr)
+    assert expr.atoms() == {x, y}
+    assert expr.atoms(Symbol) == {x, y}
+    assert expr.atoms(Tuple) == nested
+    assert expr.atoms(Tuple, x) == nested | {x, y}
+
 
 def test_free_symbols_empty():
     assert b21.free_symbols == set()
+
+
+def test_free_symbols_dag():
+    x, y = symbols('x y')
+    expr = Basic(x, y)
+    for _ in range(16):
+        expr = Basic(expr, expr)
+    assert expr.free_symbols == {x, y}
+
+    shared = x + y
+    bound = Integral(shared, (x, 0, 1))
+    assert Basic(bound).free_symbols == {y}
+    assert Basic(bound, shared).free_symbols == {x, y}
+    assert Basic(shared, bound).free_symbols == {x, y}
 
 
 def test_doit():
