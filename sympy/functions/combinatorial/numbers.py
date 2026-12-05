@@ -1337,8 +1337,9 @@ class catalan(DefinedFunction):
     @classmethod
     def eval(cls, n):
         from sympy.functions.special.gamma_functions import gamma
-        if (n.is_Integer and n.is_nonnegative) or \
-           (n.is_noninteger and n.is_negative):
+        if n.is_Integer and n.is_nonnegative:
+            return binomial(2*n, n)/(n + 1)
+        if n.is_noninteger and n.is_negative:
             return 4**n*gamma(n + S.Half)/(gamma(S.Half)*gamma(n + 2))
 
         if (n.is_integer and n.is_negative):
@@ -3139,7 +3140,7 @@ class motzkin(DefinedFunction):
         return motzkins
 
     @staticmethod
-    @recurrence_memo([S.One, S.One])
+    @recurrence_memo([1, 1])
     def _motzkin(n, prev):
         return ((2*n + 1)*prev[-1] + (3*n - 3)*prev[-2]) // (n + 2)
 
