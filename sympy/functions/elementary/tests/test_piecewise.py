@@ -15,7 +15,8 @@ from sympy.functions.combinatorial.factorials import factorial
 from sympy.functions.elementary.complexes import (Abs, adjoint, arg, conjugate, im, re, transpose)
 from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.miscellaneous import (Max, Min, sqrt)
-from sympy.functions.elementary.piecewise import (Piecewise,
+from sympy.functions.elementary.piecewise import (
+    piecewise_simplify, Piecewise,
     piecewise_fold, piecewise_exclusive, Undefined, ExprCondPair)
 from sympy.functions.elementary.trigonometric import (cos, sin)
 from sympy.functions.special.delta_functions import (DiracDelta, Heaviside)
@@ -1194,8 +1195,9 @@ def test__intervals():
         (1, True))._intervals(x) == (True, [(-oo, oo, 1, 1)])
     assert Piecewise((1, Ne(x, I)), (0, True))._intervals(x) == (True,
         [(-oo, oo, 1, 0)])
-    assert Piecewise((-cos(x), sin(x) >= 0), (cos(x), True)
-        )._intervals(x) == (True,
+    p_sin = Piecewise((-cos(x), sin(x) >= 0), (cos(x), True))
+    assert p_sin._intervals(x)[0] is False
+    assert p_sin._intervals(x, domain=Interval(0, 2*pi)) == (True,
         [(0, pi, -cos(x), 0), (-oo, oo, cos(x), 1)])
     # the following tests that duplicates are removed and that non-Eq
     # generated zero-width intervals are removed
@@ -1351,6 +1353,30 @@ def test_Piecewise_replace_relational_27538():
 
 def test_issue_14052():
     assert integrate(abs(sin(x)), (x, 0, 2*pi)) == 4
+
+
+def test_issue_30319():
+    assert integrate(abs(sin(2*x)), (x, 0, 2*pi)) == 4
+    assert integrate(abs(sin(3*x)), (x, 0, 3*pi)) == 6
+    assert integrate(abs(sin(10*x)), (x, 0, 2*pi)) == 4
+    assert integrate(abs(cos(2*x)), (x, 0, 2*pi)) == 4
+    assert integrate(abs(sin(2*x)), (x, -pi, 2*pi)) == 6
+    assert integrate(abs(sin(2*x)), (x, 2*pi, 0)) == -4
+    assert integrate(abs(sin(2*x)), (x, 0, 5*pi/6)) == Rational(7, 4)
+    assert integrate(abs(sin(x)), (x, 1, 1)) == 0
+    assert abs(
+        integrate(abs(sin(2*x)), (x, 0, 6.28)) - (Rational(7, 2) + cos(12.56)/2)
+    ) < 1e-10
+    assert integrate(
+        Piecewise((1, sin(x) > 0), (2, cos(x) > 0), (3, True)), (x, 0, 2*pi)
+    ) == 7*pi/2
+    assert isinstance(integrate(abs(sin(x)), (x, 0, oo)), Integral)
+    a = Symbol('a', positive=True)
+    assert isinstance(integrate(abs(sin(x)), (x, 0, a)), Integral)
+    assert isinstance(integrate(abs(sin(a*x)), (x, 0, 2*pi)), Integral)
+    assert isinstance(integrate(abs(sin(x)), x), Integral)
+    pw_sin = Piecewise((1, sin(x) > 0), (2, True))
+    assert piecewise_simplify(pw_sin) == pw_sin
 
 
 def test_issue_14240():

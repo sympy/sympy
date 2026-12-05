@@ -538,3 +538,18 @@ def test_solve_univariate_inequality_random_symbol():
 
     assert solve_univariate_inequality(Z > 1, Z, relational=False) == expected
     assert (Z > 1).as_set() == expected
+
+
+def test_periodic_inequality_finite_domain():
+    assert solve_univariate_inequality(
+        sin(2*x) >= 0, x, relational=False, domain=Interval(0, 2*pi)
+    ) == Union(Interval(0, pi/2), Interval(pi, 3*pi/2), FiniteSet(2*pi))
+    assert solve_univariate_inequality(
+        sin(2*x) >= 0, x, relational=False, domain=Interval(-pi, pi)
+    ) == Union(Interval(-pi, -pi/2), Interval(0, pi/2), FiniteSet(pi))
+    assert solve_univariate_inequality(
+        sin(2*x) >= 0, x, relational=False, domain=Interval.open(0, 2*pi)
+    ) == Union(Interval.Lopen(0, pi/2), Interval(pi, 3*pi/2))
+    assert solve_univariate_inequality(
+        sin(2*x) >= 0, x, relational=False, domain=Interval.Ropen(0, 2*pi)
+    ) == Union(Interval(0, pi/2), Interval(pi, 3*pi/2))

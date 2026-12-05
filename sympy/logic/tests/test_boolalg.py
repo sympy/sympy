@@ -1490,3 +1490,12 @@ def test_simplify_univariate_endpoints():
     res = simplify(expr)
     for v in range(9):
         assert res.subs(x, v) == expr.subs(x, v)
+
+
+def test_simplify_univariate_periodic():
+    from sympy.core.symbol import Symbol
+    from sympy.logic.boolalg import simplify_univariate
+    from sympy.functions.elementary.trigonometric import sin
+    t = Symbol('t', real=True)
+    expr = (sin(t) > 0) & (t > 0)
+    assert simplify_univariate(expr) == expr
