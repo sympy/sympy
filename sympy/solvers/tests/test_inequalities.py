@@ -538,3 +538,17 @@ def test_solve_univariate_inequality_random_symbol():
 
     assert solve_univariate_inequality(Z > 1, Z, relational=False) == expected
     assert (Z > 1).as_set() == expected
+
+
+def test_issue_26632():
+    class PythonMod(Function):
+        nargs = (2,)
+        is_integer = True
+
+        @classmethod
+        def eval(cls, p, q):
+            pass
+
+    s0 = Symbol('s0', integer=True)
+    exprs = [s0 >= 2, Eq(PythonMod(2*s0 + 3, s0 - 3), 0), s0 <= 100]
+    raises(NotImplementedError, lambda: reduce_inequalities(exprs, s0))

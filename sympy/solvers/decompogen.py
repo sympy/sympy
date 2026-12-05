@@ -1,7 +1,6 @@
 from __future__ import annotations
 from sympy.core import (Function, Pow, sympify, Expr)
 from sympy.core.relational import Relational
-from sympy.core.singleton import S
 from sympy.polys import Poly, decompose
 from sympy.utilities.misc import func_name
 from sympy.functions.elementary.miscellaneous import Min, Max
@@ -43,13 +42,15 @@ def decompogen(f, symbol):
 
     # ===== Simple Functions ===== #
     if isinstance(f, (Function, Pow)):
-        if f.is_Pow and f.base == S.Exp1:
-            arg = f.exp
-        else:
-            arg = f.args[0]
-        if arg == symbol:
+        sym_args = [i for i, a in enumerate(f.args) if a.has_free(symbol)]
+        if len(sym_args) != 1:
             return [f]
-        return [f.subs(arg, symbol)] + decompogen(arg, symbol)
+        idx = sym_args[0]
+        arg = f.args[idx]
+        if not isinstance(arg, Expr) or isinstance(arg, Relational) or arg == symbol:
+            return [f]
+        outer = f.func(*(symbol if i == idx else a for i, a in enumerate(f.args)))
+        return [outer] + decompogen(arg, symbol)
 
     # ===== Min/Max Functions ===== #
     if isinstance(f, (Min, Max)):
