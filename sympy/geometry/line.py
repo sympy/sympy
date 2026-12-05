@@ -1305,7 +1305,7 @@ class Line(LinearEntity):
                 self.ambient_dimension == other.ambient_dimension == 2:
             v = self.direction
             w = other - self.p1
-            d = v.x*w.y - v.y*w.x
+            d = (v.x*w.y - v.y*w.x).ex
             if d.could_extract_minus_sign():
                 d = -d
             return sqrt(d**2/v.dot(v))
