@@ -77,6 +77,7 @@ from sympy.functions.elementary.integers import ceiling
 from sympy.tensor.indexed import IndexedBase
 from sympy.functions.elementary.trigonometric import cos, sin
 from sympy.logic.boolalg import Not
+from sympy.integrals.integrals import Integral
 from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions.matexpr import MatrixSymbol
 from sympy.polys.rootoftools import rootof
@@ -4380,15 +4381,24 @@ def test_PurePoly_canonical_generator_structure():
     assert p.args == q.args
     assert p.subs(x, z) == p
     assert q.subs(x, z) == q
+    assert p.free_symbols == set()
     assert p.has_free(p.gen) is False
     assert p.has_free(x) is False
 
     placeholder = Symbol('_0')
     r = PurePoly(x**2 + placeholder, x)
     assert r.gen != placeholder
+    assert r.free_symbols == {placeholder}
     assert r.has_free(r.gen) is False
     assert r.has_free(placeholder) is True
     assert r.func(*r.args) == r
+
+    c = Integral(placeholder, (placeholder, 0, 1))
+    r = PurePoly(x**2 + c, x, domain=EX)
+    assert r.gen == placeholder
+    assert r.has_free(placeholder) is False
+    assert r.has_free(c) is True
+    assert r.has_xfree({c}) is True
 
     # Basic reconstruction must preserve the exact coefficient domain.
     for domain in (ZZ, QQ, EXRAW, ZZ[y]):
