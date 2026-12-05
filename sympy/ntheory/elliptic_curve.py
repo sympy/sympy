@@ -1,5 +1,7 @@
 from __future__ import annotations
-from sympy.core.numbers import oo
+from math import gcd, isqrt
+
+from sympy.core.numbers import oo, Rational
 from sympy.core.symbol import symbols
 from sympy.polys.domains import FiniteField, QQ, RationalField, FF
 from sympy.polys.polytools import Poly
@@ -147,10 +149,14 @@ class EllipticCurve:
         Return torsion points of curve over Rational number.
 
         Return point objects those are finite order.
-        According to Nagell-Lutz theorem, torsion point p(x, y)
-        x and y are integers, either y = 0 or y**2 is divisor
-        of discriminent. According to Mazur's theorem, there are
-        at most 15 points in torsion collection.
+        The curve is mapped to an isomorphic short Weierstrass model
+        ``Y**2 = X**3 + A*X + B`` with integer coefficients, where the
+        Nagell-Lutz theorem applies: a torsion point ``(X, Y)`` has
+        integer coordinates with either ``Y = 0`` or ``Y**2`` a divisor
+        of the discriminant. The candidates are mapped back to the
+        original model, so torsion points are found for curves in
+        general Weierstrass form as well. According to Mazur's theorem,
+        there are at most 15 points in torsion collection.
 
         Examples
         ========
@@ -163,19 +169,64 @@ class EllipticCurve:
         """
         if self.characteristic > 0:
             raise ValueError("No torsion point for Finite Field.")
+        # Scale to an isomorphic model with integer coefficients:
+        # (x, y) -> (x/u**2, y/u**3) takes the curve to one with
+        # coefficients u**i*a_i.
+        coeffs = [QQ.to_sympy(a) for a in
+                  (self._a1, self._a2, self._a3, self._a4, self._a6)]
+        u = 1
+        for a in coeffs:
+            u = u*a.q // gcd(u, a.q)
+        a1, a2, a3, a4, a6 = (int(u**i*a) for i, a in enumerate(coeffs, 1))
+        b2 = a1**2 + 4*a2
+        b4 = 2*a4 + a1*a3
+        b6 = a3**2 + 4*a6
+        c4 = b2**2 - 24*b4
+        c6 = -b2**3 + 36*b2*b4 - 216*b6
+        # The isomorphism X = 36*x - 3*b2, Y = 216*y - 108*(a1*x + a3)
+        # takes the integral model to Y**2 = X**3 + A*X + B.
+        A = -27*c4
+        B = -54*c6
+        disc = -16*(4*A**3 + 27*B**2)
+
+        def integer_roots(c0):
+            # Integer roots of X**3 + A*X + c0 divide c0.
+            if c0 == 0:
+                yield 0
+                if A < 0:
+                    r = isqrt(-A)
+                    if r*r == -A:
+                        yield r
+                        yield -r
+                return
+            for d in divisors(abs(c0), generator=True):
+                for x0 in (d, -d):
+                    if x0**3 + A*x0 + c0 == 0:
+                        yield x0
+
+        candidates = set()
+        for x0 in integer_roots(B):
+            candidates.add((x0, 0))
+        for i in divisors(abs(disc), generator=True):
+            j = isqrt(i)
+            if j**2 == i and j != 0:
+                for x0 in integer_roots(B - i):
+                    candidates.add((x0, j))
+
         l = [EllipticCurvePoint.point_at_infinity(self)]
-        for xx in solve(self._poly.subs({self.y: 0, self.z: 1})):
-            if xx.is_rational:
-                l.append(self(xx, 0))
-        for i in divisors(self.discriminant, generator=True):
-            j = int(i**.5)
-            if j**2 == i:
-                for xx in solve(self._poly.subs({self.y: j, self.z: 1})):
-                    if not xx.is_rational:
-                        continue
-                    p = self(xx, j)
-                    if p.order() != oo:
-                        l.extend([p, -p])
+        seen = set()
+        for X, Y in candidates:
+            for sY in {Y, -Y}:
+                # Map back to the integral model, then to the original.
+                xi = Rational(X - 3*b2, 36)
+                yi = Rational(sY - 108*a1*xi - 108*a3, 216)
+                x, y = xi/u**2, yi/u**3
+                if (x, y) in seen:
+                    continue
+                seen.add((x, y))
+                p = self(x, y)
+                if any((k*p).z == 0 for k in range(1, 13)):
+                    l.append(p)
         return l
 
     @property
