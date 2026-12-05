@@ -112,6 +112,9 @@ def test_Xor():
     assert Xor(A < 1, A >= 1, B) == Xor(0, 1, B) == Xor(1, 0, B)
     e = A > 1
     assert Xor(e, e.canonical) == Xor(0, 0) == Xor(1, 1)
+    assert Xor(A, B, C).subs(Xor(A, B), C) is false
+    assert Xor(A, B, C, D).subs(Xor(A, B), C) == D
+    assert Xor(A, B, C, D).subs(Xor(A, B), Xor(C, D)) is false
 
 
 def test_rewrite_as_And():

@@ -1134,8 +1134,8 @@ class Xor(BooleanFunction):
         if isinstance(old, Xor):
             old_set = set(old.args)
             if old_set.issubset(self.args):
-                args = set(self.args) - old_set
-                args.add(new)
+                args = [arg for arg in self.args if arg not in old_set]
+                args.append(new)
                 return self.func(*args)
 
 
