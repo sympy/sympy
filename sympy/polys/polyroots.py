@@ -798,31 +798,15 @@ def preprocess_roots(poly):
         base, strips = strips[0], strips[1:]
 
         for gen, strip in zip(list(gens), strips):
-            reverse = False
-
-            if strip[0] < strip[-1]:
-                strip = reversed(strip)
-                reverse = True
-
-            ratio = None
-
-            for a, b in zip(base, strip):
-                if not a and not b:
-                    continue
-                if not a or not b or b % a != 0:
-                    break
-
-                _ratio = b // a
-                if ratio is None:
-                    ratio = _ratio
-                elif ratio != _ratio:
-                    break
-            else:
-                if reverse:
-                    ratio = -ratio
-
+            if base[0] == base[-1]:
+                continue
+            # Substituting x = gen**k * u must give every term the
+            # same exponent of gen, even when powers of x are missing.
+            k, rem = divmod(strip[-1] - strip[0], base[0] - base[-1])
+            if not rem and all(b + k*a == strip[0] + k*base[0]
+                               for a, b in zip(base, strip)):
                 poly = poly.eval(gen, 1)
-                coeff *= gen**(-ratio)
+                coeff *= gen**k
                 gens.remove(gen)
 
         if gens:
