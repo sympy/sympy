@@ -1355,23 +1355,18 @@ class Equivalent(BooleanFunction):
             if isinstance(x, Number) or x in [True, False]:  # Includes 0, 1
                 argset.discard(x)
                 argset.add(bool(x))
-        rel = []
+        rel = set()
+        remove = []
         for r in argset:
             if isinstance(r, Relational):
-                rel.append((r, r.canonical, r.negated.canonical))
-        remove = []
-        for i, (r, c, nc) in enumerate(rel):
-            for j in range(i + 1, len(rel)):
-                rj, cj = rel[j][:2]
-                if cj == nc:
+                c = r.canonical
+                if c in rel:
+                    remove.append(r)
+                elif r.negated.canonical in rel:
                     return false
-                elif cj == c:
-                    remove.append((r, rj))
-                    break
-        for a, b in remove:
-            argset.remove(a)
-            argset.remove(b)
-            argset.add(True)
+                else:
+                    rel.add(c)
+        argset.difference_update(remove)
         if len(argset) <= 1:
             return true
         if True in argset:
