@@ -13,6 +13,7 @@ from sympy.core.mul import Mul
 from sympy.core.numbers import (I, Integer, Rational, oo, zoo, pi)
 from sympy.core.singleton import S
 from sympy.core.power import Pow
+from sympy.core.relational import Ne
 from sympy.core.symbol import Str, symbols, Symbol
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.functions.elementary.complexes import (Abs, im, re, sign)
@@ -2643,3 +2644,39 @@ def test_queries_require_satask():
     assert _ask_recursive(Q.real(x) | ~Q.real(x)) is True
     assert _ask_recursive(Q.real(x) & ~Q.real(x)) is False
     assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.positive(y)) is False
+
+def test_relational_assumptions_consistency():
+    x, y, z, w = symbols("x y z w", real=True)
+
+
+    assert ask(x > y, Q.positive(x) & Q.negative(y)) is True
+    assert ask(Ne(x, y), Q.zero(x) & Q.positive(y)) is True
+
+
+    assert ask(x > y,
+        Q.positive(x) & Q.negative(y) & Q.zero(z)) is True
+
+
+    assert ask(x < y,
+        Q.negative(x) & Q.positive(y)
+        & Q.zero(z) & Q.positive(w)) is True
+
+    raises(ValueError, lambda: ask(x > y,
+        Q.positive(x) & Q.negative(x)))
+
+
+    raises(ValueError, lambda: ask(x > y,
+        (Q.positive(x) | Q.positive(y))
+        & Q.negative(x) & Q.negative(y)))
+
+
+    raises(ValueError, lambda: ask(x > y,
+        (Q.positive(x) | Q.positive(y) | Q.positive(z))
+        & Q.negative(x) & Q.negative(y) & Q.negative(z)))
+
+
+    raises(ValueError, lambda: ask(x > y,
+        (Q.positive(x) | Q.positive(y)
+        | Q.positive(z) | Q.positive(w))
+        & Q.negative(x) & Q.negative(y)
+        & Q.negative(z) & Q.negative(w)))

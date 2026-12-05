@@ -520,17 +520,23 @@ def ask(proposition, assumptions=True, context=global_assumptions):
     # convert local and global assumptions to CNF
     assump_cnf = CNF.from_prop(assumptions)
 
-    # extract the relevant facts from assumptions with respect to args
+
     local_facts = _extract_all_facts(assump_cnf, args)
 
-    # convert default facts and assumed facts to encoded CNF
-    known_facts_cnf = get_all_known_facts()
-    enc_cnf = EncodedCNF()
-    enc_cnf.from_cnf(CNF(known_facts_cnf))
-    enc_cnf.add_from_cnf(local_facts)
+    known_facts_cnf = CNF(get_all_known_facts())
+    facts = CNF()
 
-    # check the satisfiability of given assumptions
-    if local_facts.clauses and satisfiable(enc_cnf) is False:
+    for arg in args:
+        facts.add_clauses(
+            known_facts_cnf.rcall(arg).clauses
+        )
+
+    enc_cnf = EncodedCNF()
+    enc_cnf.from_cnf(facts)
+    enc_cnf.add_from_cnf(assump_cnf)
+
+
+    if assump_cnf.clauses and satisfiable(enc_cnf) is False:
         raise ValueError(f"inconsistent assumptions {assumptions}")
 
     # quick computation for single fact
