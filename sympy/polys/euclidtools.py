@@ -831,6 +831,35 @@ def dmp_resultant(
     return dmp_prs_resultant(f, g, u, K)[0]
 
 
+def _discriminant_small(f, K):
+    """Division-free discriminant formulas for degrees 2, 3, and 4."""
+    if len(f) == 3:
+        a, b, c = f
+        return b*b - (a*c)*K(4)
+    elif len(f) == 4:
+        a, b, c, d = f
+        bc = b*c
+        ad = a*d
+        return (
+            bc*bc
+            - ((a*c)*(c*c))*K(4)
+            - ((b*b)*(b*d))*K(4)
+            + ad*(bc*K(18) - ad*K(27))
+        )
+    else:
+        a, b, c, d, e = f
+        ae = a*e
+        bd = b*d
+        c2 = c*c
+        aec2 = ae*c2
+        s = a*(d*d) + (b*b)*e
+        return (
+            (ae*(ae*(ae*K(16) - bd*K(12)) - aec2*K(8) + c2*c2))*K(16)
+            + s*(c*(ae*K(144) + bd*K(18) - c2*K(4)) - s*K(27))
+            + bd*(bd*(ae*K(48) + c2 - bd*K(4)) - aec2*K(80))
+        )
+
+
 def dup_discriminant(f, K):
     """
     Computes discriminant of a polynomial in `K[x]`.
@@ -851,31 +880,8 @@ def dup_discriminant(f, K):
         return K.zero
     elif d == 1:
         return K.one
-    elif d == 2:
-        a, b, c = f
-        return b*b - K(4)*a*c
-    elif d == 3:
-        a, b, c, d_ = f
-        bc = b*c
-        ad = a*d_
-        return (
-            bc*bc
-            - K(4)*(a*c)*(c*c)
-            - K(4)*(b*b)*(b*d_)
-            + ad*(K(18)*bc - K(27)*ad)
-        )
-    elif d == 4:
-        a, b, c, d_, e = f
-        ae = a*e
-        bd = b*d_
-        c2 = c*c
-        aec2 = ae*c2
-        s = a*(d_*d_) + (b*b)*e
-        return (
-            K(16)*ae*(ae*(K(16)*ae - K(12)*bd) - K(8)*aec2 + c2*c2)
-            + s*(c*(K(144)*ae + K(18)*bd - K(4)*c2) - K(27)*s)
-            + bd*(bd*(K(48)*ae + c2 - K(4)*bd) - K(80)*aec2)
-        )
+    elif 2 <= d <= 4:
+        return _discriminant_small(f, K)
     else:
         s = (-1)**((d*(d - 1)) // 2)
         c = dup_LC(f, K)
@@ -908,96 +914,10 @@ def dmp_discriminant(f, u, K):
         return dmp_zero(v, K)
     elif d == 1:
         return dmp_one(v, K)
-    elif d == 2:
-        a, b, c = f
-        return dmp_sub(
-            dmp_mul(b, b, v, K),
-            dmp_mul_ground(dmp_mul(a, c, v, K), K(4), v, K),
-            v, K,
-        )
-    elif d == 3:
-        a, b, c, d_ = f
-        bc = dmp_mul(b, c, v, K)
-        ad = dmp_mul(a, d_, v, K)
-        t1 = dmp_mul(bc, bc, v, K)
-        t2 = dmp_mul_ground(
-            dmp_mul(dmp_mul(a, c, v, K), dmp_mul(c, c, v, K), v, K), K(4), v, K
-        )
-        t3 = dmp_mul_ground(
-            dmp_mul(dmp_mul(b, b, v, K), dmp_mul(b, d_, v, K), v, K), K(4), v, K
-        )
-        t4 = dmp_mul(
-            ad,
-            dmp_sub(
-                dmp_mul_ground(bc, K(18), v, K),
-                dmp_mul_ground(ad, K(27), v, K),
-                v, K,
-            ),
-            v, K,
-        )
-        return dmp_add(dmp_sub(dmp_sub(t1, t2, v, K), t3, v, K), t4, v, K)
-    elif d == 4:
-        a, b, c, d_, e = f
-        ae = dmp_mul(a, e, v, K)
-        bd = dmp_mul(b, d_, v, K)
-        c2 = dmp_mul(c, c, v, K)
-        aec2 = dmp_mul(ae, c2, v, K)
-        s = dmp_add(
-            dmp_mul(a, dmp_mul(d_, d_, v, K), v, K),
-            dmp_mul(dmp_mul(b, b, v, K), e, v, K),
-            v, K,
-        )
-        inner1 = dmp_add(
-            dmp_sub(
-                dmp_mul(
-                    ae,
-                    dmp_sub(
-                        dmp_mul_ground(ae, K(16), v, K),
-                        dmp_mul_ground(bd, K(12), v, K),
-                        v, K,
-                    ),
-                    v, K,
-                ),
-                dmp_mul_ground(aec2, K(8), v, K),
-                v, K,
-            ),
-            dmp_mul(c2, c2, v, K),
-            v, K,
-        )
-        p1 = dmp_mul_ground(dmp_mul(ae, inner1, v, K), K(16), v, K)
-        inner2 = dmp_sub(
-            dmp_mul(
-                c,
-                dmp_sub(
-                    dmp_add(
-                        dmp_mul_ground(ae, K(144), v, K),
-                        dmp_mul_ground(bd, K(18), v, K),
-                        v, K,
-                    ),
-                    dmp_mul_ground(c2, K(4), v, K),
-                    v, K,
-                ),
-                v, K,
-            ),
-            dmp_mul_ground(s, K(27), v, K),
-            v, K,
-        )
-        p2 = dmp_mul(s, inner2, v, K)
-        inner3 = dmp_sub(
-            dmp_mul(
-                bd,
-                dmp_sub(
-                    dmp_add(dmp_mul_ground(ae, K(48), v, K), c2, v, K),
-                    dmp_mul_ground(bd, K(4), v, K),
-                    v, K,
-                ),
-                v, K,
-            ),
-            dmp_mul_ground(aec2, K(80), v, K),
-            v, K,
-        )
-        p3 = dmp_mul(bd, inner3, v, K)
-        return dmp_add(dmp_add(p1, p2, v, K), p3, v, K)
+    elif 2 <= d <= 4:
+        from sympy.polys.polyclasses import DMP
+        coeffs = [DMP.new(c, K, v) for c in f]
+        return _discriminant_small(coeffs, K).to_list()
     else:
         s = (-1)**((d*(d - 1)) // 2)
         c = dmp_LC(f, K)
