@@ -1,13 +1,13 @@
 from __future__ import annotations
 import pytest
-from sympy.core.numbers import Float
+from sympy.core.numbers import Float, pi
 from sympy.core.function import (Derivative, Function)
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol
 from sympy.functions import exp, cos, sin, tan, cosh, sinh
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.geometry import Point, Point2D, Line, Polygon, Segment, convex_hull,\
-    intersection, centroid, Point3D, Line3D, Ray, Ellipse
+    intersection, centroid, Point3D, Line3D, Ray, Ellipse, Circle
 from sympy.geometry.util import idiff, closest_points, farthest_points, _ordered_points, are_coplanar
 from sympy.solvers.solvers import solve
 from sympy.testing.pytest import raises
@@ -105,8 +105,6 @@ def test_centroid():
 def test_centroid_ellipse():
     # issue 31567: Ellipse and Polygon can be mixed since both contribute
     # signed area; an ellipse's weight is its area positioned at its center
-    from sympy.geometry import Circle
-    from sympy import pi
     c1, c2 = Circle((0, 0), 1), Circle((4, 0), 1)
     assert centroid(c1, c2) == Point(2, 0)
     e = Ellipse((0, 0), 3, 1)
