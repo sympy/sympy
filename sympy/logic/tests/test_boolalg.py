@@ -2,7 +2,7 @@ from __future__ import annotations
 from sympy.assumptions.ask import Q
 from sympy.assumptions.refine import refine
 from sympy.core.numbers import oo
-from sympy.core.relational import Equality, Eq, Ne
+from sympy.core.relational import Equality, Eq, Ne, Lt, Ge
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions import Piecewise
@@ -1490,3 +1490,50 @@ def test_simplify_univariate_endpoints():
     res = simplify(expr)
     for v in range(9):
         assert res.subs(x, v) == expr.subs(x, v)
+
+def test_Xor_relational_pairing_regressions():
+    x = symbols('x')
+
+    result = Xor(Eq(x, 1), Eq(1, x), Ne(x, 1))
+    assert result.canonical == Ne(x, 1).canonical
+
+    result = Xor(x > 1, x <= 1, Ge(1, x))
+    assert result.canonical == (x > 1).canonical
+
+
+def test_Xor_relational_overlapping_equivalent_forms():
+    x, a = symbols('x a')
+
+    result = Xor(x > 1, Lt(1, x), -x < -1, a)
+    expected = Xor(x > 1, a)
+
+    result_args = {
+        arg.canonical if arg.is_Relational else arg
+        for arg in result.args
+    }
+    expected_args = {
+        arg.canonical if arg.is_Relational else arg
+        for arg in expected.args
+    }
+
+    assert result_args == expected_args
+
+
+def test_Xor_relational_equivalent_pair():
+    x, a = symbols('x a')
+
+    assert Xor(Eq(x, 1), Eq(1, x)) == S.false
+    assert Xor(Eq(x, 1), Eq(1, x), a) == a
+
+
+def test_Xor_relational_complementary_pair():
+    x, a = symbols('x a')
+
+    assert Xor(x > 1, x <= 1) == S.true
+    assert Xor(x > 1, x <= 1, a) == Not(a)
+
+
+def test_Xor_without_relational_pairing():
+    a, b = symbols('a b')
+
+    assert Xor(a, a, b) == b
