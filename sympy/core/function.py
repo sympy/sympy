@@ -1477,7 +1477,7 @@ class Derivative(Expr):
                             zero = True
                             break
             if zero:
-                return cls._get_zero_with_shape_like(expr)
+                return cls._get_zero_with_shape_like(expr, variable_count)
 
             # make the order of symbols canonical
             #TODO: check if assumption of discontinuous derivatives exist
@@ -1522,7 +1522,7 @@ class Derivative(Expr):
                 # of all others
                 clashing = not (isinstance(old_v, (Derivative, AppliedUndef)))
                 if v not in expr.free_symbols and not clashing:
-                    return expr.diff(v)  # expr's version of 0
+                    return cls._get_zero_with_shape_like(old_expr, variable_count[i:])
                 if not old_v.is_scalar and not hasattr(
                         old_v, '_eval_derivative'):
                     # special hack providing evaluation for classes
@@ -1532,6 +1532,8 @@ class Derivative(Expr):
 
             obj = cls._dispatch_eval_derivative_n_times(expr, v, count)
             if obj is not None and obj.is_zero:
+                if i + 1 < len(variable_count):
+                    return cls._get_zero_with_shape_like(obj, variable_count[i + 1:])
                 return obj
 
             nderivs += count
@@ -1986,7 +1988,7 @@ class Derivative(Expr):
         return _as_finite_diff(self, points, x0, wrt)
 
     @classmethod
-    def _get_zero_with_shape_like(cls, expr):
+    def _get_zero_with_shape_like(cls, expr, variable_count):
         return S.Zero
 
     @classmethod
