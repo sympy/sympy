@@ -1783,6 +1783,11 @@ def test_zoo():
     assert zoo**zoo is S.NaN
     assert zoo**0 is S.One
     assert zoo**2 is zoo
+    assert zoo**oo is zoo
+    assert zoo**(-2) is S.Zero
+    assert zoo**(-oo) is S.Zero
+    assert zoo**S.NaN is S.NaN
+    assert zoo._eval_power(S.NaN) is S.NaN
     assert 1/zoo is S.Zero
 
     assert Mul.flatten([S.NegativeOne, oo, S(0)]) == ([S.NaN], [], None)
