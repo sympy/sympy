@@ -17,7 +17,7 @@ from sympy.core.random import _randint
 from sympy.core.singleton import S
 from sympy.external.gmpy import (SYMPY_INTS, gcd, sqrt as isqrt,
                                  sqrtrem, iroot, bit_scan1, remove)
-from .primetest import isprime, MERSENNE_PRIME_EXPONENTS, MAX_ORDERED_MERSENNE_EXPONENT, is_mersenne_prime
+from .primetest import isprime, MERSENNE_PRIME_EXPONENTS, NUM_ORDERED_MERSENNE_PRIMES, is_mersenne_prime
 from .generate import sieve, primerange, nextprime
 from .digits import digits
 from sympy.utilities.decorator import deprecated
@@ -2614,9 +2614,9 @@ def mersenne_prime_exponent(nth):
     n = as_int(nth)
     if n < 1:
         raise ValueError("nth must be a positive integer; mersenne_prime_exponent(1) == 2")
-    known = MAX_ORDERED_MERSENNE_EXPONENT + 1
-    if n > known:
-        raise ValueError(f"Only the first {known} Mersenne primes are known in order; nth must be less than or equal to {known}")
+    if n > NUM_ORDERED_MERSENNE_PRIMES:
+        raise ValueError(
+            f"Only the first {NUM_ORDERED_MERSENNE_PRIMES} Mersenne primes are known in order")
     return MERSENNE_PRIME_EXPONENTS[n - 1]
 
 
