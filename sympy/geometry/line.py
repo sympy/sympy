@@ -27,7 +27,7 @@ from sympy.core.singleton import S
 from sympy.core.sorting import ordered
 from sympy.core.symbol import _symbol, Dummy, uniquely_named_symbol
 from sympy.core.sympify import sympify
-from sympy.functions.elementary.miscellaneous import sqrt
+from sympy.functions.elementary.miscellaneous import Max, Min, sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (_pi_coeff, acos, tan, atan2)
 from .entity import GeometryEntity, GeometrySet
@@ -1486,12 +1486,14 @@ class Ray(LinearEntity):
 
     def distance(self, other):
         """
-        Finds the shortest distance between the ray and a point.
+        Find the shortest distance from the ray to a point, or to
+        a plane in 3D.
 
         Raises
         ======
 
-        NotImplementedError is raised if `other` is not a Point
+        NotImplementedError
+            If the distance to `other` is not supported.
 
         Examples
         ========
@@ -1515,14 +1517,19 @@ class Ray(LinearEntity):
         """
         if not isinstance(other, GeometryEntity):
             other = Point(other, dim=self.ambient_dimension)
-        if self.contains(other):
-            return S.Zero
 
-        proj = Line(self.p1, self.p2).projection(other)
-        if self.contains(proj):
-            return abs(other - proj)
-        else:
-            return abs(other - self.source)
+        if isinstance(other, Point):
+            v, w = Point._normalize_dimension(
+                self.direction, other - self.p1)
+            t = Max(0, v.dot(w)/v.dot(v))
+            return sqrt(sum((a - t*b)**2 for a, b in zip(w, v)))
+
+        if self.ambient_dimension == 3:
+            from .plane import Plane
+            if isinstance(other, Plane):
+                return other.distance(self)
+
+        raise NotImplementedError()
 
     def equals(self, other):
         """Returns True if self and other are the same mathematical entities"""
@@ -1713,12 +1720,14 @@ class Segment(LinearEntity):
 
     def distance(self, other):
         """
-        Finds the shortest distance between a line segment and a point.
+        Find the shortest distance from the segment to a point, or to
+        a plane in 3D.
 
         Raises
         ======
 
-        NotImplementedError is raised if `other` is not a Point
+        NotImplementedError
+            If the distance to `other` is not supported.
 
         Examples
         ========
@@ -1740,18 +1749,18 @@ class Segment(LinearEntity):
         """
         if not isinstance(other, GeometryEntity):
             other = Point(other, dim=self.ambient_dimension)
-        if isinstance(other, Point):
-            vp1 = other - self.p1
-            vp2 = other - self.p2
 
-            dot_prod_sign_1 = self.direction.dot(vp1) >= 0
-            dot_prod_sign_2 = self.direction.dot(vp2) <= 0
-            if dot_prod_sign_1 and dot_prod_sign_2:
-                return Line(self.p1, self.p2).distance(other)
-            if dot_prod_sign_1 and not dot_prod_sign_2:
-                return abs(vp2)
-            if not dot_prod_sign_1 and dot_prod_sign_2:
-                return abs(vp1)
+        if isinstance(other, Point):
+            v, w = Point._normalize_dimension(
+                self.direction, other - self.p1)
+            t = Min(1, Max(0, v.dot(w)/v.dot(v)))
+            return sqrt(sum((a - t*b)**2 for a, b in zip(w, v)))
+
+        if self.ambient_dimension == 3:
+            from .plane import Plane
+            if isinstance(other, Plane):
+                return other.distance(self)
+
         raise NotImplementedError()
 
     @property
