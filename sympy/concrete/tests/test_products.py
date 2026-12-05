@@ -1,4 +1,5 @@
 from __future__ import annotations
+from sympy.concrete.expr_with_intlimits import ReorderError
 from sympy.concrete.products import (Product, product)
 from sympy.concrete.summations import Sum
 from sympy.core.function import (Derivative, Function, diff)
@@ -366,6 +367,9 @@ def test_reorder():
         Product(x*y, (y, c, d), (x, a, b))
     assert Product(x*y, (x, a, b), (y, c, d)).reorder((y, x)) == \
         Product(x*y, (y, c, d), (x, a, b))
+    assert Product(x*y, (x, a, b), (y, c, d)).reorder_limit(0, -1) == \
+        Product(x*y, (y, c, d), (x, a, b))
+    raises(ReorderError, lambda: Product(x*y*z, (x, 1, 5), (y, 1, x), (z, 1, 5)).reorder_limit(0, 2))
 
 
 def test_Product_is_convergent():
@@ -380,8 +384,12 @@ def test_reverse_order():
     x, y, a, b, c, d= symbols('x, y, a, b, c, d', integer = True)
 
     assert Product(x, (x, 0, 3)).reverse_order(0) == Product(1/x, (x, 4, -1))
+    assert Product(x, (x, 0, 3)).reverse_order(-1) == Product(1/x, (x, 4, -1))
     assert Product(x*y, (x, 1, 5), (y, 0, 6)).reverse_order(0, 1) == \
            Product(x*y, (x, 6, 0), (y, 7, -1))
+    assert Product(x*y, (x, 1, 5), (y, 0, 6)).reverse_order(-1) == \
+           Product(1/(x*y), (x, 1, 5), (y, 7, -1))
+    raises(IndexError, lambda: Product(x, (x, 0, 3)).reverse_order(1))
     assert Product(x, (x, 1, 2)).reverse_order(0) == Product(1/x, (x, 3, 0))
     assert Product(x, (x, 1, 3)).reverse_order(0) == Product(1/x, (x, 4, 0))
     assert Product(x, (x, 1, a)).reverse_order(0) == Product(1/x, (x, a + 1, 0))

@@ -932,12 +932,27 @@ def test_reorder():
         Sum(x*y, (y, c, d), (x, a, b))
     assert Sum(x*y, (x, a, b), (y, c, d)).reorder((y, x)) == \
         Sum(x*y, (y, c, d), (x, a, b))
+    assert Sum(x*y*z, (x, a, b), (y, c, d), (z, m, n)).reorder(
+        (x, y), (x, z)) == Sum(x*y*z, (y, c, d), (z, m, n), (x, a, b))
+    assert Sum(x*y, (x, a, b), (y, c, d)).reorder_limit(0, -1) == \
+        Sum(x*y, (y, c, d), (x, a, b))
+    assert Sum(x*y, (x, a, b), (y, c, d)).reorder_limit(-1, 0) == \
+        Sum(x*y, (y, c, d), (x, a, b))
+    assert Sum(x*y, (x, a, b), (y, c, d)).reorder_limit(0, -2) == \
+        Sum(x*y, (x, a, b), (y, c, d))
+    assert Sum(x*y*z, (x, 1, z), (y, 1, 5), (z, 1, 3)).reorder_limit(0, 1) == \
+        Sum(x*y*z, (y, 1, 5), (x, 1, z), (z, 1, 3))
 
 
 def test_reverse_order():
     assert Sum(x, (x, 0, 3)).reverse_order(0) == Sum(-x, (x, 4, -1))
+    assert Sum(x, (x, 0, 3)).reverse_order(-1) == Sum(-x, (x, 4, -1))
     assert Sum(x*y, (x, 1, 5), (y, 0, 6)).reverse_order(0, 1) == \
            Sum(x*y, (x, 6, 0), (y, 7, -1))
+    assert Sum(x*y, (x, 1, 5), (y, 0, 6)).reverse_order(-1) == \
+           Sum(-x*y, (x, 1, 5), (y, 7, -1))
+    raises(IndexError, lambda: Sum(x, (x, 0, 3)).reverse_order(1))
+    raises(IndexError, lambda: Sum(x, (x, 0, 3)).reverse_order(-2))
     assert Sum(x, (x, 1, 2)).reverse_order(0) == Sum(-x, (x, 3, 0))
     assert Sum(x, (x, 1, 3)).reverse_order(0) == Sum(-x, (x, 4, 0))
     assert Sum(x, (x, 1, a)).reverse_order(0) == Sum(-x, (x, a + 1, 0))
@@ -1273,6 +1288,10 @@ def test_exceptions():
     raises(ValueError, lambda: S.reorder([x]))
     S = Sum(x, (x, y, b), (y, 1, 4))
     raises(ReorderError, lambda: S.reorder_limit(0, 1))
+    raises(ReorderError, lambda: Sum(x*y*z, (x, 1, 5), (y, 1, x), (z, 1, 5)).reorder_limit(0, 2))
+    raises(ReorderError, lambda: Sum(x*y*z, (x, 1, 5), (y, 1, z), (z, 1, 5)).reorder_limit(0, 2))
+    raises(IndexError, lambda: S.reorder_limit(0, 2))
+    raises(IndexError, lambda: S.reorder_limit(0, -3))
     S = Sum(x*y, (x, a, b), (y, 1, 4))
     raises(NotImplementedError, lambda: S.is_convergent())
 
