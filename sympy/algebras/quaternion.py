@@ -1046,6 +1046,9 @@ class Quaternion(Expr):
     def log(self):
         r"""Returns the logarithm of the quaternion, given by $\log q$.
 
+        For a negative real quaternion the imaginary direction is not unique.
+        This method chooses the positive i direction for that case.
+
         Examples
         ========
 
@@ -1056,6 +1059,9 @@ class Quaternion(Expr):
         + 2*sqrt(29)*acos(sqrt(30)/30)/29*i
         + 3*sqrt(29)*acos(sqrt(30)/30)/29*j
         + 4*sqrt(29)*acos(sqrt(30)/30)/29*k
+
+        >>> Quaternion(-1, 0, 0, 0).log()
+        0 + pi*i + 0*j + 0*k
 
         """
         # log(q) = log||q|| + v/||v||*arccos(a/||q||)
@@ -1068,6 +1074,8 @@ class Quaternion(Expr):
 
         # Handle purely real quaternions to avoid division by zero
         if vector_norm.is_zero:
+            if q.a.is_negative:
+                return Quaternion(a, S.Pi, 0, 0)
             return Quaternion(a, 0, 0, 0)
 
         angle_over_norm = acos(q.a / q_norm) / vector_norm
