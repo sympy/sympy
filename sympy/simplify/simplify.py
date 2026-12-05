@@ -1545,6 +1545,15 @@ def nsimplify(expr: Basic | complex, constants: Iterable[Expr | float] = (),
     if not (re.is_Number and im.is_Number):
         return expr
 
+    if not (re or im) and expr:
+        # evalf(..., chop=True) zeroes nonzero values smaller than ~10**-prec.
+        # Keep the unchopped evaluation when it has significant digits
+        # (not cancellation noise, which has _prec <= 1).
+        re_nc, im_nc = expr.evalf(prec).as_real_imag()
+        if (getattr(re_nc, '_prec', 0) > 1 or
+                getattr(im_nc, '_prec', 0) > 1):
+            re, im = re_nc, im_nc
+
     def nsimplify_real(x):
         xv = x._to_mpmath(bprec)
         with local_workprec(prec) as ctx:

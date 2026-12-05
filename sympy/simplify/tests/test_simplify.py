@@ -430,6 +430,11 @@ def test_nsimplify():
     assert nsimplify(S(2e-8)) == Rational(1, 50000000)
     # issue 7322 direct test
     assert nsimplify(1e-42, rational=True) != 0
+    # issue 31283 (S4): nonzero values smaller than ~1e-30 must not chop to 0
+    assert nsimplify(exp(-100)) == exp(-100)
+    assert nsimplify(exp(-100), [E]) == exp(-100)
+    assert nsimplify(Float('1e-32')) == Rational(1, 10**32)
+    assert nsimplify(Float('3.7e-40')*(1 + I)) == Rational(37, 10**41)*(1 + I)
     # issue 10336
     inf = Float('inf')
     infs = (-oo, oo, inf, -inf)
