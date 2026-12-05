@@ -678,14 +678,16 @@ class PrettyPrinter(Printer):
             LimArg = prettyForm(*LimArg.right(f"{xobj('-', 1)}{pretty_atom('Arrow')}"))
         else:
             LimArg = prettyForm(*LimArg.right('->'))
-        LimArg = prettyForm(*LimArg.right(self._print(z0)))
-
+        z0_form = self._print(z0)
         if str(dir) == '+-' or z0 in (S.Infinity, S.NegativeInfinity):
             dir = ""
         else:
+            if not z0.is_Integer and precedence(z0) <= PRECEDENCE['Pow']:
+                z0_form = prettyForm(*z0_form.parens())
             if self._use_unicode:
                 dir = pretty_atom('SuperscriptPlus') if str(dir) == "+" else pretty_atom('SuperscriptMinus')
 
+        LimArg = prettyForm(*LimArg.right(z0_form))
         LimArg = prettyForm(*LimArg.right(self._print(dir)))
 
         Lim = prettyForm(*Lim.below(LimArg))
