@@ -89,6 +89,11 @@ def test_centroid():
     p = Polygon((0, 0), (10, 0), (10, 10))
     q = p.translate(0, 20)
     assert centroid(p, q) == Point(20, 40)/3
+    # An oppositely oriented polygon contributes negative area (a hole).
+    outer = Polygon((0, 0), (4, 0), (4, 4), (0, 4))
+    hole = Polygon((2, 1), (2, 2), (3, 2), (3, 1))
+    assert (outer.area, hole.area) == (16, -1)
+    assert centroid(outer, hole) == Point(59, 61)/30
     p = Segment((0, 0), (2, 0))
     q = Segment((0, 0), (2, 2))
     assert centroid(p, q) == Point(1, -sqrt(2) + 2)
