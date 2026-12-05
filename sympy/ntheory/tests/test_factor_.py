@@ -89,6 +89,9 @@ def test_multiplicity():
     assert multiplicity(Rational(2, 7), Rational(4, 7)) == 1
     assert multiplicity(Rational(1, 7), Rational(3, 49)) == 2
     assert multiplicity(Rational(2, 7), Rational(7, 2)) == -1
+    assert multiplicity(Rational(1, 7), 7) == -1
+    assert multiplicity(Rational(1, 7), 49) == -2
+    assert multiplicity(Rational(1, 7), Rational(49, 5)) == -2
     assert multiplicity(3, Rational(1, 9)) == -2
 
 

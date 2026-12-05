@@ -368,3 +368,12 @@ def test_conjugate():
     assert refine(conjugate(x), Q.complex(x)) == conjugate(x)
     assert refine(conjugate(x + y), Q.real(x) & Q.real(y)) == x + y
     assert refine(conjugate(x * y), Q.real(x) & Q.imaginary(y)) == -x * y
+
+def test_refine_Pow_no_longer_Pow():
+
+    n = Symbol('n')
+    # Result becomes I (ImaginaryUnit)
+    assert refine((-1)**(2*n + S.Half), Q.integer(n)) == I
+
+    # Result becomes -I (Mul)
+    assert refine((-1)**(n/2 - S.Half), Q.zero(n)) == -I

@@ -291,12 +291,17 @@ def test_residue():
     assert quadratic_congruence(10, 17, 19, 2) == [1]
     assert quadratic_congruence(10, 14, 20, 2) == [0, 1]
     assert quadratic_congruence(2**48-7, 2**48-1, 4, 2**48) == [8249717183797, 31960993774868]
+    assert quadratic_congruence(0, 2, 2, 4) == [1, 3]
+    assert quadratic_congruence(4, 2, 2, 4) == [1, 3]
+    assert quadratic_congruence(0, 3, 6, 9) == [1, 4, 7]
     assert polynomial_congruence(6*x**5 + 10*x**4 + 5*x**3 + x**2 + x + 1,
         972000) == [220999, 242999, 463999, 485999, 706999, 728999, 949999, 971999]
 
     assert polynomial_congruence(x**3 - 10*x**2 + 12*x - 82, 33075) == [30287]
     assert polynomial_congruence(x**2 + x + 47, 2401) == [785, 1615]
     assert polynomial_congruence(10*x**2 + 14*x + 20, 2) == [0, 1]
+    assert polynomial_congruence(2*x + 2, 4) == [1, 3]
+    assert polynomial_congruence(4*x**2 + 2*x + 2, 4) == [1, 3]
     assert polynomial_congruence(x**3 + 3, 16) == [5]
     assert polynomial_congruence(65*x**2 + 121*x + 72, 277) == [249, 252]
     assert polynomial_congruence(x**4 - 4, 27) == [5, 22]

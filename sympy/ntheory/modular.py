@@ -25,18 +25,17 @@ def symmetric_residue(a, m):
 def crt(m, v, symmetric=False, check=True):
     r"""Chinese Remainder Theorem.
 
-    The moduli in m are assumed to be pairwise coprime.  The output
-    is then an integer f, such that f = v_i mod m_i for each pair out
-    of v and m. If ``symmetric`` is False a positive integer will be
-    returned, else \|f\| will be less than or equal to the LCM of the
-    moduli, and thus f may be negative.
+    Return an integer f such that f % m_i == v_i % m_i for every
+    corresponding pair of elements in v and m. If ``symmetric`` is False a
+    positive integer will be returned, else \|f\| will be less than or
+    equal to the LCM of the moduli, and thus f may be negative.
 
     If the moduli are not co-prime, ``solve_congruence`` is used to return
     the canonical solution modulo the LCM of the moduli (or ``None`` if no
     solution exists).
 
-    The keyword ``check`` can be set to False if it is known that the moduli
-    are coprime.
+    If it is known that the moduli are coprime, the keyword ``check`` can
+    be set to False to speed up the function.
 
     Examples
     ========

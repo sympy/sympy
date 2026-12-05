@@ -577,6 +577,17 @@ def test_conjugate():
     assert hankel2(n, z).conjugate() == hankel1(conjugate(n), conjugate(z))
     assert tn(hankel2(n, rz).conjugate(), hankel1(conjugate(n), conjugate(rz)))
 
+    assert hn1(0, -1).conjugate() == hn2(0, -1)
+    assert hn2(0, -1).conjugate() == hn1(0, -1)
+    for f, g in [(hn1, hn2), (hn2, hn1)]:
+        assert f(n, t).conjugate() != g(conjugate(n), t)
+        assert f(n, 1 + I).conjugate() == g(conjugate(n), 1 - I)
+        assert f(n, y).conjugate() == g(conjugate(n), y)
+        assert f(n, z).conjugate() == g(conjugate(n), conjugate(z))
+        assert tn(f(2, rz).conjugate(), g(2, conjugate(rz)))
+        assert f(0, Rational(7, 10)).conjugate() == g(0, Rational(7, 10))
+        assert tn(f(0, rz).conjugate(), conjugate(f(0, rz).n()))
+
 
 def test_branching():
     assert besselj(polar_lift(k), x) == besselj(k, x)

@@ -206,7 +206,7 @@ def multiplicity(p, n):
                     return -multiplicity(p.p, n.q)
                 return multiplicity(p.p, n.p) - multiplicity(p.p, n.q)
             elif p.p == 1:
-                return multiplicity(p.q, n.q)
+                return -multiplicity(p.q, n)
             else:
                 like = min(
                     multiplicity(p.p, n.p),
