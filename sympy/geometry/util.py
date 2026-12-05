@@ -216,6 +216,7 @@ def centroid(*args):
     hole in another polygon. This function combines the supplied entities
     additively; it does not compute their geometric union. With equally
     oriented polygons, overlapping regions add to the weight of that region.
+    If the total signed area is zero, the centroid is undefined.
 
     If there are no objects (or a mixture of objects) then None is returned.
 
