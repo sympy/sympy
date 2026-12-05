@@ -112,10 +112,22 @@ def test_fibonacci():
     assert lucas(n).limit(n, S.Infinity) is S.Infinity
 
     assert fibonacci(n).rewrite(sqrt) == \
-        2**(-n)*sqrt(5)*((1 + sqrt(5))**n - (-sqrt(5) + 1)**n) / 5
+        2**(-n)*sqrt(5)*((1 + sqrt(5))**n - cos(pi*n)*(sqrt(5) - 1)**n) / 5
     assert fibonacci(n).rewrite(sqrt).subs(n, 10).expand() == fibonacci(10)
     assert fibonacci(n).rewrite(GoldenRatio).subs(n,10).evalf() == \
         Float(fibonacci(10))
+
+    # The documented extension to real and complex arguments uses cos(pi*n).
+    for arg in (S.Half, Rational(1, 3), S(3)/2, I/2):
+        expected_fibonacci = (GoldenRatio**arg -
+                              cos(pi*arg)/GoldenRatio**arg)/sqrt(5)
+        expected_lucas = GoldenRatio**arg + cos(pi*arg)/GoldenRatio**arg
+        assert abs((fibonacci(arg).rewrite(sqrt) -
+                    expected_fibonacci).evalf(30)) < S(1)/10**25
+        assert abs((fibonacci(arg).rewrite(GoldenRatio) -
+                    expected_fibonacci).evalf(30)) < S(1)/10**25
+        assert abs((lucas(arg).rewrite(sqrt) -
+                    expected_lucas).evalf(30)) < S(1)/10**25
     assert lucas(n).rewrite(sqrt) == \
         (fibonacci(n-1).rewrite(sqrt) + fibonacci(n+1).rewrite(sqrt)).simplify()
     assert lucas(n).rewrite(sqrt).subs(n, 10).expand() == lucas(10)
