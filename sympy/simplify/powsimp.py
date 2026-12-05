@@ -186,21 +186,19 @@ def powsimp(expr, deep=False, combine='all', force=False, measure=count_ops):
         for b, e in be:
             if b in skip:
                 continue
-            bpos = b.is_positive or b.is_polar
-            if bpos:
-                binv = 1/b
-                #Special case for float 1
-                if b.is_Float and equal_valued(b, 1):
-                    c_powers[b] = S.One
-                    continue
-                if b != binv and binv in c_powers:
-                    if b.as_numer_denom()[0] is S.One:
-                        c_powers.pop(b)
-                        c_powers[binv] -= e
-                    else:
-                        skip.add(binv)
-                        e = c_powers.pop(binv)
-                        c_powers[b] -= e
+            # Special case for float 1
+            if b.is_Float and equal_valued(b, 1):
+                c_powers[b] = S.One
+                continue
+            binv = 1/b
+            if b != binv and binv in c_powers and (b.is_positive or b.is_polar):
+                if b.as_numer_denom()[0] is S.One:
+                    c_powers.pop(b)
+                    c_powers[binv] -= e
+                else:
+                    skip.add(binv)
+                    e = c_powers.pop(binv)
+                    c_powers[b] -= e
 
         # check for base and negated base pairs
         be = list(c_powers.items())
