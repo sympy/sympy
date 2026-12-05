@@ -115,6 +115,11 @@ def test_centroid_ellipse():
     # mixtures with other entity types are still None
     assert centroid(e, Point(0, 0)) is None
     assert centroid(e, Segment((0, 0), (1, 1))) is None
+    # a negatively oriented ellipse (negative hradius/vradius) contributes
+    # negative signed area, like a hole
+    p = Polygon((0, 0), (4, 0), (4, 4), (0, 4))
+    h = Circle((1, 1), -1)
+    assert centroid(p, h) == Point(32 - pi, 32 - pi)/(16 - pi)
 
 
 def test_farthest_points_closest_points():

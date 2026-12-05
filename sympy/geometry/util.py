@@ -218,7 +218,8 @@ def centroid(*args):
     oriented polygons, overlapping regions add to the weight of that region.
     If the total signed area is zero, the centroid is undefined.
 
-    If there are no objects (or a mixture of objects) then None is returned.
+    None is returned unless the objects are all Points, all
+    Segments, or a combination of Polygons and Ellipses.
 
     See Also
     ========
@@ -292,8 +293,7 @@ def centroid(*args):
             A = 0
             for g in args:
                 a = g.area
-                center = g.center if isinstance(g, Ellipse) else g.centroid
-                c += center*a
+                c += g.centroid*a
                 A += a
             den = A
         else:
