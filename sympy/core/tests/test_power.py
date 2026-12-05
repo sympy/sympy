@@ -8,8 +8,10 @@ from sympy.core import (
 from sympy.core.parameters import global_parameters
 from sympy.core.tests.test_evalf import NS
 from sympy.core.function import expand_multinomial
+from sympy.core.relational import Eq
 from sympy.functions.elementary.miscellaneous import sqrt, cbrt
 from sympy.functions.elementary.exponential import exp, log
+from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.special.error_functions import erf
 from sympy.functions.elementary.trigonometric import (
     sin, cos, tan, sec, csc, atan)
@@ -23,6 +25,28 @@ from sympy.testing.pytest import warns, _both_exp_pow
 from sympy.utilities.exceptions import SymPyDeprecationWarning
 from sympy.abc import a, b, c, x, y
 from sympy.core.numbers import all_close
+
+def test_symbolic_integer_power_derivative():
+    n = Symbol('n', integer=True, nonnegative=True)
+    p = Symbol('p', integer=True, positive=True)
+    t = Symbol('t', nonzero=True)
+    assert (x**n).diff(x) == Piecewise(
+        (0, Eq(n, 0)), (n*x**(n - 1), True))
+    for order in range(1, 4):
+        derivative = (x**n).diff(x, order)
+        for i in range(5):
+            assert derivative.subs(x, 0).subs(n, i) == (
+                (x**i).diff(x, order).subs(x, 0))
+
+    assert (x**p).diff(x) == p*x**(p - 1)
+    assert (t**n).diff(t) == n*t**n/t
+    assert (x**x).diff(x) == x**x*(1 + log(x))
+
+    derivative = ((x + 1)**n).diff(x)
+    assert [derivative.subs(x, -1).subs(n, i) for i in range(3)] == [0, 1, 0]
+    derivative = (x**n*exp(x*y)).diff(x)
+    assert [derivative.subs(x, 0).subs(n, i) for i in range(4)] == [y, 1, 0, 0]
+
 
 def test_rational():
     a = Rational(1, 5)

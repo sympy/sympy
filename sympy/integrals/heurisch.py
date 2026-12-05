@@ -281,6 +281,9 @@ class DiffCache:
 
         if f in cache:
             pass
+        elif (f.is_Pow and f.exp.is_integer and not f.exp.is_number
+                and not f.exp.has_free(self.x)):
+            cache[f] = cancel(f.exp*f*self.get_diff(f.base)/f.base)
         elif (not hasattr(f, 'func') or
             not _bessel_table.has(f.func)):
             cache[f] = cancel(f.diff(self.x))
