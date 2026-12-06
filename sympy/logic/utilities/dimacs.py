@@ -27,39 +27,50 @@ def load(s):
     >>> load('1 2 \\n 3')
     cnf_3 & (cnf_1 | cnf_2)
     """
-    clauses = []
-
-    lines = s.split('\n')
-
-    pComment = re.compile(r'c.*')
     pStats = re.compile(r'p\s*cnf\s*(\d*)\s*(\d*)')
 
-    while len(lines) > 0:
-        line = lines.pop(0)
+    int_lines = []
+    has_terminator = False
+    for line in s.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith('c') or pStats.match(stripped):
+            continue
+        if stripped.startswith('%'):
+            break
+        nums = []
+        stop = False
+        for tok in stripped.split():
+            if tok.startswith('%'):
+                stop = True
+                break
+            val = int(tok)
+            if val == 0:
+                has_terminator = True
+            nums.append(val)
+        if nums:
+            int_lines.append(nums)
+        if stop:
+            break
 
-        # Only deal with lines that aren't comments
-        if not pComment.match(line):
-            m = pStats.match(line)
+    def _to_literal(val):
+        sym = Symbol(f"cnf_{abs(val)}")
+        return sym if val > 0 else ~sym
 
-            if not m:
-                nums = line.rstrip('\n').split(' ')
-                list = []
-                for lit in nums:
-                    if lit != '':
-                        if int(lit) == 0:
-                            continue
-                        num = abs(int(lit))
-                        sign = True
-                        if int(lit) < 0:
-                            sign = False
-
-                        if sign:
-                            list.append(Symbol("cnf_%s" % num))
-                        else:
-                            list.append(~Symbol("cnf_%s" % num))
-
-                if len(list) > 0:
-                    clauses.append(Or(*list))
+    clauses = []
+    if has_terminator:
+        current = []
+        for nums in int_lines:
+            for val in nums:
+                if val == 0:
+                    clauses.append(Or(*current))
+                    current = []
+                else:
+                    current.append(_to_literal(val))
+        if current:
+            clauses.append(Or(*current))
+    else:
+        for nums in int_lines:
+            clauses.append(Or(*(_to_literal(val) for val in nums)))
 
     return And(*clauses)
 

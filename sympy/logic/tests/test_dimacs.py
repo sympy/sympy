@@ -4,8 +4,23 @@ ftp://dimacs.rutgers.edu/pub/challenge/satisfiability/benchmarks/cnf/
 """
 from __future__ import annotations
 
+from sympy.core.symbol import Symbol
+from sympy.logic.boolalg import And, Or, false
 from sympy.logic.utilities.dimacs import load
 from sympy.logic.algorithms.dpll import dpll_satisfiable
+
+
+def test_dimacs_load_formatting():
+    cnf_1, cnf_2, cnf_3 = Symbol('cnf_1'), Symbol('cnf_2'), Symbol('cnf_3')
+    assert load('p cnf 2 2\n1 0 -1 0\n') == And(cnf_1, ~cnf_1)
+    assert dpll_satisfiable(load('p cnf 2 2\n1 0 -1 0\n')) is False
+    assert load('p cnf 3 1\n1 2\n3 0\n') == Or(cnf_1, cnf_2, cnf_3)
+    assert load('p cnf 1 1\n1 0\n%\n0\n') == cnf_1
+    assert load('1\t2 0\n') == Or(cnf_1, cnf_2)
+    assert load(' c comment\n p cnf 1 1\n1 0\n') == cnf_1
+    assert load('p cnf 1 1\n0\n') is false
+    assert load('1 \n 2') == And(cnf_1, cnf_2)
+    assert load('1 2 \n 3') == And(Or(cnf_1, cnf_2), cnf_3)
 
 
 def test_f1():
