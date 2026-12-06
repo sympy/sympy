@@ -863,7 +863,13 @@ class Basic(Printable):
             for arg in x.args:
                 assign(arg, used)
 
-        assign(rv, set())
+        # Some bound patterns may remain unchanged, e.g. Subs whose
+        # freshened form compares equal to the original.
+        reserved = {s.name for node in iterargs(rv)
+                    for v in getattr(node, 'bound_symbols', ())
+                    if v not in temporary and isinstance(v, Basic)
+                    for s in v.atoms(Symbol)}
+        assign(rv, reserved)
         return rv.xreplace(canonical)
 
 
