@@ -978,6 +978,24 @@ def test_max_bmoment():
     assert b.max_bmoment() == (l/2, P*l**2/8)
 
 
+def test_max_extrema_spans():
+    # issue 31579: extrema are found from polynomial spans instead of
+    # restricted Piecewise expressions and one-sided limits; this is
+    # tutorial example 5, whose max_bmoment previously took over 30 s
+    E = Symbol('E')
+    I = Symbol('I')
+    V, M = symbols('V, M')
+    b = Beam(6, E, I)
+    b.apply_load(V, 0, -1)
+    b.apply_load(M, 0, -2)
+    b.apply_load(4, 0, 0, end=2)
+    b.apply_load(12, 4, -1)
+    b.apply_load(1, 3, 1, end=6)
+    b.solve_for_reaction_loads(V, M)
+    assert b.max_shear_force() == (0, Rational(49, 2))
+    assert b.max_bmoment() == (0, Rational(157, 2))
+
+
 def test_max_deflection():
     E, I, l, F = symbols('E, I, l, F', positive=True)
     b = Beam(l, E, I)
