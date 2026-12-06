@@ -554,6 +554,17 @@ def test_Subs():
 
 
 
+def test_issue_31279_Subs_doit_multiple_self_mappings():
+    # Subs.doit removed the wrong (variable, point) pairs when more than
+    # one self mapping like x -> x was present, silently dropping real
+    # substitutions (issue #31279, item F3).
+    assert Subs(f(x, y, z), (x, y, z), (x, y, 1)).doit() == f(x, y, 1)
+    assert Subs(x + 2*y + 3*z, (x, y, z), (x, y, 1)).doit() == x + 2*y + 3
+    assert Subs(x*y*z, (x, y, z), (1, y, 3)).doit() == 3*y
+    assert Subs(x + y, (x, y), (x, y)).doit() == x + y
+    assert Subs(f(x, y, z), (x, y, z), (x, 2, z)).doit() == f(x, 2, z)
+
+
 def test_Subs_composite_arguments_derivative():
     x, y, z = symbols('x y z')
     f = Function('f')
