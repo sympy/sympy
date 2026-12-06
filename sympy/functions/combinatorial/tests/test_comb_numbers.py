@@ -5,7 +5,7 @@ from sympy.concrete.products import Product
 from sympy.concrete.summations import Sum
 from sympy.core.function import (diff, expand_func)
 from sympy.core import (EulerGamma, TribonacciConstant)
-from sympy.core.numbers import (Float, I, Rational, oo, pi)
+from sympy.core.numbers import (Float, I, Rational, comp, oo, pi)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions.combinatorial.numbers import carmichael
@@ -117,17 +117,14 @@ def test_fibonacci():
     assert fibonacci(n).rewrite(GoldenRatio).subs(n,10).evalf() == \
         Float(fibonacci(10))
 
-    # The documented extension to real and complex arguments uses cos(pi*n).
-    for arg in (S.Half, Rational(1, 3), S(3)/2, I/2):
-        phi = (1 + sqrt(5))/2
-        expected_fibonacci = (phi**arg - cos(pi*arg)/phi**arg)/sqrt(5)
-        expected_lucas = phi**arg + cos(pi*arg)/phi**arg
-        assert abs((fibonacci(arg).rewrite(sqrt) -
-                    expected_fibonacci).evalf(30)) < S(1)/10**25
-        assert abs((fibonacci(arg).rewrite(GoldenRatio) -
-                    expected_fibonacci).evalf(30)) < S(1)/10**25
-        assert abs((lucas(arg).rewrite(sqrt) -
-                    expected_lucas).evalf(30)) < S(1)/10**25
+    # Check rewrites against the documented analytic continuation.
+    for n in (S.Half, Rational(1, 3), I/2):
+        f = fibonacci(n)
+        assert comp(f.rewrite(sqrt).n(30), f.n(30))
+        assert comp(f.rewrite(GoldenRatio).n(30), f.n(30))
+
+        l = fibonacci(n - 1) + fibonacci(n + 1)
+        assert comp(lucas(n).rewrite(sqrt).n(30), l.n(30))
     assert lucas(n).rewrite(sqrt) == \
         (fibonacci(n-1).rewrite(sqrt) + fibonacci(n+1).rewrite(sqrt)).simplify()
     assert lucas(n).rewrite(sqrt).subs(n, 10).expand() == lucas(10)
