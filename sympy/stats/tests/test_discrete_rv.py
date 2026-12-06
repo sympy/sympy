@@ -175,6 +175,23 @@ def test_zeta():
     assert simplify(variance(x)) == (
         zeta(s) * zeta(s-2) - zeta(s-1)**2) / zeta(s)**2
 
+    # The MGF may not have a Taylor series at zero.
+    assert E(Zeta('x', 2)) == oo
+    assert E(Zeta('x', 3)**2) == oo
+
+    assert variance(Zeta('x', S(5)/2)) == oo
+    assert E(Zeta('x', S(5)/2)) == zeta(S(3)/2)/zeta(S(5)/2)
+
+
+def test_divergent_expectations():
+    # issue 31438
+    a = Symbol('a', real=True)
+    for X in [YuleSimon('x', S.Half), Zeta('x', S(3)/2)]:
+        assert E(X) == oo
+        assert E(-X) == -oo
+        assert E(X**2) == oo
+        assert E(a**2*X) == Expectation(a**2*X).rewrite(Sum)
+
 
 def test_discrete_probability():
     X = Geometric('X', Rational(1, 5))

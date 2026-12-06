@@ -59,6 +59,7 @@ from sympy.polys.rootisolation import dup_isolate_real_roots_list
 from sympy.utilities import group, public, filldedent
 from sympy.utilities.exceptions import sympy_deprecation_warning
 from sympy.utilities.iterables import iterable, sift, numbered_symbols
+from sympy.utilities.misc import as_int
 
 # Required to avoid errors
 import sympy.polys
@@ -8439,12 +8440,13 @@ def named_poly(n, f, K, name, x, polys):
     polys : bool, optional
         If True, return a Poly, otherwise (default) return an expression.
     """
+    n = as_int(n)
     if n < 0:
         raise ValueError("Cannot generate %s of index %s" % (name, n))
     head, tail = x[0], x[1:]
     if K is None:
         K, tail = construct_domain(tail, field=True)
-    poly = DMP(f(int(n), *tail, K), K)
+    poly = DMP(f(n, *tail, K), K)
     if head is None:
         poly = PurePoly.new(poly, Dummy('x'))
     else:

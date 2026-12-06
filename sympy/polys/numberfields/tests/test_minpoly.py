@@ -230,6 +230,16 @@ def test_minimal_polynomial_sq():
     assert mp.subs({x: 0}) == -71965773323122507776
 
 
+def test_minpoly_scaled_root_of_unity():
+    w = S.NegativeOne**Rational(1, 3)
+    assert minimal_polynomial(2*w, x) == x**2 - 2*x + 4
+    assert minimal_polynomial(-w/2, x) == 4*x**2 + 2*x + 1
+
+
+def test_minpoly_root_of_unity_times_radical():
+    assert minimal_polynomial(S(-4)**Rational(1, 4), x) == x**2 - 2*x + 2
+
+
 def test_minpoly_compose():
     # issue 6868
     eq = S('''

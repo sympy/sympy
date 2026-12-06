@@ -901,6 +901,12 @@ def test_Domain__algebraic_field():
     assert alg.dom == QQ
 
 
+def test_AlgebraicField_convert_scaled_root_of_unity():
+    w = S.NegativeOne**Rational(1, 3)
+    K = QQ.algebraic_field(w)
+    assert K.from_sympy(2*w) == 2*K.from_sympy(w)
+
+
 def test_Domain_alg_field_from_poly():
     f = Poly(x**2 - 2)
     g = Poly(x**2 - 3)
