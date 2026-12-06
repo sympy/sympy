@@ -177,7 +177,9 @@ def _(expr, assumptions):
 @FinitePredicate.register(Pow)
 def _(expr, assumptions):
     """
-    * Unbounded ** NonZero -> Unbounded
+    * Unbounded ** ExtendedPositive -> Unbounded
+
+    * Unbounded ** ExtendedNegative -> Bounded
 
     * Bounded ** Bounded -> Bounded
 
@@ -194,8 +196,12 @@ def _(expr, assumptions):
     exp_bounded = _ask_recursive(Q.finite(expr.exp), assumptions)
     if base_bounded is None and exp_bounded is None:  # Common Case
         return None
-    if base_bounded is False and _ask_recursive(Q.extended_nonzero(expr.exp), assumptions):
-        return False
+    if base_bounded is False:
+        if _ask_recursive(Q.extended_positive(expr.exp), assumptions):
+            return False
+        if _ask_recursive(Q.extended_negative(expr.exp), assumptions):
+            return True
+        return None
     if base_bounded and exp_bounded:
         is_base_zero = _ask_recursive(Q.zero(expr.base), assumptions)
         is_exp_negative = _ask_recursive(Q.negative(expr.exp), assumptions)
