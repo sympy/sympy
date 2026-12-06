@@ -289,7 +289,7 @@ def Geometric(name, p):
     >>> from sympy import Symbol, S
 
     >>> p = S.One / 5
-    >>> z = Symbol("z")
+    >>> z = Symbol("z", integer=True, positive=True)
 
     >>> X = Geometric("x", p)
 
