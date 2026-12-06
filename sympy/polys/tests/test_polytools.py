@@ -2665,7 +2665,8 @@ def test_sqf():
 
     assert F.sqf_list_include() == [(G, 1), (H, 2)]
 
-    raises(ComputationFailed, lambda: sqf_part(4))
+    assert sqf_part(4) == 1
+    assert sqf_part(0) == 0
 
     assert sqf(1) == 1
     assert sqf_list(1) == (1, [])

@@ -6707,6 +6707,12 @@ def sqf_part(f, *gens, **args):
     try:
         F, opt = poly_from_expr(f, *gens, **args)
     except PolificationFailed as exc:
+        # A constant has no generators, so no Poly can be built for it.
+        # Its square-free part is 1, or 0 for the zero constant, matching
+        # Poly(c, x).sqf_part() for any generator x.
+        const = sympify(f)
+        if not gens and const.is_number:
+            return S.Zero if const.is_zero else S.One
         raise ComputationFailed('sqf_part', 1, exc)
 
     result = F.sqf_part()
