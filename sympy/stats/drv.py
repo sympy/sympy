@@ -180,6 +180,7 @@ class SingleDiscreteDistribution(DiscreteDistribution, NamedArgsMixin):
         return self.pdf(*args)
 
 
+
 class DiscreteDomain(RandomDomain):
     """
     A domain with discrete support with step size one.
@@ -315,8 +316,10 @@ class SingleDiscretePSpace(DiscretePSpace, SinglePSpace):
             return self.distribution.expectation(expr, x, evaluate=evaluate,
                     **kwargs)
         except NotImplementedError:
-            return Sum(expr * self.pdf, (x, self.set.inf, self.set.sup),
-                    **kwargs)
+            return Sum(
+                expr * self.distribution.pdf(x),
+                (x, self.set.inf, self.set.sup),
+                **kwargs)
 
     def compute_cdf(self, expr, **kwargs):
         if expr == self.value:

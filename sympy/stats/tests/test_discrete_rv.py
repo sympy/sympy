@@ -28,6 +28,7 @@ from sympy.stats.drv_types import (PoissonDistribution, GeometricDistribution,
 from sympy.testing.pytest import slow, nocache_fail, raises, skip
 from sympy.stats.symbolic_probability import Expectation
 from sympy.functions.combinatorial.factorials import FallingFactorial
+from sympy.stats.rv import pspace
 
 x = Symbol('x')
 
@@ -327,4 +328,44 @@ def test_product_spaces():
     assert str(P(X1 + X2 > 3).rewrite(Sum)) == (
         'Sum(Piecewise(((1/2)**(-X2 + n + 2)*(2/3)**(X2 - 1)/6, '
         'X2 - n <= 2), (0, True)), (X2, 1, oo), (n, 1, oo))')
-    assert P(Eq(X1 + X2, 3)) == Rational(1, 12)
+    assert P(Eq(X1 + X2, 3)) == Rational(7, 36)
+
+
+def test_geometric_sum_of_independent_rvs():
+    A = Geometric('A', Rational(3, 4))
+    B = Geometric('B', Rational(3, 4))
+
+    assert [P(Eq(A + B, k)) for k in range(1, 5)] == [
+        0,
+        Rational(9, 16),
+        Rational(9, 32),
+        Rational(27, 256),
+    ]
+    G1 = Geometric('G1', Rational(3, 4))
+    G2 = Geometric('G2', Rational(3, 4))
+    assert P(Eq((G1 - 1) + (G2 - 1), 0)) == Rational(9, 16)
+    assert P(Eq(A + B, Rational(5, 2))) == 0
+    assert P(Ne(A + B, Rational(5, 2))) == 1
+
+    k = Symbol('k')
+    assert P(Eq(A + B, k)) == Piecewise(
+        (9*(Rational(1, 4))**k*(k - 1),
+         (k >= 2) & Eq(k, floor(k))),
+        (S.Zero, True)
+)
+
+
+def test_geometric_distribution_support():
+    X = Geometric('X', Rational(1, 5))
+    dist = pspace(X).distribution
+
+    assert dist(0) == 0
+    assert dist(-1) == 0
+    assert dist(Rational(1, 2)) == 0
+    assert dist(1) == Rational(1, 5)
+
+    k = Symbol('k')
+    assert dist(k) == Piecewise(
+        (dist.pdf(k), dist.set.as_relational(k)),
+        (S.Zero, True)
+    )

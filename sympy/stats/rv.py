@@ -43,6 +43,11 @@ from sympy.utilities.decorator import doctest_depends_on
 from sympy.utilities.exceptions import sympy_deprecation_warning
 from sympy.utilities.iterables import iterable
 
+from sympy.concrete.summations import Sum
+from sympy.functions.elementary.piecewise import Piecewise
+
+from sympy.functions.elementary.integers import floor
+
 
 __doctest_requires__ = {('sample',): ['scipy']}
 
@@ -464,8 +469,11 @@ class IndependentProductPSpace(ProductPSpace):
             for k, v in space.sample(size=size, library=library, seed=seed).items()}
 
 
+
     def probability(self, condition, **kwargs):
         cond_inv = False
+        is_equality = isinstance(condition, (Eq, Ne))
+
         if isinstance(condition, Ne):
             condition = Eq(condition.args[0], condition.args[1])
             cond_inv = True
@@ -473,9 +481,53 @@ class IndependentProductPSpace(ProductPSpace):
             return Mul(*[self.probability(arg) for arg in condition.args])
         elif isinstance(condition, Or): # they are independent
             return Add(*[self.probability(arg) for arg in condition.args])
+
         expr = condition.lhs - condition.rhs
         rvs = random_symbols(expr)
+
+        # Use convolution for equality events involving two
+        # independent discrete random variables on Naturals.
+        if is_equality and len(rvs) == 2 and isinstance(expr, Add):
+            rv1, rv2 = tuple(rvs)
+            space1, space2 = pspace(rv1), pspace(rv2)
+            dist1, dist2 = space1.distribution, space2.distribution
+
+            constant = expr.xreplace({rv1: S.Zero, rv2: S.Zero})
+            target = -constant
+
+            if (
+                isinstance(pspace(rv1 + rv2), IndependentProductPSpace)
+                and space1.is_Discrete
+                and space2.is_Discrete
+                and dist1.set == S.Naturals
+                and dist2.set == S.Naturals
+                and expr == rv1 + rv2 + constant
+            ):
+                if target.is_integer is False:
+                    result = S.Zero
+                    return result if not cond_inv else S.One - result
+
+                x = Dummy('x', integer=True)
+
+                convolution = Sum(
+                    dist1.pdf(x) * dist2.pdf(target - x),
+                    (x, 1, target - 1)
+                ).doit()
+
+                if not convolution.has(Sum):
+                    valid_target = And(
+                        target >= 2,
+                        Eq(target, floor(target))
+                    )
+                    result = Piecewise(
+                        (convolution, valid_target),
+                        (S.Zero, True)
+                    )
+
+                    return result if not cond_inv else S.One - result
+
         dens = self.compute_density(expr)
+
         if any(pspace(rv).is_Continuous for rv in rvs):
             from sympy.stats.crv import SingleContinuousPSpace
             from sympy.stats.crv_types import ContinuousDistributionHandmade
@@ -496,7 +548,10 @@ class IndependentProductPSpace(ProductPSpace):
             z = Dummy('z', integer=True)
             space = SingleDiscretePSpace(z, dens)
             result = space.probability(condition.__class__(space.value, 0))
+
         return result if not cond_inv else S.One - result
+
+
 
     def compute_density(self, expr, **kwargs):
         rvs = random_symbols(expr)
@@ -509,6 +564,7 @@ class IndependentProductPSpace(ProductPSpace):
             expr = self.compute_expectation(KroneckerDelta(expr, z),
              **kwargs)
         return Lambda(z, expr)
+
 
     def compute_cdf(self, expr, **kwargs):
         raise ValueError("CDF not well defined on multivariate expressions")

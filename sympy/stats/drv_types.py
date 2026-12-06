@@ -235,6 +235,22 @@ class GeometricDistribution(SingleDiscreteDistribution):
     def pdf(self, k):
         return (1 - self.p)**(k - 1) * self.p
 
+    def __call__(self, *args):
+        if len(args) == 1:
+            arg = args[0]
+            in_domain = self.set.contains(arg)
+
+            if in_domain == S.false:
+                return S.Zero
+            elif in_domain == S.true:
+                return self.pdf(arg)
+            else:
+                return Piecewise(
+                    (self.pdf(arg), self.set.as_relational(arg)),
+                    (S.Zero, True)
+                )
+        return self.pdf(*args)
+
     def _characteristic_function(self, t):
         p = self.p
         return p * exp(I*t) / (1 - (1 - p)*exp(I*t))
