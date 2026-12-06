@@ -4,6 +4,7 @@ from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.miscellaneous import sqrt
+from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (acos, cos, sin)
 from sympy.functions.elementary.trigonometric import tan
 from sympy.geometry import (Circle, Ellipse, GeometryError, Point, Point2D,
@@ -802,3 +803,33 @@ def test_polygon_as_curve():
 def test_centroid_zero_area():
     p = Polygon((0, 2), (2, 2), (0, 0), (2, 0))
     raises(GeometryError, lambda: p.centroid)
+
+
+def test_cumulative_area():
+    x = Symbol('x', real=True)
+    p = Polygon((1, 1), (2, 3), (3, 1))
+    assert p.cumulative_area(x).expand() == Piecewise(
+        (0, x <= 1), (-x**2 + 2*x - 1, x <= 2),
+        (x**2 - 6*x + 7, x <= 3), (-2, True))
+    assert p.cumulative_area(-oo) == 0
+    assert p.cumulative_area(2) == -1
+    assert p.cumulative_area(oo) == p.area
+    assert Polygon(*reversed(p.vertices)).cumulative_area(2) == 1
+
+    p = Polygon((0, 0), (3, 0), (3, 1), (1, 1),
+                (1, 2), (3, 2), (3, 3), (0, 3))
+    assert p.cumulative_area(2) == 5
+    assert p.cumulative_area(oo) == p.area == 7
+
+    p = Polygon((0, 0), (2, 2), (2, 0), (0, 2))
+    assert p.cumulative_area(1) == 1
+    assert p.cumulative_area(oo) == p.area == 0
+
+    a, b = symbols('a b', positive=True)
+    p = Polygon((0, 0), (a, 0), (a, b), (0, b))
+    assert p.cumulative_area(a/2) == a*b/2
+
+    p = RegularPolygon((0, 0), -1, 4)
+    assert p.cumulative_area(0) == -1
+    assert p.cumulative_area(oo) == p.area
+    assert RegularPolygon((0, 0), 0, 4).cumulative_area(x) == 0

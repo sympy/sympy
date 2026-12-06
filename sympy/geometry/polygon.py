@@ -1,4 +1,5 @@
 from __future__ import annotations
+from collections import defaultdict
 from sympy.core import Expr, S, oo, pi, sympify
 from sympy.core.evalf import N
 from sympy.core.sorting import default_sort_key, ordered
@@ -209,6 +210,76 @@ class Polygon(GeometrySet):
             x2, y2 = args[i].args
             area += x1*y2 - x2*y1
         return simplify(area) / 2
+
+    def cumulative_area(self, x):
+        """
+        Returns the signed area of the polygon to the left of the vertical
+        line at ``x``.
+
+        The x-coordinates of the vertices must be orderable. The sign
+        convention is the same as for the area of the polygon, so regions
+        of a self-intersecting polygon can contribute opposite signs.
+
+        Examples
+        ========
+
+        >>> from sympy import Polygon, Symbol
+        >>> p = Polygon((0, 0), (3, 0), (3, 2), (0, 2))
+        >>> x = Symbol('x', real=True)
+        >>> p.cumulative_area(x)
+        Piecewise((0, x <= 0), (2*x, x <= 3), (6, True))
+        >>> p.cumulative_area(2)
+        4
+
+        See Also
+        ========
+
+        area, cut_section
+
+        """
+        x = sympify(x)
+        events = defaultdict(lambda: [S.Zero, S.Zero])
+        vertices = self.vertices
+        for i, b in enumerate(vertices):
+            a = vertices[i - 1]
+            dx = b.x - a.x
+            if dx == 0:
+                continue
+            m = (b.y - a.y)/dx
+            # Each directed edge removes its height and slope at its
+            # starting vertex and adds them at its ending vertex.
+            events[a.x][0] -= a.y
+            events[a.x][1] -= m
+            events[b.x][0] += b.y
+            events[b.x][1] += m
+
+        xs = sorted(events)
+        if not xs:
+            return S.Zero
+
+        area = height = slope = S.Zero
+        cond = x <= xs[0]
+        if cond is S.true:
+            return S.Zero
+        pieces = [(S.Zero, cond)]
+
+        for a, b in zip(xs, xs[1:]):
+            dh, dm = events[a]
+            height += dh
+            slope += dm
+
+            cond = x <= b
+            if cond is not S.false:
+                h = x - a
+                pieces.append((area + h*(height + slope*h/2), cond))
+                if cond is S.true:
+                    return Piecewise(*pieces)
+
+            d = b - a
+            area += d*(height + slope*d/2)
+            height += slope*d
+
+        return Piecewise(*pieces, (area, True))
 
     @staticmethod
     def _is_clockwise(a, b, c):
@@ -1586,6 +1657,10 @@ class RegularPolygon(Polygon):
         """
         c, r, n, rot = self.args
         return sign(r)*n*self.length**2/(4*tan(pi/n))
+
+    def cumulative_area(self, x):
+        """Returns the signed area to the left of the vertical line at ``x``."""
+        return sign(self.radius)*super().cumulative_area(x)
 
     @property
     def length(self):
