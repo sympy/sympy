@@ -67,6 +67,8 @@ def _singularity_spans(expr, x, L, u):
         if not isinstance(sf, SingularityFunction):
             raise NotImplementedError(term)
         _, a, n = sf.args
+        if not n.is_Integer:
+            raise NotImplementedError(n)
         e = events[a]
         if n >= 0:
             k = (int(n),)
@@ -1116,7 +1118,7 @@ class Beam:
     def max_shear_force(self):
         """Returns maximum Shear force and its coordinate
         in the Beam object."""
-        return self._max_extrema(self.shear_force(), self._load)
+        return self._max_extrema(self.shear_force())
 
     def bending_moment(self):
         """
@@ -1154,7 +1156,7 @@ class Beam:
 
     def max_bmoment(self):
         """
-        Returns maximum Shear force and its coordinate
+        Returns maximum bending moment and its coordinate
         in the Beam object.
 
         Examples
@@ -1181,9 +1183,9 @@ class Beam:
         >>> b.max_bmoment()
         (0, 233125/2)
         """
-        return self._max_extrema(self.bending_moment(), self.shear_force())
+        return self._max_extrema(self.bending_moment())
 
-    def _max_extrema(self, curve, slope):
+    def _max_extrema(self, curve):
         """Return the maximum absolute value of ``curve`` over the length
         of the beam and the point (or interval) where it occurs.
 
@@ -1215,6 +1217,7 @@ class Beam:
         except (NotImplementedError, TypeError, PolynomialError):
             pass
 
+        slope = curve.diff(x)
         terms = curve.args
         singularity = []        # Points at which the curve changes
         for term in terms:

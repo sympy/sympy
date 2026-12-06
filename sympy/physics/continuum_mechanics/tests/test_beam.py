@@ -996,6 +996,18 @@ def test_max_extrema_spans():
     assert b.max_bmoment() == (0, Rational(157, 2))
 
 
+def test_max_extrema_fractional_order():
+    # fractional-order singularity functions use the legacy calculation
+    E = Symbol('E')
+    I = Symbol('I')
+    b = Beam(4, E, I)
+    R, M = b.apply_support(4, "fixed")
+    b.apply_load(1, 0, S.Half)
+    b.solve_for_reaction_loads(R, M)
+    assert b.max_shear_force() == (4, Rational(16, 3))
+    assert b.max_bmoment() == (4, Rational(128, 15))
+
+
 def test_max_deflection():
     E, I, l, F = symbols('E, I, l, F', positive=True)
     b = Beam(l, E, I)
