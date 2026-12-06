@@ -39,7 +39,8 @@ def turtle_points(s):
     """Yield coordinate pairs from a sequence of turtle instructions.
 
     The turtle starts at (0, 0) with a heading along the positive x-axis.
-    Instructions are whitespace-separated directive-argument pairs:
+    Instructions are whitespace-separated directive-argument pairs.
+    Directives are case-insensitive:
 
     * ``r``, ``l``, ``u``, ``d``: move right, left, up or down along the
       coordinate axes without changing the heading.
@@ -72,6 +73,7 @@ def turtle_points(s):
     x = y = theta = S.Zero
     yield x, y
     for cmd, arg in zip(tokens[::2], tokens[1::2]):
+        cmd = cmd.lower()
         a = sympify(arg, rational=True)
         if cmd == 't':
             theta += a

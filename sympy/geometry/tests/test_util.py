@@ -18,16 +18,18 @@ from sympy.testing.pytest import raises
 def test_turtle_points():
     a = Symbol('a')
     theta = Symbol('theta')
-    assert list(turtle_points('r 3 u 2 l 3 d 2')) == [
-        (0, 0), (3, 0), (3, 2), (0, 2), (0, 0)]
+    for cmds in ('r 3 u 2 l 3 d 2', 'R 3 U 2 L 3 D 2'):
+        assert list(turtle_points(cmds)) == [
+            (0, 0), (3, 0), (3, 2), (0, 2), (0, 0)]
     assert list(turtle_points('f a t 90 '*4)) == [
         (0, 0), (a, 0), (a, a), (0, a), (0, 0)]
     assert list(turtle_points('f 20 t -45 f 10')) == [
         (0, 0), (20, 0), (20 + 5*sqrt(2), -5*sqrt(2))]
     assert list(turtle_points('t 90 r 2 f 3 d 1 f -2')) == [
         (0, 0), (2, 0), (2, 3), (2, 2), (2, 0)]
-    assert list(turtle_points('t theta f a')) == [
-        (0, 0), (a*cos(pi*theta/180), a*sin(pi*theta/180))]
+    A = Symbol('A')
+    assert list(turtle_points('T theta F A')) == [
+        (0, 0), (A*cos(pi*theta/180), A*sin(pi*theta/180))]
     assert list(turtle_points('f .25 t 180 f 1/4')) == [
         (0, 0), (S(1)/4, 0), (0, 0)]
     assert list(turtle_points('')) == [(0, 0)]
