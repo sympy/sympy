@@ -2016,7 +2016,7 @@ def _absorb_radical_coefficients(expr, Cs):
                 # A positive rational can be moved under the power safely.
                 # Distribute it only to enable absorption, and check that
                 # the constant does not occur elsewhere in the solution.
-                base = (coeff.base*rad.base).ex
+                base = Add(*(coeff.base*a for a in rad.base.args))
                 absorbed = _absorb_constant_subexpressions(base, Cs, whole=expr)
                 if absorbed != base:
                     rest = [a for a in node.args if a not in (coeff, rad)]

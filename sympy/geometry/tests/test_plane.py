@@ -312,6 +312,14 @@ def test_plane_distance_parallel_segment_ray():
     assert p.distance(s_sym) == h
     assert p.distance(r_sym) == h
 
+    # Line to Point is like Point to Line
+    assert s1.distance(p) == 1
+    assert r1.distance(p) == 1
+    assert s_in.distance(p) == 0
+    assert r_in.distance(p) == 0
+    assert s_sym.distance(p) == h
+    assert r_sym.distance(p) == h
+
 
 def test_plane_distance_symbolic():
     # Issue #30790: direct symbolic formulas for Plane.distance
@@ -334,10 +342,11 @@ def test_plane_distance_symbolic():
     assert dist_r.subs({z1: -3, z2: -1}) == 0
 
     # Line
-    l = Line3D((0, 0, z1), (0, 0, z2))
+    l = Line3D((0, 0, z1), (1, 0, z2))
     dist_l = p.distance(l)
     assert dist_l.subs({z1: 3, z2: 3}) == 3
     assert dist_l.subs({z1: 3, z2: 5}) == 0
+    assert l.distance(p) == dist_l
 
     # Plane
     p_par = Plane((0, 0, z1), normal_vector=(0, 0, 2))
