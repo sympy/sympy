@@ -198,9 +198,10 @@ def test_quaternion_log_real():
     for n, angle in [(2, 0), (-2, pi)]:
         p = Quaternion(n, 0, 0, 0)
         assert p.log() == Quaternion(log(2), angle, 0, 0)
+        assert p.log().exp() == p
         assert q.log().subs(x, n) == p.log()
-        if n < 0:
-            assert p.log().exp() == p
+
+    raises(ValueError, lambda: Quaternion(0, 0, 0, 0).log())
 
 
 def test_quaternion_functions():
