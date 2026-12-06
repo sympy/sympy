@@ -99,6 +99,10 @@ def test_qs_4():
 
 
 def test_qs_factor():
+    assert qs_factor(2, 2000, 10000) == {2: 1}
+    assert qs_factor(1024, 2000, 10000) == {2: 10}
+    assert qs(2, 2000, 10000) == {2}
+    assert qs(1024, 2000, 10000) == {2}
     assert qs_factor(1009 * 100003, 2000, 10000) == {1009: 1, 100003: 1}
     n = 1009**2 * 2003**2*30011*400009
     factors = qs_factor(n, 2000, 10000)

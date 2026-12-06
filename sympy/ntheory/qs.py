@@ -416,6 +416,8 @@ def qs_factor(N, prime_bound, M, ERROR_TERM=25, seed=1234):
             N //= 2
             e += 1
         factors[2] = e
+        if N == 1:
+            return factors
     if isprime(N):
         factors[N] = 1
         return factors
