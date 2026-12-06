@@ -264,6 +264,9 @@ def test_harmonic():
     assert harmonic(-1, 2) is S.NaN
     assert harmonic(-3, -2) == -5
     assert harmonic(-3, -3) == 9
+    for m in (1, 2, 3):
+        for n in (255, 256, 511, 512, 513):
+            assert harmonic(n, m) == sum((S.One / k**m for k in range(1, n + 1)), S.Zero)
 
 
 def test_harmonic_rational():

@@ -10,7 +10,6 @@ from __future__ import annotations
 from math import prod
 from itertools import pairwise
 from collections import defaultdict
-from typing import Callable
 
 from sympy.core import S, Symbol, Add, Dummy
 from sympy.core.cache import cacheit
@@ -819,6 +818,50 @@ class bell(DefinedFunction):
 #                                                                            #
 #----------------------------------------------------------------------------#
 
+_harmonic_leaf_size = 32  # must be a power of 2
+
+def _harmonic_range(l, m, start, stop):
+    return sum((S.One / (2**l + 1 + 2*i)**m for i in range(start, stop)), S.Zero)
+
+def _harmonic(l, m, i):
+    size = i+1 & ~i
+    return _harmonic_tree(l, m, i) \
+        if size > _harmonic_leaf_size else _harmonic_range(l, m, i+1-size, i+1)
+
+@cacheit
+def _harmonic_tree(l, m, i):
+    size = i+1 & ~i
+    start = i + 1 - size
+    j = i + 1 - 2*_harmonic_leaf_size
+    odd = _harmonic_range(l, m, j, i + 1)
+
+    while j > start:
+        odd += _harmonic(l, m, j - 1)
+        j -= j & -j
+    return odd
+
+@cacheit
+def _harmonic_block(l, m): # H_(2**(l+1)-1) - H_(2**l-1)
+    return _harmonic(l, m, (1 << l-1) - 1) + _harmonic_block(l - 1, m) / 2**m \
+        if l else S.One
+
+@cacheit
+def _harmonic_stem(l, m): # H_(2**(l+1)-1)
+    if l < 0:
+        return S.Zero
+    if l == 0:
+        return S.One
+    return _harmonic_stem(l - 1, m) + _harmonic_block(l, m)
+
+def _harmonic_tail(l, r, m): # Sum_{j=0..r} 1/(2**l + j)**m, r in [0..2**l)
+    if l == 0:
+        return S.One
+    odd = S.Zero
+    n = r+1 >> 1
+    while n:
+        odd += _harmonic(l, m, n - 1)
+        n &= n - 1
+    return odd + _harmonic_tail(l - 1, r >> 1, m) / 2**m
 
 class harmonic(DefinedFunction):
     r"""
@@ -950,8 +993,14 @@ class harmonic(DefinedFunction):
 
     """
 
-    # This prevents redundant recalculations and speeds up harmonic number computations.
-    harmonic_cache: dict[Integer, Callable[[int], Rational]] = {}
+    @classmethod
+    def _eval(cls, n, m=1):
+        n = int(n)
+        if n == 0:
+            return S.Zero
+        l = n.bit_length() - 1
+        return _harmonic_stem(l - 1, m) + \
+            _harmonic_tail(l, n - (1 << l), m)
 
     @classmethod
     def eval(cls, n, m=None):
@@ -978,12 +1027,7 @@ class harmonic(DefinedFunction):
                 return S.ComplexInfinity if m is S.One else S.NaN
             if n.is_nonnegative:
                 if m.is_Integer:
-                    if m not in cls.harmonic_cache:
-                        @recurrence_memo([0])
-                        def f(n, prev):
-                            return prev[-1] + S.One / n**m
-                        cls.harmonic_cache[m] = f
-                    return cls.harmonic_cache[m](int(n))
+                    return cls._eval(n, m)
                 return Add(*(k**(-m) for k in range(1, int(n) + 1)))
 
     def _eval_rewrite_as_polygamma(self, n, m=S.One, **kwargs):
