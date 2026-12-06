@@ -252,7 +252,7 @@ class KB:
     """Base class for all knowledge bases"""
     def __init__(self, sentence=None):
         self.clauses_ = set()
-        if sentence:
+        if sentence is not None:
             self.tell(sentence)
 
     def tell(self, sentence):

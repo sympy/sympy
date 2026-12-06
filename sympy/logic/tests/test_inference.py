@@ -607,6 +607,14 @@ def test_propKB_tolerant():
     assert kb.ask(B) is False
 
 
+def test_PropKB_false():
+    A = symbols('A')
+    for sentence in (false, False):
+        kb = PropKB(sentence)
+        assert kb.clauses == [false]
+        assert kb.ask(A) is True
+
+
 def test_satisfiable_non_symbols():
     x, y = symbols('x y')
     assumptions = Q.zero(x*y)
