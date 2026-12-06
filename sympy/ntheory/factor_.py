@@ -1789,12 +1789,7 @@ def primefactors(
     kwargs.update({"visual": None, "multiple": False,
                    "limit": limit, "verbose": verbose})
     factors = sorted(factorint(n=n, **kwargs).keys())
-    # We want to calculate
-    # s = [f for f in factors if isprime(f)]
-    s = [f for f in factors[:-1:] if f not in [-1, 0, 1]]
-    if factors and isprime(factors[-1]):
-        s += [factors[-1]]
-    return s
+    return [f for f in factors if isprime(f)]
 
 
 def _divisors(n: int, proper: bool = False) -> Iterator[int]:
