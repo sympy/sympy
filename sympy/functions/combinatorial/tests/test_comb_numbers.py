@@ -810,11 +810,17 @@ def test_mobius():
     # symbolic
     n = Symbol('n', integer=True, positive=True)
     k = Symbol('k', integer=True, positive=True)
-    assert mobius(n**2) == 0
+    assert isinstance(mobius(n**2), mobius)
+    assert mobius((n + 1)**2) == 0
     assert mobius(4*n) == 0
     assert isinstance(mobius(n**k), mobius)
-    assert mobius(n**(k+1)) == 0
+    assert isinstance(mobius(n**(k+1)), mobius)
     assert isinstance(mobius(3**k), mobius)
+    assert isinstance(mobius(2*n), mobius)
+    assert isinstance(mobius(6*n), mobius)
+    assert isinstance(mobius(3*p), mobius)
+    assert isinstance(mobius(5*3**k), mobius)
+    assert mobius(12*n) == 0
     assert mobius(3**(k+1)) == 0
     m = Symbol('m')
     assert isinstance(mobius(4*m), mobius)
@@ -1181,12 +1187,21 @@ def test_motzkin():
     assert motzkin.is_motzkin(4) == True
     assert motzkin.is_motzkin(9) == True
     assert motzkin.is_motzkin(10) == False
+    assert motzkin.find_first_n_motzkins(0) == []
+    assert motzkin.find_first_n_motzkins(1) == [1]
     assert motzkin.find_motzkin_numbers_in_range(10,200) == [21, 51, 127]
     assert motzkin.find_motzkin_numbers_in_range(10,400) == [21, 51, 127, 323]
     assert motzkin.find_motzkin_numbers_in_range(10,1600) == [21, 51, 127, 323, 835]
     assert motzkin.find_first_n_motzkins(5) == [1, 1, 2, 4, 9]
     assert motzkin.find_first_n_motzkins(7) == [1, 1, 2, 4, 9, 21, 51]
     assert motzkin.find_first_n_motzkins(10) == [1, 1, 2, 4, 9, 21, 51, 127, 323, 835]
+    m = 22944749046030949
+    assert motzkin.is_motzkin(m)
+    assert not motzkin.is_motzkin(m - 1)
+    assert motzkin.find_motzkin_numbers_in_range(m - 1, m) == [m]
+    assert motzkin.find_first_n_motzkins(40)[-1] == m
+    assert [motzkin(i) for i in range(10)] == [1, 1, 2, 4, 9, 21, 51, 127, 323, 835]
+    assert motzkin(0) == 1
     raises(ValueError, lambda: motzkin.eval(77.58))
     raises(ValueError, lambda: motzkin.eval(-8))
     raises(ValueError, lambda: motzkin.find_motzkin_numbers_in_range(-2,7))

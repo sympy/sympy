@@ -12,7 +12,7 @@ from sympy.ntheory import sieve
 from sympy.ntheory.residue_ntheory import binomial_mod
 from sympy.polys.polytools import Poly
 
-from math import factorial as _factorial, prod, sqrt as _sqrt
+from math import comb, factorial as _factorial, prod, sqrt as _sqrt
 
 class CombinatorialFunction(DefinedFunction):
     """Base class for combinatorial functions. """
@@ -172,7 +172,7 @@ class factorial(CombinatorialFunction):
 
                     else:
                         bits = n.bit_count()
-                        result = cls._recursive(n)*2**(n - bits)
+                        result = cls._recursive(n) << (n - bits)
 
                     return Integer(result)
 
@@ -622,7 +622,10 @@ class RisingFactorial(CombinatorialFunction):
                         else:
                             return S.Infinity
                     else:
-                        if isinstance(x, Poly):
+                        if x.is_Integer:
+                            x, k = int(x), int(k)
+                            return Integer(prod(range(x, x + k)))
+                        elif isinstance(x, Poly):
                             gens = x.gens
                             if len(gens)!= 1:
                                 raise ValueError("rf only defined for "
@@ -782,7 +785,10 @@ class FallingFactorial(CombinatorialFunction):
                         else:
                             return S.Infinity
                     else:
-                        if isinstance(x, Poly):
+                        if x.is_Integer:
+                            x, k = int(x), int(k)
+                            return Integer(prod(range(x - k + 1, x + 1)))
+                        elif isinstance(x, Poly):
                             gens = x.gens
                             if len(gens)!= 1:
                                 raise ValueError("ff only defined for "
@@ -987,11 +993,7 @@ class binomial(CombinatorialFunction):
                 if _gmpy is not None:
                     return Integer(_gmpy.bincoef(n, k))
 
-                d, result = n - k, 1
-                for i in range(1, k + 1):
-                    d += 1
-                    result = result * d // i
-                return Integer(result)
+                return Integer(comb(n, k))
             else:
                 d, result = n - k, 1
                 for i in range(1, k + 1):

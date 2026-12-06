@@ -1202,6 +1202,11 @@ class hn1(SphericalHankelBase):
     def _eval_rewrite_as_hankel1(self, nu, z, **kwargs):
         return sqrt(pi/(2*z))*hankel1(nu, z)
 
+    def _eval_conjugate(self):
+        z = self.argument
+        if self.order.is_integer or z.is_extended_negative is False:
+            return hn2(self.order.conjugate(), z.conjugate())
+
 
 class hn2(SphericalHankelBase):
     r"""
@@ -1257,6 +1262,11 @@ class hn2(SphericalHankelBase):
     @assume_integer_order
     def _eval_rewrite_as_hankel2(self, nu, z, **kwargs):
         return sqrt(pi/(2*z))*hankel2(nu, z)
+
+    def _eval_conjugate(self):
+        z = self.argument
+        if self.order.is_integer or z.is_extended_negative is False:
+            return hn1(self.order.conjugate(), z.conjugate())
 
 
 def jn_zeros(n, k, method="sympy", dps=15):
