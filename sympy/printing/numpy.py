@@ -457,11 +457,11 @@ class SciPyPrinter(NumPyPrinter):
     def _print_bernoulli(self, expr):
         # scipy's bernoulli is inconsistent with SymPy's so rewrite
         return self.parenthesize(
-            expr._eval_rewrite_as_zeta(*expr.args), PRECEDENCE['Atom'])
+            expr._eval_rewrite_as_zeta(*expr.args), PRECEDENCE['Pow'])
 
     def _print_harmonic(self, expr):
         return self.parenthesize(
-            expr._eval_rewrite_as_zeta(*expr.args), PRECEDENCE['Atom'])
+            expr._eval_rewrite_as_zeta(*expr.args), PRECEDENCE['Pow'])
 
     def _print_Integral(self, e):
         integration_vars, limits = _unpack_integral_limits(e)

@@ -435,6 +435,18 @@ def test_scipy_printer_compound_precedence():
     n = Symbol('n', positive=True)
     assert "(-n*zeta(1 - n, x))**2" in prntr_loose.doprint(bernoulli(n, x)**2)
 
+
+def test_scipy_printer_compound_precedence_numerical():
+    scipy = import_module('scipy')
+    if not scipy:
+        skip("SciPy not installed")
+    from sympy.functions.combinatorial.numbers import bernoulli, harmonic
+
+    x = symbols('x')
+    n = Symbol('n', positive=True)
+    assert abs(lambdify(x, 5*harmonic(x), 'scipy')(3) - 55/6) < 1e-10
+    assert abs(lambdify(n, bernoulli(n)**2, 'scipy')(2) - 1/36) < 1e-10
+
 def test_numpy_contains_integers():
     if not np:
         skip("NumPy not installed")
