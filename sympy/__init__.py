@@ -206,7 +206,7 @@ from .geometry import (Point, Point2D, Point3D, Line, Ray, Segment, Line2D,
         Segment2D, Ray2D, Line3D, Segment3D, Ray3D, Plane, Ellipse, Circle,
         Polygon, RegularPolygon, Triangle, rad, deg, are_similar, centroid,
         convex_hull, idiff, intersection, closest_points, farthest_points,
-        GeometryError, Curve, Parabola)
+        turtle_points, GeometryError, Curve, Parabola)
 
 from .utilities import (flatten, group, take, subsets, variations,
         numbered_symbols, cartes, capture, dict_merge, prefixes, postfixes,
@@ -448,7 +448,8 @@ __all__ = [
     'Segment2D', 'Ray2D', 'Line3D', 'Segment3D', 'Ray3D', 'Plane', 'Ellipse',
     'Circle', 'Polygon', 'RegularPolygon', 'Triangle', 'rad', 'deg',
     'are_similar', 'centroid', 'convex_hull', 'idiff', 'intersection',
-    'closest_points', 'farthest_points', 'GeometryError', 'Curve', 'Parabola',
+    'closest_points', 'farthest_points', 'turtle_points', 'GeometryError',
+    'Curve', 'Parabola',
 
     # sympy.utilities
     'flatten', 'group', 'take', 'subsets', 'variations', 'numbered_symbols',
