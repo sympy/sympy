@@ -1074,9 +1074,7 @@ class Quaternion(Expr):
 
         # Handle purely real quaternions to avoid division by zero
         if vector_norm.is_zero:
-            if q.a.is_negative:
-                return Quaternion(a, S.Pi, 0, 0)
-            return Quaternion(a, 0, 0, 0)
+            return Quaternion(a, atan2(S.Zero, q.a), 0, 0)
 
         angle_over_norm = acos(q.a / q_norm) / vector_norm
         b = q.b * angle_over_norm

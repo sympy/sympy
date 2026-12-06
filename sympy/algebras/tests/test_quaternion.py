@@ -191,14 +191,15 @@ def test_quaternion_evalf():
             Quaternion((1/sqrt(2)).evalf(), 0, 0, (1/sqrt(2)).evalf()))
 
 
-def test_quaternion_log_negative_real():
-    q = Quaternion(-2, 0, 0, 0)
-    assert q.log() == Quaternion(log(2), pi, 0, 0)
-    assert q.log().exp() == q
+def test_quaternion_log_real():
+    x = Symbol('x', real=True, nonzero=True)
+    q = Quaternion(x, 0, 0, 0)
 
-    q = Quaternion(-1, 0, 0, 0)
-    assert q.log() == Quaternion(0, pi, 0, 0)
-    assert q.log().exp() == q
+    for n, angle in [(2, 0), (-2, pi)]:
+        p = Quaternion(n, 0, 0, 0)
+        assert p.log() == Quaternion(log(2), angle, 0, 0)
+        assert p.log().exp() == p
+        assert q.log().subs(x, n) == p.log()
 
 
 def test_quaternion_functions():
