@@ -118,13 +118,13 @@ def test_fibonacci():
         Float(fibonacci(10))
 
     # Check rewrites against the documented analytic continuation.
-    for n in (S.Half, Rational(1, 3), I/2):
-        f = fibonacci(n)
+    for arg in (S.Half, Rational(1, 3), I/2):
+        f = fibonacci(arg)
         assert comp(f.rewrite(sqrt).n(30), f.n(30))
         assert comp(f.rewrite(GoldenRatio).n(30), f.n(30))
 
-        l = fibonacci(n - 1) + fibonacci(n + 1)
-        assert comp(lucas(n).rewrite(sqrt).n(30), l.n(30))
+        l = fibonacci(arg - 1) + fibonacci(arg + 1)
+        assert comp(lucas(arg).rewrite(sqrt).n(30), l.n(30))
     assert lucas(n).rewrite(sqrt) == \
         (fibonacci(n-1).rewrite(sqrt) + fibonacci(n+1).rewrite(sqrt)).simplify()
     assert lucas(n).rewrite(sqrt).subs(n, 10).expand() == lucas(10)
