@@ -559,18 +559,16 @@ def perfect_power(n, candidates=None, big=True, factor=True):
             new_den = den_base ** (den_exp // exponent)
             return n.func(new_num, new_den), exponent
 
-        if candidates:
-            valid_candidates = [i for i in candidates
-                                if num_exp % i == 0 and den_exp % i == 0]
-            if not valid_candidates:
-                return False
-
-            e = max(valid_candidates) if big else min(valid_candidates)
-            return compute_tuple(e)
-
         g = math.gcd(num_exp, den_exp)
         if g == 1:
             return False
+
+        if candidates:
+            valid_candidates = [i for i in candidates if i > 1 and g % i == 0]
+            if not valid_candidates:
+                return False
+            e = max(valid_candidates) if big else min(valid_candidates)
+            return compute_tuple(e)
 
         if big:
             return compute_tuple(g)
