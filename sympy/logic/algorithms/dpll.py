@@ -10,10 +10,20 @@ References:
 from __future__ import annotations
 
 from sympy.core.sorting import default_sort_key
-from sympy.logic.boolalg import Or, Not, conjuncts, disjuncts, to_cnf, \
-    to_int_repr, _find_predicates
+from sympy.core.sympify import sympify
+from sympy.logic.boolalg import BooleanFunction, Or, Not, conjuncts, \
+    disjuncts, false, to_cnf, to_int_repr, true, _find_predicates
 from sympy.assumptions.cnf import CNF
 from sympy.logic.inference import pl_true, literal_symbol
+
+
+def _simplify_bool_constants(expr):
+    if not isinstance(expr, BooleanFunction):
+        return expr
+    args = tuple(_simplify_bool_constants(arg) for arg in expr.args)
+    if any(arg is true or arg is false for arg in args) or args != expr.args:
+        return expr.func(*args)
+    return expr
 
 
 def dpll_satisfiable(expr):
@@ -30,11 +40,17 @@ def dpll_satisfiable(expr):
 
     """
     if not isinstance(expr, CNF):
-        clauses = conjuncts(to_cnf(expr))
+        expr = _simplify_bool_constants(sympify(expr))
+        expr = _simplify_bool_constants(to_cnf(expr))
+        if expr is true:
+            return {true: true}
+        clauses = conjuncts(expr)
     else:
         clauses = expr.clauses
-    if False in clauses:
+    if expr is false or false in clauses or frozenset() in clauses:
         return False
+    if not clauses:
+        return {true: true}
     symbols = sorted(_find_predicates(expr), key=default_sort_key)
     symbols_int_repr = set(range(1, len(symbols) + 1))
     clauses_int_repr = to_int_repr(clauses, symbols)

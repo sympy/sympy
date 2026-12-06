@@ -125,6 +125,24 @@ def test_dpll_satisfiable():
     assert dpll_satisfiable( Equivalent(A, B) & ~A ) == {A: False, B: False}
 
 
+def test_dpll_bool_constants():
+    A, B = symbols('A B')
+    assert dpll_satisfiable(true) == {True: True}
+    assert dpll_satisfiable(false) is False
+    assert dpll_satisfiable(Not(true, evaluate=False)) is False
+    assert dpll_satisfiable(Not(false, evaluate=False)) == {True: True}
+    assert dpll_satisfiable(Not(Not(true, evaluate=False), evaluate=False)) == {True: True}
+    assert dpll_satisfiable(And(Not(false, evaluate=False), ~A, evaluate=False)) == {A: False}
+    assert dpll_satisfiable(And(Not(true, evaluate=False), ~A, evaluate=False)) is False
+    assert dpll_satisfiable(Or(Not(true, evaluate=False), false, evaluate=False)) is False
+    assert dpll_satisfiable(Or(true, A, evaluate=False)) == {True: True}
+    assert dpll_satisfiable(
+        Or(And(Not(true, evaluate=False), A, evaluate=False), B, evaluate=False)
+    ) == {B: True}
+    assert dpll_satisfiable(CNF.from_prop(true)) == {True: True}
+    assert dpll_satisfiable(CNF.from_prop(false)) is False
+
+
 def test_dpll2_satisfiable():
     A, B, C = symbols('A,B,C')
     assert dpll2_satisfiable( A & ~A ) is False
