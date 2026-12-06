@@ -11,6 +11,7 @@ from sympy.core.expr import unchanged
 from sympy.testing.pytest import raises, XFAIL
 from sympy.abc import x
 from sympy.sets.sets import FiniteSet
+from sympy.series.limits import limit
 
 
 a = Symbol('a', real=True)
@@ -198,6 +199,11 @@ def test_AccumBounds_pow():
     assert B(0, oo)**S.Half == B(0, oo)
     assert B(-oo, 0)**(-2) == B(0, oo)
     assert B(-2, 0)**(-2) == B(Rational(1, 4), oo)
+    c = Symbol('c', nonpositive=True)
+    d = Symbol('d', nonnegative=True)
+    assert B(c, 2)**(-2) == B(1/Max(4, c**2), oo)
+    assert B(c, d)**(-2) == B(0, oo)
+    assert limit(sin(1/x)**(-2), x, 0) == B(1, oo)
 
     assert B(Rational(1, 3), S.Half)**oo is S.Zero
     assert B(0, S.Half)**oo is S.Zero
