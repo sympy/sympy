@@ -607,7 +607,7 @@ class frac(DefinedFunction):
             # Check if other >= 1
             res = self._value_one_or_more(other)
             if res is not None:
-                return not(res)
+                return S.false if res is S.true else S.true
         return Ge(self, other, evaluate=False)
 
     def __gt__(self, other):
@@ -616,7 +616,7 @@ class frac(DefinedFunction):
             # Check if other < 0
             res = self._value_one_or_more(other)
             if res is not None:
-                return not(res)
+                return S.false if res is S.true else S.true
             # Check if other >= 1
             if other.is_extended_negative:
                 return S.true

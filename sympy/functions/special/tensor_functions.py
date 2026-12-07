@@ -80,6 +80,9 @@ class LeviCivita(DefinedFunction):
     @classmethod
     def eval(cls, *args):
         if all(isinstance(a, (SYMPY_INTS, Integer)) for a in args):
+            indices = set(args)
+            if indices != set(range(len(args))) and indices != set(range(1, len(args) + 1)):
+                return S.Zero
             return eval_levicivita(*args)
         if has_dups(args):
             return S.Zero
