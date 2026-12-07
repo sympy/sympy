@@ -504,7 +504,7 @@ class Sum(AddWithLimits, ExprWithIntLimits):
                 return Sum(sequence_term, (sym, 0, S.Infinity)).is_convergent() and \
                         Sum(sequence_term, (sym, S.NegativeInfinity, 0)).is_convergent()
             from sympy.simplify.simplify import simplify
-            sequence_term = simplify(sequence_term.xreplace({sym: -sym})
+            sequence_term = simplify(sequence_term.xreplace({sym: -sym}))
             lower_limit = -upper_limit
             upper_limit = S.Infinity
 
