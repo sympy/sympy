@@ -5,6 +5,7 @@ from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.core import S, Rational
 
 from sympy.integrals.intpoly import (decompose, best_origin, distance_to_side,
+                                     norm,
                                      polytope_integrate, point_sort,
                                      hyperplane_parameters, main_integrate3d,
                                      main_integrate, polygon_integrate,
@@ -13,10 +14,15 @@ from sympy.integrals.intpoly import (decompose, best_origin, distance_to_side,
 
 from sympy.geometry.line import Segment2D
 from sympy.geometry.polygon import Polygon
-from sympy.geometry.point import Point, Point2D
+from sympy.geometry.point import Point, Point2D, Point3D
 from sympy.abc import x, y, z
 
 from sympy.testing.pytest import slow
+
+
+def test_norm_point3d():
+    assert norm(Point3D(0, 0, 3)) == 3
+    assert norm(Point3D(1, 2, 2)) == 3
 
 
 def test_decompose():
