@@ -80,3 +80,4 @@ def test_guess():
     assert guess([1, 0, 2]) == []
     x, y = symbols('x y')
     assert guess([1, 2, 6, 24, 120], variables=[x, y]) == [RisingFactorial(2, x - 1)]
+    assert guess([1, 2, 6, 24, 120], niter=1, variables=[x, y]) == []

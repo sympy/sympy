@@ -5,7 +5,7 @@ from sympy.concrete.products import Product
 from sympy.concrete.summations import Sum
 from sympy.core.function import (diff, expand_func)
 from sympy.core import (EulerGamma, TribonacciConstant)
-from sympy.core.numbers import (Float, I, Rational, oo, pi)
+from sympy.core.numbers import (Float, I, Rational, comp, oo, pi)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions.combinatorial.numbers import carmichael
@@ -112,10 +112,19 @@ def test_fibonacci():
     assert lucas(n).limit(n, S.Infinity) is S.Infinity
 
     assert fibonacci(n).rewrite(sqrt) == \
-        2**(-n)*sqrt(5)*((1 + sqrt(5))**n - (-sqrt(5) + 1)**n) / 5
+        2**(-n)*sqrt(5)*((1 + sqrt(5))**n - cos(pi*n)*(sqrt(5) - 1)**n) / 5
     assert fibonacci(n).rewrite(sqrt).subs(n, 10).expand() == fibonacci(10)
     assert fibonacci(n).rewrite(GoldenRatio).subs(n,10).evalf() == \
         Float(fibonacci(10))
+
+    # Check rewrites against the documented analytic continuation.
+    for arg in (S.Half, Rational(1, 3), I/2):
+        f = fibonacci(arg)
+        assert comp(f.rewrite(sqrt).n(30), f.n(30))
+        assert comp(f.rewrite(GoldenRatio).n(30), f.n(30))
+
+        l = fibonacci(arg - 1) + fibonacci(arg + 1)
+        assert comp(lucas(arg).rewrite(sqrt).n(30), l.n(30))
     assert lucas(n).rewrite(sqrt) == \
         (fibonacci(n-1).rewrite(sqrt) + fibonacci(n+1).rewrite(sqrt)).simplify()
     assert lucas(n).rewrite(sqrt).subs(n, 10).expand() == lucas(10)
@@ -255,6 +264,9 @@ def test_harmonic():
     assert harmonic(-1, 2) is S.NaN
     assert harmonic(-3, -2) == -5
     assert harmonic(-3, -3) == 9
+    for m in (1, 2, 3):
+        for n in (255, 256, 511, 512, 513):
+            assert harmonic(n, m) == sum((S.One / k**m for k in range(1, n + 1)), S.Zero)
 
 
 def test_harmonic_rational():
