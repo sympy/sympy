@@ -232,6 +232,8 @@ def _construct_composite(coeffs, opt):
 
     polys, gens = parallel_dict_from_basic(numers + denoms)  # XXX: sorting
     if not gens:
+        if opt.expand is False:
+            return None
         k = len(polys) // 2
         simplified = []
         for numer, denom in zip(polys[:k], polys[k:]):
