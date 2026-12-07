@@ -1233,7 +1233,10 @@ class Beam:
             if s == 0:
                 continue
             try:
-                curve_slope = Piecewise((float("nan"), x<=singularity[i-1]),(slope.rewrite(Piecewise), x<s), (float("nan"), True))
+                curve_slope = Piecewise(
+                    (float("nan"), x <= singularity[i-1]),
+                    (slope.rewrite(Piecewise), x < s),
+                    (float("nan"), True))
                 points = solve(curve_slope, x)
                 val = []
                 for point in points:
