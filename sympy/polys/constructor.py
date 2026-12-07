@@ -3,7 +3,7 @@ from __future__ import annotations
 from math import prod
 from typing import TYPE_CHECKING, overload
 
-from sympy.core import sympify
+from sympy.core import S, sympify
 from sympy.core.evalf import pure_complex
 from sympy.core.sorting import ordered
 from sympy.polys.domains import ZZ, QQ, ZZ_I, QQ_I, EX
@@ -232,7 +232,14 @@ def _construct_composite(coeffs, opt):
 
     polys, gens = parallel_dict_from_basic(numers + denoms)  # XXX: sorting
     if not gens:
-        return None
+        k = len(polys) // 2
+        simplified = []
+        for numer, denom in zip(polys[:k], polys[k:]):
+            if () not in denom:
+                return None
+            simplified.append(numer.get((), S.Zero) / denom[()])
+        result = _construct_simple(simplified, opt)
+        return result if result else None
 
     if any(_not_a_coeff(gen) for gen in gens):
         return None
