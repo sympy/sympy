@@ -65,7 +65,7 @@ from sympy.solvers.polysys import solve_poly_system
 from sympy.utilities import filldedent
 from sympy.utilities.iterables import (numbered_symbols, has_dups,
                                        is_sequence)
-from sympy.calculus.util import periodicity, continuous_domain, function_range
+from sympy.calculus.util import periodicity, continuous_domain, function_range, singularities
 
 
 from types import GeneratorType
@@ -773,9 +773,16 @@ def _is_function_class_equation(func_class, f, symbol):
 
 def _solve_as_rational(f, symbol, domain):
     """ solve rational functions"""
+    f_original = f
     f = together(_mexpand(f, recursive=True), deep=True)
     g, h = fraction(f)
     if not h.has(symbol):
+        if g.is_zero:
+            try:
+                singularities_of_f = singularities(f_original, symbol, domain)
+            except NotImplementedError:
+                return ConditionSet(symbol, Eq(f, 0), domain)
+            return domain - singularities_of_f
         try:
             return _solve_as_poly(g, symbol, domain)
         except NotImplementedError:
