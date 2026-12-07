@@ -843,7 +843,13 @@ def test_split_x():
     assert p.split_x(S.Half) == Rational(3, 4)
     assert p.split_x(Rational(2, 3)) == 1
     assert p.split_x(Rational(3, 4)) == Rational(5, 4)
-    assert Polygon(*reversed(p.vertices)).split_x(S.Half) == Rational(3, 4)
+    q = Polygon(*reversed(p.vertices))
+    assert q.split_x(S.Half) == Rational(3, 4)
+    assert p.split_x(S.Half, k=S.Half) == Rational(7, 4)
+    assert q.split_x(S.Half, k=S.Half) == Rational(7, 4)
+    assert p.split_x(S.Half, k=-S.Half) == -S.One/4
+    assert p.split_x(0, k=S.Half) == 0
+    assert p.split_x(1, k=S.Half) == 4
     raises(ValueError, lambda: p.split_x(-S.Half))
     raises(ValueError, lambda: p.split_x(2))
 
@@ -853,6 +859,8 @@ def test_split_x():
     p = Triangle((0, 0), (1, 0), (0, 1))
     assert p.split_x(S.Half) == 1 - sqrt(2)/2
     assert p.rotate(pi).split_x(S.Half) == sqrt(2)/2 - 1
+    # The shear makes the hypotenuse vertical.
+    assert p.split_x(S.Half, k=1) == sqrt(2)/2
 
     # The first solution is attained at an interior maximum, even
     # though the cumulative area at both strip endpoints misses it.
@@ -867,4 +875,5 @@ def test_split_x():
     p = RegularPolygon((0, 0), -1, 4)
     assert p.split_x(S.Half) == 0
     assert p.split_x(Rational(1, 4)) == sqrt(2)/2 - 1
+    assert p.split_x(Rational(1, 4), k=1) == -S.Half
     raises(ValueError, lambda: RegularPolygon((0, 0), 0, 4).split_x(S.Half))

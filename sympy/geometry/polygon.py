@@ -212,22 +212,26 @@ class Polygon(GeometrySet):
             area += x1*y2 - x2*y1
         return simplify(area) / 2
 
-    def _area_events(self):
-        """Signed height and slope jumps at the vertices' x-coordinates."""
+    def _area_events(self, k=0):
+        """Signed height and slope jumps at the projected vertex coordinates."""
         events = defaultdict(lambda: [S.Zero, S.Zero])
         vertices = self.vertices
-        for i, b in enumerate(vertices):
-            a = vertices[i - 1]
-            dx = b.x - a.x
+        if k:
+            k = sympify(k)
+            # An area-preserving shear makes the requested cut vertical.
+            vertices = [(x + k*y, y) for x, y in vertices]
+        for i, (bx, by) in enumerate(vertices):
+            ax, ay = vertices[i - 1]
+            dx = bx - ax
             if dx == 0:
                 continue
-            m = (b.y - a.y)/dx
+            m = (by - ay)/dx
             # Each directed edge removes its height and slope at its
             # starting vertex and adds them at its ending vertex.
-            events[a.x][0] -= a.y
-            events[a.x][1] -= m
-            events[b.x][0] += b.y
-            events[b.x][1] += m
+            events[ax][0] -= ay
+            events[ax][1] -= m
+            events[bx][0] += by
+            events[bx][1] += m
         return events
 
     def cumulative_area(self, x):
@@ -287,17 +291,20 @@ class Polygon(GeometrySet):
 
         return Piecewise(*pieces, (area, True))
 
-    def split_x(self, fraction):
+    def split_x(self, fraction, k=0):
         """
-        Return the x-coordinate of a vertical cut giving the requested
-        fraction of the signed area to its left.
+        Return the value of ``u`` such that the region satisfying
+        ``x + k*y <= u`` has the requested fraction of the signed area.
+
+        By default, ``k=0`` gives a vertical cut. Other real values of
+        ``k`` give an oblique cut without rotating the polygon.
 
         The fraction must be between 0 and 1 and the signed area must
-        be nonzero. Fractions 0 and 1 return the extreme x-coordinates.
+        be nonzero. Fractions 0 and 1 return the extreme values of ``x + k*y``.
         For an interior fraction with multiple solutions (as can occur
-        for self-intersecting polygons), return the leftmost solution.
+        for self-intersecting polygons), return the smallest such ``u``.
 
-        The coordinates and fraction must permit the comparisons needed
+        The coordinates, fraction and k must permit the comparisons needed
         to locate the cut.
 
         Examples
@@ -310,6 +317,8 @@ class Polygon(GeometrySet):
         3/4
         >>> p.cumulative_area(p.split_x(S.Half))
         3
+        >>> p.split_x(S.Half, k=S.Half)
+        7/4
 
         See Also
         ========
@@ -326,7 +335,7 @@ class Polygon(GeometrySet):
 
         orientation = 1 if total > 0 else -1
         target = orientation*fraction*total
-        events = self._area_events()
+        events = self._area_events(k)
         xs = sorted(events)
         if fraction <= 0:
             return xs[0]
@@ -1735,8 +1744,8 @@ class RegularPolygon(Polygon):
         c, r, n, rot = self.args
         return sign(r)*n*self.length**2/(4*tan(pi/n))
 
-    def _area_events(self):
-        events = super()._area_events()
+    def _area_events(self, k=0):
+        events = super()._area_events(k)
         # The vertices are counterclockwise even for a negative radius.
         orientation = sign(self.radius)
         if orientation != 1:
