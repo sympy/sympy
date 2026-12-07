@@ -500,6 +500,16 @@ def test_test_unicode_encoding():
     _test_this_file_encoding(
         fname, test_file, unicode_whitelist, unicode_strict_whitelist)
 
+    fname = 'foo'
+    test_file = ['abc']
+    raises(AssertionError, lambda: _test_this_file_encoding(
+        fname, test_file, unicode_whitelist, unicode_strict_whitelist))
+
+    fname = 'bar'
+    test_file = ['abc']
+    _test_this_file_encoding(
+        fname, test_file, unicode_whitelist, unicode_strict_whitelist)
+
 
 def test_docstring_section_blank_lines():
     """Check that section headings in Python docstrings have a blank line after them."""
@@ -531,13 +541,3 @@ def test_docstring_section_blank_lines():
                 assert not check_docstring(docstring), (
                     "Docstring section heading is not followed by a blank line: "
                     f"{path}:{node.lineno}")
-
-    fname = 'foo'
-    test_file = ['abc']
-    raises(AssertionError, lambda: _test_this_file_encoding(
-        fname, test_file, unicode_whitelist, unicode_strict_whitelist))
-
-    fname = 'bar'
-    test_file = ['abc']
-    _test_this_file_encoding(
-        fname, test_file, unicode_whitelist, unicode_strict_whitelist)
