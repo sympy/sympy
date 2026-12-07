@@ -269,7 +269,10 @@ def test_primefactors():
     p2 = nextprime(3*10**12)
     x = p1 * p2
     y = nextprime(x)
+    factor_cache.cache_clear()
     assert primefactors(x * y, limit=10**5) == [y]
+    factor_cache.cache_clear()
+    assert primefactors(2003*3511, use_trial=False, use_rho=False) == []
 
 
 @slow
