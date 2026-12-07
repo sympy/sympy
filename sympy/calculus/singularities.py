@@ -158,7 +158,7 @@ def monotonicity_helper(
     predicate: Callable[[Expr], Boolean],
     interval: Set = S.Reals,
     symbol: Symbol | None = None,
-) -> bool:
+) -> bool | None:
     """
     Helper function for functions checking function monotonicity.
 
@@ -227,14 +227,14 @@ def monotonicity_helper(
 
     derivative: Expr = expression.diff(variable)
     predicate_interval: Set = solveset(predicate(derivative), variable, S.Reals)
-    return interval.is_subset(predicate_interval)  # type: ignore  # `is_subset` is not annotated
+    return interval.is_subset(predicate_interval)
 
 
 def is_increasing(
     expression: Expr | complex,
     interval: Set = S.Reals,
     symbol: Symbol | None = None,
-) -> bool:
+) -> bool | None:
     """
     Return whether the function is increasing in the given interval.
 
@@ -281,7 +281,7 @@ def is_strictly_increasing(
     expression: Expr | complex,
     interval: Set = S.Reals,
     symbol: Symbol | None = None,
-) -> bool:
+) -> bool | None:
     """
     Return whether the function is strictly increasing in the given interval.
 
@@ -328,7 +328,7 @@ def is_decreasing(
     expression: Expr | complex,
     interval: Set = S.Reals,
     symbol: Symbol | None = None,
-) -> bool:
+) -> bool | None:
     """
     Return whether the function is decreasing in the given interval.
 
@@ -379,7 +379,7 @@ def is_strictly_decreasing(
     expression: Expr | complex,
     interval: Set = S.Reals,
     symbol: Symbol | None = None,
-) -> bool:
+) -> bool | None:
     """
     Return whether the function is strictly decreasing in the given interval.
 
