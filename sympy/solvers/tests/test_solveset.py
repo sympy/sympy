@@ -671,6 +671,11 @@ def test_solve_rational():
     assert solveset_real(2*x/(x + 2) - 1, x) == FiniteSet(2)
     assert solveset_real((x**2/(7 - x)).diff(x), x) == \
         FiniteSet(S.Zero, S(14))
+    assert solveset_real((x**2 - x)/(x - 1) - x, x) == \
+        S.Reals - FiniteSet(1)
+    f = ((x + 1)**2 - x**2 - 2*x - 1)/(x - 2)
+    g = (x**2 - 1)/(x - 1) - x - 1
+    assert solveset_real(f + g, x) == S.Reals - FiniteSet(1, 2)
 
 
 def test_issue_23254():
@@ -871,6 +876,8 @@ def test_sol_zero_complex():
 def test_solveset_complex_rational():
     assert solveset_complex((x - 1)*(x - I)/(x - 3), x) == \
         FiniteSet(1, I)
+    assert solveset_complex((x**2 - x)/(x - 1) - x, x) == \
+        S.Complexes - FiniteSet(1)
 
     assert solveset_complex((x - y**3)/((y**2)*sqrt(1 - y**2)), x) == \
         FiniteSet(y**3)

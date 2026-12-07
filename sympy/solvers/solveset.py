@@ -776,7 +776,10 @@ def _solve_as_rational(f, symbol, domain):
     original_f = f
     f = together(_mexpand(f, recursive=True), deep=True)
     g, h = fraction(f)
-    if g.is_zero:
+    if g.is_zero or (g.is_zero is None and g.expand().is_zero):
+        # together() can cancel a denominator whose numerator simplifies to
+        # zero only after expansion; exclude the zeros of the original
+        # denominators before cancellation.
         excluded = Union(*[_solveset(d, symbol, domain)
                            for d in denoms(original_f, symbol)])
         return domain - excluded
