@@ -868,3 +868,11 @@ def test_cnf_not_true_false():
     c_prop = CNF.from_prop(x)
     c_mixed = CNF({frozenset(), *c_prop.clauses})
     assert c_mixed._not().clauses == set()
+
+
+def test_satisfiable_z3_missing():
+    from unittest.mock import patch
+    x = symbols('x', real=True)
+    expr = Q.gt(x, 0) & Q.lt(x, 0)
+    with patch('sympy.logic.inference.import_module', return_value=None):
+        raises(ImportError, lambda: satisfiable(expr, algorithm='z3'))

@@ -97,7 +97,7 @@ def satisfiable(expr, algorithm=None, all_models=False, minimal=False, use_lra_t
     if algorithm=="z3":
         z3 = import_module('z3')
         if z3 is None:
-            algorithm = "dpll2"
+            raise ImportError("z3 module is not present")
 
     if algorithm == "dpll":
         from sympy.logic.algorithms.dpll import dpll_satisfiable
