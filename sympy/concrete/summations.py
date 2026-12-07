@@ -1399,7 +1399,7 @@ def eval_sum_hyper(f, i_a_b):
         hs = nsimplify(hs)
 
     old_sum = Sum(f, (i, a, b))
-    hs_neg = 1 / hs.subs(i, ~i)
+    hs_neg = 1 / hs.subs(i, -1 - i)
 
     if b != S.Infinity:
         if a is S.NegativeInfinity:
