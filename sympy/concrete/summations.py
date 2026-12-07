@@ -1387,9 +1387,6 @@ def eval_sum_hyper(f, i_a_b):
         # We are never going to do better than doing the sum in the obvious way
         return None
 
-    if f.has(Piecewise):
-        return
-
     from sympy.simplify.simplify import hypersimp
     hs = hypersimp(f, i)
     if hs is None:
