@@ -1158,15 +1158,10 @@ def norm(point):
     sqrt(53)
     """
     half = S.Half
-    if isinstance(point, (list, tuple)):
-        return sum(coord ** 2 for coord in point) ** half
-    elif isinstance(point, Point):
-        if isinstance(point, Point2D):
-            return (point.x ** 2 + point.y ** 2) ** half
-        else:
-            return (point.x ** 2 + point.y ** 2 + point.z ** 2) ** half
+    if isinstance(point, (list, tuple, Point)):
+        return sum(coord**2 for coord in point)**half
     elif isinstance(point, dict):
-        return sum(i**2 for i in point.values()) ** half
+        return sum(i**2 for i in point.values())**half
 
 
 def intersection(geom_1, geom_2, intersection_type):
