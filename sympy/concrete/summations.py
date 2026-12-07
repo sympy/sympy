@@ -504,12 +504,12 @@ class Sum(AddWithLimits, ExprWithIntLimits):
                 return Sum(sequence_term, (sym, 0, S.Infinity)).is_convergent() and \
                         Sum(sequence_term, (sym, S.NegativeInfinity, 0)).is_convergent()
             from sympy.simplify.simplify import simplify
-            sequence_term = simplify(sequence_term.subs(sym, -sym))
+            sequence_term = simplify(sequence_term.xreplace({sym: -sym})
             lower_limit = -upper_limit
             upper_limit = S.Infinity
 
         sym_ = Dummy(sym.name, integer=True, positive=True)
-        sequence_term = sequence_term.subs(sym, sym_)
+        sequence_term = sequence_term.xreplace({sym: sym_})
         sym = sym_
 
         interval = Interval(lower_limit, upper_limit)
@@ -571,7 +571,7 @@ class Sum(AddWithLimits, ExprWithIntLimits):
             pass
 
         ### ----------- ratio test ---------------- ###
-        next_sequence_term = sequence_term.subs(sym, sym + 1)
+        next_sequence_term = sequence_term.xreplace({sym: sym + 1})
         from sympy.simplify.combsimp import combsimp
         from sympy.simplify.powsimp import powsimp
         ratio = combsimp(powsimp(next_sequence_term/sequence_term))
@@ -713,7 +713,7 @@ class Sum(AddWithLimits, ExprWithIntLimits):
                         return bc_test
 
         _sym = self.limits[0][0]
-        sequence_term = sequence_term.subs(sym, _sym)
+        sequence_term = sequence_term.xreplace({sym: _sym})
         raise NotImplementedError("The algorithm to find the Sum convergence of %s "
                                   "is not yet implemented" % (sequence_term))
 
@@ -1664,11 +1664,11 @@ def eval_sum_residue(f, i_a_b):
     if not int_roots:
         # Compute Sum(f, (i, 0, oo)) by adding a extraneous evaluation
         # at the origin.
-        half_sum = (full_sum + f.subs(i, 0)) / 2
+        half_sum = (full_sum + f.xreplace({i: 0})) / 2
 
         # Add and subtract extraneous evaluations
-        extraneous_neg = [f.subs(i, i0) for i0 in range(int(a), 0)]
-        extraneous_pos = [f.subs(i, i0) for i0 in range(0, int(a))]
+        extraneous_neg = [f.xreplace({i: i0}) for i0 in range(int(a), 0)]
+        extraneous_pos = [f.xreplace({i: i0}) for i0 in range(0, int(a))]
         result = half_sum + sum(extraneous_neg) - sum(extraneous_pos)
 
         return result
@@ -1677,7 +1677,7 @@ def eval_sum_residue(f, i_a_b):
     half_sum = full_sum / 2
 
     # Subtract extraneous evaluations
-    extraneous = [f.subs(i, i0) for i0 in range(max(int_roots) + 1, int(a))]
+    extraneous = [f.xreplace({i: i0}) for i0 in range(max(int_roots) + 1, int(a))]
     result = half_sum - sum(extraneous)
 
     return result
