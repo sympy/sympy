@@ -8120,3 +8120,9 @@ def test_issue_2747():
 """
     assert pretty(expr) == ascii_str
     assert upretty(expr) == ucode_str
+
+
+def test_pretty_limit_compound_point():
+    a, b = symbols('a b')
+    assert upretty(Limit(x, x, a + b)) == '    lim    x\nx─→(a + b)⁺ '
+    assert pretty(Limit(x, x, a + b)) == '    lim    x\nx->(a + b)+ '
