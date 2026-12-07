@@ -2593,6 +2593,10 @@ class AlgebraicNumber(Expr):
         if rep.degree() >= minpoly.degree():
             rep = rep.rem(minpoly.rep)
 
+        # The args should hold the coeffs of the reduced rep, so that
+        # equal elements of the same field compare equal (see #5649).
+        scoeffs = Tuple(*rep.to_list())
+
         sargs = (root, scoeffs)
 
         alias = alias or alias0
