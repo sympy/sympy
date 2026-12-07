@@ -1333,13 +1333,13 @@ def eval_sum_symbolic(f, limits):
 def _eval_sum_hyper(f, hs, i, a):
     """ Returns (res, cond). Sums from a to oo. """
     if a != 0:
-        return _eval_sum_hyper(f.subs(i, i + a), i, 0)
+        return _eval_sum_hyper(f.subs(i, i + a), hs, i, 0)
 
     if f.subs(i, 0) == 0:
         from sympy.simplify.simplify import simplify
         if simplify(f.subs(i, Dummy('i', integer=True, positive=True))) == 0:
             return S.Zero, True
-        return _eval_sum_hyper(f.subs(i, i + 1), i, 0)
+        return _eval_sum_hyper(f.subs(i, i + 1), hs, i, 0)
 
     from sympy.simplify.combsimp import combsimp
     from sympy.simplify.hyperexpand import hyperexpand
