@@ -524,16 +524,21 @@ class Sum(AddWithLimits, ExprWithIntLimits):
             return S.true
 
         ###  -------- Divergence test ----------- ###
+        lim_val = None
         try:
             lim_val = limit_seq(sequence_term, sym)
-            if lim_val is None:
-                lim_val_abs = limit_seq(abs(sequence_term), sym)
-                if lim_val_abs is not None and lim_val_abs.is_zero is False:
-                    return S.false
-            elif lim_val.is_zero is False:
+            if lim_val is not None and lim_val.is_zero is False:
                 return S.false
         except NotImplementedError:
             pass
+
+        if lim_val is None or lim_val.is_zero is None:
+            try:
+                lim_val_abs = limit_seq(abs(sequence_term), sym)
+                if lim_val_abs is not None and lim_val_abs.is_zero is False:
+                    return S.false
+            except NotImplementedError:
+                pass
 
         order = O(sequence_term, (sym, S.Infinity))
 
@@ -1333,13 +1338,13 @@ def eval_sum_symbolic(f, limits):
 def _eval_sum_hyper(f, hs, i, a):
     """ Returns (res, cond). Sums from a to oo. """
     if a != 0:
-        return _eval_sum_hyper(f.subs(i, i + a), hs, i, 0)
+        return _eval_sum_hyper(f.subs(i, i + a), hs.subs(i, i + a), i, 0)
 
     if f.subs(i, 0) == 0:
         from sympy.simplify.simplify import simplify
         if simplify(f.subs(i, Dummy('i', integer=True, positive=True))) == 0:
             return S.Zero, True
-        return _eval_sum_hyper(f.subs(i, i + 1), hs, i, 0)
+        return _eval_sum_hyper(f.subs(i, i + 1), hs.subs(i, i + 1), i, 0)
 
     from sympy.simplify.combsimp import combsimp
     from sympy.simplify.hyperexpand import hyperexpand
@@ -1378,6 +1383,10 @@ def _eval_sum_hyper(f, hs, i, a):
 def eval_sum_hyper(f, i_a_b):
     i, a, b = i_a_b
 
+    if (b - a).is_Integer:
+        # We are never going to do better than doing the sum in the obvious way
+        return None
+
     if f.has(Piecewise):
         return
 
@@ -1389,15 +1398,12 @@ def eval_sum_hyper(f, i_a_b):
         from sympy.simplify.simplify import nsimplify
         hs = nsimplify(hs)
 
-    if (b - a).is_Integer:
-        # We are never going to do better than doing the sum in the obvious way
-        return None
-
     old_sum = Sum(f, (i, a, b))
+    hs_neg = 1 / hs.subs(i, ~i)
 
     if b != S.Infinity:
         if a is S.NegativeInfinity:
-            res = _eval_sum_hyper(f.subs(i, -i), hs.subs(i, -i), i, -b)
+            res = _eval_sum_hyper(f.subs(i, -i), hs_neg, i, -b)
             if res is not None:
                 return Piecewise(res, (old_sum, True))
         else:
@@ -1417,7 +1423,7 @@ def eval_sum_hyper(f, i_a_b):
             return Piecewise((res1 - res2, cond), (old_sum, True))
 
     if a is S.NegativeInfinity:
-        res1 = _eval_sum_hyper(f.subs(i, -i), hs.subs(i, -i), i, 1)
+        res1 = _eval_sum_hyper(f.subs(i, -i), hs_neg, i, 1)
         res2 = _eval_sum_hyper(f, hs, i, 0)
         if res1 is None or res2 is None:
             return None
@@ -1691,8 +1697,8 @@ def _get_residue(numer: Poly, denom: Poly, a: Expr, alternating: bool) -> Expr:
         else:
             return residue(csc(S.Pi*z)*(numer(z)/denom(z)), z, a)
 
-    numer = numer.subs(x, z)
-    denom = denom.subs(x, z)
+    numer = numer.xreplace({x: z})
+    denom = denom.xreplace({x: z})
     za = Poly(z - a, z, extension=True)
     za, denom = za.unify(denom)
 
