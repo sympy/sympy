@@ -141,6 +141,10 @@ def powsimp(expr, deep=False, combine='all', force=False, measure=count_ops):
                 b, e = term.as_base_exp()
                 if deep:
                     b, e = [recurse(i) for i in [b, e]]
+                if b is S.Zero:
+                    # 0**x*0**y cannot be combined as 0**(x + y), #6861
+                    newexpr.append(term)
+                    continue
                 if b.is_Pow or isinstance(b, exp):
                     # don't let smthg like sqrt(x**a) split into x**a, 1/2
                     # or else it will be joined as x**(a/2) later
@@ -419,6 +423,13 @@ def powsimp(expr, deep=False, combine='all', force=False, measure=count_ops):
         c_powers = defaultdict(list)
         for e in c_exp:
             bases = c_exp[e]
+
+            if S.Zero in bases:
+                # a power with base 0 should not be combined, #6861
+                c_powers[S.Zero].append(e)
+                bases = [b for b in bases if b is not S.Zero]
+                if not bases:
+                    continue
 
             # calculate the new base for e
 

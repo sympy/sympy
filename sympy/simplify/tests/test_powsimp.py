@@ -367,3 +367,12 @@ def test_issue_22546():
     ans = ref.subs(i, e)
     assert ans.is_Pow
     assert powsimp(x**e/y**e) == ans
+
+
+def test_issue_6861():
+    # 0**(x + y) is not valid for all x and y, so powers with
+    # base 0 are left alone
+    assert powsimp(0**x*0**y) == 0**x*0**y
+    assert powsimp(0**x*0**y, combine='exp') == 0**x*0**y
+    assert powsimp(0**x*y**x) == 0**x*y**x
+    assert powsimp(0**x*y**x, combine='base') == 0**x*y**x
