@@ -1039,7 +1039,11 @@ def roots(f, *gens,
                             multiple=multiple,
                             filter=filter,
                             predicate=predicate,
+                            strict=strict,
                             **flags)
+                        if isinstance(rv, list):
+                            return [factor_terms(k.xreplace(
+                                {v: k for k, v in bases})) for k in rv]
                         return {factor_terms(k.xreplace(
                             {v: k for k, v in bases})
                         ): v for k, v in rv.items()}
