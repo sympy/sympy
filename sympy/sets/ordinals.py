@@ -40,6 +40,8 @@ class OmegaPower(Basic):
         return self.args == other.args
 
     def __hash__(self) -> int:
+        if self.exp == ord0:
+            return hash(self.mult)
         return Basic.__hash__(self)
 
     def __lt__(self, other: OmegaPower | Integer | int) -> bool:
@@ -136,6 +138,10 @@ class Ordinal(Basic):
         return self.terms == other.terms
 
     def __hash__(self) -> int:
+        if not self.terms:
+            return hash(0)
+        if len(self.terms) == 1 and self.terms[0].exp == ord0:
+            return hash(self.terms[0].mult)
         return hash(self.args)
 
     def __lt__(self, other: Ordinal | Integer | int) -> bool:
