@@ -1125,10 +1125,12 @@ class Unequality(Relational):
 
     See Also
     ========
+
     Equality
 
     Notes
     =====
+
     This class is not the same as the != operator.  The != operator tests
     for exact structural equality between two expressions; this class
     compares expressions mathematically.

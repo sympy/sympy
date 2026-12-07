@@ -20,11 +20,13 @@ references stated in the docstring of rem_z().
 
 1. Theoretical background:
 ==========================
+
 Consider the polynomials f, g in Z[x] of degrees deg(f) = n and
 deg(g) = m with n >= m.
 
 Definition 1:
 =============
+
 The sign sequence of a polynomial remainder sequence (prs) is the
 sequence of signs of the leading coefficients of its polynomials.
 
@@ -34,6 +36,7 @@ sign_seq(poly_seq, x)
 
 Definition 2:
 =============
+
 A polynomial remainder sequence (prs) is called complete if the
 degree difference between any two consecutive polynomials is 1;
 otherwise, it called incomplete.
@@ -43,6 +46,7 @@ the two definitions above.
 
 1A. Euclidean and subresultant prs's:
 =====================================
+
 The subresultant prs of f, g is a sequence of polynomials in Z[x]
 analogous to the Euclidean prs, the sequence obtained by applying
 on f, g Euclid's algorithm for polynomial greatest common divisors
@@ -89,6 +93,7 @@ the coefficients of one sequence from the coefficients of the  other.
 
 1B. Sturmian and modified subresultant prs's:
 =============================================
+
 For the same polynomials f, g in Z[x] mentioned above, their ``modified''
 subresultant prs is a sequence of polynomials similar to the Sturmian
 prs, the sequence obtained by applying in Q[x] Sturm's algorithm on f, g.
@@ -119,6 +124,7 @@ divisors.
 
 1C. On terminology:
 ===================
+
 Whence the terminology? Well generalized Sturmian prs's are
 ``modifications'' of Euclidean prs's; the hint came from the title
 of the Pell-Gordon paper of 1917.
@@ -131,10 +137,12 @@ subresultant and modified subresultant prs respectively.
 
 2. Functions in the module:
 ===========================
+
 No function utilizes SymPy's function prem().
 
 2A. Matrices:
 =============
+
 The functions sylvester(f, g, x, method=1) and
 sylvester(f, g, x, method=2) compute either Sylvester matrix.
 They can be used to compute (modified) subresultant prs's by
@@ -156,8 +164,10 @@ backward_eye(deg(f))*bezout(f, g, x, method='bz')*backward_eye(deg(f))
 
 2B. Subresultant and modified subresultant prs's by
 ===================================================
+
 determinant evaluations:
 =======================
+
 We use the Sylvester matrices of 1840 and 1853 to
 compute, respectively, subresultant and modified
 subresultant polynomial remainder sequences. However,
@@ -173,6 +183,7 @@ modified_subresultants_bezout(f, g, x)
 
 2C. Subresultant prs's by ONE determinant evaluation:
 =====================================================
+
 All three functions in this section evaluate one determinant
 per remainder polynomial; this is the determinant of an
 appropriately selected sub-matrix of sylvester1(f, g, x),
@@ -191,11 +202,13 @@ subresultants_vv_2(f, g, x).
 
 2E. Euclidean, Sturmian prs's in Q[x]:
 ======================================
+
 euclid_q(f, g, x)
 sturm_q(f, g, x)
 
 2F. Euclidean, Sturmian and (modified) subresultant prs's P-G:
 ==============================================================
+
 All functions in this section are based on the Pell-Gordon (P-G)
 theorem of 1917.
 Computations are done in Q[x], employing the function rem(f, g, x)
@@ -208,6 +221,7 @@ modified_subresultants_pg(f, g, x)
 
 2G. Euclidean, Sturmian and (modified) subresultant prs's A-M-V:
 ================================================================
+
 All functions in this section are based on the Akritas-Malaschonok-
 Vigklas (A-M-V) theorem of 2015.
 Computations are done in Z[x], employing the function rem_z(f, g, x)
@@ -220,6 +234,7 @@ modified_subresultants_amv(f, g, x)
 
 2Ga. Exception:
 ===============
+
 subresultants_amv_q(f, g, x)
 
 This function employs rem(f, g, x) for the computation of
@@ -237,6 +252,7 @@ rem(f, g, x) and the A-M-V Theorem  with the function rem_z(f, g, x).
 
 2H. Resultants:
 ===============
+
 res(f, g, x)
 res_q(f, g, x)
 res_z(f, g, x)
@@ -279,6 +295,7 @@ def sylvester(f, g, x, method = 1):
 
       References
       ==========
+
       1. Akritas, A. G., G.I. Malaschonok and P.S. Vigklas: ``On a Theorem
       by Van Vleck Regarding Sturm Sequences. Serdica Journal of Computing,
       Vol. 7, No 4, 101-134, 2013.
@@ -385,6 +402,7 @@ def subresultants_sylv(f, g, x):
 
     References:
     ===========
+
     1. G.M.Diaz-Toca,L.Gonzalez-Vega: Various New Expressions for Subresultants
     and Their Applications. Appl. Algebra in Engin., Communic. and Comp.,
     Vol. 15, 233-266, 2004.
@@ -454,6 +472,7 @@ def modified_subresultants_sylv(f, g, x):
 
     References:
     ===========
+
     1. A. G. Akritas,G.I. Malaschonok and P.S. Vigklas:
     Sturm Sequences and Modified Subresultant Polynomial Remainder
     Sequences. Serdica Journal of Computing, Vol. 8, No 1, 29--46, 2014.
@@ -509,6 +528,7 @@ def res(f, g, x):
 
     References:
     ===========
+
     1. J. S. Cohen: Computer Algebra and Symbolic Computation
      - Mathematical Methods. A. K. Peters, 2003.
 
@@ -528,6 +548,7 @@ def res_q(f, g, x):
 
     References:
     ===========
+
     1. J. S. Cohen: Computer Algebra and Symbolic Computation
      - Mathematical Methods. A. K. Peters, 2003.
     """
@@ -558,6 +579,7 @@ def res_z(f, g, x):
 
     References:
     ===========
+
     1. J. S. Cohen: Computer Algebra and Symbolic Computation
      - Mathematical Methods. A. K. Peters, 2003.
     """
@@ -621,6 +643,7 @@ def bezout(p, q, x, method='bz'):
 
     References
     ==========
+
     1. G.M.Diaz-Toca,L.Gonzalez-Vega: Various New Expressions for Subresultants
     and Their Applications. Appl. Algebra in Engin., Communic. and Comp.,
     Vol. 15, 233-266, 2004.
@@ -706,6 +729,7 @@ def subresultants_bezout(p, q, x):
 
     References
     ==========
+
     1. G.M.Diaz-Toca,L.Gonzalez-Vega: Various New Expressions for Subresultants
     and Their Applications. Appl. Algebra in Engin., Communic. and Comp.,
     Vol. 15, 233-266, 2004.
@@ -777,6 +801,7 @@ def modified_subresultants_bezout(p, q, x):
 
     References
     ==========
+
     1. Akritas, A. G., G.I. Malaschonok and P.S. Vigklas: ``Sturm Sequences
     and Modified Subresultant Polynomial Remainder Sequences.''
     Serdica Journal of Computing, Vol. 8, No 1, 29-46, 2014.
@@ -863,6 +888,7 @@ def sturm_pg(p, q, x, method=0):
 
     References
     ==========
+
     1. Pell A. J., R. L. Gordon. The Modified Remainders Obtained in Finding
     the Highest Common Factor of Two Polynomials. Annals of MatheMatics,
     Second Series, 18 (1917), No. 4, 188-193.
@@ -973,6 +999,7 @@ def sturm_q(p, q, x):
 
     References
     ==========
+
     1. Pell A. J., R. L. Gordon. The Modified Remainders Obtained in Finding
     the Highest Common Factor of Two Polynomials. Annals of MatheMatics,
     Second Series, 18 (1917), No. 4, 188-193.
@@ -1073,6 +1100,7 @@ def sturm_amv(p, q, x, method=0):
 
     References
     ==========
+
     1. Akritas, A. G., G.I. Malaschonok and P.S. Vigklas: ``A Basic Result
     on the Theory of Subresultants.'' Serdica Journal of Computing 10 (2016), No.1, 31-48.
 
@@ -1160,6 +1188,7 @@ def euclid_pg(p, q, x):
 
     References
     ==========
+
     1. Akritas, A. G., G.I. Malaschonok and P.S. Vigklas: ``A Basic Result
     on the Theory of Subresultants.'' Serdica Journal of Computing 10 (2016), No.1, 31-48.
 
@@ -1227,6 +1256,7 @@ def euclid_q(p, q, x):
 
     References
     ==========
+
     1. Pell A. J., R. L. Gordon. The Modified Remainders Obtained in Finding
     the Highest Common Factor of Two Polynomials. Annals of MatheMatics,
     Second Series, 18 (1917), No. 4, 188-193.
@@ -1311,6 +1341,7 @@ def euclid_amv(f, g, x):
 
     References
     ==========
+
     1. Akritas, A. G., G.I. Malaschonok and P.S. Vigklas: ``A Basic Result
     on the Theory of Subresultants.'' Serdica Journal of Computing 10 (2016), No.1, 31-48.
 
@@ -1384,6 +1415,7 @@ def modified_subresultants_pg(p, q, x):
 
     References
     ==========
+
     1. Pell A. J., R. L. Gordon. The Modified Remainders Obtained in Finding
     the Highest Common Factor of Two Polynomials. Annals of MatheMatics,
     Second Series, 18 (1917), No. 4, 188-193.
@@ -1577,6 +1609,7 @@ def subresultants_pg(p, q, x):
 
     References
     ==========
+
     1. Akritas, A. G., G.I. Malaschonok and P.S. Vigklas: "On the Remainders
     Obtained in Finding the Greatest Common Divisor of Two Polynomials."
     Serdica Journal of Computing 9(2) (2015), 123-138.
@@ -1642,6 +1675,7 @@ def subresultants_amv_q(p, q, x):
 
     References
     ==========
+
     1. Akritas, A. G., G.I. Malaschonok and P.S. Vigklas: ``A Basic Result
     on the Theory of Subresultants.'' Serdica Journal of Computing 10 (2016), No.1, 31-48.
 
@@ -1765,6 +1799,7 @@ def rem_z(p, q, x):
 
     References
     ==========
+
     1. Akritas, A. G., G.I. Malaschonok and P.S. Vigklas: ``On the Remainders
     Obtained in Finding the Greatest Common Divisor of Two Polynomials.''
     Serdica Journal of Computing, 9(2) (2015), 123-138.
@@ -1828,6 +1863,7 @@ def subresultants_amv(f, g, x):
 
     References
     ==========
+
     1. Akritas, A. G., G.I. Malaschonok and P.S. Vigklas: ``A Basic Result
     on the Theory of Subresultants.'' Serdica Journal of Computing 10 (2016), No.1, 31-48.
 
@@ -1968,6 +2004,7 @@ def modified_subresultants_amv(p, q, x):
 
     References
     ==========
+
     1. Akritas, A. G., G.I. Malaschonok and P.S. Vigklas: "On the Remainders
     Obtained in Finding the Greatest Common Divisor of Two Polynomials."
     Serdica Journal of Computing, Serdica Journal of Computing, 9(2) (2015), 123-138.
@@ -2033,6 +2070,7 @@ def correct_sign(deg_f, deg_g, s1, rdel, cdel):
 
     References
     ==========
+
     Akritas, A. G., G.I. Malaschonok and P.S. Vigklas: ``Sturm Sequences
     and Modified Subresultant Polynomial Remainder Sequences.''
     Serdica Journal of Computing, Vol. 8, No 1, 29-46, 2014.
@@ -2080,6 +2118,7 @@ def subresultants_rem(p, q, x):
 
     References
     ==========
+
     1. Akritas, A. G.:``Three New Methods for Computing Subresultant
     Polynomial Remainder Sequences (PRS's).'' Serdica Journal of Computing 9(1) (2015), 1-26.
 
@@ -2140,6 +2179,7 @@ def pivot(M, i, j):
 
     References
     ==========
+
     1. Akritas, A. G.: ``A new method for computing polynomial greatest
     common divisors and polynomial remainder sequences.''
     Numerische MatheMatik 52, 119-127, 1988.
@@ -2313,6 +2353,7 @@ def subresultants_vv(p, q, x, method = 0):
 
     References
     ==========
+
     1. Akritas, A. G.: ``A new method for computing polynomial greatest
     common divisors and polynomial remainder sequences.''
     Numerische MatheMatik 52, 119-127, 1988.
@@ -2448,6 +2489,7 @@ def subresultants_vv_2(p, q, x):
 
     References
     ==========
+
     1. Akritas, A. G.: ``A new method for computing polynomial greatest
     common divisors and polynomial remainder sequences.''
     Numerische MatheMatik 52, 119-127, 1988.

@@ -309,6 +309,7 @@ def deprecated(
 
     See Also
     ========
+
     sympy.utilities.exceptions.SymPyDeprecationWarning
     sympy.utilities.exceptions.sympy_deprecation_warning
     sympy.utilities.exceptions.ignore_warnings

@@ -115,6 +115,7 @@ def horner(f, *gens, **args):
 
     References
     ==========
+
     [1] - https://en.wikipedia.org/wiki/Horner_scheme
 
     """

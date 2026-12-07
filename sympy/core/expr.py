@@ -2023,6 +2023,7 @@ class Expr(Basic, EvalfMixin):
 
         See Also
         ========
+
         as_ordered_factors: An alternative for noncommutative applications,
                             returning an ordered list of factors.
         args_cnc: Similar to as_ordered_factors, but guarantees separation
@@ -2440,6 +2441,7 @@ class Expr(Basic, EvalfMixin):
 
         See Also
         ========
+
         extract_multiplicatively
         coeff
         as_coefficient
@@ -3863,6 +3865,7 @@ class Expr(Basic, EvalfMixin):
 
         See Also
         ========
+
         sympy.core.intfunc.mod_inverse, sympy.polys.polytools.invert
         """
         if self.is_number and getattr(g, 'is_number', True):

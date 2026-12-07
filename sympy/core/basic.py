@@ -1150,6 +1150,7 @@ class Basic(Printable):
 
         See Also
         ========
+
         replace: replacement capable of doing wildcard-like matching,
                  parsing of match, and conditional replacements
         xreplace: exact node replacement in expr tree; also capable of
@@ -1432,6 +1433,7 @@ class Basic(Printable):
 
         See Also
         ========
+
         replace: replacement capable of doing wildcard-like matching,
                  parsing of match, and conditional replacements
         subs: substitution of subexpressions as defined by the objects

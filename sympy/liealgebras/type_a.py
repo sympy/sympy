@@ -9,6 +9,7 @@ class TypeA(Standard_Cartan):
     This class contains the information about
     the A series of simple Lie algebras.
     ====
+
     """
 
     def __new__(cls, n: int):

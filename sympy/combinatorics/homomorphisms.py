@@ -476,6 +476,7 @@ def _check_homomorphism(domain, codomain, images):
 
     Parameters
     ==========
+
     domain : PermutationGroup, FpGroup, FreeGroup
     codomain : PermutationGroup, FpGroup, FreeGroup
     images : dict

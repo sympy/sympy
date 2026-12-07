@@ -446,6 +446,7 @@ class Vector(Printable, EvalfMixin):
 
         Parameters
         ==========
+
         var : Symbol
             What the partial derivative is taken with respect to.
         frame : ReferenceFrame
@@ -701,12 +702,14 @@ class Vector(Printable, EvalfMixin):
 
         Parameters
         ==========
+
         reference_frame : ReferenceFrame
             The frame with respect to which the free symbols of the given
             vector is to be determined.
 
         Returns
         =======
+
         set of Symbol
             set of symbols present in the measure numbers of
             ``reference_frame``.
@@ -721,12 +724,14 @@ class Vector(Printable, EvalfMixin):
 
         Parameters
         ==========
+
         reference_frame : ReferenceFrame
             The frame with respect to which the free dynamic symbols of the
             given vector is to be determined.
 
         Returns
         =======
+
         set
             Set of functions of time ``t``, e.g.
             ``Function('f')(me.dynamicsymbols._t)``.

@@ -730,6 +730,7 @@ class MutableRepMatrix(RepMatrix):
 
         See Also
         ========
+
         col
         row_op
         """
@@ -780,6 +781,7 @@ class MutableRepMatrix(RepMatrix):
 
         See Also
         ========
+
         row
         zip_row_op
         col_op
@@ -869,6 +871,7 @@ class MutableRepMatrix(RepMatrix):
 
         See Also
         ========
+
         row
         row_op
         col_op

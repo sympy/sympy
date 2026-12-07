@@ -45,6 +45,7 @@ class Parabola(GeometrySet):
 
     Raises
     ======
+
     ValueError
         When `focus` is not a two dimensional point.
         When `focus` is a point of directrix.
@@ -190,6 +191,7 @@ class Parabola(GeometrySet):
 
         Parameters
         ==========
+
         x : str, optional
             Label for the x-axis. Default value is 'x'.
         y : str, optional
@@ -197,6 +199,7 @@ class Parabola(GeometrySet):
 
         Returns
         =======
+
         equation : SymPy expression
 
         Examples

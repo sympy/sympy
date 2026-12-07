@@ -2425,6 +2425,7 @@ class Permutation(Atom):
 
         See Also
         ========
+
         sympy.functions.combinatorial.numbers.stirling
         """
         return len(self.full_cyclic_form)

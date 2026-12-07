@@ -544,6 +544,7 @@ class FirstOrderActivationDeGroote2016(ActivationBase):
 
         Parameters
         ==========
+
         activation time constant : Symbol | Number | None
             The value of the activation time constant governing the delay
             between excitation and activation when excitation exceeds

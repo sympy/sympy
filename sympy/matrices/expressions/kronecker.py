@@ -73,6 +73,7 @@ def kronecker_product(*matrices):
 
     See Also
     ========
+
         KroneckerProduct
 
     """
@@ -231,6 +232,7 @@ class KroneckerProduct(MatrixExpr):
 
         Examples
         ========
+
         >>> from sympy import KroneckerProduct, MatrixSymbol, symbols
         >>> m, n = symbols(r'm, n', integer=True)
         >>> A = MatrixSymbol('A', m, n)

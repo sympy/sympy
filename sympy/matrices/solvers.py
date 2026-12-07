@@ -752,6 +752,7 @@ def _cramer_solve(M, rhs, det_method="laplace"):
 
     Parameters
     ==========
+
     M : Matrix
         The matrix representing the left hand side of the equation.
     rhs : Matrix
@@ -763,6 +764,7 @@ def _cramer_solve(M, rhs, det_method="laplace"):
 
     Returns
     =======
+
     x : Matrix
         The matrix that will satisfy ``Ax = B``.  Will have as many rows as
         matrix A has columns, and as many columns as matrix B.

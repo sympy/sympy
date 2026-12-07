@@ -62,11 +62,13 @@ def fgraph_of(*exprs):
 
     Parameters
     ==========
+
     exprs
         SymPy expressions
 
     Returns
     =======
+
     theano.gof.FunctionGraph
     """
     outs = list(map(theano_code_, exprs))
@@ -80,10 +82,12 @@ def theano_simplify(fgraph):
 
     Parameters
     ==========
+
     fgraph : theano.gof.FunctionGraph
 
     Returns
     =======
+
     theano.gof.FunctionGraph
     """
     mode = theano.compile.get_default_mode().excluding("fusion")

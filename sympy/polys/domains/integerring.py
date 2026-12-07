@@ -269,6 +269,7 @@ class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain, ConjugateDomain):
 
         Explanation
         ===========
+
         An integer is a square if and only if there exists an integer
         ``b`` such that ``b * b == a``.
         """
@@ -279,6 +280,7 @@ class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain, ConjugateDomain):
 
         See also
         ========
+
         is_square
         """
         if a < 0:

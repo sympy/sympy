@@ -1076,6 +1076,7 @@ class Domain(Generic[Er]):
 
         Notes
         =====
+
         This method is private at the moment because the PowerSeriesRing class
         needs to be properly integrated into SymPy's domain system.
 
@@ -1514,12 +1515,14 @@ class Domain(Generic[Er]):
 
         Explanation
         ===========
+
         There is no universal definition of "inexact square root" for all
         domains. It is not recommended to implement this method for domains
         other then :ref:`ZZ`.
 
         See also
         ========
+
         exsqrt
         """
         raise NotImplementedError
@@ -1529,6 +1532,7 @@ class Domain(Generic[Er]):
 
         Explanation
         ===========
+
         Returns ``True`` if there is an element ``b`` in the domain such that
         ``b * b == a``, otherwise returns ``False``. For inexact domains like
         :ref:`RR` and :ref:`CC`, a tiny difference in this equality can be
@@ -1536,6 +1540,7 @@ class Domain(Generic[Er]):
 
         See also
         ========
+
         exsqrt
         """
         raise NotImplementedError
@@ -1545,6 +1550,7 @@ class Domain(Generic[Er]):
 
         Explanation
         ===========
+
         The implementation of this method should return an element ``b`` in the
         domain such that ``b * b == a``, or ``None`` if there is no such ``b``.
         For inexact domains like :ref:`RR` and :ref:`CC`, a tiny difference in
@@ -1553,6 +1559,7 @@ class Domain(Generic[Er]):
 
         See also
         ========
+
         sqrt, is_square
         """
         raise NotImplementedError

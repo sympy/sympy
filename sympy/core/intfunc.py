@@ -46,6 +46,7 @@ def num_digits(n, base=10):
 
     See Also
     ========
+
     sympy.ntheory.digits.digits, sympy.ntheory.digits.count_digits
     """
     if base < 0:
@@ -93,6 +94,7 @@ def integer_log(n, b):
 
     See Also
     ========
+
     integer_nthroot
     sympy.ntheory.primetest.is_square
     sympy.ntheory.factor_.multiplicity
@@ -152,6 +154,7 @@ def trailing(n):
 
     See Also
     ========
+
     sympy.ntheory.factor_.multiplicity
 
     """
@@ -524,6 +527,7 @@ def integer_nthroot(y, n):
 
     See Also
     ========
+
     sympy.ntheory.primetest.is_square
     integer_log
     """

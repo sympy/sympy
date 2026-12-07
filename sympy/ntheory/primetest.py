@@ -207,6 +207,7 @@ def is_square(n: SupportsIndex, prep: bool = True) -> bool:
 
     See Also
     ========
+
     sympy.core.intfunc.isqrt
     """
     n = as_int(n)
@@ -304,6 +305,7 @@ def _lucas_extrastrong_params(n: int) -> tuple[int, int, int]:
 
     References
     ==========
+
     .. [1] OEIS A217719: Extra Strong Lucas Pseudoprimes
            https://oeis.org/A217719
     .. [2] https://en.wikipedia.org/wiki/Lucas_pseudoprime
@@ -327,6 +329,7 @@ def is_lucas_prp(n: SupportsIndex) -> bool:
 
     References
     ==========
+
     .. [1] Robert Baillie, Samuel S. Wagstaff, Lucas Pseudoprimes,
            Math. Comp. Vol 35, Number 152 (1980), pp. 1391-1417,
            https://doi.org/10.1090%2FS0025-5718-1980-0583518-6
@@ -368,6 +371,7 @@ def is_strong_lucas_prp(n: SupportsIndex) -> bool:
 
     References
     ==========
+
     .. [1] Robert Baillie, Samuel S. Wagstaff, Lucas Pseudoprimes,
            Math. Comp. Vol 35, Number 152 (1980), pp. 1391-1417,
            https://doi.org/10.1090%2FS0025-5718-1980-0583518-6
@@ -415,6 +419,7 @@ def is_extra_strong_lucas_prp(n: SupportsIndex) -> bool:
 
     References
     ==========
+
     .. [1] Jon Grantham, Frobenius Pseudoprimes,
            Math. Comp. Vol 70, Number 234 (2001), pp. 873-891,
            https://doi.org/10.1090%2FS0025-5718-00-01197-2
@@ -700,6 +705,7 @@ def isprime(n: SupportsIndex) -> bool:
 
     References
     ==========
+
     .. [1] https://en.wikipedia.org/wiki/Strong_pseudoprime
     .. [2] Robert Baillie, Samuel S. Wagstaff, Lucas Pseudoprimes,
            Math. Comp. Vol 35, Number 152 (1980), pp. 1391-1417,

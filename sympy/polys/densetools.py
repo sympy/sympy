@@ -1072,6 +1072,7 @@ def dup_series_compose(f: dup[Er], g: dup[Er], n: int, K: Domain[Er]) -> dup[Er]
 
     Examples
     ========
+
     >>> from sympy import ZZ
     >>> from sympy.polys.densetools import dup_series_compose
     >>> from sympy.polys.densebasic import dup_from_list, dup_print
@@ -1516,6 +1517,7 @@ def dup_series_reversion(f: dup[Er], n: int, K: Domain[Er]) -> dup[Er]:
 
     Examples
     ========
+
     >>> from sympy.polys import QQ
     >>> from sympy.polys.densetools import dup_series_reversion
     >>> from sympy.polys.densebasic import dup_from_list, dup_print

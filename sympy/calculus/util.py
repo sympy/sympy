@@ -470,6 +470,7 @@ def periodicity(f, symbol, check=False):
 
     Examples
     ========
+
     >>> from sympy import periodicity, Symbol, sin, cos, tan, exp
     >>> x = Symbol('x')
     >>> f = sin(x) + sin(2*x) + sin(3*x)

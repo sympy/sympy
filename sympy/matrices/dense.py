@@ -659,6 +659,7 @@ def symarray(prefix, shape, **kwargs):  # pragma: no cover
 
     Examples
     ========
+
     These doctests require numpy.
 
     >>> from sympy import symarray
@@ -799,6 +800,7 @@ def diag(*values, strict=True, unpack=False, **kwargs):
 
     See Also
     ========
+
     .matrixbase.MatrixBase.eye
     .matrixbase.MatrixBase.diagonal
     .matrixbase.MatrixBase.diag

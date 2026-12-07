@@ -397,6 +397,7 @@ def dim_handling(inputs, dim=None, dims=None, broadcastables=None):
 
     Returns
     =======
+
     dict
         Dictionary mapping elements of ``inputs`` to their "broadcastable"
         values (tuple of ``bool``\ s).
@@ -463,6 +464,7 @@ def aesara_function(inputs, outputs, scalar=False, *,
 
     Returns
     =======
+
     callable
         A callable object which takes values of ``inputs`` as positional
         arguments and returns an output array for each of the expressions

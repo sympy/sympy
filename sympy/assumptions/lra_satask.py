@@ -238,6 +238,7 @@ def extract_pred_from_old_assum(all_exprs):
 
     Example
     =======
+
     >>> from sympy.assumptions.lra_satask import extract_pred_from_old_assum
     >>> from sympy import symbols
     >>> x, y = symbols("x y", positive=True)

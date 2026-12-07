@@ -22,6 +22,7 @@ def continued_fraction(a) -> list:
 
     See Also
     ========
+
     continued_fraction_periodic, continued_fraction_reduce, continued_fraction_convergents
     """
     e = _sympify(a)

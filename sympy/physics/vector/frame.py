@@ -289,6 +289,7 @@ class ReferenceFrame:
 
         Parameters
         ==========
+
         other : ReferenceFrame
             The other reference frame to look for a connecting relationship to.
         num : integer
@@ -298,6 +299,7 @@ class ReferenceFrame:
 
         Returns
         =======
+
         list
             Inclusive list of reference frames that connect this reference
             frame to the other reference frame.
@@ -871,6 +873,7 @@ class ReferenceFrame:
 
         Parameters
         ==========
+
         angles : 3-tuple of sympifiable
             Three angles in radians used for the successive rotations.
         rotation_order : 3 character string or 3 digit integer
@@ -1020,6 +1023,7 @@ class ReferenceFrame:
 
         Parameters
         ==========
+
         parent : ReferenceFrame
             Reference frame that this reference frame will be rotated relative
             to.
@@ -1124,6 +1128,7 @@ class ReferenceFrame:
 
         Parameters
         ==========
+
         parent : ReferenceFrame
             Reference frame that this reference frame will be rotated relative
             to.
@@ -1533,6 +1538,7 @@ class ReferenceFrame:
 
         Parameters
         ==========
+
         frame : ReferenceFrame
             The frame with which the angular velocity is defined in.
         gen_speeds : functions of time
@@ -1540,6 +1546,7 @@ class ReferenceFrame:
 
         Returns
         =======
+
         partial_velocities : tuple of Vector
             The partial angular velocity vectors corresponding to the provided
             generalized speeds.

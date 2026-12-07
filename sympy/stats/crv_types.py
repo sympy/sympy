@@ -3,6 +3,7 @@ Continuous Random Variables - Prebuilt variables
 
 Contains
 ========
+
 Arcsin
 Benini
 Beta
@@ -1149,6 +1150,7 @@ def Davis(name, b, n, mu):
 
     Parameters
     ==========
+
     b : Real number
         `p > 0`, a scale.
     n : Real number
@@ -1163,6 +1165,7 @@ def Davis(name, b, n, mu):
 
     Examples
     ========
+
     >>> from sympy.stats import Davis, density
     >>> from sympy import Symbol
     >>> b = Symbol("b", positive=True)
@@ -2441,6 +2444,7 @@ def Levy(name, mu, c):
 
     References
     ==========
+
     .. [1] https://en.wikipedia.org/wiki/L%C3%A9vy_distribution
     .. [2] https://mathworld.wolfram.com/LevyDistribution.html
     """
@@ -3978,6 +3982,7 @@ def ShiftedGompertz(name, b, eta):
 
     Examples
     ========
+
     >>> from sympy.stats import ShiftedGompertz, density
     >>> from sympy import Symbol
 

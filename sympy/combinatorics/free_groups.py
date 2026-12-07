@@ -724,6 +724,7 @@ class FreeGroupElement(CantSympify, DefaultPrinting, tuple):
 
         See Also
         ========
+
         substituted_word
 
         """

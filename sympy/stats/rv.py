@@ -546,6 +546,7 @@ class ProductDomain(RandomDomain):
 
     See Also
     ========
+
     sympy.stats.crv.ProductContinuousDomain
     sympy.stats.frv.ProductFiniteDomain
     """
@@ -1466,6 +1467,7 @@ def sampling_density(expr, given_condition=None, library='scipy',
 
     See Also
     ========
+
     density
     sampling_P
     sampling_E

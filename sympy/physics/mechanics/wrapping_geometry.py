@@ -697,12 +697,14 @@ class WrappingCone(WrappingGeometryBase):
 
         Explanation
         ===========
+
         Computes the geodesic by "unwrapping" the cone into a planar sector
         and measuring the straight line distance between the corresponding
         points in that sector.
 
         Examples
         ========
+
         >>> from sympy import pi, sqrt
         >>> from sympy.physics.mechanics import Point, ReferenceFrame, WrappingCone
         >>> N = ReferenceFrame('N')
@@ -718,6 +720,7 @@ class WrappingCone(WrappingGeometryBase):
 
         Parameters
         ==========
+
         point_1 : Point
             Starting point on the cone's surface.
         point_2 : Point

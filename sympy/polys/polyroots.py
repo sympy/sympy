@@ -130,6 +130,7 @@ def roots_cubic(f, trig=False):
 
     References
     ==========
+
     [1] https://en.wikipedia.org/wiki/Cubic_function, General formula for roots,
     (accessed November 17, 2014).
     """
