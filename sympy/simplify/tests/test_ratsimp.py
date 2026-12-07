@@ -77,3 +77,10 @@ def test_ratsimpmodprime():
     a = (x**5 + 2*x**4 + 2*x**3 + 2*x**2 + x + 2/x + x**(-2))
     assert ratsimpmodprime(a, [x + 1], domain=GF(2)) == 1
     assert ratsimpmodprime(a, [x + 1], domain=GF(3)) == -1
+
+    assert ratsimpmodprime(
+        (z*x**3 + y)/(x**2 - y), [x**2 + y**2 - 1], x, y, order='lex', quick=False
+    ) == (-z*x*y**2 + z*x + y)/(-y**2 - y + 1)
+    assert ratsimpmodprime(
+        (z*x + y)/(x - y), [x**2 + y**2 - 1], x, y, order='lex', quick=False
+    ) == (-x*z - y)/(y - x)

@@ -205,9 +205,12 @@ def ratsimpmodprime(expr, G, *gens, quick=True, polynomial=False, **args):
         debugf('Looking for best minimal solution. Got: %s', len(allsol))
         newsol = []
         for c_hat, d_hat, s, ng in allsol:
-            sol = solve(s, ng, particular=True, quick=False)
-            # all values of sol should be numbers; if not, solve is broken
-            newsol.append((c_hat.subs(sol), d_hat.subs(sol)))
+            sol = solve(s, ng)
+            subs_dic = dict.fromkeys(ng, S.One)
+            c_sub = Poly(c_hat.subs(sol).subs(subs_dic).as_expr(), opt.gens)
+            d_sub = Poly(d_hat.subs(sol).subs(subs_dic).as_expr(), opt.gens)
+            if d_sub != 0:
+                newsol.append((c_sub, d_sub))
         c, d = min(newsol, key=lambda x: len(x[0].terms()) + len(x[1].terms()))
 
     if not domain.is_Field:
