@@ -52,12 +52,14 @@ from sympy.polys.polyutils import (
     _dict_reorder,
     _dict_from_expr,
     _parallel_dict_from_expr,
+    _factor_order_key,
 )
 from sympy.polys.rationaltools import together
 from sympy.polys.rootisolation import dup_isolate_real_roots_list
 from sympy.utilities import group, public, filldedent
 from sympy.utilities.exceptions import sympy_deprecation_warning
 from sympy.utilities.iterables import iterable, sift, numbered_symbols
+from sympy.utilities.misc import as_int
 
 # Required to avoid errors
 import sympy.polys
@@ -6720,6 +6722,8 @@ def sqf_part(f, *gens, **args):
 def _poly_sort_key(poly):
     """Sort a list of polys."""
     rep = poly.rep.to_list()
+    if poly.domain.is_FiniteField:
+        rep = _factor_order_key(rep)
     return (len(rep), len(poly.gens), str(poly.domain), rep)
 
 
@@ -6728,13 +6732,12 @@ def _sorted_factors(factors, method):
     if method == 'sqf':
         def key(obj):
             poly, exp = obj
-            rep = poly.rep.to_list()
-            return (default_sort_key(exp), len(rep), len(poly.gens), str(poly.domain), rep)
+            return (default_sort_key(exp), *_poly_sort_key(poly))
     else:
         def key(obj):
             poly, exp = obj
-            rep = poly.rep.to_list()
-            return (len(rep), len(poly.gens), default_sort_key(exp), str(poly.domain), rep)
+            length, ngens, domain, rep = _poly_sort_key(poly)
+            return (length, ngens, default_sort_key(exp), domain, rep)
 
     return sorted(factors, key=key)
 
@@ -8437,12 +8440,13 @@ def named_poly(n, f, K, name, x, polys):
     polys : bool, optional
         If True, return a Poly, otherwise (default) return an expression.
     """
+    n = as_int(n)
     if n < 0:
         raise ValueError("Cannot generate %s of index %s" % (name, n))
     head, tail = x[0], x[1:]
     if K is None:
         K, tail = construct_domain(tail, field=True)
-    poly = DMP(f(int(n), *tail, K), K)
+    poly = DMP(f(n, *tail, K), K)
     if head is None:
         poly = PurePoly.new(poly, Dummy('x'))
     else:

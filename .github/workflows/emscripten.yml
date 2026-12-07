@@ -27,16 +27,15 @@ jobs:
         splits: [4] # keep in sync with number of groups below
         group: [1, 2, 3, 4]
     env:
-      PYODIDE_VERSION: 0.27.2
+      PYODIDE_VERSION: 314.0.8
       # The checkout's conftest.py normally selects this headless backend.
       MPLBACKEND: Agg
-      # PYTHON_VERSION and EMSCRIPTEN_VERSION are determined by PYODIDE_VERSION.
-      # The appropriate versions can be found in the Pyodide repodata.json
-      # "info" field, or in Makefile.envs:
-      # https://github.com/pyodide/pyodide/blob/d85f9cda735e47f16b3f032832fab73bd1c12a30/Makefile.envs#L1-L3
-      PYTHON_VERSION: 3.12 # any Python 3.12.x version works
-      EMSCRIPTEN_VERSION: 3.1.58
-      NODE_VERSION: 20
+      # PYTHON_VERSION is determined by PYODIDE_VERSION. The appropriate version
+      # can be found in the Pyodide repodata.json "info" field, or in
+      # Makefile.envs:
+      # https://github.com/pyodide/pyodide/blob/f37a18559ae11c5f371beb1c9462a13a663fc461/Makefile.envs#L1
+      PYTHON_VERSION: 3.14 # any Python 3.14.x version works
+      NODE_VERSION: 24
     steps:
       - name: Checkout SymPy
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,12 +49,6 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-
-      - name: Set up Emscripten toolchain
-        uses: pyodide/setup-emsdk@ca2dd8aef8c2a0e11743c5c36f0b430ddb694b5c # v15
-        with:
-          version: ${{ env.EMSCRIPTEN_VERSION }}
-          actions-cache-folder: emsdk-cache
 
       - name: Install pyodide-build
         run: pip install pyodide-build

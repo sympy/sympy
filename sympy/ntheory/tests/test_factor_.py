@@ -89,6 +89,9 @@ def test_multiplicity():
     assert multiplicity(Rational(2, 7), Rational(4, 7)) == 1
     assert multiplicity(Rational(1, 7), Rational(3, 49)) == 2
     assert multiplicity(Rational(2, 7), Rational(7, 2)) == -1
+    assert multiplicity(Rational(1, 7), 7) == -1
+    assert multiplicity(Rational(1, 7), 49) == -2
+    assert multiplicity(Rational(1, 7), Rational(49, 5)) == -2
     assert multiplicity(3, Rational(1, 9)) == -2
 
 
@@ -205,6 +208,10 @@ def test_perfect_power():
     assert perfect_power(S(2 ** 9) / 3 ** 12) == (S(8)/81, 3)
     assert perfect_power(Rational(1, 2)**3) == (S.Half, 3)
     assert perfect_power(Rational(-3, 2)**3) == (-3*S.Half, 3)
+    assert perfect_power(Rational(4, 9), [1]) is False
+    assert perfect_power(Rational(4, 9), [1, 2], big=False) == (Rational(2, 3), 2)
+    assert perfect_power(Rational(4, 9), [0, 2]) == (Rational(2, 3), 2)
+    assert perfect_power(Rational(4, 9), [-2]) is False
 
 
 @pytest.mark.thread_unsafe(reason="test relies on mutating a global cache")
@@ -615,6 +622,7 @@ def test_mersenne_prime_exponent():
     assert mersenne_prime_exponent(4) == 7
     assert mersenne_prime_exponent(10) == 89
     assert mersenne_prime_exponent(25) == 21701
+    assert mersenne_prime_exponent(51) == 82589933
     raises(ValueError, lambda: mersenne_prime_exponent(52))
     raises(ValueError, lambda: mersenne_prime_exponent(0))
 

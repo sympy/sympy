@@ -1675,9 +1675,7 @@ class ReciprocalTrigonometricFunction(TrigonometricFunction):
                 return -cls(-arg)
 
         pi_coeff = _pi_coeff(arg)
-        if (pi_coeff is not None
-            and not (2*pi_coeff).is_integer
-            and pi_coeff.is_Rational):
+        if pi_coeff is not None and pi_coeff.is_Rational and pi_coeff.q > 2:
                 q = pi_coeff.q
                 p = pi_coeff.p % (2*q)
                 if p > q:
@@ -3742,7 +3740,7 @@ class atan2(InverseTrigonometricFunction):
             return 2*pi*(Heaviside(re(y))) - pi
         elif x is S.Infinity:
             return S.Zero
-        elif x.is_imaginary and y.is_imaginary and x.is_number and y.is_number:
+        elif x.is_number and y.is_number and x.is_imaginary and y.is_imaginary:
             x = im(x)
             y = im(y)
 

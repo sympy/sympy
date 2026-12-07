@@ -349,6 +349,9 @@ class exp(ExpBase, metaclass=ExpMeta):
                         return S.Zero
                 return None
 
+            if not terms.has(log):
+                return None
+
             coeffs, log_term = [coeff], None
             for term in Mul.make_args(terms):
                 term_ = logcombine(term)

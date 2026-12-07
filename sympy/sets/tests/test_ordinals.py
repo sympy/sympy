@@ -56,13 +56,13 @@ def test_exponentiation():
     assert w**(w + 1) == Ordinal(OmegaPower(omega + 1, 1))
     assert (w**w)*(w**w) == w**(w*2)
 
-def test_comapre_not_instance():
+def test_compare_not_instance():
     w = OmegaPower(omega + 1, 1)
     assert(not (w is None))
     assert(not (w < 5))
     raises(TypeError, lambda: w < 6.66)
 
-def test_is_successort():
+def test_is_successor():
     w = Ordinal(OmegaPower(5, 1))
     assert not w.is_successor_ordinal
 
@@ -76,3 +76,7 @@ def test_ordinal():
 def test_ordinal_canonical():
     assert raises(ValueError, lambda: Ordinal(OmegaPower(0, 3), OmegaPower(0, 2)))
     assert raises(ValueError, lambda: Ordinal(OmegaPower(0, 1), OmegaPower(1, 1)))
+
+def test_31288_f10():
+    if omega == 1 + omega:
+        assert hash(omega) == hash(1 + omega)

@@ -206,18 +206,26 @@ def are_similar(e1, e2):
 
 
 def centroid(*args):
-    """Find the centroid (center of mass) of the collection containing only Points,
-    Segments or Polygons. The centroid is the weighted average of the individual centroid
-    where the weights are the lengths (of segments) or areas (of polygons).
-    Overlapping regions will add to the weight of that region.
+    """Find the centroid (center of mass) of a collection containing only Points,
+    Segments, Polygons or Ellipses. The centroid is the weighted average of the individual
+    centroids, where the weights are the lengths (of segments) or signed areas
+    (of polygons and ellipses).
 
-    If there are no objects (or a mixture of objects) then None is returned.
+    For polygons, the sign of the area depends on vertex orientation. An
+    oppositely oriented polygon contributes negatively and can represent a
+    hole in another polygon. This function combines the supplied entities
+    additively; it does not compute their geometric union. With equally
+    oriented polygons, overlapping regions add to the weight of that region.
+    If the total signed area is zero, the centroid is undefined.
+
+    None is returned unless the objects are all Points, all
+    Segments, or a combination of Polygons and Ellipses.
 
     See Also
     ========
 
     sympy.geometry.point.Point, sympy.geometry.line.Segment,
-    sympy.geometry.polygon.Polygon
+    sympy.geometry.polygon.Polygon, sympy.geometry.ellipse.Ellipse
 
     Examples
     ========
@@ -252,9 +260,20 @@ def centroid(*args):
     >>> centroid(p, p.translate(0, 1), p.translate(0, -1), q)
     Point2D(11/10, 1/2)
 
+    An oppositely oriented polygon contributes negative area and can
+    represent a hole in a larger polygonal region:
+
+    >>> p = Polygon((0, 0), (4, 0), (4, 4), (0, 4))
+    >>> h = Polygon((2, 1), (2, 2), (3, 2), (3, 1))
+    >>> p.area, h.area
+    (16, -1)
+    >>> centroid(p, h)
+    Point2D(59/30, 61/30)
+
     """
     from .line import Segment
     from .polygon import Polygon
+    from .ellipse import Ellipse
     if args:
         if all(isinstance(g, Point) for g in args):
             c = Point(0, 0)
@@ -269,7 +288,7 @@ def centroid(*args):
                 c += g.midpoint*l
                 L += l
             den = L
-        elif all(isinstance(g, Polygon) for g in args):
+        elif all(isinstance(g, (Polygon, Ellipse)) for g in args):
             c = Point(0, 0)
             A = 0
             for g in args:

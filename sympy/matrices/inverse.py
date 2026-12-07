@@ -525,9 +525,7 @@ def _inv(M: Tmat,
             method = 'GE'
 
     if dM is not None:
-        rv = _inv_DM(dM)
-    elif method == "DMNC":
-        rv = _inv_DM(dM, cancel=False)
+        rv = _inv_DM(dM, cancel=method != "DMNC")
     elif method == "GE":
         rv = M.inverse_GE(iszerofunc=iszerofunc)
     elif method == "LU":

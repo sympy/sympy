@@ -84,11 +84,13 @@ def cyclotomic_poly(n, x=None, polys=False):
         Returns a Poly object when ``polys=True``, otherwise
         (default) returns an expression.
     """
+    n = as_int(n)
+
     if n <= 0:
         raise ValueError(
             "Cannot generate cyclotomic polynomial of order %s" % n)
 
-    poly = DMP(dup_zz_cyclotomic_poly(int(n), ZZ), ZZ)
+    poly = DMP(dup_zz_cyclotomic_poly(n, ZZ), ZZ)
 
     if x is not None:
         poly = Poly.new(poly, x)
@@ -110,6 +112,8 @@ def symmetric_poly(n, *gens, polys=False):
         Returns a Poly object when ``polys=True``, otherwise
         (default) returns an expression.
     """
+    n = as_int(n)
+
     gens = _analyze_gens(gens)
 
     if n < 0 or n > len(gens) or not gens:
@@ -117,7 +121,7 @@ def symmetric_poly(n, *gens, polys=False):
     elif not n:
         poly = S.One
     else:
-        poly = Add(*[Mul(*s) for s in subsets(gens, int(n))])
+        poly = Add(*[Mul(*s) for s in subsets(gens, n)])
 
     return Poly(poly, *gens) if polys else poly
 

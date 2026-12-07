@@ -64,6 +64,10 @@ def test_continued_fraction():
                                  Rational(13, 8), Rational(21, 13)]
     assert take(cf_c([1, [1, 2]])) == [S.One, S(2), Rational(5, 3), Rational(7, 4), Rational(19, 11),
                                     Rational(26, 15), Rational(71, 41)]
+    assert take(cf_c([1, (2,3), [(3,4), (4,5)]])) == [S.One, Rational(5,3), Rational(23,15),
+                                                      Rational(45,29), Rational(203,131),
+                                                      Rational(1195,771), Rational(5389,3477)]
+    raises(ValueError, lambda: list(cf_c([(3,4)])))
 
     cf_iter_e = (2 if i == 1 else i // 3 * 2 if i % 3 == 0 else 1 for i in itertools.count(1))
     assert take(cf_c(cf_iter_e)) == [S(2), S(3), Rational(8, 3), Rational(11, 4), Rational(19, 7),
