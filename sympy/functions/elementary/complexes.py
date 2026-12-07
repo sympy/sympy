@@ -1194,28 +1194,6 @@ class periodic_argument(DefinedFunction):
 
     """
 
-    @classmethod
-    def _getunbranched(cls, ar):
-        from sympy.functions.elementary.exponential import exp_polar, log
-        if ar.is_Mul:
-            args = ar.args
-        else:
-            args = [ar]
-        unbranched = 0
-        for a in args:
-            if not a.is_polar:
-                unbranched += arg(a)
-            elif isinstance(a, exp_polar):
-                unbranched += a.exp.as_real_imag()[1]
-            elif a.is_Pow:
-                re, im = a.exp.as_real_imag()
-                unbranched += re*unbranched_argument(
-                    a.base) + im*log(abs(a.base))
-            elif isinstance(a, polar_lift):
-                unbranched += arg(a.args[0])
-            else:
-                return None
-        return unbranched
 
     @classmethod
     def eval(cls, ar, period):
@@ -1233,7 +1211,7 @@ class periodic_argument(DefinedFunction):
             newargs = [x for x in ar.args if not x.is_positive]
             if len(newargs) != len(ar.args):
                 return periodic_argument(Mul(*newargs), period)
-        unbranched = cls._getunbranched(ar)
+        unbranched = unbranched_argument(ar)
         if unbranched is None:
             return None
         from sympy.functions.elementary.trigonometric import atan, atan2
@@ -1250,7 +1228,7 @@ class periodic_argument(DefinedFunction):
     def _eval_evalf(self, prec):
         z, period = self.args
         if period == oo:
-            unbranched = periodic_argument._getunbranched(z)
+            unbranched = unbranched_argument(z)
             if unbranched is None:
                 return self
             return unbranched._eval_evalf(prec)
@@ -1259,7 +1237,7 @@ class periodic_argument(DefinedFunction):
         return (ub - ceiling(ub/period - S.Half)*period)._eval_evalf(prec)
 
 
-def unbranched_argument(arg):
+def unbranched_argument(ar):
     """
     Return the unbranched argument of a polar number.
 
@@ -1282,7 +1260,28 @@ def unbranched_argument(arg):
 
     periodic_argument
     """
-    return periodic_argument(arg, oo)
+    from sympy.functions.elementary.exponential import exp_polar, log
+    if isinstance(ar, principal_branch):
+        return periodic_argument(*ar.args)
+    if ar.is_Mul:
+        args = ar.args
+    else:
+        args = [ar]
+    unbranched = 0
+    for a in args:
+        if not a.is_polar:
+            unbranched += arg(a)
+        elif isinstance(a, exp_polar):
+            unbranched += a.exp.as_real_imag()[1]
+        elif a.is_Pow:
+            re, im = a.exp.as_real_imag()
+            base_unbranched = unbranched_argument(a.base)
+            unbranched += re*base_unbranched + im*log(abs(a.base))
+        elif isinstance(a, polar_lift):
+            unbranched += arg(a.args[0])
+        else:
+            return periodic_argument(ar, oo, evaluate=False)
+    return unbranched
 
 
 class principal_branch(DefinedFunction):
