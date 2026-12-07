@@ -525,19 +525,28 @@ def test_docstring_section_blank_lines():
     assert check_docstring("Examples\n========\n\n>>> x") == []
     assert check_docstring("Examples\n========\n>>> x") == [1]
 
-    for path in glob(join(SYMPY_PATH, '**', '*.py'), recursive=True):
-        with open(path, encoding='utf-8') as f:
-            source = f.read()
-        try:
-            tree = ast.parse(source)
-        except SyntaxError:
-            continue
-        for node in ast.walk(tree):
-            if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
-                                     ast.AsyncFunctionDef)):
+    section_underline = re.compile(r'(?m)^[ \t]*={3,}[ \t]*$')
+    for directory, _, filenames in walk(SYMPY_PATH):
+        for filename in filenames:
+            if not filename.endswith('.py'):
                 continue
-            docstring = ast.get_docstring(node, clean=False)
-            if docstring is not None:
-                assert not check_docstring(docstring), (
-                    "Docstring section heading is not followed by a blank line: "
-                    f"{path}:{node.lineno}")
+            path = join(directory, filename)
+            with open(path, encoding='utf-8') as f:
+                source = f.read()
+            # Most Python files cannot contain a section heading. Avoid the
+            # relatively expensive AST parse when no underline is present.
+            if not section_underline.search(source):
+                continue
+            try:
+                tree = ast.parse(source)
+            except SyntaxError:
+                continue
+            for node in ast.walk(tree):
+                if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                                         ast.AsyncFunctionDef)):
+                    continue
+                docstring = ast.get_docstring(node, clean=False)
+                if docstring is not None:
+                    assert not check_docstring(docstring), (
+                        "Docstring section heading is not followed by a blank line: "
+                        f"{path}:{node.lineno}")
