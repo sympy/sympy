@@ -26,6 +26,7 @@ class Arch:
 
     Example
     ========
+
     >>> from sympy.physics.continuum_mechanics.arch import Arch
     >>> a = Arch((0,0),(10,0),crown_x=5,crown_y=5)
     >>> a.get_shape_eqn
@@ -176,6 +177,7 @@ class Arch:
 
         Examples
         ========
+
         For applying distributed load
 
         >>> from sympy.physics.continuum_mechanics.arch import Arch

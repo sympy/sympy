@@ -164,6 +164,7 @@ def _invert(f_x, y, x, domain=S.Complexes):
 
     See Also
     ========
+
     invert_real, invert_complex
     """
     x = sympify(x)
@@ -868,6 +869,7 @@ def _solve_trig1(f, symbol, domain):
 
     Notes
     =====
+
     Algorithm:
     1. Do a change of variable x -> mu*x in arguments to trigonometric and
     hyperbolic functions, in order to reduce them to small integers. (This
@@ -1185,6 +1187,7 @@ def solve_decomposition(f, symbol, domain):
 
     Examples
     ========
+
     >>> from sympy import exp, sin, Symbol, pprint, S
     >>> from sympy.solvers.solveset import solve_decomposition as sd
     >>> x = Symbol('x')
@@ -1764,11 +1767,13 @@ def _term_factors(f):
 
     Parameters
     ==========
+
     f : Expr
         Equation that needs to be addressed
 
     Returns
     =======
+
     Factors of all terms present in the equation.
 
     Examples

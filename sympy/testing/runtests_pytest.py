@@ -310,6 +310,7 @@ def test(*paths, subprocess=True, rerun=0, **kwargs):
 
     Parameters
     ==========
+
     paths : first n positional arguments of strings
         Paths, both partial and absolute, describing which subset(s) of the test
         suite are to be run.

@@ -457,6 +457,7 @@ class KanesMethod(MethodBase):
 
         Parameters
         ==========
+
         kdeqs : sequence of sympy expressions
             Kinematic differential equations in the form of f(u,q',q,t) where
             f() = 0. The equations have to be linear in the time-derivatives of
@@ -664,6 +665,7 @@ class KanesMethod(MethodBase):
 
         Parameters
         ==========
+
         linear_solver : str, callable
             Method used to solve the several symbolic linear systems of the
             form ``A*x=b`` in the linearization process. If a string is
@@ -677,6 +679,7 @@ class KanesMethod(MethodBase):
 
         Returns
         =======
+
         Linearizer
             An instantiated
             :class:`sympy.physics.mechanics.linearize.Linearizer`.
@@ -756,6 +759,7 @@ class KanesMethod(MethodBase):
 
         Parameters
         ==========
+
         new_method
             Deprecated, does nothing and will be removed.
         linear_solver : str, callable

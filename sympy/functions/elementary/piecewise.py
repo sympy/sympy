@@ -331,6 +331,7 @@ class Piecewise(DefinedFunction):
 
         See Also
         ========
+
         Piecewise._eval_integral
         """
         from sympy.integrals import integrate
@@ -432,6 +433,7 @@ class Piecewise(DefinedFunction):
 
         See Also
         ========
+
         Piecewise.piecewise_integrate
         """
         from sympy.integrals.integrals import integrate

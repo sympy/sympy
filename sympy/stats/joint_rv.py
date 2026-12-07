@@ -3,6 +3,7 @@ Joint Random Variables Module
 
 See Also
 ========
+
 sympy.stats.rv
 sympy.stats.frv
 sympy.stats.crv

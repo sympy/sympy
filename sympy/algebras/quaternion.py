@@ -1444,6 +1444,7 @@ class Quaternion(Expr):
 
         See Also
         ========
+
         scalar_part
 
         """
@@ -1475,6 +1476,7 @@ class Quaternion(Expr):
 
         See Also
         ========
+
         scalar_part
         vector_part
 

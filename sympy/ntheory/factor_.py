@@ -310,6 +310,7 @@ def _perfect_power(n, next_p=2):
 
     Examples
     ========
+
     >>> from sympy.ntheory.factor_ import _perfect_power
     >>> _perfect_power(16)
     (2, 4)
@@ -505,6 +506,7 @@ def perfect_power(n, candidates=None, big=True, factor=True):
 
     See Also
     ========
+
     sympy.core.intfunc.integer_nthroot
     sympy.ntheory.primetest.is_square
     """

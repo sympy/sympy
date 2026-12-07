@@ -74,6 +74,7 @@ def dup_root_upper_bound(f, K):
 
     References
     ==========
+
     .. [1] Alkiviadis G. Akritas: "Linear and Quadratic Complexity Bounds on the
         Values of the Positive Roots of Polynomials"
         Journal of Universal Computer Science, Vol. 15, No. 3, 523-537, 2009.
@@ -119,6 +120,7 @@ def dup_root_lower_bound(f, K):
 
        References
        ==========
+
        .. [1] Alkiviadis G. Akritas: "Linear and Quadratic Complexity Bounds on the
               Values of the Positive Roots of Polynomials"
               Journal of Universal Computer Science, Vol. 15, No. 3, 523-537, 2009.
@@ -137,6 +139,7 @@ def dup_cauchy_upper_bound(f, K):
 
     References
     ==========
+
     .. [1] https://en.wikipedia.org/wiki/Geometrical_properties_of_polynomial_roots#Lagrange's_and_Cauchy's_bounds
     """
     n = dup_degree(f)
@@ -362,6 +365,7 @@ def dup_inner_isolate_real_roots(f, K, eps=None, fast=False):
 
        References
        ==========
+
            1. Alkiviadis G. Akritas and Adam W. Strzebonski: A Comparative Study of Two Real Root
            Isolation Methods . Nonlinear Analysis: Modelling and Control, Vol. 10, No. 4, 297-304, 2005.
            2. Alkiviadis G. Akritas, Adam W. Strzebonski and Panagiotis S. Vigklas: Improving the
@@ -560,6 +564,7 @@ def dup_isolate_real_roots_sqf(f, K, eps=None, inf=None, sup=None, fast=False, b
 
        References
        ==========
+
        .. [1] Alkiviadis G. Akritas and Adam W. Strzebonski: A Comparative
               Study of Two Real Root Isolation Methods. Nonlinear Analysis:
               Modelling and Control, Vol. 10, No. 4, 297-304, 2005.

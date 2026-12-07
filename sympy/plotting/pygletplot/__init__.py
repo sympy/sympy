@@ -133,6 +133,7 @@ def PygletPlot(*args, **kwargs):
     Close Window:     ESCAPE
 
     =============================
+
     """
 
     from sympy.plotting.pygletplot.plot import PygletPlot

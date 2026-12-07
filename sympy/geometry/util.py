@@ -2,6 +2,7 @@
 
 Contains
 ========
+
 intersection
 convex_hull
 closest_points
@@ -658,20 +659,24 @@ def intersection(*entities, pairwise=False, **kwargs):
 
     Parameters
     ==========
+
     entities : sequence of GeometryEntity
     pairwise (keyword argument) : Can be either True or False
 
     Returns
     =======
+
     intersection : list of GeometryEntity
 
     Raises
     ======
+
     NotImplementedError
         When unable to calculate intersection.
 
     Notes
     =====
+
     The intersection of any geometrical entity with itself should return
     a list with one item: the entity in question.
     An intersection requires two or more entities. If only a single
