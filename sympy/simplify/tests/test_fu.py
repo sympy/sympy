@@ -468,6 +468,8 @@ def test_TR14():
 def test_TR15_16_17():
     assert TR15(1 - 1/sin(x)**2) == -cot(x)**2
     assert TR16(1 - 1/cos(x)**2) == -tan(x)**2
+    assert TR16(1/cos(x)**3) == (tan(x)**2 + 1)/cos(x)
+    assert TR16(1/cos(x)**5) == (tan(x)**2 + 1)**2/cos(x)
     assert TR111(1 - 1/tan(x)**2) == 1 - cot(x)**2
 
 
