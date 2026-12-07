@@ -10,6 +10,7 @@ from sympy.core import (EulerGamma, Catalan, TribonacciConstant,
 from sympy.core.containers import Tuple
 from sympy.core.expr import unchanged
 from sympy.core.logic import fuzzy_not
+from sympy.core.mod import Mod
 from sympy.core.mul import Mul
 from sympy.core.numbers import (mpf_norm, seterr,
     Integer, I, pi, comp, Rational, E, nan,
@@ -78,9 +79,40 @@ def test_mod():
 
     a = Float(2.6)
 
-    assert (a % .2) == 0.0
+    assert (a % .2) == 2.6 % .2
+    assert (a % .2).round(15) == 0.2
     assert (a % 2).round(15) == 0.6
     assert (a % 0.5).round(15) == 0.1
+    assert Float(-2.6) % Float(.2) == -2.6 % .2
+    assert Float(2.6) % Float(-.2) == 2.6 % -.2
+    assert Float(-2.6) % Float(-.2) == -2.6 % -.2
+
+    assert Float(15000000000000004.) % Float(5000000000000001.) == Float(1)
+    assert Float(-15000000000000004.) % Float(5000000000000001.) == Float(5000000000000000.)
+    assert Float(15000000000000004.) % Float(-5000000000000001.) == Float(-5000000000000000.)
+    assert Float(-15000000000000004.) % Float(-5000000000000001.) == Float(-1)
+
+    assert Float(0) % Float(3.0) == 0
+    assert Float(0) % Float(-3.0) == 0
+    assert Float(6.0) % Float(3.0) == 0
+    assert Float(-6.0) % Float(3.0) == 0
+    assert Float(1.5) % Float(3.0) == Float(1.5)
+    assert Float(-1.5) % Float(3.0) == Float(1.5)
+    raises(ZeroDivisionError, lambda: Float(3.0) % Float(0.0))
+
+    assert Float(1e20) % Float(3) == Float(1.0)
+    assert Float(2.0**60) % Float(7.0) == Float(1.0)
+    assert Float(2.0**54) % Float(3) == Float(1.0)
+    assert Float(2.0**55) % Float(3) == Float(2.0)
+    assert Float(2.0**60) % Float(2.0) == 0
+
+    assert Float('2.6', 30) % Float('0.2', 30) != 0
+    assert (Float('2.6', 30) % Float('0.2', 10))._prec == Float('2.6', 30)._prec
+    assert Mod(Float(15000000000000004.), Float(5000000000000001.)) == Float(1)
+    assert Mod(Float(2.6), Float(.2)) == 2.6 % .2
+    assert Float(15000000000000004.) % Integer(5000000000000001) == Float(1)
+    assert Float('15000000000000004') % Integer(5000000000000001) == Float(1, 17)
+    assert Integer(15000000000000004) % Float(5000000000000001.) == Float(1)
 
     p = Symbol('p', infinite=True)
 
