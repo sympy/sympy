@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from sympy.abc import a, b
 from sympy.polys.rings import ring
-from sympy.polys.domains import ZZ, QQ, RR, GF
+from sympy.polys.domains import ZZ, QQ, RR, GF, ZZ_I
 from sympy.polys.euclidtools import dup_discriminant
 
 from sympy.polys.specialpolys import (
@@ -265,9 +265,25 @@ def test_dup_discriminant():
     assert R.dup_discriminant(x**3 + 1) == R.domain.zero
     assert R.dup_discriminant(2*x**3 + x**2 + 1) == R.domain(2)
 
-    # High-degree finite-field polynomial (Bézout + ddm_idet path)
+    # High-degree scalar/composite domains (PRS and ddm_idet paths)
     R13, x = ring("x", GF(13))
     assert R13.dup_discriminant(x**11 + 2*x**4 + 3*x + 5) == R13.domain(8)
+
+    Rzi, x = ring("x", ZZ_I)
+    assert Rzi.dup_discriminant(
+        ZZ_I(1, 1)*x**16 + ZZ_I(2, -1)*x**5 + ZZ_I(0, 1)*x + ZZ_I(1, 2)
+    ) == ZZ_I(-1101315470988018737063200000, 572809585007737353810100000)
+
+    R5u, u = ring("u", GF(5))
+    Rx5u, x = ring("x", R5u)
+    f_dense10 = (
+        (u + 1)*x**10 + u*x**9 + x**8 + (u + 2)*x**7 + x**6
+        + u*x**5 + x**4 + 2*x**3 + u*x**2 + x + 1
+    )
+    assert Rx5u.dup_discriminant(f_dense10) == Rx5u.domain(
+        3*u**17 + 2*u**14 + 3*u**13 + 3*u**12 + 3*u**11 + u**10 + 3*u**9
+        + u**7 + 2*u**6 + u**5 + 4*u**4 + 4*u**3 + 4*u + 1
+    )
 
     # Composite PolynomialRing over ZZ: vanishing leading coeff, common factor & deflation
     Rt, t = ring("t", ZZ)
@@ -300,7 +316,7 @@ def test_dup_discriminant():
         + u**3*v**6 + 3*u**2*v**6 + u**2*v**5 + 2*u*v**5 + v**5
     )
 
-    # Sparse many-variable PolynomialRing (falls back to Laplace Bézout)
+    # Sparse many-variable PolynomialRing (falls back to Laplace Bezout)
     R6, x0, x1, x2, x3, x4, x5 = ring("x0,x1,x2,x3,x4,x5", ZZ)
     Rx6, x = ring("x", R6)
     g_sp = x0*x**4 + x1*x**2 + x2*x + x3 + x4

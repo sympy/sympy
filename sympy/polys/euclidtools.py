@@ -869,7 +869,7 @@ def _dup_prs_discriminant(f: dup[Er], K: Domain[Er]) -> Er:
 
 
 def _int_bezout_bareiss(f: list[int]) -> int:
-    """Compute the discriminant of an integer polynomial via Bézout-Bareiss."""
+    """Compute the discriminant of an integer polynomial via Bezout-Bareiss."""
     n = len(f) - 1
     c = f[::-1]
     g = [(i + 1)*c[i + 1] for i in range(n)] + [0]
@@ -949,7 +949,7 @@ def _dup_zz_discriminant_int(f: list[int], zz_dom: Domain) -> int:
 
 
 def _bezout_matrix(f, zero, from_int, add, sub, mul):
-    """Build the symmetric ``n x n`` Bézout matrix for ``Res(f, f') / lc(f)``."""
+    """Build the symmetric ``n x n`` Bezout matrix for ``Res(f, f') / lc(f)``."""
     n = len(f) - 1
     c = f[::-1]
     g = [mul(from_int(i + 1), c[i + 1]) for i in range(n)] + [zero]
@@ -1010,21 +1010,37 @@ def _det_laplace_bitmask(B, zero, add, sub, mul):
     return sub(zero, res) if (inv & 1) else res
 
 
+def _supports_bareiss(K: Domain) -> bool:
+    """Return True if ``K`` is an exact integral domain suitable for ``ddm_idet``."""
+    if K.is_ZZ or K.is_QQ or K.is_FF or K.is_ZZ_I or K.is_QQ_I or K.is_AlgebraicField:
+        return True
+    if K.is_FractionField:
+        return True
+    if K.is_Poly:
+        return _supports_bareiss(K.dom) # type: ignore[attr-defined]
+    return False
+
+
+def _use_laplace_bezout(B: list[list], n: int) -> bool:
+    """Return True when the Bezout matrix size/sparsity avoids exponential Laplace blowup."""
+    if n <= 8:
+        return True
+    if n <= 12:
+        nnz = sum(1 for row in B for val in row if val)
+        return nnz <= 4*n
+    return False
+
+
 def _dup_bezout_discriminant(f: dup[Er], K: Domain[Er]) -> Er:
-    """Compute the discriminant of ``f`` in ``K[x]`` via Bézout determinant."""
+    """Compute the discriminant of ``f`` in ``K[x]`` via Bezout determinant or PRS."""
     n = len(f) - 1
     B = _bezout_matrix(f, K.zero, K, operator.add, operator.sub, operator.mul)
-    if n > 10:
-        nnz = sum(1 for row in B for val in row if val)
-        if nnz > 3*n and (
-            K.is_ZZ
-            or K.is_QQ
-            or K.is_Field
-            or (K.is_Poly and (K.dom.is_ZZ or K.dom.is_QQ or K.dom.is_Field)) # type: ignore[attr-defined]
-        ):
-            from sympy.polys.matrices.dense import ddm_idet
-            return ddm_idet(B, K)
-    return _det_laplace_bitmask(B, K.zero, operator.add, operator.sub, operator.mul)
+    if _use_laplace_bezout(B, n):
+        return _det_laplace_bitmask(B, K.zero, operator.add, operator.sub, operator.mul)
+    if _supports_bareiss(K):
+        from sympy.polys.matrices.dense import ddm_idet
+        return ddm_idet(B, K)
+    return _dup_prs_discriminant(f, K)
 
 
 def _sylvester_var_bound(degs: list[int], deg_w: int) -> int:
@@ -1118,14 +1134,14 @@ def _dense_eval_int(p, xv: int, level: int):
         return res
     if not xv:
         return _dense_copy_int(p[0], level - 1) if p[0] is not None else None
-    res = None
+    acc = None
     for sub in reversed(p):
-        if res is None:
+        if acc is None:
             if sub is not None:
-                res = _dense_copy_int(sub, level - 1)
+                acc = _dense_copy_int(sub, level - 1)
         else:
-            _dense_scale_add_int(res, xv, sub, level - 1)
-    return res
+            _dense_scale_add_int(acc, xv, sub, level - 1)
+    return acc
 
 
 def _dense_has_nonzero(p, level: int) -> bool:
@@ -1214,18 +1230,19 @@ def _composite_dicts_discriminant(
     n = len(dicts_k) - 1
     zz_dom = K0 if K0.is_ZZ else K0.get_ring()
 
+    dicts: list[dict[monom, int]]
     if K0.is_QQ:
         denom_lcm = 1
-        for cd in dicts_k:
-            for coeff in cd.values():
+        for cd_k in dicts_k:
+            for coeff in cd_k.values():
                 denom_lcm = math.lcm(denom_lcm, int(K0.denom(coeff)))
         dicts = [
-            {mon: int(K0.numer(c))*(denom_lcm // int(K0.denom(c))) for mon, c in cd.items()}
-            for cd in dicts_k
+            {mon: int(K0.numer(c))*(denom_lcm // int(K0.denom(c))) for mon, c in cd_k.items()}
+            for cd_k in dicts_k
         ]
     else:
         denom_lcm = 1
-        dicts = [{mon: int(c) for mon, c in cd.items()} for cd in dicts_k]
+        dicts = [{mon: int(K0.numer(c)) for mon, c in cd_k.items()} for cd_k in dicts_k]
 
     g_int = math.gcd(*(c for cd in dicts for c in cd.values()))
     if g_int > 1:
@@ -1293,7 +1310,8 @@ def _composite_dicts_discriminant(
         use_interp = len(act_vars) >= 2 and avg_terms >= 16 and n_pts <= 50_000
     else:
         use_interp = n_pts <= 200_000 and (
-            n >= 9 or n_pts <= 100*(avg_terms*avg_terms)*(1 << (n - 3))
+            len(act_vars) == 1
+            or n_pts <= 100*(avg_terms*avg_terms)*(1 << min(n - 3, 6))
         )
 
     if not use_interp:
@@ -1406,7 +1424,9 @@ def dup_discriminant(f: dup[Er], K: Domain[Er]) -> Er:
 
     if d <= 4:
         return factor*_dup_discriminant_explicit(f, K)
-    return factor*_dup_bezout_discriminant(f, K)
+    if K.is_Poly or K.is_FractionField:
+        return factor*_dup_bezout_discriminant(f, K)
+    return factor*_dup_prs_discriminant(f, K)
 
 
 def _dmp_discriminant_explicit(f: dmp[Er], u: int, K: Domain[Er]) -> dmp[Er]:
@@ -1473,7 +1493,7 @@ def _dmp_prs_discriminant(f: dmp[Er], u: int, K: Domain[Er]) -> dmp[Er] | Er:
 def _dmp_bezout_or_prs_discriminant(
     f: dmp[Er], dicts: list[smp[Er]], u: int, K: Domain[Er]
 ) -> dmp[Er] | Er:
-    """Compute multivariate discriminant via sparse Bézout determinant, or PRS for large dense inputs."""
+    """Compute multivariate discriminant via sparse Bezout determinant, or PRS for large dense inputs."""
     from sympy.polys.sparsetools import smp_add, smp_sub, smp_mul
 
     d = len(f) - 1
@@ -1494,8 +1514,7 @@ def _dmp_bezout_or_prs_discriminant(
         return smp_mul(a, b, K, u)
 
     B = _bezout_matrix(dicts, zero_d, _from_int, _add, _sub, _mul)
-    nnz = sum(1 for row in B for val in row if val)
-    if d <= 10 or nnz <= 3*d:
+    if _use_laplace_bezout(B, d):
         return dmp_from_dict(_det_laplace_bitmask(B, zero_d, _add, _sub, _mul), u - 1, K)
     return _dmp_prs_discriminant(f, u, K)
 
