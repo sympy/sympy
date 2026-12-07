@@ -426,6 +426,8 @@ def test_nsimplify():
     assert nsimplify(-.2, tolerance=0) == Rational(-1, 5)
     assert nsimplify(.2222, tolerance=0) == Rational(1111, 5000)
     assert nsimplify(-.2222, tolerance=0) == Rational(-1111, 5000)
+    assert nsimplify(Float(0.2)*x, tolerance=0) == x/5
+    assert nsimplify(Float(0.2), tolerance=0, rational=True) == Rational(1, 5)
     # issue 7211, PR 4112
     assert nsimplify(S(2e-8)) == Rational(1, 50000000)
     # issue 7322 direct test
