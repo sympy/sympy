@@ -1237,6 +1237,9 @@ class Beam:
                     (float("nan"), x <= singularity[i-1]),
                     (slope.rewrite(Piecewise), x < s),
                     (float("nan"), True))
+                    (float("nan"), x <= singularity[i-1]),
+                    (slope.rewrite(Piecewise), x < s),
+                    (float("nan"), True))
                 points = solve(curve_slope, x)
                 val = []
                 for point in points:
