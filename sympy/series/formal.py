@@ -5,6 +5,7 @@ from collections import defaultdict
 
 from sympy.core.numbers import (nan, oo, zoo)
 from sympy.core.add import Add
+from sympy.core.cache import cacheit
 from sympy.core.expr import Expr
 from sympy.core.function import Derivative, DefinedFunction, Function, expand
 from sympy.core.mul import Mul
@@ -818,7 +819,7 @@ def _compute_fps(f, x, x0, dir, hyper, order, rational, full):
         k = Dummy('k')
         ak = sequence(Coeff(f, x, k), (k, 1, oo))
         xk = sequence(x**k, (k, 0, oo))
-        ind = f.coeff(x, 0)
+        ind = f.subs(x, 0)
         return ak, xk, ind
 
     #  Break instances of Add
@@ -960,10 +961,19 @@ class Coeff(DefinedFunction):
     """
     Coeff(p, x, n) represents the nth coefficient of the polynomial p in x
     """
+    @staticmethod
+    @cacheit
+    def _polynomial_prefix(p, x, order):
+        return p.series(x, 0, order).removeO()
+
     @classmethod
     def eval(cls, p, x, n):
-        if p.is_polynomial(x) and n.is_integer:
-            return p.coeff(x, n)
+        if n.is_Integer and p.is_polynomial(x):
+            if n < 0:
+                return S.Zero
+            # Double the precision so consecutive terms share one expansion.
+            order = 2**int(n).bit_length()
+            return cls._polynomial_prefix(p, x, order).coeff(x, n)
 
 
 class FormalPowerSeries(SeriesBase):

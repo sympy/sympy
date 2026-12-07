@@ -198,6 +198,15 @@ def test_fps():
     raises(ValueError, lambda: fps(x, dir=0))
 
 
+def test_fps_polynomial_coefficients():
+    assert fps((1 + x)**3, x).truncate(4) == 1 + 3*x + 3*x**2 + x**3 + O(x**4)
+    assert fps(x**2, x, 1)[:4] == [1, 2*(x - 1), (x - 1)**2, 0]
+    assert fps(y*x**2, x, 1, dir=-1)[:3] == [y, -2*y*(1 - x), y*(1 - x)**2]
+
+    degree = 100_000
+    assert fps((1 + x)**degree, x)[2] == degree*(degree - 1)//2*x**2
+
+
 @slow
 def test_fps__rational():
     assert fps(1/x) == (1/x)
