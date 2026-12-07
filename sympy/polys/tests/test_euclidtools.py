@@ -1,8 +1,10 @@
 """Tests for Euclidean algorithms, GCDs, LCMs and polynomial remainder sequences. """
 from __future__ import annotations
 
+from sympy.abc import a, b
 from sympy.polys.rings import ring
 from sympy.polys.domains import ZZ, QQ, RR, GF
+from sympy.polys.euclidtools import dup_discriminant
 
 from sympy.polys.specialpolys import (
     f_polys,
@@ -251,12 +253,64 @@ def test_dup_discriminant():
     assert R.dup_discriminant(2*x**4 - 3*x**3 + 5*x**2 - 7*x + 11) == 1307744
     assert R.dup_discriminant(12*x**7 + 15*x**4 + 30*x**3 + x**2 + 1) == -220289699947514112
 
+    # Trailing zero factors, double zero roots, binomials
+    assert R.dup_discriminant((x**4 + 2*x + 1)*x) == -176
+    assert R.dup_discriminant(x**5 + x**2) == 0
+    assert R.dup_discriminant(3*x**6 - 2) == 362797056
+
     # Characteristic 3: the derivative of 2*x**3 + ... drops degree
     R, x = ring("x", GF(3))
     assert R.dup_discriminant(2*x**3 + x**2 + 2*x + 1) == R.domain(2)
     assert R.dup_discriminant(2*x**3 + x + 1) == R.domain.one
     assert R.dup_discriminant(x**3 + 1) == R.domain.zero
     assert R.dup_discriminant(2*x**3 + x**2 + 1) == R.domain(2)
+
+    # High-degree finite-field polynomial (Bézout + ddm_idet path)
+    R13, x = ring("x", GF(13))
+    assert R13.dup_discriminant(x**11 + 2*x**4 + 3*x + 5) == R13.domain(8)
+
+    # Composite PolynomialRing over ZZ: vanishing leading coeff, common factor & deflation
+    Rt, t = ring("t", ZZ)
+    Rx, x = ring("x", Rt)
+    f_vanish = t*(t - 1)*(t + 1)*x**5 + (t**3 + 1)*x**3 + (t + 2)*x + 1
+    assert Rx.dup_discriminant(f_vanish) == Rx.domain(
+        124*t**18 + 96*t**17 - 960*t**16 - 2188*t**15 + 1432*t**14
+        + 9192*t**13 + 11521*t**12 - 4256*t**11 - 27608*t**10 - 23516*t**9
+        - 5522*t**8 + 17060*t**7 + 46660*t**6 + 24896*t**5 - 21607*t**4
+        - 21048*t**3 - 4040*t**2 - 236*t
+    )
+    assert Rx.dup_discriminant(t**3*(x**5 + t**4*x**2 + 2)) == Rx.domain(
+        216*t**44 + 50000*t**24
+    )
+    g4 = t*x**4 + x + 1
+    assert Rx.dup_discriminant(x*g4) == Rx.dup_discriminant(g4)
+
+    # Composite PolynomialRing over QQ and GF(5)
+    Rq, ra, rb = ring("a,b", QQ)
+    Rxq, x = ring("x", Rq)
+    assert Rxq.dup_discriminant(QQ(1, 2)*ra*x**5 + QQ(1, 3)*rb**2*x**3 + x + ra*rb) == Rxq.domain(
+        QQ(3125, 16)*ra**8*rb**4 + QQ(250, 3)*ra**5*rb**4 - QQ(25, 3)*ra**4*rb**8
+        + QQ(2, 9)*ra**3*rb**12 + 32*ra**3 - QQ(32, 9)*ra**2*rb**4 + QQ(8, 81)*ra*rb**8
+    )
+
+    R5, u, v = ring("u,v", GF(5))
+    Rx5, x = ring("x", R5)
+    assert Rx5.dup_discriminant((u + 1)*x**5 + v*x**2 + u*v*x + 2) == Rx5.domain(
+        u**8*v**5 + 3*u**7*v**5 + 3*u**6*v**5 + u**5*v**5 + 3*u**4*v**6
+        + u**3*v**6 + 3*u**2*v**6 + u**2*v**5 + 2*u*v**5 + v**5
+    )
+
+    # Sparse many-variable PolynomialRing (falls back to Laplace Bézout)
+    R6, x0, x1, x2, x3, x4, x5 = ring("x0,x1,x2,x3,x4,x5", ZZ)
+    Rx6, x = ring("x", R6)
+    g_sp = x0*x**4 + x1*x**2 + x2*x + x3 + x4
+    g_val = x0*x5**4 + x1*x5**2 + x2*x5 + x3 + x4
+    assert Rx6.dup_discriminant((x - x5)*g_sp) == Rx6.dup_discriminant(g_sp)*(g_val**2)
+
+    # GlobalPolynomialRing (DMP coefficients)
+    KO = ZZ.old_poly_ring(a, b)
+    f_ko = [KO.from_sympy(a + 1), KO.zero, KO.zero, KO.zero, KO.zero, KO.from_sympy(b)]
+    assert dup_discriminant(f_ko, KO) == KO.from_sympy(3125*(a + 1)**4*b**4)
 
     # Inexact domains: avoid cancellation in the explicit formulas
     Rr, x = ring("x", RR)
@@ -303,6 +357,41 @@ def test_dmp_discriminant():
         - 6*a*b**2*d**2*e - 80*a*b*c**2*d*e + 18*a*b*c*d**3
         + 16*a*c**4*e - 4*a*c**3*d**2 - 27*b**4*e**2
         + 18*b**3*c*d*e - 4*b**3*d**3 - 4*b**2*c**3*e + b**2*c**2*d**2
+    ).drop(x)
+
+    R, x, ra, rb = ring("x,a,b", ZZ)
+    assert R.dmp_discriminant((ra + 1)*x**5 + rb**2*x**3 + ra*rb*x + 2) == (
+        256*ra**8*rb**5 + 768*ra**7*rb**5 - 128*ra**6*rb**8 + 768*ra**6*rb**5
+        - 256*ra**5*rb**8 + 256*ra**5*rb**5 + 8000*ra**5*rb**4 + 16*ra**4*rb**11
+        - 128*ra**4*rb**8 + 24000*ra**4*rb**4 + 50000*ra**4 + 16*ra**3*rb**11
+        - 3600*ra**3*rb**7 + 24000*ra**3*rb**4 + 200000*ra**3 - 7200*ra**2*rb**7
+        + 8000*ra**2*rb**4 + 300000*ra**2 + 432*ra*rb**10 - 3600*ra*rb**7
+        + 200000*ra + 432*rb**10 + 50000
+    ).drop(x)
+    assert R.dmp_discriminant(x*(ra*x**4 + rb*x + ra + rb)) == (
+        (ra + rb)**2 * R.dmp_discriminant(ra*x**4 + rb*x + ra + rb).set_ring(R)
+    ).drop(x)
+    assert R.dmp_discriminant(ra*x**5 + rb*x**2) == 0
+    assert R.dmp_discriminant(ra*x**5 + rb) == (3125*ra**4*rb**4).drop(x)
+
+    Rq, x, ra, rb = ring("x,a,b", QQ)
+    assert Rq.dmp_discriminant(QQ(1, 2)*ra*x**5 + QQ(1, 3)*rb*x**2 + ra + rb) == (
+        QQ(3125, 16)*ra**8 + QQ(3125, 4)*ra**7*rb + QQ(9375, 8)*ra**6*rb**2
+        + QQ(3125, 4)*ra**5*rb**3 + QQ(3125, 16)*ra**4*rb**4
+        + QQ(1, 9)*ra**3*rb**5 + QQ(1, 9)*ra**2*rb**6
+    ).drop(x)
+
+    R5, x, ra, rb = ring("x,a,b", GF(5))
+    assert R5.dmp_discriminant((ra + 1)*x**5 + rb*x**2 + ra*rb*x + 2) == (
+        ra**8*rb**5 + 3*ra**7*rb**5 + 3*ra**6*rb**5 + ra**5*rb**5 + 3*ra**4*rb**6
+        + ra**3*rb**6 + 3*ra**2*rb**6 + ra**2*rb**5 + 2*ra*rb**5 + rb**5
+    ).drop(x)
+
+    R6m, x, x0, x1, x2, x3, x4 = ring("x,x0,x1,x2,x3,x4", ZZ)
+    g4m = x0*x**4 + x1*x**2 + x2*x + x3
+    g4m_at_x4 = x0*x4**4 + x1*x4**2 + x2*x4 + x3
+    assert R6m.dmp_discriminant((x - x4)*g4m) == (
+        R6m.dmp_discriminant(g4m).set_ring(R6m) * (g4m_at_x4**2)
     ).drop(x)
 
     R, x, y = ring("x,y", RR)

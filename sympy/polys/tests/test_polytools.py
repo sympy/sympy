@@ -2197,6 +2197,15 @@ def test_discriminant():
     assert discriminant(f, polys=True) == G
     assert discriminant(F, polys=False) == g
 
+    # Degree >= 5 over composite/multivariate domains (#30517)
+    p5 = (a + 1)*x**5 + (a*b + 2)*x**3 + b**2*x**2 + (a - b)*x + 1
+    assert Poly(p5, x).discriminant() == Poly(p5, x, a, b).discriminant().as_expr()
+
+    g4 = a*x**4 + b*x**2 + c*x + d
+    assert Poly(x*g4, x).discriminant() == expand(d**2*Poly(g4, x).discriminant())
+    assert discriminant(Rational(1, 2)*a*x**5 + Rational(1, 3)*b, x) == Rational(3125, 1296)*a**4*b**4
+    assert discriminant(p5, x, domain=FF(5).poly_ring(a, b)) == Poly(p5, x, a, b, modulus=5).discriminant().as_expr()
+
     raises(ComputationFailed, lambda: discriminant(4))
 
 
