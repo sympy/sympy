@@ -6,6 +6,7 @@ from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.symbol import _symbol, Dummy, Symbol
 from sympy.external.mpmath import prec_to_dps
 from sympy.functions.elementary.complexes import sign
+from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import cos, sin, tan
 from .curve import Curve
@@ -211,6 +212,24 @@ class Polygon(GeometrySet):
             area += x1*y2 - x2*y1
         return simplify(area) / 2
 
+    def _area_events(self):
+        """Signed height and slope jumps at the vertices' x-coordinates."""
+        events = defaultdict(lambda: [S.Zero, S.Zero])
+        vertices = self.vertices
+        for i, b in enumerate(vertices):
+            a = vertices[i - 1]
+            dx = b.x - a.x
+            if dx == 0:
+                continue
+            m = (b.y - a.y)/dx
+            # Each directed edge removes its height and slope at its
+            # starting vertex and adds them at its ending vertex.
+            events[a.x][0] -= a.y
+            events[a.x][1] -= m
+            events[b.x][0] += b.y
+            events[b.x][1] += m
+        return events
+
     def cumulative_area(self, x):
         """
         Returns the signed area of the polygon to the left of the vertical
@@ -234,24 +253,11 @@ class Polygon(GeometrySet):
         See Also
         ========
 
-        area, cut_section
+        area, cut_section, split_x
 
         """
         x = sympify(x)
-        events = defaultdict(lambda: [S.Zero, S.Zero])
-        vertices = self.vertices
-        for i, b in enumerate(vertices):
-            a = vertices[i - 1]
-            dx = b.x - a.x
-            if dx == 0:
-                continue
-            m = (b.y - a.y)/dx
-            # Each directed edge removes its height and slope at its
-            # starting vertex and adds them at its ending vertex.
-            events[a.x][0] -= a.y
-            events[a.x][1] -= m
-            events[b.x][0] += b.y
-            events[b.x][1] += m
+        events = self._area_events()
 
         xs = sorted(events)
         if not xs:
@@ -280,6 +286,77 @@ class Polygon(GeometrySet):
             height += slope*d
 
         return Piecewise(*pieces, (area, True))
+
+    def split_x(self, fraction):
+        """
+        Return the x-coordinate of a vertical cut giving the requested
+        fraction of the signed area to its left.
+
+        The fraction must be between 0 and 1 and the signed area must
+        be nonzero. Fractions 0 and 1 return the extreme x-coordinates.
+        For an interior fraction with multiple solutions (as can occur
+        for self-intersecting polygons), return the leftmost solution.
+
+        The coordinates and fraction must permit the comparisons needed
+        to locate the cut.
+
+        Examples
+        ========
+
+        >>> from sympy import Polygon, S
+        >>> p = Polygon((0, 0), (2, 0), (2, 1), (1, 1),
+        ...             (1, 3), (2, 3), (2, 4), (0, 4))
+        >>> p.split_x(S.Half)
+        3/4
+        >>> p.cumulative_area(p.split_x(S.Half))
+        3
+
+        See Also
+        ========
+
+        cumulative_area, cut_section
+
+        """
+        fraction = sympify(fraction)
+        if not 0 <= fraction <= 1:
+            raise ValueError("fraction must be between 0 and 1")
+        total = self.area
+        if total.is_zero:
+            raise ValueError("polygon has zero signed area")
+
+        orientation = 1 if total > 0 else -1
+        target = orientation*fraction*total
+        events = self._area_events()
+        xs = sorted(events)
+        if fraction <= 0:
+            return xs[0]
+        if fraction >= 1:
+            return xs[-1]
+
+        area = height = slope = S.Zero
+        for a, b in zip(xs, xs[1:]):
+            dh, dm = events[a]
+            height += orientation*dh
+            slope += orientation*dm
+
+            d = b - a
+            end_height = height + slope*d
+            end_area = area + d*(height + slope*d/2)
+            # For a self-intersecting polygon, a strip can reach the
+            # target at an interior maximum before falling below it.
+            if end_area >= target or (
+                height > 0 and end_height < 0 and
+                area - height**2/(2*slope) >= target
+            ):
+                delta = target - area
+                if slope.is_zero:
+                    return a + delta/height
+                return a + (sqrt(height**2 + 2*slope*delta) - height)/slope
+
+            area = end_area
+            height = end_height
+
+        raise ValueError("could not locate the requested area fraction")
 
     @staticmethod
     def _is_clockwise(a, b, c):
@@ -1658,9 +1735,15 @@ class RegularPolygon(Polygon):
         c, r, n, rot = self.args
         return sign(r)*n*self.length**2/(4*tan(pi/n))
 
-    def cumulative_area(self, x):
-        """Returns the signed area to the left of the vertical line at ``x``."""
-        return sign(self.radius)*super().cumulative_area(x)
+    def _area_events(self):
+        events = super()._area_events()
+        # The vertices are counterclockwise even for a negative radius.
+        orientation = sign(self.radius)
+        if orientation != 1:
+            for jump in events.values():
+                jump[0] *= orientation
+                jump[1] *= orientation
+        return events
 
     @property
     def length(self):

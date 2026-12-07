@@ -833,3 +833,38 @@ def test_cumulative_area():
     assert p.cumulative_area(0) == -1
     assert p.cumulative_area(oo) == p.area
     assert RegularPolygon((0, 0), 0, 4).cumulative_area(x) == 0
+
+
+def test_split_x():
+    p = Polygon((0, 0), (2, 0), (2, 1), (1, 1),
+                (1, 3), (2, 3), (2, 4), (0, 4))
+    assert p.split_x(0) == 0
+    assert p.split_x(1) == 2
+    assert p.split_x(S.Half) == Rational(3, 4)
+    assert p.split_x(Rational(2, 3)) == 1
+    assert p.split_x(Rational(3, 4)) == Rational(5, 4)
+    assert Polygon(*reversed(p.vertices)).split_x(S.Half) == Rational(3, 4)
+    raises(ValueError, lambda: p.split_x(-S.Half))
+    raises(ValueError, lambda: p.split_x(2))
+
+    a, b = symbols('a b', positive=True)
+    assert p.scale(a, b).split_x(S.Half) == 3*a/4
+
+    p = Triangle((0, 0), (1, 0), (0, 1))
+    assert p.split_x(S.Half) == 1 - sqrt(2)/2
+    assert p.rotate(pi).split_x(S.Half) == sqrt(2)/2 - 1
+
+    # The first solution is attained at an interior maximum, even
+    # though the cumulative area at both strip endpoints misses it.
+    p = Polygon((1, 1), (0, 1), (3, 2), (3, 1), (2, 2))
+    assert p.split_x(S.Half) == Rational(3, 2)
+    assert p.split_x(Rational(2, 5)) == Rational(3, 2) - sqrt(15)/10
+    assert p.cumulative_area(p.split_x(S.Half)) == p.area/2
+
+    p = Polygon((0, 0), (2, 2), (2, 0), (0, 2))
+    raises(ValueError, lambda: p.split_x(S.Half))
+
+    p = RegularPolygon((0, 0), -1, 4)
+    assert p.split_x(S.Half) == 0
+    assert p.split_x(Rational(1, 4)) == sqrt(2)/2 - 1
+    raises(ValueError, lambda: RegularPolygon((0, 0), 0, 4).split_x(S.Half))
