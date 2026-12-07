@@ -242,11 +242,6 @@ class Sum(AddWithLimits, ExprWithIntLimits):
             return True
 
     def doit(self, **hints):
-        if hints.get('deep', True):
-            f = self.function.doit(**hints)
-        else:
-            f = self.function
-
         # first make sure any definite limits have summation
         # variables with matching assumptions
         reps = {}
@@ -265,7 +260,6 @@ class Sum(AddWithLimits, ExprWithIntLimits):
                 did = self
             return did
 
-
         if self.function.is_Matrix:
             expanded = self.expand()
             if self != expanded:
@@ -273,6 +267,11 @@ class Sum(AddWithLimits, ExprWithIntLimits):
             expr = _eval_matrix_sum(self)
             if expr is not None:
                 return expr
+
+
+        f = self.function
+        if hints.get('deep', True):
+            f = f.doit(**hints)
 
         for n, limit in enumerate(self.limits):
             i, a, b = limit
@@ -388,7 +387,7 @@ class Sum(AddWithLimits, ExprWithIntLimits):
                 # if there is an embedded sum here
                 # it is of the form x * (Sum(whatever))
                 # hence we make a Mul out of it, and simplify all interior sum terms
-                subterms = Mul.make_args(expand(term))
+                subterms = Mul.make_args(term)
                 out_terms = []
                 for subterm in subterms:
                     # go through each term
@@ -505,12 +504,12 @@ class Sum(AddWithLimits, ExprWithIntLimits):
                 return Sum(sequence_term, (sym, 0, S.Infinity)).is_convergent() and \
                         Sum(sequence_term, (sym, S.NegativeInfinity, 0)).is_convergent()
             from sympy.simplify.simplify import simplify
-            sequence_term = simplify(sequence_term.xreplace({sym: -sym}))
+            sequence_term = simplify(sequence_term.subs(sym, -sym))
             lower_limit = -upper_limit
             upper_limit = S.Infinity
 
         sym_ = Dummy(sym.name, integer=True, positive=True)
-        sequence_term = sequence_term.xreplace({sym: sym_})
+        sequence_term = sequence_term.subs(sym, sym_)
         sym = sym_
 
         interval = Interval(lower_limit, upper_limit)
@@ -527,14 +526,11 @@ class Sum(AddWithLimits, ExprWithIntLimits):
         ###  -------- Divergence test ----------- ###
         try:
             lim_val = limit_seq(sequence_term, sym)
-            if lim_val is not None and lim_val.is_zero is False:
-                return S.false
-        except NotImplementedError:
-            pass
-
-        try:
-            lim_val_abs = limit_seq(abs(sequence_term), sym)
-            if lim_val_abs is not None and lim_val_abs.is_zero is False:
+            if lim_val is None:
+                lim_val_abs = limit_seq(abs(sequence_term), sym)
+                if lim_val_abs is not None and lim_val_abs.is_zero is False:
+                    return S.false
+            elif lim_val.is_zero is False:
                 return S.false
         except NotImplementedError:
             pass
@@ -570,7 +566,7 @@ class Sum(AddWithLimits, ExprWithIntLimits):
             pass
 
         ### ----------- ratio test ---------------- ###
-        next_sequence_term = sequence_term.xreplace({sym: sym + 1})
+        next_sequence_term = sequence_term.subs(sym, sym + 1)
         from sympy.simplify.combsimp import combsimp
         from sympy.simplify.powsimp import powsimp
         ratio = combsimp(powsimp(next_sequence_term/sequence_term))
@@ -586,8 +582,7 @@ class Sum(AddWithLimits, ExprWithIntLimits):
 
         ### ---------- Raabe's test -------------- ###
         if lim_ratio == 1:  # ratio test inconclusive
-            test_val = sym*(sequence_term/
-                         sequence_term.subs(sym, sym + 1) - 1)
+            test_val = sym*(sequence_term/next_sequence_term - 1)
             test_val = test_val.gammasimp()
             try:
                 lim_val = limit_seq(test_val, sym)
@@ -713,7 +708,7 @@ class Sum(AddWithLimits, ExprWithIntLimits):
                         return bc_test
 
         _sym = self.limits[0][0]
-        sequence_term = sequence_term.xreplace({sym: _sym})
+        sequence_term = sequence_term.subs(sym, _sym)
         raise NotImplementedError("The algorithm to find the Sum convergence of %s "
                                   "is not yet implemented" % (sequence_term))
 
@@ -1140,7 +1135,7 @@ def eval_sum_direct(expr, limits):
         without_i, with_i = expr.as_independent(i)
         if without_i != 1:
             s = eval_sum_direct(with_i, (i, a, b))
-            if s:
+            if s is not None:
                 r = without_i*s
                 if r is not S.NaN:
                     return r
@@ -1172,7 +1167,7 @@ def eval_sum_direct(expr, limits):
         without_i, with_i = expr.as_independent(i)
         if without_i != 0:
             s = eval_sum_direct(with_i, (i, a, b))
-            if s:
+            if s is not None:
                 r = without_i*(dif + 1) + s
                 if r is not S.NaN:
                     return r
@@ -1202,7 +1197,7 @@ def eval_sum_symbolic(f, limits):
         without_i, with_i = f.as_independent(i)
         if without_i != 1:
             s = eval_sum_symbolic(with_i, (i, a, b))
-            if s:
+            if s is not None:
                 r = without_i*s
                 if r is not S.NaN:
                     return r
@@ -1212,12 +1207,12 @@ def eval_sum_symbolic(f, limits):
 
             if not L.has(i):
                 sR = eval_sum_symbolic(R, (i, a, b))
-                if sR:
+                if sR is not None:
                     return L*sR
 
             if not R.has(i):
                 sL = eval_sum_symbolic(L, (i, a, b))
-                if sL:
+                if sL is not None:
                     return sL*R
 
     # do this whether its an Add or Mul
@@ -1240,7 +1235,7 @@ def eval_sum_symbolic(f, limits):
         without_i, with_i = f.as_independent(i)
         if without_i != 0:
             s = eval_sum_symbolic(with_i, (i, a, b))
-            if s:
+            if s is not None:
                 r = without_i*(b - a + 1) + s
                 if r is not S.NaN:
                     return r
@@ -1335,7 +1330,7 @@ def eval_sum_symbolic(f, limits):
         return eval_sum_symbolic(factored, (i, a, b))
 
 
-def _eval_sum_hyper(f, i, a):
+def _eval_sum_hyper(f, hs, i, a):
     """ Returns (res, cond). Sums from a to oo. """
     if a != 0:
         return _eval_sum_hyper(f.subs(i, i + a), i, 0)
@@ -1345,15 +1340,6 @@ def _eval_sum_hyper(f, i, a):
         if simplify(f.subs(i, Dummy('i', integer=True, positive=True))) == 0:
             return S.Zero, True
         return _eval_sum_hyper(f.subs(i, i + 1), i, 0)
-
-    from sympy.simplify.simplify import hypersimp
-    hs = hypersimp(f, i)
-    if hs is None:
-        return None
-
-    if isinstance(hs, Float):
-        from sympy.simplify.simplify import nsimplify
-        hs = nsimplify(hs)
 
     from sympy.simplify.combsimp import combsimp
     from sympy.simplify.hyperexpand import hyperexpand
@@ -1392,8 +1378,16 @@ def _eval_sum_hyper(f, i, a):
 def eval_sum_hyper(f, i_a_b):
     i, a, b = i_a_b
 
-    if f.is_hypergeometric(i) is False:
+    if f.has(Piecewise):
         return
+
+    from sympy.simplify.simplify import hypersimp
+    hs = hypersimp(f, i)
+    if hs is None:
+        return
+    if isinstance(hs, Float):
+        from sympy.simplify.simplify import nsimplify
+        hs = nsimplify(hs)
 
     if (b - a).is_Integer:
         # We are never going to do better than doing the sum in the obvious way
@@ -1403,17 +1397,17 @@ def eval_sum_hyper(f, i_a_b):
 
     if b != S.Infinity:
         if a is S.NegativeInfinity:
-            res = _eval_sum_hyper(f.subs(i, -i), i, -b)
+            res = _eval_sum_hyper(f.subs(i, -i), hs.subs(i, -i), i, -b)
             if res is not None:
                 return Piecewise(res, (old_sum, True))
         else:
             n_illegal = lambda x: sum(x.count(_) for _ in _illegal)
             had = n_illegal(f)
             # check that no extra illegals are introduced
-            res1 = _eval_sum_hyper(f, i, a)
+            res1 = _eval_sum_hyper(f, hs, i, a)
             if res1 is None or n_illegal(res1) > had:
                 return
-            res2 = _eval_sum_hyper(f, i, b + 1)
+            res2 = _eval_sum_hyper(f, hs, i, b + 1)
             if res2 is None or n_illegal(res2) > had:
                 return
             (res1, cond1), (res2, cond2) = res1, res2
@@ -1423,8 +1417,8 @@ def eval_sum_hyper(f, i_a_b):
             return Piecewise((res1 - res2, cond), (old_sum, True))
 
     if a is S.NegativeInfinity:
-        res1 = _eval_sum_hyper(f.subs(i, -i), i, 1)
-        res2 = _eval_sum_hyper(f, i, 0)
+        res1 = _eval_sum_hyper(f.subs(i, -i), hs.subs(i, -i), i, 1)
+        res2 = _eval_sum_hyper(f, hs, i, 0)
         if res1 is None or res2 is None:
             return None
         res1, cond1 = res1
@@ -1435,7 +1429,7 @@ def eval_sum_hyper(f, i_a_b):
         return Piecewise((res1 + res2, cond), (old_sum, True))
 
     # Now b == oo, a != -oo
-    res = _eval_sum_hyper(f, i, a)
+    res = _eval_sum_hyper(f, hs, i, a)
     if res is not None:
         r, c = res
         if c == False:
@@ -1656,11 +1650,11 @@ def eval_sum_residue(f, i_a_b):
     if not int_roots:
         # Compute Sum(f, (i, 0, oo)) by adding a extraneous evaluation
         # at the origin.
-        half_sum = (full_sum + f.xreplace({i: 0})) / 2
+        half_sum = (full_sum + f.subs(i, 0)) / 2
 
         # Add and subtract extraneous evaluations
-        extraneous_neg = [f.xreplace({i: i0}) for i0 in range(int(a), 0)]
-        extraneous_pos = [f.xreplace({i: i0}) for i0 in range(0, int(a))]
+        extraneous_neg = [f.subs(i, i0) for i0 in range(int(a), 0)]
+        extraneous_pos = [f.subs(i, i0) for i0 in range(0, int(a))]
         result = half_sum + sum(extraneous_neg) - sum(extraneous_pos)
 
         return result
@@ -1669,7 +1663,7 @@ def eval_sum_residue(f, i_a_b):
     half_sum = full_sum / 2
 
     # Subtract extraneous evaluations
-    extraneous = [f.xreplace({i: i0}) for i0 in range(max(int_roots) + 1, int(a))]
+    extraneous = [f.subs(i, i0) for i0 in range(max(int_roots) + 1, int(a))]
     result = half_sum - sum(extraneous)
 
     return result
@@ -1697,8 +1691,8 @@ def _get_residue(numer: Poly, denom: Poly, a: Expr, alternating: bool) -> Expr:
         else:
             return residue(csc(S.Pi*z)*(numer(z)/denom(z)), z, a)
 
-    numer = numer.xreplace({x: z})
-    denom = denom.xreplace({x: z})
+    numer = numer.subs(x, z)
+    denom = denom.subs(x, z)
     za = Poly(z - a, z, extension=True)
     za, denom = za.unify(denom)
 
