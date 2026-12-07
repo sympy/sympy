@@ -1164,7 +1164,7 @@ def norm(point):
         if isinstance(point, Point2D):
             return (point.x ** 2 + point.y ** 2) ** half
         else:
-            return (point.x ** 2 + point.y ** 2 + point.z) ** half
+            return (point.x ** 2 + point.y ** 2 + point.z ** 2) ** half
     elif isinstance(point, dict):
         return sum(i**2 for i in point.values()) ** half
 
