@@ -531,6 +531,9 @@ def test_logcombine_1():
     assert logcombine(eq) == eq
     reps = {x: 0, y: 0}
     assert log(abs(x)*abs(y)).subs(reps) != eq.subs(reps)
+    p, q = symbols('p q', negative=True)
+    assert logcombine(log(p) + log(q), force=True) == log(p) + log(q)
+    assert logcombine(x*log(p), force=True) == x*log(p)
 
 
 def test_logcombine_complex_coeff():
