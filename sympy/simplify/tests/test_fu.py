@@ -435,6 +435,10 @@ def test_TR12i():
     assert TR12i(eq) == eq
     eq = (((ta + tb)*(a + 1)).expand())**2/(ta*tb - 1)
     assert TR12i(eq) == -(a + 1)**2*tan(a + b)
+    eq = (tc + tan(x))/(ta*tb - 1)
+    assert TR12i(eq) == eq
+    eq = x*(tc + tan(x))/(ta*tb - 1) + 1
+    assert TR12i(eq) == eq
 
 
 def test_TR14():

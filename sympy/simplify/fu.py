@@ -1017,34 +1017,36 @@ def TR12i(rv):
         hit = False
         for i, ni in enumerate(n_args):
             m = ok(ni)
-            if not m:
+            if m:
+                new_ni = S.One
+            else:
                 m = ok(-ni)
                 if m:
-                    n_args[i] = S.NegativeOne
-                else:
-                    if ni.is_Add:
+                    new_ni = S.NegativeOne
+                elif ni.is_Add:
+                    ni = factor(ni)
+                    if ni.is_Mul:
+                        n_args.extend(ni.args)
+                        n_args[i] = S.One
+                    continue
+                elif ni.is_Pow and (
+                        ni.exp.is_integer or ni.base.is_positive):
+                    m = ok(ni.base)
+                    if m:
+                        new_ni = S.One
+                    else:
                         ni = factor(ni)
                         if ni.is_Mul:
                             n_args.extend(ni.args)
                             n_args[i] = S.One
                         continue
-                    elif ni.is_Pow and (
-                            ni.exp.is_integer or ni.base.is_positive):
-                        m = ok(ni.base)
-                        if m:
-                            n_args[i] = S.One
-                        else:
-                            ni = factor(ni)
-                            if ni.is_Mul:
-                                n_args.extend(ni.args)
-                                n_args[i] = S.One
-                            continue
-                    else:
-                        continue
-            else:
-                n_args[i] = S.One
-            hit = True
+                else:
+                    continue
             s = Add(*[_.args[0] for _ in m])
+            if s not in dok:
+                continue
+            hit = True
+            n_args[i] = new_ni
             ed = dok[s]
             newed = ed.extract_additively(S.One)
             if newed is not None:
