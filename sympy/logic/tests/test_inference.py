@@ -826,3 +826,11 @@ def test_satisfiable_true_z3():
     pytest.importorskip('z3')
     from sympy.logic.inference import satisfiable
     assert satisfiable(True, algorithm='z3') == {True: True}
+
+
+def test_satisfiable_z3_missing():
+    from unittest.mock import patch
+    x = symbols('x', real=True)
+    expr = Q.gt(x, 0) & Q.lt(x, 0)
+    with patch('sympy.logic.inference.import_module', return_value=None):
+        raises(ImportError, lambda: satisfiable(expr, algorithm='z3'))
