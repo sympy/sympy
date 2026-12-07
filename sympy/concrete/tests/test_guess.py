@@ -79,5 +79,8 @@ def test_guess():
         - 1)/(RisingFactorial(Rational(3, 2), i1 - 1)*RisingFactorial(Rational(5, 2), i1 -
         1)), (i1, 1, i0 - 1))]
     assert guess([1, 0, 2]) == []
-    x, y = symbols('x y')
+    x, y, z = symbols('x y z')
     assert guess([1, 2, 6, 24, 120], variables=[x, y]) == [RisingFactorial(2, x - 1)]
+    seq = [1, 2, 7, 42, 429, 7436, 218348, 10850216]
+    assert guess(seq, niter=2, variables=[x, y, z]) == guess(
+        seq, niter=2, variables=[x, y])
