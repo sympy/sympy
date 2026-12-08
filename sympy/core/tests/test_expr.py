@@ -1288,7 +1288,9 @@ def test_is_number_dag():
     assert Expr(Integral(x, (x, 0, 1)), expr).is_number is True
     assert Expr(f(1), expr).is_number is False
     assert Expr(f, S.One).is_number is False
-    assert Expr(sin, S.One).is_number is True
+    assert Expr(sin, S.One).is_number is False
+    assert Expr(sin).is_number is False
+    assert Expr(sin(1), S.One).is_number is True
 
 
 def test_as_coeff_add():
