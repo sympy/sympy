@@ -633,7 +633,7 @@ def opt_cse(exprs, order='canonical'):
                     else:
                         new_obj = m.func(c_mul, m.func(*nc), evaluate=False)
                 opt_subs[m] = new_obj
-            if len(c) > 1:
+            if isinstance(c_mul, Mul) and len(c_mul.args) > 1:
                 commutative_muls.add(c_mul)
 
     match_common_args(Add, adds, opt_subs)
