@@ -1572,6 +1572,13 @@ def test_Domain_conjugate():
     b = K.from_sympy((-7 - 3*sqrt(5)*I)/2)
     assert K.conjugate(a) == b
 
+    K = QQ.algebraic_field(sqrt(2)*(1 + I))
+    a = K.from_sympy(sqrt(2)*(1 + I))
+    b = K.from_sympy(sqrt(2)*(1 - I))
+    assert K.is_ConjugateDomain
+    assert K.conjugate(a) == b
+    assert K.conjugate(b) == a
+
     a = Poly(x**3 - x + 1, x, domain=ZZ).all_roots()[-1]
     K = QQ.algebraic_field(a)
     assert not K.is_ConjugateDomain

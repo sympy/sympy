@@ -6,6 +6,7 @@ from sympy.core import (GoldenRatio, TribonacciConstant)
 from sympy.core.numbers import (AlgebraicNumber, I, Rational, oo, pi)
 from sympy.core.power import Pow
 from sympy.core.singleton import S
+from sympy.functions.elementary.complexes import conjugate
 from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.miscellaneous import (cbrt, sqrt)
 from sympy.functions.elementary.trigonometric import (cos, sin, tan)
@@ -176,6 +177,14 @@ def test_minimal_polynomial():
     # Wester H24
     phi = AlgebraicNumber(S.GoldenRatio.expand(func=True), alias='phi')
     assert minimal_polynomial(phi, x) == x**2 - x - 1
+
+
+def test_minpoly_conjugate():
+    a = AlgebraicNumber(sqrt(2) + sqrt(2)*I)
+    b = conjugate(a, evaluate=False)
+    assert minimal_polynomial(b, x) == x**4 + 16
+    assert minimal_polynomial(a + b, x) == x**2 - 8
+    assert minimal_polynomial(a*b, x) == x - 4
 
 
 def test_issue_26903():
