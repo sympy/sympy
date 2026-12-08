@@ -12,6 +12,8 @@ def test_symmetric_residue():
     assert symmetric_residue(1, 6) == 1
     assert symmetric_residue(4, 6) == -2
     assert symmetric_residue(0, 5) == 0
+    assert symmetric_residue(-4, 3) == -1
+    assert symmetric_residue(-3, 6) == 3
 
 
 def test_crt():
