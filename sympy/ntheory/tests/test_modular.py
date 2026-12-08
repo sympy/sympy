@@ -1,6 +1,18 @@
 from __future__ import annotations
-from sympy.ntheory.modular import crt, crt1, crt2, solve_congruence
+from sympy.ntheory.modular import (crt, crt1, crt2, solve_congruence,
+    symmetric_residue)
 from sympy.testing.pytest import raises
+
+
+def test_symmetric_residue():
+    # 31619: reduce a mod m first so the result stays within half the
+    # modulus; symmetric_residue(5, 3) returned 2 instead of -1
+    assert symmetric_residue(5, 3) == -1
+    assert symmetric_residue(2, 3) == -1
+    assert symmetric_residue(-1, 3) == -1
+    assert symmetric_residue(1, 6) == 1
+    assert symmetric_residue(4, 6) == -2
+    assert symmetric_residue(0, 5) == 0
 
 
 def test_crt():
