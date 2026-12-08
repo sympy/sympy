@@ -794,7 +794,7 @@ class PowerSeriesElement(DomainElement, CantSympify, Generic[Er]):
         return R.equal_repr(self.series, other.series)
 
     def __hash__(self) -> int:
-        return hash((self._parent_ring, self.ring, self.series))
+        return hash((tuple(self.ring.to_list(self.series)), self.ring.series_prec(self.series)))
 
     def __pos__(self) -> PowerSeriesElement[Er]:
         R = self.ring
