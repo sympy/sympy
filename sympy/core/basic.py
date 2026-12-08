@@ -21,10 +21,12 @@ from sympy.utilities.misc import filldedent, func_name
 
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from typing import ClassVar, Any, Hashable, TypeVar, Protocol
     from typing_extensions import Self
     from .assumptions import StdFactKB
     from .symbol import Symbol
+    from sympy.logic.boolalg import Boolean
 
     Tbasic = TypeVar("Tbasic", bound='Basic')
 
@@ -757,44 +759,51 @@ class Basic(Printable):
         return set()
 
 
+    def _freshen_bound_symbols(self, *, for_traversal=False):
+        """Replace this node's bound variables with unique Dummies.
+
+        Return the transformed node and a mapping from the Dummies to their
+        original variables. If for_traversal is True, the transformed node
+        need only preserve the structure of its free subexpressions.
+        """
+        from .symbol import Dummy
+
+        # Mask free symbols that shadow bound symbols.
+        d = {i: Dummy() for i in set(self.bound_symbols) & self.free_symbols}
+        x = self.subs(d) if d else self
+        reps = {
+            v: Dummy(v.name, commutative=v.is_commutative)
+            for v in x.bound_symbols
+        }
+        x = x.xreplace(reps).xreplace({v: k for k, v in d.items()})
+        return x, {dummy: v for v, dummy in reps.items()}
+
     def _bound_dummies(self):
         """Replace bound symbols with unique Dummies.
 
         Return the transformed expression and a mapping from
         temporary Dummies to their original bound symbols.
         """
-        from .symbol import Dummy, Symbol
+        from .symbol import Symbol
 
         restore = {}
 
         def freshen(x):
-            # Mask free symbols that shadow bound symbols.
-            free = x.free_symbols
-            bound = set(x.bound_symbols)
-            d = {i: Dummy() for i in bound & free}
-            x = x.subs(d)
+            x, bindings = x._freshen_bound_symbols()
+            restore.update(bindings)
+            return x
 
+        def walk(x):
+            return x.replace(lambda n: hasattr(n, 'bound_symbols'), freshen,
+                             simultaneous=False)
 
-            # Distinguish every binding with a unique Dummy.
-            reps = {
-                v: Dummy(v.name, commutative=v.is_commutative)
-                for v in x.bound_symbols
-            }
-            restore.update({dummy: v for v, dummy in reps.items()})
-
-            x = x.xreplace(reps)
-
-            # Restore masked free symbols.
-            return x.xreplace({v: k for k, v in d.items()})
-
-        if not self.has(Symbol):
-            return self, restore
-
-        rv = self.replace(
-            lambda x: hasattr(x, 'bound_symbols'),
-            freshen,
-            simultaneous=False)
-
+        if hasattr(self, 'bound_symbols'):
+            args = tuple(walk(a) for a in self.args)
+            rv = freshen(self if args == self.args else self.func(*args))
+        elif self.has(Symbol):
+            rv = walk(self)
+        else:
+            rv = self
         return rv, restore
 
 
@@ -854,7 +863,13 @@ class Basic(Printable):
             for arg in x.args:
                 assign(arg, used)
 
-        assign(rv, set())
+        # Some bound patterns may remain unchanged, e.g. Subs whose
+        # freshened form compares equal to the original.
+        reserved = {s.name for node in iterargs(rv)
+                    for v in getattr(node, 'bound_symbols', ())
+                    if v not in temporary and isinstance(v, Basic)
+                    for s in v.atoms(Symbol)}
+        assign(rv, reserved)
         return rv.xreplace(canonical)
 
 
@@ -1612,7 +1627,10 @@ class Basic(Printable):
         # no success
         return False
 
-    def replace(self, query, value, map=False, simultaneous=True, exact=None) -> Basic:
+    def replace(self, query: type[Basic] | Basic | Callable[[Basic], object],
+                value: type[Basic] | Basic | Callable[..., Basic | None],
+                map: bool = False, simultaneous: bool = True,
+                exact: bool | None = None) -> Basic:
         """
         Replace matching subexpressions of ``self`` with ``value``.
 
@@ -1784,7 +1802,7 @@ class Basic(Printable):
         except SympifyError:
             pass
         if isinstance(query, type):
-            _query = lambda expr: isinstance(expr, query)
+            _query: Callable[[Basic], object] = lambda expr: isinstance(expr, query)
 
             if isinstance(value, type) or callable(value):
                 _value = lambda expr, result: value(*expr.args)
@@ -2097,7 +2115,7 @@ class Basic(Printable):
         from sympy.simplify.simplify import simplify
         return simplify(self, **kwargs)
 
-    def refine(self, assumption=True):
+    def refine(self, assumption: Boolean | bool = True) -> Basic:
         """See the refine function in sympy.assumptions"""
         from sympy.assumptions.refine import refine
         return refine(self, assumption)

@@ -29,6 +29,11 @@ MERSENNE_PRIME_EXPONENTS = (2, 3, 5, 7, 13, 17, 19, 31, 61, 89, 107, 127, 521, 6
  25964951, 30402457, 32582657, 37156667, 42643801, 43112609, 57885161, 74207281, 77232917, 82589933,
  136279841)
 
+# Index in MERSENNE_PRIME_EXPONENTS of the largest exponent whose
+# sequence position is confirmed.
+# https://www.mersenne.org/report_milestones/
+NUM_ORDERED_MERSENNE_PRIMES = MERSENNE_PRIME_EXPONENTS.index(82589933) + 1
+
 def is_fermat_pseudoprime(n: SupportsIndex, a: SupportsIndex) -> bool:
     r"""Returns True if ``n`` is prime or is an odd composite integer that
     is coprime to ``a`` and satisfy the modular arithmetic congruence relation:
@@ -72,7 +77,9 @@ def is_fermat_pseudoprime(n: SupportsIndex, a: SupportsIndex) -> bool:
     """
     n, a = as_int(n), as_int(a)
     if a == 1:
-        return n == 2 or bool(n % 2)
+        if n < 1:
+            raise ValueError("n should be an integer greater than 0")
+        return n > 1 and (n == 2 or bool(n % 2))
     return is_fermat_prp(n, a)
 
 
@@ -173,7 +180,9 @@ def is_euler_jacobi_pseudoprime(n: SupportsIndex, a: SupportsIndex) -> bool:
     """
     n, a = as_int(n), as_int(a)
     if a == 1:
-        return n == 2 or bool(n % 2)
+        if n < 1:
+            raise ValueError("n should be an integer greater than 0")
+        return n > 1 and (n == 2 or bool(n % 2))
     return is_euler_prp(n, a)
 
 

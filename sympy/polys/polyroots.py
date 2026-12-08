@@ -1059,16 +1059,18 @@ def roots(f: Expr | Poly | list[Tcoeff], *gens: Expr,
                             trig=trig,
                             quartics=quartics,
                             quintics=quintics,
-                            multiple=multiple,
                             filter=filter,
                             predicate=predicate,
+                            strict=strict,
                             **flags)
-                        if isinstance(rv, list):
-                            return [factor_terms(k.xreplace(
-                                {v: k for k, v in bases})) for k in rv]
-                        return {factor_terms(k.xreplace(
-                            {v: k for k, v in bases})
-                        ): v for k, v in rv.items()}
+                        reps = {v: k for k, v in bases}
+                        result: dict[Expr, int] = {
+                            factor_terms(k.xreplace(reps)): v
+                            for k, v in rv.items()}
+                        if multiple:
+                            return [k for k in ordered(result)
+                                    for _ in range(result[k])]
+                        return result
 
         if f.is_multivariate:
             raise PolynomialError('multivariate polynomials are not supported')
@@ -1163,7 +1165,7 @@ def roots(f: Expr | Poly | list[Tcoeff], *gens: Expr,
     rescale_x: Expr | None = None
     translate_x: Expr | None = None
 
-    result: dict[Expr, int] = {}
+    result = {}
 
     if not f.is_ground:
         dom = f.get_domain()

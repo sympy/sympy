@@ -239,7 +239,7 @@ from sympy.core.relational import Equality, Eq
 from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.symbol import Symbol, Wild, Dummy, symbols
 from sympy.core.sympify import sympify
-from sympy.core.traversal import preorder_traversal
+from sympy.core.traversal import bottom_up, preorder_traversal
 
 from sympy.logic.boolalg import (BooleanAtom, BooleanTrue,
                                 BooleanFalse)
@@ -487,6 +487,10 @@ def dsolve(eq, func=None, hint="default", simplify=True,
           solves the solution explicitly for the function being solved for.
           Otherwise, it returns an implicit solution.
         - Arbitrary constants are symbols named ``C1``, ``C2``, and so on.
+        - To rename the arbitrary constants after calling ``dsolve``, pass the
+          solution to :py:meth:`~sympy.solvers.ode.ode.constant_renumber`.
+          Set ``newconstants`` to an iterator of the new symbols, for example
+          ``numbered_symbols('K', start=1)``.
         - Because all solutions should be mathematically equivalent, some
           hints may return the exact same result for an ODE. Often, though,
           two different hints will return the same solution formatted
@@ -1656,10 +1660,11 @@ def odesimp(ode, eq, func, hint):
 
     >>> from sympy import sin, symbols, dsolve, pprint, Function
     >>> from sympy.solvers.ode.ode import odesimp
-    >>> x, u2, C1= symbols('x,u2,C1')
+    >>> x = symbols('x')
     >>> f = Function('f')
 
-    >>> eq = dsolve(x*f(x).diff(x) - f(x) - x*sin(f(x)/x), f(x),
+    >>> ode = x*f(x).diff(x) - f(x) - x*sin(f(x)/x)
+    >>> eq = dsolve(ode, f(x),
     ... hint='1st_homogeneous_coeff_subs_indep_div_dep_Integral',
     ... simplify=False)
     >>> pprint(eq, wrap_line=False)
@@ -1679,15 +1684,10 @@ def odesimp(ode, eq, func, hint):
                             |
                            /
 
-    >>> pprint(odesimp(eq, f(x), 1, {C1},
+    >>> pprint(odesimp(ode, eq, f(x),
     ... hint='1st_homogeneous_coeff_subs_indep_div_dep'
-    ... )) #doctest: +SKIP
-        x
-    --------- = C1
-       /f(x)\
-    tan|----|
-       \2*x /
-
+    ... ))
+    f(x) = 2*x*atan(C1*x)
     """
     x = func.args[0]
     f = func.func
@@ -1988,6 +1988,44 @@ def __remove_linear_redundancies(expr, Cs):
         return _recursive_walk(expr)
 
 
+def _absorb_constant_subexpressions(expr, Cs, whole=None):
+    for xe in _get_constant_subexpressions(expr, Cs):
+        xes = list(xe.free_symbols)
+        if not xes:
+            continue
+        scope = expr if whole is None else whole
+        if all(scope.count(c) == xe.count(c) for c in xes):
+            xes.sort(key=str)
+            expr = expr.subs(xe, xes[0])
+    return expr
+
+
+def _absorb_radical_coefficients(expr, Cs):
+    def absorb(node):
+        if not node.is_Mul:
+            return node
+        for rad in node.args:
+            if not (rad.is_Pow and rad.base.is_Add and
+                    rad.exp.is_Rational and not rad.exp.is_Integer and
+                    rad.base.has(*Cs)):
+                continue
+            for coeff in node.args:
+                if not (coeff.is_Pow and coeff.base.is_Rational and
+                        coeff.base.is_positive and coeff.exp == rad.exp):
+                    continue
+                # A positive rational can be moved under the power safely.
+                # Distribute it only to enable absorption, and check that
+                # the constant does not occur elsewhere in the solution.
+                base = Add(*(coeff.base*a for a in rad.base.args))
+                absorbed = _absorb_constant_subexpressions(base, Cs, whole=expr)
+                if absorbed != base:
+                    rest = [a for a in node.args if a not in (coeff, rad)]
+                    return Mul(*rest, Pow(absorbed, rad.exp))
+        return node
+
+    return bottom_up(expr, absorb)
+
+
 def constantsimp(expr, constants):
     r"""
     Simplifies an expression with arbitrary constants in it.
@@ -2024,7 +2062,11 @@ def constantsimp(expr, constants):
        C_1 \cos(x)`;
 
     2. powers with exponents that are :py:class:`~sympy.core.add.Add`\s are
-       expanded so `e^{C_1 + x}` will be simplified to `C_1 e^x`.
+       expanded so `e^{C_1 + x}` will be simplified to `C_1 e^x`;
+
+    3. positive rational bases of powers with a matching fractional exponent
+       are distributed over additive bases when this allows absorption, so
+       `\sqrt{2}\sqrt{C_1 + x}` can be simplified to `\sqrt{C_1 + 2x}`.
 
     Use :py:meth:`~sympy.solvers.ode.ode.constant_renumber` to renumber constants
     after simplification or else arbitrary numbers on constants may appear,
@@ -2062,14 +2104,8 @@ def constantsimp(expr, constants):
 
     orig_expr = expr
 
-    constant_subexprs = _get_constant_subexpressions(expr, Cs)
-    for xe in constant_subexprs:
-        xes = list(xe.free_symbols)
-        if not xes:
-            continue
-        if all(expr.count(c) == xe.count(c) for c in xes):
-            xes.sort(key=str)
-            expr = expr.subs(xe, xes[0])
+    expr = _absorb_constant_subexpressions(expr, Cs)
+    expr = _absorb_radical_coefficients(expr, Cs)
 
     # try to perform common sub-expression elimination of constant terms
     try:
@@ -2150,8 +2186,8 @@ def constant_renumber(expr, variables=None, newconstants=None):
     >>> constant_renumber(expr)
     C1 + C2*x + C3*x**2
 
-    The ``variables`` argument specifies which are constants so that the
-    other symbols will not be renumbered:
+    The ``variables`` argument specifies symbols that are not constants and
+    therefore will not be renumbered:
 
     >>> constant_renumber(expr, [C1, x])
     C1*x**2  + C2 + C3*x

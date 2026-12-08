@@ -25,8 +25,10 @@ if TYPE_CHECKING:
     from typing import Any, Hashable, TypeVar, SupportsIndex
     from typing_extensions import Self
     from .numbers import Number
-    from sympy.core.basic import Tbasic
+    from sympy.core.basic import _SupportsItems, Tbasic
     from sympy.logic.boolalg import Boolean
+    from .symbol import Symbol
+    from sympy.polys.orderings import MonomKey
 
     Texpr = TypeVar("Texpr", bound='Expr')
 
@@ -78,13 +80,13 @@ class Expr(Basic, EvalfMixin):
             ...
 
         @overload # type: ignore
-        def subs(self, arg1: Mapping[Basic | complex, Expr | complex], arg2: None=None) -> Expr: ...
+        def subs(self, arg1: _SupportsItems[Basic | complex, Expr | complex], arg2: None=None, **kwargs: Any) -> Expr: ...
         @overload
         def subs(self, arg1: Iterable[tuple[Basic | complex, Expr | complex]], arg2: None=None, **kwargs: Any) -> Expr: ...
         @overload
-        def subs(self, arg1: Expr | complex, arg2: Expr | complex) -> Expr: ...
+        def subs(self, arg1: Basic | complex, arg2: Expr | complex, **kwargs: Any) -> Expr: ...
         @overload
-        def subs(self, arg1: Mapping[Basic | complex, Basic | complex], arg2: None=None, **kwargs: Any) -> Basic: ...
+        def subs(self, arg1: _SupportsItems[Basic | complex, Basic | complex], arg2: None=None, **kwargs: Any) -> Basic: ...
         @overload
         def subs(self, arg1: Iterable[tuple[Basic | complex, Basic | complex]], arg2: None=None, **kwargs: Any) -> Basic: ...
         @overload
@@ -103,6 +105,9 @@ class Expr(Basic, EvalfMixin):
             ...
 
         def simplify(self, **kwargs) -> Expr:
+            ...
+
+        def refine(self, assumption: Boolean | bool = True) -> Expr:
             ...
 
         def doit(self, **hints: Any) -> Expr:
@@ -515,10 +520,7 @@ class Expr(Basic, EvalfMixin):
     def _eval_is_comparable(self):
         # Basic._eval_is_comparable always returns False, so we override it
         # here
-        is_extended_real = self.is_extended_real
-        if is_extended_real is False:
-            return False
-        if not self.is_number:
+        if not self.is_number or self.is_extended_real is False:
             return False
 
         # XXX: as_real_imag() can be a very expensive operation. It should not
@@ -808,6 +810,17 @@ class Expr(Basic, EvalfMixin):
 
         if self == other:
             return True
+
+        # Compare series remainders separately. Substituting a numerical
+        # value for an Order variable is not valid, and can raise TypeError
+        # during the ordinary equality checks below.
+        order = self.getO()
+        other_order = other.getO()
+        if order is not None or other_order is not None:
+            if order != other_order:
+                return False
+            return self.removeO().equals(
+                other.removeO(), failing_expression=failing_expression)
 
         # they aren't the same so see if we can make the difference 0;
         # don't worry about doing simplification steps one at a time
@@ -1190,7 +1203,7 @@ class Expr(Basic, EvalfMixin):
             # CoercionFailed is caught for e.g. pi.as_poly(x, domain='QQ')
             return None
 
-    def as_ordered_terms(self, order=None, data: Literal[False] = False) -> list[Expr]:
+    def as_ordered_terms(self, order: str | Symbol | MonomKey | None = None, data: Literal[False] = False) -> list[Expr]:
         """
         Transform an expression to an ordered list of terms.
 
@@ -3626,7 +3639,7 @@ class Expr(Basic, EvalfMixin):
     ##################### DERIVATIVE, INTEGRAL, FUNCTIONAL METHODS ####################
     ###################################################################################
 
-    def diff(self, *symbols, **assumptions) -> Expr:
+    def diff(self, *symbols: Basic | int | tuple[Basic, int | Expr], **assumptions: bool) -> Expr:
         assumptions.setdefault("evaluate", True)
         return _derivative_dispatch(self, *symbols, **assumptions)
 
@@ -4016,9 +4029,7 @@ class Expr(Basic, EvalfMixin):
             # use str or else it won't be a float
             return Float(str(rv), dps)  # keep same precision
         else:
-            if not allow and rv > self:
-                allow += 1
-            return Float(rv, allow)
+            return Float(rv, max(1, allow))  # rv !=0 so we need at least 1 dig
 
     __round__ = round
 

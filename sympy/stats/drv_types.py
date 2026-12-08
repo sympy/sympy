@@ -33,8 +33,33 @@ from sympy.functions.special.bessel import besseli
 from sympy.functions.special.beta_functions import beta
 from sympy.functions.special.hyper import hyper
 from sympy.functions.special.zeta_functions import (polylog, zeta)
+from sympy.polys.polyerrors import PolynomialError
+from sympy.polys.polytools import poly
 from sympy.stats.drv import SingleDiscreteDistribution, SingleDiscretePSpace
 from sympy.stats.rv import _value_check, is_random
+
+
+def _expectation_with_moment_limit(dist, expr, var, limit,
+                                   evaluate=True, **kwargs):
+    # Moments of order n >= limit diverge. The series of the MGF at zero can
+    # still give a finite (even negative) value for them, so return +/-oo by
+    # the sign of the leading coefficient, or leave the sum unevaluated when
+    # that sign is unknown.
+    if evaluate:
+        try:
+            p = poly(expr, var)
+        except PolynomialError:
+            pass
+        else:
+            if not p.is_zero and (limit <= p.degree()) is S.true:
+                lc = p.LC()
+                if lc.is_positive:
+                    return S.Infinity
+                if lc.is_negative:
+                    return S.NegativeInfinity
+                evaluate = False
+    return SingleDiscreteDistribution.expectation(
+        dist, expr, var, evaluate=evaluate, **kwargs)
 
 
 __all__ = ['FlorySchulz',
@@ -725,6 +750,10 @@ class YuleSimonDistribution(SingleDiscreteDistribution):
         rho = self.rho
         return rho * hyper((1, 1), (rho + 2,), exp(t)) * exp(t) / (rho + 1)
 
+    def expectation(self, expr, var, evaluate=True, **kwargs):
+        return _expectation_with_moment_limit(
+            self, expr, var, self.rho, evaluate, **kwargs)
+
 
 def YuleSimon(name, rho):
     r"""
@@ -797,6 +826,10 @@ class ZetaDistribution(SingleDiscreteDistribution):
 
     def _moment_generating_function(self, t):
         return polylog(self.s, exp(t)) / zeta(self.s)
+
+    def expectation(self, expr, var, evaluate=True, **kwargs):
+        return _expectation_with_moment_limit(
+            self, expr, var, self.s - 1, evaluate, **kwargs)
 
 
 def Zeta(name, s):

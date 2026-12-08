@@ -1789,6 +1789,13 @@ def test_inverse():
     assert all(type(m.inv(s)) is cls for s in 'GE ADJ LU CH LDL QR'.split())
 
 
+def test_inverse_DMNC():
+    M = diag(x + 1, y + 1)
+    d = x*y + x + y + 1
+    assert M.inv(method='DMNC') == diag((y + 1)/d, (x + 1)/d)
+    assert M.inv(method='DM') == M.inv() == diag(1/(x + 1), 1/(y + 1))
+
+
 def test_inverse_symbolic_float_issue_26821():
     Tau, Tau_syn_in, Tau_syn_ex, C_m, Tau_syn_gap = symbols("Tau Tau_syn_in Tau_syn_ex C_m Tau_syn_gap")
     __h = symbols("__h")
@@ -3420,6 +3427,22 @@ def test_pinv():
         comp(i.n(), j.n())
         for i, j in zip(q.subs(reps), w.subs(reps))
         )
+
+
+def test_pinv_diagonalization_repeated_eigenvalues():
+    A = eye(3) + ones(3)
+    A_pinv = A.pinv(method="ED")
+    assert A * A_pinv == eye(3)
+
+    for A in (Matrix([[1, 1, 0], [1, 1, 0], [0, 0, 0]]),
+              Matrix([[1, 1, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0]])):
+        A_pinv = A.pinv(method="ED")
+        AAp = A * A_pinv
+        ApA = A_pinv * A
+        assert simplify(AAp * A) == A
+        assert simplify(ApA * A_pinv) == A_pinv
+        assert AAp.H == AAp
+        assert ApA.H == ApA
 
 
 @slow

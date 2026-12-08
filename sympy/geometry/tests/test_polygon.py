@@ -230,6 +230,20 @@ def test_polygon():
     # Basic stuff
     assert Triangle(p1, p1, p1) == p1
     assert Triangle(p2, p2*2, p2*3) == Segment(p2, p2*3)
+    assert Triangle(p2*2, p2*3, p2) == Segment(p2, p2*3)
+    assert Triangle(p2*2, p2, p2*3) == Segment(p2, p2*3)
+    assert Triangle((0, 0), (1, 0), (-1, 0)) == Segment(Point(-1, 0), Point(1, 0))
+    assert Triangle((-1, 0), (1, 0), (0, 0)) == Segment(Point(-1, 0), Point(1, 0))
+    assert Triangle((1, 0), (-1, 0), (0, 0)) == Segment(Point(-1, 0), Point(1, 0))
+    q1, q2, q3 = Point(1, 0), Point(sqrt(2), 0), Point(3, 0)
+    assert Triangle(q1, q2, q3) == Segment(q1, q3)
+    assert Triangle(q2, q3, q1) == Segment(q1, q3)
+    assert Triangle(q3, q1, q2) == Segment(q1, q3)
+    sx = Symbol('sx', real=True)
+    assert Triangle(Point(0, 0), Point(sx, 0), Point(2*sx, 0)) == Segment(Point(0, 0), Point(2*sx, 0))
+    assert Triangle(Point(sx, 0), Point(2*sx, 0), Point(0, 0)) == Segment(Point(0, 0), Point(2*sx, 0))
+    x = Symbol('x')
+    assert isinstance(Triangle((0, 0), (x, 0), (1, 0)), Triangle)
     assert t1.area == Rational(25, 2)
     assert t1.is_right()
     assert t2.is_right() is False
@@ -538,6 +552,13 @@ def test_issue_12966():
     assert [pt.subs(t, DELTA*i) for i in range(int(1/DELTA))] == [
         Point(0, 0), Point(0, 5), Point(0, 10), Point(5, 10),
         Point(5, 5), Point(10, 5), Point(10, 0), Point(5, 0)]
+
+
+def test_issue_31514():
+    # the parameter range of Polygon.arbitrary_point is closed, [0, 1]
+    t = Symbol('t', real=True)
+    tri = Triangle(Point(0, 0), Point(3, 0), Point(3, 4))
+    assert tri.arbitrary_point(t).subs(t, 1) == Point2D(0, 0)
 
 
 def test_second_moment_of_area():
