@@ -257,25 +257,13 @@ def _(expr):
 @class_fact_registry.multiregister(Mul)
 def _(expr):
     args = expr.args
-    facts = []
-
-    for i, arg in enumerate(args):
-        conditions = [Q.imaginary(arg)]
-
-        for j, other in enumerate(args):
-            if i != j:
-                conditions.extend([
-                    ~Q.imaginary(other),
-                    Q.real(other)
-                ])
-
-        conditions.extend(~Q.zero(a) for a in args)
-
-        facts.append(
-            Implies(And(*conditions), Q.imaginary(expr))
-        )
-
-    return facts
+    real = [Q.real(a) & ~Q.imaginary(a) for a in args]
+    not_zero = ~Q.zero(expr)
+    imaginary = Q.imaginary(expr)
+    return [
+        And(Q.imaginary(a), not_zero, *real[:i], *real[i+1:]) >> imaginary
+        for i, a in enumerate(args)
+    ]
 
 @class_fact_registry.register(Mul)
 def _(expr):
