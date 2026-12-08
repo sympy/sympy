@@ -414,7 +414,7 @@ def test_heurisch_issue_26922():
         + sqrt(pi)*C*sqrt(b)*exp(b/(4*a))*erf(sqrt(a)*x + sqrt(b)/(2*sqrt(a)))/(4*a**(S(3)/2))
     )
 
-    assert i.doit(heurisch=False).expand() == res
+    assert i.doit().expand() == res
 
 
 def test_heurisch_issue_26504():

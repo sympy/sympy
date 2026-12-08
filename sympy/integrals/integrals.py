@@ -1208,9 +1208,8 @@ class Integral(AddWithLimits):
                     # the Risch algorithm, then use the original function to
                     # integrate, instead of re-written one
                     if result == 0:
-                        return NonElementaryIntegral(f, x).doit(risch=False)
-                    else:
-                        return result + i.doit(risch=False)
+                        i = NonElementaryIntegral(f, x)
+                    return result + i.doit(**dict(eval_kwargs, risch=False))
                 else:
                     return result
 
@@ -1314,7 +1313,7 @@ class Integral(AddWithLimits):
                         h = None
                     else:
                         if i:
-                            h = h + i.doit(risch=False)
+                            h = h + i.doit(**dict(eval_kwargs, risch=False))
 
                         parts.append(coeff*h)
                         continue

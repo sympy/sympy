@@ -1435,6 +1435,16 @@ def test_risch_option():
     # TODO: How to test risch=False?
 
 
+def test_risch_fallback_options():
+    # Disable the other integration algorithms when evaluating Risch residuals.
+    f = exp(-x**2)
+    i = NonElementaryIntegral(f, x)
+    options = {'heurisch': False, 'meijerg': False, 'manual': False}
+    assert integrate(f, x, **options) == i
+    assert integrate(f + x*exp(-2*x**2), x, **options) == i - exp(-2*x**2)/4
+    assert integrate(f + sqrt(x), x, **options) == i + 2*x**Rational(3, 2)/3
+
+
 @slow
 def test_heurisch_option():
     raises(ValueError, lambda: integrate(1/x, x, risch=True, heurisch=True))
