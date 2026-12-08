@@ -150,6 +150,17 @@ def test_powsimp_negated_base():
     eq = (-x)**a/x**a
     assert powsimp(eq) == eq
 
+    # issue 31283 (W1): b.is_positive is False does not imply b is negative
+    i = Symbol('i', imaginary=True)
+    assert powsimp(sqrt(i)*sqrt(-i)) == sqrt(i)*sqrt(-i)
+    assert powsimp(sqrt(-i)/sqrt(i)) == sqrt(-i)/sqrt(i)
+    b = Symbol('b', nonpositive=True)
+    assert powsimp(b**x*(-b)**y) == b**x*(-b)**y
+    c = Symbol('c', extended_real=False)
+    assert powsimp((-c)**Rational(1, 3)/sqrt(c)) == (-c)**Rational(1, 3)/sqrt(c)
+    r, s = symbols('r s', real=True)
+    assert powsimp((-r**2 - s**2)**x*(r**2 + s**2)**y) == (-r**2 - s**2)**x*(r**2 + s**2)**y
+
 
 def test_powsimp_nc():
     x, y, z = symbols('x,y,z')
