@@ -9,7 +9,7 @@ from sympy.concrete.guess import (
         )
 from sympy.concrete.products import Product
 from sympy.core.function import Function
-from sympy.core.numbers import Rational
+from sympy.core.numbers import (Float, Rational)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.core.sympify import sympify
@@ -45,7 +45,16 @@ def test_rationalize():
     assert rationalize(mpf("0.333333333333333")) == Rational(1, 3)
     assert rationalize(mpf("-0.333333333333333")) == Rational(-1, 3)
     assert rationalize(pi, maxcoeff = 250) == Rational(355, 113)
-
+    assert rationalize(0.0) == S.Zero
+    assert rationalize(0.5) == S.Half
+    assert rationalize(-0.5) == -S.Half
+    assert rationalize(2.0) == 2
+    assert rationalize(0.1) == Rational(1, 10)
+    assert rationalize(Float(0.0)) == S.Zero
+    assert rationalize(Float(0.5)) == S.Half
+    assert rationalize(Float(-0.5)) == -S.Half
+    assert rationalize(Float(2.0)) == 2
+    assert rationalize(Float(0.1)) == Rational(1, 10)
 
 def test_guess_generating_function_rational():
     x = Symbol('x')
