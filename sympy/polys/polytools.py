@@ -4726,6 +4726,15 @@ class PurePoly(Poly):
         # The generator placeholders are already canonical.
         return self
 
+    def _freshen_bound_symbols(self, *, for_traversal=False):
+        if not for_traversal:
+            return self, {}
+        # PurePoly discards construction generators. Use a Poly view
+        # to retain the temporary generators for traversal.
+        gens = self.gens
+        dummies = tuple(Dummy(g.name) for g in gens)
+        return self.as_poly(*dummies), dict(zip(dummies, gens))
+
     def _eval_subs(self, old, new):
         # The formal generators are not free variables. Only coefficients
         # can be substituted.

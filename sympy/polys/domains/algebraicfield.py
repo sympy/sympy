@@ -571,9 +571,7 @@ class AlgebraicField(
     def conjugate(self):
         """Returns the complex conjugate of ``a``. """
         try:
-            # the conjugate of ext has the same minpoly as ext
-            z = self.ext.func((self.ext.minpoly, self.ext.as_expr().conjugate()))
-            conj = self.from_sympy(z)
+            conj = self.from_sympy(self.ext.conjugate())
         except CoercionFailed:
             raise DomainError("the algebraic field is not closed under conjugation")
 

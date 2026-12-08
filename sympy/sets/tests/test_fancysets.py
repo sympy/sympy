@@ -496,17 +496,6 @@ def test_Range_symbolic():
     assert Range(-oo, 8, 2).contains(i) == Contains(i, Range(-oo, 8, 2))
 
 
-def test_Range_global_assumptions():
-    i, j = symbols('i j', integer=True)
-    r = Range(i, j)
-    raises(ValueError, lambda: bool(r))
-    with assuming(Q.zero(i - j)):
-        assert not r
-    with assuming(Q.nonzero(i - j)):
-        assert r
-    raises(ValueError, lambda: bool(r))
-
-
 def test_range_range_intersection():
     for a, b, r in [
             (Range(0), Range(1), S.EmptySet),
@@ -577,6 +566,17 @@ def test_range_is_finite_set():
     assert Range(-oo, n).is_finite_set is False
     assert Range(n, -oo).is_finite_set is True
     assert Range(oo, n).is_finite_set is True
+
+
+def test_Range_global_assumptions():
+    i, j = symbols('i j', integer=True)
+    r = Range(i, j)
+    raises(ValueError, lambda: bool(r))
+    with assuming(Q.zero(i - j)):
+        assert not r
+    with assuming(Q.nonzero(i - j)):
+        assert r
+    raises(ValueError, lambda: bool(r))
 
 
 def test_Range_is_iterable():

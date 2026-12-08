@@ -5,6 +5,7 @@ from sympy.core.numbers import (E, I, Rational, oo, pi)
 from sympy.core.parameters import distribute
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
+from sympy.functions.combinatorial.numbers import fibonacci
 from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.miscellaneous import (root, sqrt)
 from sympy.functions.elementary.trigonometric import sin
@@ -126,6 +127,13 @@ def test_powsimp():
 
     #issue 27380
     assert powsimp(1.0**(x+1)/1.0**x) == 1.0
+
+def test_powsimp_complex_exponential_phase():
+    with distribute(False):
+        expr = -I*exp((log(3) - I*pi)/2)
+        result = powsimp(expr, deep=True, combine='exp')
+    assert result.equals(-sqrt(3)) is True
+
 
 def test_powsimp_negated_base():
     assert powsimp((-x + y)/sqrt(x - y)) == -sqrt(x - y)
@@ -370,15 +378,6 @@ def test_issue_22546():
     assert powsimp(x**e/y**e) == ans
 
 
-def test_powsimp_complex_exponential_phase():
-    # Splitting exp((log(3) - I*pi)/2) into a principal square root
-    # changes its phase: the original factor is -I*sqrt(3).
-    with distribute(False):
-        expr = -I*exp((log(3) - I*pi)/2)
-        result = powsimp(expr, deep=True, combine='exp')
-        assert abs((result + sqrt(3)).evalf()) < 1e-12
-
-
 def test_powsimp_factored_exponent():
     with distribute(False):
         e = 3**(2*x + 2)
@@ -386,3 +385,9 @@ def test_powsimp_factored_exponent():
         assert powsimp(e) == expected
         assert powsimp(e, combine='base') == expected
         assert powsimp(powsimp(e)) == expected
+
+
+def test_powsimp_reciprocal_check():
+    b = S.GoldenRatio**300 - sqrt(5)*fibonacci(300)
+    expr = b*x
+    assert powsimp(expr, combine='exp') == expr
