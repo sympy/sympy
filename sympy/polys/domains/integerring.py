@@ -177,6 +177,8 @@ class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain, ConjugateDomain):
             raise ValueError("log arguments must be positive")
         if b == 1:
             raise ZeroDivisionError("log base cannot be 1")
+        if b == 2:
+            return self.dtype(int(a).bit_length() - 1)
         return self.dtype(integer_log(int(a), int(b))[0])
 
     def from_FF(K1, a, K0):
