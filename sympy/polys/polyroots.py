@@ -991,6 +991,29 @@ def roots(f, *gens,
     from sympy.polys.polytools import to_rational_coeffs
     flags = dict(flags)
 
+    def _apply_filters(result):
+        if filter not in [None, 'C']:
+            handlers = {
+                'Z': lambda r: r.is_Integer,
+                'Q': lambda r: r.is_Rational,
+                'R': lambda r: all(a.is_real for a in r.as_numer_denom()),
+                'I': lambda r: r.is_imaginary,
+            }
+
+            try:
+                query = handlers[filter]
+            except KeyError:
+                raise ValueError("Invalid filter: %s" % filter)
+
+            for zero in dict(result).keys():
+                if not query(zero):
+                    del result[zero]
+
+        if predicate is not None:
+            for zero in dict(result).keys():
+                if not predicate(zero):
+                    del result[zero]
+
     if isinstance(f, list):
         if gens:
             raise ValueError('redundant generators given')
@@ -1029,6 +1052,9 @@ def roots(f, *gens,
                             if e.is_Integer and b.is_Add:
                                 bases.append((b, Dummy(positive=True)))
                     if bases:
+                        # filter and predicate act on the roots with the
+                        # original expressions restored, not on the
+                        # intermediate results containing Dummy bases
                         rv = roots(Poly((dep + con).xreplace(dict(bases)),
                             *f.gens), *F.gens,
                             auto=auto,
@@ -1037,12 +1063,12 @@ def roots(f, *gens,
                             quartics=quartics,
                             quintics=quintics,
                             multiple=multiple,
-                            filter=filter,
-                            predicate=predicate,
                             **flags)
-                        return {factor_terms(k.xreplace(
+                        rv = {factor_terms(k.xreplace(
                             {v: k for k, v in bases})
                         ): v for k, v in rv.items()}
+                        _apply_filters(rv)
+                        return rv
 
         if f.is_multivariate:
             raise PolynomialError('multivariate polynomials are not supported')
@@ -1185,27 +1211,7 @@ def roots(f, *gens,
         for currentroot, k in _result.items():
             result[coeff*currentroot] = k
 
-    if filter not in [None, 'C']:
-        handlers = {
-            'Z': lambda r: r.is_Integer,
-            'Q': lambda r: r.is_Rational,
-            'R': lambda r: all(a.is_real for a in r.as_numer_denom()),
-            'I': lambda r: r.is_imaginary,
-        }
-
-        try:
-            query = handlers[filter]
-        except KeyError:
-            raise ValueError("Invalid filter: %s" % filter)
-
-        for zero in dict(result).keys():
-            if not query(zero):
-                del result[zero]
-
-    if predicate is not None:
-        for zero in dict(result).keys():
-            if not predicate(zero):
-                del result[zero]
+    _apply_filters(result)
     if rescale_x:
         result1 = {}
         for k, v in result.items():
