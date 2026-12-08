@@ -2575,29 +2575,21 @@ class AlgebraicNumber(Expr):
         if coeffs is not None:
             if not isinstance(coeffs, ANP):
                 rep = DMP.from_sympy_list(sympify(coeffs), 0, dom)
-                scoeffs = Tuple(*coeffs)
             else:
                 rep = DMP.from_list(coeffs.to_list(), 0, dom)
-                scoeffs = Tuple(*coeffs.to_list())
 
         else:
             rep = DMP.from_list([1, 0], 0, dom)
-            scoeffs = Tuple(1, 0)
 
         if rep0 is not None:
             from sympy.polys.densetools import dup_compose
             c = dup_compose(rep.to_list(), rep0.to_list(), dom)
             rep = DMP.from_list(c, 0, dom)
-            scoeffs = Tuple(*c)
 
         if rep.degree() >= minpoly.degree():
             rep = rep.rem(minpoly.rep)
 
-        # The args should hold the coeffs of the reduced rep, so that
-        # equal elements of the same field compare equal (see #5649).
-        scoeffs = Tuple(*rep.to_list())
-
-        sargs = (root, scoeffs)
+        sargs = (root, Tuple(*rep.to_sympy_list()))
 
         alias = alias or alias0
         if alias is not None:
