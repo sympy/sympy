@@ -328,7 +328,7 @@ There are many disadvantages to using strings as input to SymPy functions:
 
   ```py
   >>> solve('x^1_2 - 1')
-  [-1, 1, -I, I, -1/2 - sqrt(3)*I/2, -1/2 + sqrt(3)*I/2, 1/2 - sqrt(3)*I/2, 1/2 + sqrt(3)*I/2, -sqrt(3)/2 - I/2, -sqrt(3)/2 + I/2, sqrt(3)/2 - I/2, sqrt(3)/2 + I/2]
+  [-1, 1, -I, I, -sqrt(3)/2 - I/2, -sqrt(3)/2 + I/2, sqrt(3)/2 - I/2, sqrt(3)/2 + I/2, -1/2 - sqrt(3)*I/2, 1/2 - sqrt(3)*I/2, -1/2 + sqrt(3)*I/2, 1/2 + sqrt(3)*I/2]
   ```
 
   What happened here is that instead of parsing `x^1_2` as $x^1_2$, it is

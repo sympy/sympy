@@ -128,7 +128,7 @@ again are calculated automatically when first needed. ::
   >>> WF_mc.v2pt_theory(Steer, N, Fork)
   WRrad*(u1*sin(q2) + u3 + u4)*R.x - WRrad*u2*R.y + framelength*(u1*sin(q2) + u4)*Frame.x - framelength*(u2*cos(htangle + q4) - u1*sin(htangle + q4)*cos(q2))*Frame.y + forkoffset*((sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*u1 + u2*sin(htangle + q4)*sin(q5) + u4*cos(q5))*Fork.x + (forklength*((cos(htangle + q4)*cos(q2)*cos(q5) - sin(q2)*sin(q5))*u1 + u2*sin(htangle + q4)*cos(q5) - u4*sin(q5)) - forkoffset*(-u1*sin(htangle + q4)*cos(q2) + u2*cos(htangle + q4) + u5))*Fork.y - forklength*((sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*u1 + u2*sin(htangle + q4)*sin(q5) + u4*cos(q5))*Fork.z
   >>> WF_cont.v2pt_theory(WF_mc, N, WF)
-  - WFrad*((cos(q2)*cos(q5) - sin(q2)*sin(q5)*cos(htangle + q4))*u6 + u4*cos(q2) + u5*sin(htangle + q4)*sin(q2))/sqrt((-sin(q2)*cos(q5) - sin(q5)*cos(htangle + q4)*cos(q2))*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2)) + 1)*Y.x + WFrad*(u2 + u5*cos(htangle + q4) + u6*sin(htangle + q4)*sin(q5))/sqrt((-sin(q2)*cos(q5) - sin(q5)*cos(htangle + q4)*cos(q2))*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2)) + 1)*Y.y + WRrad*(u1*sin(q2) + u3 + u4)*R.x - WRrad*u2*R.y + framelength*(u1*sin(q2) + u4)*Frame.x - framelength*(u2*cos(htangle + q4) - u1*sin(htangle + q4)*cos(q2))*Frame.y + (forkoffset*((sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*u1 + u2*sin(htangle + q4)*sin(q5) + u4*cos(q5)) - WFrad*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*((cos(htangle + q4)*cos(q2)*cos(q5) - sin(q2)*sin(q5))*u1 + u2*sin(htangle + q4)*cos(q5) - u4*sin(q5))/sqrt((-sin(q2)*cos(q5) - sin(q5)*cos(htangle + q4)*cos(q2))*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2)) + 1))*Fork.x + (forklength*((cos(htangle + q4)*cos(q2)*cos(q5) - sin(q2)*sin(q5))*u1 + u2*sin(htangle + q4)*cos(q5) - u4*sin(q5)) - forkoffset*(-u1*sin(htangle + q4)*cos(q2) + u2*cos(htangle + q4) + u5))*Fork.y + (WFrad*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*(-u1*sin(htangle + q4)*cos(q2) + u2*cos(htangle + q4) + u5)/sqrt((-sin(q2)*cos(q5) - sin(q5)*cos(htangle + q4)*cos(q2))*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2)) + 1) - forklength*((sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*u1 + u2*sin(htangle + q4)*sin(q5) + u4*cos(q5)))*Fork.z
+  - WFrad*((cos(q2)*cos(q5) - sin(q2)*sin(q5)*cos(htangle + q4))*u6 + u4*cos(q2) + u5*sin(htangle + q4)*sin(q2))/sqrt(1 - (sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))**2)*Y.x + WFrad*(u2 + u5*cos(htangle + q4) + u6*sin(htangle + q4)*sin(q5))/sqrt(1 - (sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))**2)*Y.y + WRrad*(u1*sin(q2) + u3 + u4)*R.x - WRrad*u2*R.y + framelength*(u1*sin(q2) + u4)*Frame.x - framelength*(u2*cos(htangle + q4) - u1*sin(htangle + q4)*cos(q2))*Frame.y + (forkoffset*((sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*u1 + u2*sin(htangle + q4)*sin(q5) + u4*cos(q5)) - WFrad*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*((cos(htangle + q4)*cos(q2)*cos(q5) - sin(q2)*sin(q5))*u1 + u2*sin(htangle + q4)*cos(q5) - u4*sin(q5))/sqrt(1 - (sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))**2))*Fork.x + (forklength*((cos(htangle + q4)*cos(q2)*cos(q5) - sin(q2)*sin(q5))*u1 + u2*sin(htangle + q4)*cos(q5) - u4*sin(q5)) - forkoffset*(-u1*sin(htangle + q4)*cos(q2) + u2*cos(htangle + q4) + u5))*Fork.y + (WFrad*(sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*(-u1*sin(htangle + q4)*cos(q2) + u2*cos(htangle + q4) + u5)/sqrt(1 - (sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))**2) - forklength*((sin(q2)*cos(q5) + sin(q5)*cos(htangle + q4)*cos(q2))*u1 + u2*sin(htangle + q4)*sin(q5) + u4*cos(q5)))*Fork.z
 
 The kinematic differential equations are as follows. Each entry in this list is
 equal to zero. ::
@@ -315,7 +315,7 @@ Linearize the equations of motion about the equilibrium point::
   ... }
   ...
   >>> Amat, _, _ = kane.linearize(A_and_B=True, op_point=eq_point, linear_solver='CRAMER')
-  >>> Amat = me.msubs(Amat, val_dict)
+  >>> Amat = me.msubs(Amat, val_dict).applyfunc(lambda x: x.exx)
 
 Calculate the Eigenvalues
 -------------------------
@@ -329,35 +329,70 @@ columns for lean, steer, lean rate, and steer rate.
 ::
 
   >>> A = Amat.extract([1, 2, 3, 5], [1, 2, 3, 5])
-  >>> A
+  >>> A.evalf(3)
   Matrix([
-  [               0,                                           0,                    1,                    0],
-  [               0,                                           0,                    0,                    1],
-  [9.48977444677355, -0.891197738059089*v**2 - 0.571523173729245, -0.105522449805691*v, -0.330515398992311*v],
-  [11.7194768719633,    30.9087533932407 - 1.97171508499972*v**2,   3.67680523332152*v,  -3.08486552743311*v]])
-  >>> print('v = 1')
-  v = 1
-  >>> print(A.subs(v, 1).eigenvals())
-  {-3.13423125066578 - 7.27862159457081e-65*I: 1, 3.52696170990069 - 0.807740275199311*I: 1, 3.52696170990069 + 0.807740275199311*I: 1, -7.11008014637441: 1}
-  >>> print('v = 2')
-  v = 2
-  >>> print(A.subs(v, 2).eigenvals())
-  {2.68234517512745 - 1.68066296590676*I: 1, 2.68234517512745 + 1.68066296590676*I: 1, -3.07158645641514: 1, -8.67387984831737: 1}
-  >>> print('v = 3')
-  v = 3
-  >>> print(A.subs(v, 3).eigenvals())
-  {1.70675605663973 - 2.31582447384324*I: 1, 1.70675605663973 + 2.31582447384324*I: 1, -2.63366137253665: 1, -10.3510146724592: 1}
-  >>> print('v = 4')
-  v = 4
-  >>> print(A.subs(v, 4).eigenvals())
-  {0.413253315211237 - 3.07910818603205*I: 1, 0.413253315211237 + 3.07910818603205*I: 1, -1.42944427361325 - 1.84306188338934e-64*I: 1, -12.1586142657644: 1}
-  >>> print('v = 5')
-  v = 5
-  >>> print(A.subs(v, 5).eigenvals())
-  {-0.775341882195847 - 4.46486771378823*I: 1, -0.322866429004085 - 5.80197307773222e-65*I: 1, -0.775341882195847 + 4.46486771378823*I: 1, -14.0783896927982: 1}
+  [   0,                   0,      1.0,        0],
+  [   0,                   0,        0,      1.0],
+  [9.49, -0.891*v**2 - 0.572, -0.106*v, -0.331*v],
+  [11.7,    30.9 - 1.97*v**2,   3.68*v,  -3.08*v]])
 
-The eigenvalues shown above match those in Table 2 on pg. 1971 of
-[Meijaard2007]_. This concludes the bicycle example.
+  >>> def eigenvalues_at(*speeds):
+  ...     from collections import Counter
+  ...     for speed in speeds:
+  ...         values = A.subs(v, speed).eigenvals(multiple=True)
+  ...         values = [val.evalf(chop=True) for val in values]
+  ...         values.sort(key=lambda val: (sm.re(val), sm.im(val)))
+  ...         print(f"v = {speed}")
+  ...         print('-'*44)
+  ...         print(dict(Counter(values)))
+  ...         print('-'*44)
+
+The numerical eigenvalues are chopped to remove negligible imaginary parts
+and sorted for consistent display. Each eigenvalue is shown with its
+multiplicity.
+
+::
+
+  >>> eigenvalues_at(1, 2, 3, 4, 5)
+  v = 1
+  --------------------------------------------
+  {-7.11008014637441: 1,
+   -3.13423125066578: 1,
+   3.52696170990069 - 0.807740275199311*I: 1,
+   3.52696170990069 + 0.807740275199311*I: 1}
+  --------------------------------------------
+  v = 2
+  --------------------------------------------
+  {-8.67387984831737: 1,
+   -3.07158645641514: 1,
+   2.68234517512745 - 1.68066296590676*I: 1,
+   2.68234517512745 + 1.68066296590676*I: 1}
+  --------------------------------------------
+  v = 3
+  --------------------------------------------
+  {-10.3510146724592: 1,
+   -2.63366137253665: 1,
+   1.70675605663973 - 2.31582447384324*I: 1,
+   1.70675605663973 + 2.31582447384324*I: 1}
+  --------------------------------------------
+  v = 4
+  --------------------------------------------
+  {-12.1586142657644: 1,
+   -1.42944427361325: 1,
+   0.413253315211237 - 3.07910818603205*I: 1,
+   0.413253315211237 + 3.07910818603205*I: 1}
+  --------------------------------------------
+  v = 5
+  --------------------------------------------
+  {-14.0783896927982: 1,
+   -0.775341882195847 - 4.46486771378823*I: 1,
+   -0.775341882195847 + 4.46486771378823*I: 1,
+   -0.322866429004085: 1}
+  --------------------------------------------
+
+The eigenvalues shown above agree to 13 significant digits with those
+in Table 2 on pg. 1971 of [Meijaard2007]_. This concludes the bicycle
+example.
 
 References
 ==========

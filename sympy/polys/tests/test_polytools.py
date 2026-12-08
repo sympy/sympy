@@ -69,20 +69,20 @@ from sympy.core.power import Pow
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol, symbols
-from sympy.functions.elementary.complexes import (im, re, Abs)
-from sympy.functions.elementary.exponential import exp, exp_polar
+from sympy.functions.elementary.complexes import (Abs, im, re)
+from sympy.functions.elementary.exponential import exp, exp_polar, log
 from sympy.functions.elementary.hyperbolic import tanh
+from sympy.functions.elementary.integers import ceiling
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
-from sympy.functions.elementary.integers import ceiling
-from sympy.tensor.indexed import IndexedBase
-from sympy.functions.elementary.trigonometric import cos, sin
+from sympy.functions.elementary.trigonometric import atan, cos, cot, sin, tan
 from sympy.logic.boolalg import Not
 from sympy.integrals.integrals import Integral
 from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions.matexpr import MatrixSymbol
 from sympy.polys.rootoftools import rootof
 from sympy.simplify.simplify import signsimp
+from sympy.tensor.indexed import IndexedBase
 from sympy.utilities.iterables import iterable
 from sympy.utilities.exceptions import SymPyDeprecationWarning
 
@@ -3688,6 +3688,17 @@ def test_cancel():
     assert cancel((x**2 + 1)/(x - I)) == x + I
 
 
+def test_cancel_rational_exponentials():
+    for arg, expected in [
+        ((log(x + 1) - log(x))/2, 1/(2*x + 1)),
+        ((log(x) - log(x + 1))/2, -1/(2*x + 1)),
+    ]:
+        f = (exp(arg) - exp(-arg))/(exp(arg) + exp(-arg))
+        assert cancel(f) == expected
+    assert cancel(tan(atan(x).rewrite(log)).rewrite(exp)) == x
+    assert cancel(cot(atan(x).rewrite(log)).rewrite(exp)) == 1/x
+
+
 def test_cancel_modulus():
     assert cancel((x**2 - 1)/(x + 1), modulus=2) == x + 1
     assert Poly(x**2 - 1, modulus=2).cancel(Poly(x + 1, modulus=2)) ==\
@@ -4209,7 +4220,7 @@ def test_hurwitz_conditions():
         -b0*b3**2*b4 - b1**2*b4**2 + b1*b2*b3*b4,
         b0*b4]
     assert p1_.hurwitz_conditions() == [
-        b3*b4, -b1*b4 + b2*b3,
+        b3*b4, -1*(b1*b4 - b2*b3),
         -b3*(b0*b3**2+b1*(b1*b4 - b2*b3)),
         b0*b3]
 
@@ -4342,14 +4353,13 @@ def test_schur_conditions():
         (b0**2 + 2*b0*b2 + 2*b0*b4 - b1**2 - 2*b1*b3 + b2**2 + 2*b2*b4 -
          b3**2 + b4**2)]
     assert p1_.schur_conditions() == [
-        -2*((2*b0 - b1 + b3 - 2*b4)*(b0 - b1 + b2 - b3 + b4)),
-        (-4*((3*b0 - b2 + 3*b4)*(2*b0 - b1 + b3 - 2*b4)) +
-         2*((2*b0 + b1 - b3 - 2*b4)*(b0 - b1 + b2 - b3 + b4))),
-        (-8*(((2*((3*b0 - b2 + 3*b4)*(2*b0 - b1 + b3 - 2*b4)) -
-         (2*b0 + b1 - b3 - 2*b4)*(b0 - b1 + b2 - b3 + b4))*
-         (2*b0 + b1 - b3 - 2*b4) - (2*b0 - b1 + b3 - 2*b4)**2*
-         (b0 + b1 + b2 + b3 + b4))*(2*b0 - b1 + b3 - 2*b4))),
-        -2*((2*b0 - b1 + b3 - 2*b4)*(b0 + b1 + b2 + b3 + b4))]
+        -2*(2*b0 - b1 + b3 - 2*b4)*(b0 - b1 + b2 - b3 + b4),
+        -2*(2*(3*b0 - b2 + 3*b4)*(2*b0 - b1 + b3 - 2*b4) - (2*b0 + b1
+        - b3 - 2*b4)*(b0 - b1 + b2 - b3 + b4)), -8*((2*(3*b0 - b2 +
+        3*b4)*(2*b0 - b1 + b3 - 2*b4) - (2*b0 + b1 - b3 - 2*b4)*(b0
+        - b1 + b2 - b3 + b4))*(2*b0 + b1 - b3 - 2*b4) - (2*b0 - b1 +
+        b3 - 2*b4)**2*(b0 + b1 + b2 + b3 + b4))*(2*b0 - b1 + b3 -
+        2*b4), -2*(2*b0 - b1 + b3 - 2*b4)*(b0 + b1 + b2 + b3 + b4)]
 
     p2 = Poly((x+0.4531)*(x-0.98321)*(x+0.2328)*(x+0.4), x)
     assert all(c > 0 for c in p2.schur_conditions())

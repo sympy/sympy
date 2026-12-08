@@ -294,7 +294,7 @@ class Plane(GeometryEntity):
 
         if isinstance(o, Point3D):
             n = Point3D(self.normal_vector)
-            a = n.dot(o - self.p1)
+            a = n.dot(o - self.p1).ex
             N = sqrt(n.dot(n))
             return Abs(a) / N
 
@@ -302,9 +302,9 @@ class Plane(GeometryEntity):
             A, B = o.points
             P = self.p1
             n = Point3D(self.normal_vector)
-            a = n.dot(A - P)
-            b = n.dot(B - P)
-            c = n.dot(B - A)
+            a = n.dot(A - P).ex
+            b = n.dot(B - P).ex
+            c = n.dot(B - A).ex
             N = sqrt(n.dot(n))
             return (Abs(a) + Abs(b) - Abs(c)) / (2 * N)
 
@@ -312,8 +312,8 @@ class Plane(GeometryEntity):
             A, B = o.points
             P = self.p1
             n = Point3D(self.normal_vector)
-            a = n.dot(A - P)
-            c = n.dot(B - A)
+            a = n.dot(A - P).ex
+            c = n.dot(B - A).ex
             N = sqrt(n.dot(n))
             return Abs(a) * (1 + Min(0, sign(a * c))) / N
 
@@ -321,15 +321,15 @@ class Plane(GeometryEntity):
             A, B = o.points
             P = self.p1
             n = Point3D(self.normal_vector)
-            a = n.dot(A - P)
-            c = n.dot(B - A)
+            a = n.dot(A - P).ex
+            c = n.dot(B - A).ex
             N = sqrt(n.dot(n))
             return Abs(a) * (1 - Abs(sign(c))) / N
 
         if isinstance(o, Plane):
             n = Point3D(self.normal_vector)
             m = Point3D(o.normal_vector)
-            a = n.dot(o.p1 - self.p1)
+            a = n.dot(o.p1 - self.p1).ex
             delta = n.dot(n) * m.dot(m) - n.dot(m)**2
             N = sqrt(n.dot(n))
             return Abs(a) * (1 - sign(delta)) / N
@@ -372,10 +372,10 @@ class Plane(GeometryEntity):
         >>> from sympy import Point3D, Plane
         >>> a = Plane(Point3D(1, 1, 2), Point3D(2, 4, 7), Point3D(3, 5, 1))
         >>> a.equation()
-        -23*x + 11*y - 2*z + 16
+        -23*(x - 1) + 11*(y - 1) - 2*(z - 2)
         >>> a = Plane(Point3D(1, 4, 2), normal_vector=(6, 6, 6))
         >>> a.equation()
-        6*x + 6*y + 6*z - 42
+        6*(x - 1) + 6*(y - 4) + 6*(z - 2)
 
         """
         coords = {x, y, z} - {None}

@@ -1,9 +1,14 @@
 from __future__ import annotations
 from sympy.concrete.summations import Sum
 from sympy.core.basic import Basic
+from sympy.core.exprtools import factor_terms
 from sympy.core.function import Lambda
+from sympy.core.mul import Mul
 from sympy.core.symbol import Dummy
+from sympy.functions.elementary.exponential import exp
 from sympy.integrals.integrals import Integral
+from sympy.polys.polytools import factor
+from sympy.simplify.powsimp import powsimp
 from sympy.stats.rv import (NamedArgsMixin, random_symbols, _symbol_converter,
                         PSpace, RandomSymbol, is_random, Distribution)
 from sympy.stats.crv import ContinuousDistribution, SingleContinuousPSpace
@@ -73,7 +78,15 @@ class CompoundPSpace(PSpace):
     def _get_newpspace(self, evaluate=False):
         x = Dummy('x')
         parent_dist = self.distribution.args[0]
-        func = Lambda(x, self.distribution.pdf(x, evaluate))
+        pdf = self.distribution.pdf(x, evaluate)
+        if evaluate and self.is_Continuous and pdf.is_Add:
+            pdf = factor_terms(pdf)
+            if pdf.is_Mul:
+                # Preserve a factored exponent for the subsequent integration.
+                pdf = Mul(*(exp(factor(a.exp, x))
+                            if isinstance(a, exp) and a.exp.is_polynomial(x) else a
+                            for a in Mul.make_args(powsimp(pdf))))
+        func = Lambda(x, pdf)
         new_pspace = self._transform_pspace(self.symbol, parent_dist, func)
         if new_pspace is not None:
             return new_pspace
@@ -148,7 +161,7 @@ class CompoundDistribution(Distribution, NamedArgsMixin):
     >>> C.set
     Interval(-oo, oo)
     >>> C.pdf(x, evaluate=True).simplify()
-    exp(-x**2/64 + x/16 - 1/16)/(8*sqrt(pi))
+    exp((-x**2 + 4*x - 4)/64)/(8*sqrt(pi))
 
     References
     ==========

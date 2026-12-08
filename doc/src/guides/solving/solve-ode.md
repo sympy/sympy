@@ -372,7 +372,7 @@ y_2(t) \end{bmatrix} $$
   >>> # for input values y, kf, and kb
   >>> ydot = [2*(rb - rf), rb - rf, 2*(rf - rb)]
   >>> ydot
-  [2*kb*y2**2 - 2*kf*y0**2*y1, kb*y2**2 - kf*y0**2*y1, 2*kf*y0**2*y1 - 2*kb*y2**2]
+  [2*(kb*y2**2 - kf*y0**2*y1), kb*y2**2 - kf*y0**2*y1, 2*(kf*y0**2*y1 - kb*y2**2)]
   >>> t = symbols('t') # not used in this case
   >>> # Convert the SymPy symbolic expression for ydot into a form that
   >>> # SciPy can evaluate numerically, f

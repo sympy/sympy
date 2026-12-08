@@ -322,6 +322,10 @@ class DifferentialExtension:
         self.backsubs += [(j, i) for i, j in ratpows_repl]
         self.newf = self.newf.xreplace(dict(ratpows_repl))
 
+        # Exponential dependence must be recognized before constructing
+        # extensions; grouped coefficients can hide additive shifts.
+        self.newf = self.newf.replace(exp, lambda arg: exp(arg.ex))
+
         # To make the process deterministic, the args are sorted
         # so that functions with smaller op-counts are processed first.
         # Ties are broken with the default_sort_key.
@@ -1676,8 +1680,9 @@ def integrate_hyperexponential(a, d, DE, z=None, conds='piecewise'):
         ret += qas/qds
 
     if not b:
-        i = p - (qd*derivation(qa, DE) - qa*derivation(qd, DE)).as_expr()/\
-            (qd**2).as_expr()
+        # Derivation acts on DE.t, not on the reciprocal placeholder z.
+        q = (qa.as_expr()/qd.as_expr()).subs(z, 1/DE.t)
+        i = p - derivation(q, DE, basic=True)
         i = NonElementaryIntegral(cancel(i).subs(s), DE.x)
     return (ret, i, b)
 
