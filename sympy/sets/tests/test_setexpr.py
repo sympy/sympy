@@ -1,6 +1,6 @@
 from __future__ import annotations
 from sympy.sets.setexpr import SetExpr
-from sympy.sets import Interval, FiniteSet, Intersection, ImageSet, Union
+from sympy.sets import Interval, FiniteSet, Intersection, ImageSet, Range, Union
 
 from sympy.core.expr import Expr
 from sympy.core.function import Lambda
@@ -8,6 +8,7 @@ from sympy.core.numbers import (I, Rational, oo, nan, pi)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions.elementary.exponential import (exp, log)
+from sympy.functions.elementary.integers import ceiling, floor
 from sympy.functions.elementary.miscellaneous import (Max, Min, sqrt)
 from sympy.functions.elementary.trigonometric import cos, sin
 from sympy.sets.sets import Set, imageset
@@ -37,6 +38,18 @@ def test_scalar_funcs():
         output = input_se.set
         expected = Interval(Min(f(a), f(b)), Max(f(a), f(b)))
         assert output == expected
+
+
+def test_floor_division():
+    assert SetExpr(Interval(0, 2)) // 2 == SetExpr(Range(0, 2))
+    assert SetExpr(Interval.Ropen(-2, 2)) // 2 == SetExpr(Range(-1, 1))
+    assert 2 // SetExpr({1, 3}) == SetExpr({0, 2})
+
+
+def test_round_interval():
+    assert floor(SetExpr(Interval.open(-oo, S.Half))) == SetExpr(Range(-oo, 1))
+    assert ceiling(SetExpr(Interval.Lopen(-1, 1))) == SetExpr(Range(0, 2))
+    assert ceiling(SetExpr(Interval(-1, oo))) == SetExpr(Range(-1, oo))
 
 
 def test_trigonometric_interval():

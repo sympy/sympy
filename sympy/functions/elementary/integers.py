@@ -25,6 +25,11 @@ class RoundFunction(DefinedFunction):
 
     @classmethod
     def eval(cls, arg):
+        from sympy.sets.sets import imageset
+        from sympy.sets.setexpr import SetExpr
+        if isinstance(arg, SetExpr):
+            return SetExpr(imageset(cls, arg.set))
+
         if (v := cls._eval_number(arg)) is not None:
             return v
         if (v := cls._eval_const_number(arg)) is not None:
