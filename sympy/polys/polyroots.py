@@ -1052,9 +1052,8 @@ def roots(f, *gens,
                             if e.is_Integer and b.is_Add:
                                 bases.append((b, Dummy(positive=True)))
                     if bases:
-                        # filter and predicate act on the roots with the
-                        # original expressions restored, not on the
-                        # intermediate results containing Dummy bases
+                        # Filter the restored roots, not the intermediate
+                        # results containing Dummy bases.
                         rv = roots(Poly((dep + con).xreplace(dict(bases)),
                             *f.gens), *F.gens,
                             auto=auto,
@@ -1062,13 +1061,16 @@ def roots(f, *gens,
                             trig=trig,
                             quartics=quartics,
                             quintics=quintics,
-                            multiple=multiple,
+                            strict=strict,
                             **flags)
-                        rv = {factor_terms(k.xreplace(
-                            {v: k for k, v in bases})
-                        ): v for k, v in rv.items()}
-                        _apply_filters(rv)
-                        return rv
+                        reps = {v: k for k, v in bases}
+                        result = {factor_terms(k.xreplace(reps)): v
+                                  for k, v in rv.items()}
+                        _apply_filters(result)
+                        if multiple:
+                            return [k for k in ordered(result)
+                                    for _ in range(result[k])]
+                        return result
 
         if f.is_multivariate:
             raise PolynomialError('multivariate polynomials are not supported')
