@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from sympy.external.gmpy import MPZ, GROUND_TYPES
 
+from sympy.core.intfunc import integer_log
 from sympy.core.numbers import int_valued
 from sympy.polys.domains.groundtypes import (
     SymPyInteger,
@@ -19,7 +20,6 @@ from sympy.polys.domains.conjugatedomain import ConjugateDomain
 from sympy.polys.polyerrors import CoercionFailed
 from sympy.utilities import public
 
-import math
 
 if TYPE_CHECKING:
     from sympy.polys.domains.cyclotomicfield import CyclotomicField
@@ -155,8 +155,8 @@ class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain, ConjugateDomain):
         Parameters
         ==========
 
-        a: number
-        b: number
+        a: positive integer
+        b: integer greater than one
 
         Returns
         =======
@@ -172,14 +172,12 @@ class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain, ConjugateDomain):
         3
         >>> ZZ.log(ZZ(9), ZZ(2))
         3
-
-        Notes
-        =====
-
-        This function uses ``math.log`` which is based on ``float`` so it will
-        fail for large integer arguments.
         """
-        return self.dtype(int(math.log(int(a), b)))
+        if a <= 0 or b <= 0:
+            raise ValueError("log arguments must be positive")
+        if b == 1:
+            raise ZeroDivisionError("log base cannot be 1")
+        return self.dtype(integer_log(int(a), int(b))[0])
 
     def from_FF(K1, a, K0):
         """Convert ``ModularInteger(int)`` to GMPY's ``mpz``. """

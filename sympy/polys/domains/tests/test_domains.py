@@ -1394,6 +1394,18 @@ def test_canonical_unit():
     assert (K.one + i)/(i - K.one) == -i
 
 
+def test_ZZ_log():
+    assert ZZ.log(ZZ(242), ZZ(3)) == 4
+    assert ZZ.log(ZZ(243), ZZ(3)) == 5
+    assert ZZ.log(ZZ(2**53 - 1), ZZ(2)) == 52
+    assert ZZ.log(ZZ(2**53), ZZ(2)) == 53
+    assert ZZ.of_type(ZZ.log(ZZ(243), ZZ(3)))
+    raises(ValueError, lambda: ZZ.log(ZZ(0), ZZ(2)))
+    raises(ValueError, lambda: ZZ.log(ZZ(-1), ZZ(2)))
+    raises(ValueError, lambda: ZZ.log(ZZ(2), ZZ(-2)))
+    raises(ZeroDivisionError, lambda: ZZ.log(ZZ(2), ZZ(1)))
+
+
 def test_Domain_is_negative():
     I = S.ImaginaryUnit
     a, b = [CC.convert(x) for x in (2 + I, 5)]

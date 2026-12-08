@@ -16,7 +16,8 @@ from sympy.polys import Poly, cyclotomic_poly, intervals, nroots, rootof
 
 from sympy.polys.polyroots import (root_factors, roots_linear,
     roots_quadratic, roots_cubic, roots_quartic, roots_quintic,
-    roots_cyclotomic, roots_binomial, preprocess_roots, roots)
+    roots_cyclotomic, roots_binomial, preprocess_roots, roots,
+    _inv_totient_estimate)
 
 from sympy.polys.orthopolys import legendre_poly
 from sympy.polys.polyerrors import PolynomialError, \
@@ -258,6 +259,11 @@ def test_roots_quintic():
         roots = roots_quintic(Poly(eq))
         assert len(roots) == 5
         assert all(eq.subs(x, r.n(10)).n(chop = 1e-5) == 0 for r in roots)
+
+
+def test_inv_totient_estimate():
+    m = 2**47
+    assert _inv_totient_estimate(m) == (m, 969976760290107)
 
 
 def test_roots_cyclotomic():
