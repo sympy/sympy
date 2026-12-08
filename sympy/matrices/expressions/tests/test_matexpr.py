@@ -1,7 +1,7 @@
 from __future__ import annotations
 from sympy.concrete.summations import Sum
 from sympy.core.exprtools import gcd_terms
-from sympy.core.function import (diff, expand)
+from sympy.core.function import (diff, expand, Lambda)
 from sympy.core.relational import Eq
 from sympy.core.symbol import (Dummy, Symbol, Str)
 from sympy.functions.special.tensor_functions import KroneckerDelta
@@ -17,6 +17,8 @@ from sympy.matrices import (ImmutableMatrix, Inverse, MatAdd, MatMul,
         SparseMatrix, Transpose, Adjoint, MatrixSet)
 from sympy.matrices.exceptions import NonSquareMatrixError
 from sympy.matrices.expressions.determinant import Determinant, det
+from sympy.matrices.expressions.blockmatrix import BlockMatrix
+from sympy.matrices.expressions.funcmatrix import FunctionMatrix
 from sympy.matrices.expressions.matexpr import MatrixElement
 from sympy.matrices.expressions.special import ZeroMatrix, Identity
 from sympy.testing.pytest import raises, XFAIL, skip, slow
@@ -228,6 +230,10 @@ def test_single_indexing():
     assert A[1] == A[0, 1]
     assert A[int(1)] == A[0, 1]
     assert A[3] == A[1, 0]
+    assert A[-1] == A[1, 2]
+    assert A[-3] == A[1, 0]
+    assert A[-6] == A[0, 0]
+    raises(IndexError, lambda: A[-7])
     assert list(A[:2, :2]) == [A[0, 0], A[0, 1], A[1, 0], A[1, 1]]
     raises(IndexError, lambda: A[6])
     raises(IndexError, lambda: A[n])
@@ -235,6 +241,42 @@ def test_single_indexing():
     raises(IndexError, lambda: B[1])
     B = MatrixSymbol('B', n, 3)
     assert B[3] == B[1, 0]
+    assert B[-1] == B[n - 1, 2]
+    assert B[-3] == B[n - 1, 0]
+    assert B[-4] == B[n - 2, 2]
+
+
+def test_negative_matrix_expression_indices():
+    I3 = Identity(3)
+    assert I3[-1, -1] == 1
+    assert I3[-1] == 1
+    assert Identity(n)[-1, -1] == 1
+
+    i, j = symbols('i j')
+    F = FunctionMatrix(3, 3, Lambda((i, j), i + 10*j))
+    assert F[-1, 0] == 2
+    assert F[-1, -1] == 22
+
+    X = MatrixSymbol('X', 10, 10)
+    assert X[2:5, 3:6][-1, -1] == X[4, 5]
+
+    W = MatrixSymbol('W', 2, 2)
+    assert W[-1, 0] == W[1, 0]
+    assert W[-1, 0].diff(W[1, 0]) == 1
+    assert MatrixElement(W, -1, 0) == W[1, 0]
+    raises(IndexError, lambda: W[-3, 0])
+
+    X = MatrixSymbol('X', n, m)
+    assert X[-1, 0] == X[n - 1, 0]
+    assert X[0, -1] == X[0, m - 1]
+    assert X[-1, 0].subs(n, 3) == MatrixSymbol('X', 3, m)[2, 0]
+    assert MatrixElement(X, -1, 0) == X[n - 1, 0]
+
+    A3 = MatrixSymbol('A3', 3, 3)
+    B3 = MatrixSymbol('B3', 3, 3)
+    assert (A3 * B3)[-1, 0] == sum(A3[2, q]*B3[q, 0] for q in range(3))
+    blocks = BlockMatrix([[A3, B3], [B3, A3]])
+    assert blocks[-1, -1] == A3[2, 2]
 
 
 def test_MatrixElement_commutative():
