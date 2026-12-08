@@ -389,6 +389,13 @@ def test_factorint():
     assert str(factorint(Dict(n))) == sans
 
 
+def test_pollard_pm1():
+    # 31615: at a prime-power bound the exponent needs 3**5, not 3**4;
+    # int(math.log(243, 3)) gave 4 since the float evaluates to
+    # 4.999999999999999
+    assert pollard_pm1(487*503, B=243) == 487
+
+
 def test_divisors_and_divisor_count():
     assert divisors(-1) == [1]
     assert divisors(0) == []

@@ -1030,8 +1030,12 @@ def pollard_pm1(n, B=10, a=2, retries=0, seed=1234):
     for i in range(retries + 1):
         aM = a
         for p in sieve.primerange(2, B + 1):
-            e = int(math.log(B, p))
-            aM = pow(aM, pow(p, e), n)
+            # largest power of p not exceeding B; int(math.log(B, p))
+            # can truncate a whole number like log(243, 3) to 4
+            power = p
+            while power * p <= B:
+                power *= p
+            aM = pow(aM, power, n)
         g = gcd(aM - 1, n)
         if 1 < g < n:
             return int(g)
