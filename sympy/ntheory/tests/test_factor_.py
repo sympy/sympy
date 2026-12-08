@@ -256,6 +256,25 @@ def test_factor_cache():
     factor_cache.maxsize = 1000
 
 
+def test_primefactors():
+    assert primefactors(123456) == [2, 3, 643]
+    assert primefactors(0) == []
+    assert primefactors(1) == []
+    assert primefactors(-1) == []
+    assert primefactors(-6) == [2, 3]
+    assert primefactors(12, limit=1) == []
+    assert primefactors(12345, limit=3) == [3]
+
+    p1 = nextprime(10**12)
+    p2 = nextprime(3*10**12)
+    x = p1 * p2
+    y = nextprime(x)
+    factor_cache.cache_clear()
+    assert primefactors(x * y, limit=10**5) == [y]
+    factor_cache.cache_clear()
+    assert primefactors(2003*3511, use_trial=False, use_rho=False) == []
+
+
 @slow
 def test_factorint():
     assert primefactors(123456) == [2, 3, 643]

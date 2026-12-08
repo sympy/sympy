@@ -1249,7 +1249,8 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
     a large number and only is interested in finding small factors (if
     any). Note that setting a limit does not prevent larger factors
     from being found early; it simply means that the largest factor may
-    be composite. Since checking for perfect power is relatively cheap, it is
+    from being found early; it means that some of the returned factors may be composite.
+    Since checking for perfect power is relatively cheap, it is
     done regardless of the limit setting.
 
     This number, for example, has two small factors and a huge
@@ -1792,12 +1793,9 @@ def primefactors(
     kwargs.update({"visual": None, "multiple": False,
                    "limit": limit, "verbose": verbose})
     factors = sorted(factorint(n=n, **kwargs).keys())
-    # We want to calculate
-    # s = [f for f in factors if isprime(f)]
-    s = [f for f in factors[:-1:] if f not in [-1, 0, 1]]
-    if factors and isprime(factors[-1]):
-        s += [factors[-1]]
-    return s
+    if limit or not kwargs.get("use_trial", True):
+        return [f for f in factors if isprime(f)]
+    return [f for f in factors if f > 1]
 
 
 def _divisors(n: int, proper: bool = False) -> Iterator[int]:
