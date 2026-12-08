@@ -1280,7 +1280,7 @@ def test_is_number():
 
 
 def test_is_number_dag():
-    expr = Expr(S.One, S(2))
+    expr = Expr(S.One, S(2))  # keep the expression unevaluated
     for _ in range(16):
         expr = Expr(expr, expr)
     assert expr.is_number is True
