@@ -935,7 +935,7 @@ or tuple for the function arguments.
 
     if cse == True:
         from sympy.simplify.cse_main import cse as _cse
-        cses, _expr = _cse(expr, list=False)
+        cses, _expr = _cse(expr, ignore=_find_bound_symbols(expr), list=False)
     elif callable(cse):
         cses, _expr = cse(expr)
     else:
@@ -1003,6 +1003,26 @@ or tuple for the function arguments.
         "{imp_mods}"
         ).format(sig=sig, expr=expr_str, src=src_str, imp_mods='\n'.join(imp_mod_lines))
     return func
+
+def _find_bound_symbols(expr):
+    """Collect all bound symbols (e.g. Sum/Product indices) in ``expr``."""
+    from sympy.core.basic import Basic
+    from sympy.core.traversal import preorder_traversal
+
+    bound = set()
+    if isinstance(expr, Basic):
+        for sub in preorder_traversal(expr):
+            if hasattr(sub, 'bound_symbols'):
+                bound.update(sub.bound_symbols)
+    elif isinstance(expr, dict):
+        for k, v in expr.items():
+            bound.update(_find_bound_symbols(k))
+            bound.update(_find_bound_symbols(v))
+    elif iterable(expr):
+        for item in expr:
+            bound.update(_find_bound_symbols(item))
+    return bound
+
 
 def _module_present(modname, modlist):
     if modname in modlist:

@@ -2146,6 +2146,56 @@ def test_23536_lambdify_cse_dummy():
     assert ans == 300.0  # not a list and value is 300
 
 
+def test_27971_lambdify_cse_bound_symbols():
+    from sympy.concrete.summations import Sum
+    from sympy.core.symbol import Symbol
+    from sympy.tensor.indexed import Indexed
+
+    e = Symbol('e', real=True, positive=True)
+    i = Symbol('i', integer=True)
+    j = Symbol('j', integer=True)
+    i_m = Symbol('i_m', integer=True, positive=True)
+    x_i = Indexed('x', i)
+
+    # Sum with repeated subexpression depending on the bound index
+    s = Sum(x_i + e*sin(x_i) + (e*sin(x_i))**2, (i, 1, i_m))
+    f_no_cse = lambdify([x, e, i_m], s, 'math')
+    f_cse = lambdify([x, e, i_m], s, 'math', cse=True)
+    vals = [5, 6, 7, 8, 9]
+    assert abs(f_cse(vals, 0.01, 4) - f_no_cse(vals, 0.01, 4)) < 1e-12
+
+    # Repeated identical Sum itself is still extracted by CSE
+    f_rep_no_cse = lambdify([x, e, i_m], s + s**2, 'math')
+    f_rep_cse = lambdify([x, e, i_m], s + s**2, 'math', cse=True)
+    assert abs(f_rep_cse(vals, 0.01, 4) - f_rep_no_cse(vals, 0.01, 4)) < 1e-12
+    assert 'x0 = (builtins.sum(' in inspect.getsource(f_rep_cse)
+
+    # Bound-independent repeated terms are still extracted by CSE
+    s_mixed = Sum(cos(e) + cos(e)**2 + sin(x_i) + sin(x_i)**2, (i, 1, i_m))
+    fm_no_cse = lambdify([x, e, i_m], s_mixed, 'math')
+    fm_cse = lambdify([x, e, i_m], s_mixed, 'math', cse=True)
+    assert abs(fm_cse(vals, 0.5, 4) - fm_no_cse(vals, 0.5, 4)) < 1e-12
+    assert 'x0 = cos(e)' in inspect.getsource(fm_cse)
+
+    # Nested sums and container expressions (list, tuple, dict, Matrix)
+    s_nested = Sum(Sum(sin(i + j) + sin(i + j)**2, (j, 1, 3)), (i, 1, 2))
+    fn_no_cse = lambdify([], s_nested, 'math')
+    fn_cse = lambdify([], s_nested, 'math', cse=True)
+    assert abs(fn_cse() - fn_no_cse()) < 1e-12
+
+    for container in ([s], (s,)):
+        fc_no_cse = lambdify([x, e, i_m], container, 'math')
+        fc_cse = lambdify([x, e, i_m], container, 'math', cse=True)
+        res_cse = fc_cse(vals, 0.01, 4)
+        res_no_cse = fc_no_cse(vals, 0.01, 4)
+        assert abs(res_cse[0] - res_no_cse[0]) < 1e-12
+
+    if numpy:
+        fm_mat_no_cse = lambdify([x, e, i_m], Matrix([[s]]), 'numpy')
+        fm_mat_cse = lambdify([x, e, i_m], Matrix([[s]]), 'numpy', cse=True)
+        assert abs(fm_mat_cse(vals, 0.01, 4)[0, 0] - fm_mat_no_cse(vals, 0.01, 4)[0, 0]) < 1e-12
+
+
 class LambdifyDocstringTestCase:
     SIGNATURE = None
     EXPR = None
