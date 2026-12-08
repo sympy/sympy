@@ -389,6 +389,12 @@ def test_factorint():
     assert str(factorint(Dict(n))) == sans
 
 
+def test_pollard_pm1():
+    # 2 has multiplicative order 3**5 modulo 487.
+    assert pollard_pm1(487*503, B=242, a=2) is None
+    assert pollard_pm1(487*503, B=243, a=2) == 487
+
+
 def test_divisors_and_divisor_count():
     assert divisors(-1) == [1]
     assert divisors(0) == []
