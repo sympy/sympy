@@ -227,6 +227,7 @@ def test_free_symbols_dag():
     assert Basic(bound).free_symbols == {y}
     assert Basic(bound, shared).free_symbols == {x, y}
     assert Basic(shared, bound).free_symbols == {x, y}
+    assert Tuple(sin, Function('f'), x).free_symbols == {x}
 
 
 def test_doit():

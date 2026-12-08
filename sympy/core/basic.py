@@ -708,8 +708,7 @@ class Basic(Printable):
             elif not node.args:
                 result.add(node)
             if isinstance(node, Basic):
-                args = getattr(node, '_argset', None)
-                nodes.extend(node.args if args is None else args)
+                nodes.extend(node.args)
             elif iterable(node):
                 nodes.extend(node)
         return result
@@ -777,7 +776,7 @@ class Basic(Printable):
             seen.add(key)
             # Bound variables and other special cases are handled by
             # the corresponding subclass, rather than by descending.
-            if getattr(type(node), 'free_symbols', None) is standard:
+            if type(node).free_symbols is standard:
                 nodes.extend(node.args)
             else:
                 result.update(node.free_symbols)

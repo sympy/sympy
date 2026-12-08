@@ -51,11 +51,15 @@ def _corem(eq, c):  # helper for extract_additively
 def _is_number_args(args: tuple[Basic, ...],
         seen: dict[int, Basic] | None = None) -> bool:
     for obj in args:
-        prop = getattr(type(obj), "is_number", None)
-        if prop is True or prop is False:
-            if not obj.is_number:
-                return False
+        try:
+            prop = type(obj).is_number
+        except AttributeError:
+            # A bare function class is not a number.
+            return False
+        if prop is True:
             continue
+        if prop is False:
+            return False
         if seen is None:
             seen = {}
         key = id(obj)
@@ -65,7 +69,7 @@ def _is_number_args(args: tuple[Basic, ...],
         if prop is Expr.is_number:
             if not _is_number_args(obj.args, seen):
                 return False
-        elif not obj.is_number:
+        elif obj.is_number is not True:
             return False
     return True
 
@@ -539,7 +543,7 @@ class Expr(Basic, EvalfMixin):
         """
         args = self.args
         if len(args) < 2:
-            return not args or bool(args[0].is_number)
+            return not args or args[0].is_number is True
         return _is_number_args(args)
 
     def _eval_is_comparable(self):
