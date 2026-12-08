@@ -523,13 +523,6 @@ def test_roots0():
     assert roots(
         (x - 1)*(x + 1), x, predicate=lambda r: r.is_positive) == {S.One: 1}
 
-    # 31620: filter and predicate act on the roots with the original
-    # expressions restored, not on the Dummy-substituted intermediates
-    f = x**3 - (y + 1)**3
-    assert roots(f, x, predicate=lambda r: r.has(y)) == roots(f, x)
-    assert roots(f, x, predicate=lambda r: not r.has(y)) == {}
-    assert roots(f, x, filter='R') == {}
-
     assert roots(x**4 - 1, x, filter='Z', multiple=True) == [-S.One, S.One]
     assert roots(x**4 - 1, x, filter='I', multiple=True) == [I, -I]
 
@@ -539,6 +532,15 @@ def test_roots0():
 
     assert roots(x**3, x, multiple=True) == [S.Zero, S.Zero, S.Zero]
     assert roots(1234, x, multiple=True) == []
+
+    f = x**3 - (y + 1)**3
+    r = roots(f, x)
+    assert roots(f, x, multiple=True) == list(ordered(r))
+    assert roots(f, x, predicate=lambda r: r.has(y)) == r
+    assert roots(f, x, predicate=lambda r: not r.has(y)) == {}
+    assert roots(f, x, filter='R') == {}
+    assert roots(f, x, multiple=True, predicate=lambda r: r.has(y)) == list(
+        ordered(r))
 
     f = x**6 - x**5 + x**4 - x**3 + x**2 - x + 1
 
