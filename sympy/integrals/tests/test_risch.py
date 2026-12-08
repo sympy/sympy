@@ -365,6 +365,38 @@ def test_integrate_hyperexponential():
     assert factor(elem) == -((x - 1)*log(x)/((x + exp(x**2))*(2*x**2 - 1)))
     assert (nonelem, b) == (NonElementaryIntegral(exp(x**2)/(exp(x**2) + 1), x), False)
 
+def test_integrate_hyperexponential_nonelementary_residual():
+    DE = DifferentialExtension(extension={
+        'D': [Poly(1, x), Poly(2*x*t, t)],
+        'Tfuncs': [Lambda(x, exp(x**2))]})
+    g, i, b = integrate_hyperexponential(Poly(t**2 + 2*x, t), Poly(t, t), DE)
+    assert not b
+    assert g == -exp(-x**2)
+    assert i == NonElementaryIntegral(exp(x**2), x)
+
+    # Retain the constant coefficient and the failed terms of both signs.
+    g, i, b = integrate_hyperexponential(
+        Poly(4*x*t**4 + t**3 + 3*t**2 + t + 4*x, t), Poly(t**2, t), DE)
+    assert not b
+    assert cancel(together(g - (exp(2*x**2) - exp(-2*x**2)))) == 0
+    assert isinstance(i, NonElementaryIntegral)
+    assert cancel(together(i.function - (exp(x**2) + exp(-x**2) + 3))) == 0
+
+
+def test_issue_17132():
+    for sign in (1, -1):
+        f = x*exp(-3*sign*x**2/2) + exp(sign*x**2/2)
+        g = risch_integrate(f, x)
+        assert cancel(together(diff(g, x) - f)) == 0
+
+
+def test_issue_20155():
+    f = (x**2*exp(x*(-x/2 + I)) + x**2*exp(-x*(x/2 + I))
+        - I*exp(x*(-x/2 + I))*sin(x) + I*exp(-x*(x/2 + I))*sin(x))
+    g = risch_integrate(f, x)
+    assert cancel(together((diff(g, x) - f).rewrite(exp))) == 0
+
+
 def test_integrate_hyperexponential_polynomial():
     # Without proper cancellation within integrate_hyperexponential_polynomial(),
     # this will take a long time to complete, and will return a complicated
@@ -395,6 +427,14 @@ def test_integrate_hyperexponential_polynomial():
     assert integrate_hyperexponential_polynomial(Poly(0, t0), DE, z) == (
         Poly(0, t0), Poly(1, t0), True)
 
+    DE = DifferentialExtension(extension={'D': [Poly(1, x), Poly(2*x*t, t)]})
+    p = Poly(4*x*(t**2 + z**2) + t + z + 3, t, z)
+    result = integrate_hyperexponential_polynomial(p, DE, z)
+    assert result[2] is False
+    failed = []
+    assert integrate_hyperexponential_polynomial(p, DE, z, failed=failed) == result
+    assert failed == [1/t, t]
+
 
 def test_integrate_hyperexponential_returns_piecewise():
     a, b = symbols('a b')
@@ -407,6 +447,14 @@ def test_integrate_hyperexponential_returns_piecewise():
     DE = DifferentialExtension(exp(a*x), x)
     assert integrate_hyperexponential(DE.fa, DE.fd, DE) == (Piecewise(
         (exp(a*x)/a, Ne(a, 0)), (x, True)), 0, True)
+    DE = DifferentialExtension(extension={'D': [Poly(1, x), Poly(a*t, t)],
+        'Tfuncs': [Lambda(x, exp(a*x))]})
+    assert integrate_hyperexponential(Poly(1, t), Poly(t, t), DE) == (
+        Piecewise((-exp(-a*x)/a, Ne(a, 0)), (x, True)), 0, True)
+    # The degenerate branch must not integrate the failed terms again.
+    f = x*exp(a*x**2) + exp(-a*x**2)
+    g = risch_integrate(f, x)
+    assert g.subs(a, 0).doit() == x**2/2 + x
     DE = DifferentialExtension(x*exp(a*x), x)
     assert integrate_hyperexponential(DE.fa, DE.fd, DE) == (Piecewise(
         ((a*x - 1)*exp(a*x)/a**2, Ne(a**2, 0)), (x**2/2, True)), 0, True)
