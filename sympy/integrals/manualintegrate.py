@@ -1338,7 +1338,8 @@ def rewriter(condition, rewrite):
     """Strategy that rewrites an integrand."""
     def _rewriter(integral):
         integrand, symbol = integral
-        debug("Integral: {} is rewritten with {} on symbol: {}".format(integrand, rewrite, symbol))
+        debug("Integral: {} is rewritten with {} on symbol: {}".format(
+            integrand, rewrite, symbol))
         if condition(*integral):
             rewritten = rewrite(*integral)
             if rewritten != integrand:
@@ -3730,6 +3731,12 @@ def derivative_rule(integral):
 
 def rewrites_rule(integral):
     integrand, symbol = integral
+
+    if symbol.is_positive and integrand == 1/sqrt(symbol + 1/symbol):
+        rewritten = sqrt(symbol)/sqrt(symbol**2 + 1)
+        debug("Integral: {} is rewritten with {} on symbol: {}".format(integrand, rewritten, symbol))
+        substep = yield IntegralInfo(rewritten, symbol)
+        return RewriteRule(integrand, symbol, rewritten, substep)
 
     if integrand.match(1/cos(symbol)):
         rewritten = integrand.subs(1/cos(symbol), sec(symbol))

@@ -1349,30 +1349,38 @@ class Integral(AddWithLimits):
             if h is None and manual is not False:
                 try:
                     result = manualintegrate(g, x)
-                    if result is not None and not isinstance(result, Integral):
+                    if result is not None and (
+                            not isinstance(result, Integral) or
+                            result.function != g):
                         if result.has(Integral) and not manual:
                             # Try to have other algorithms do the integrals
                             # manualintegrate can't handle,
                             # unless we were asked to use manual only.
-                            # Keep the rest of eval_kwargs in case another
-                            # method was set to False already
-                            new_eval_kwargs = eval_kwargs
+                            # Keep the rest of eval_kwargs in case
+                            # another method was set to False already
+                            new_eval_kwargs = eval_kwargs.copy()
                             new_eval_kwargs["manual"] = False
                             new_eval_kwargs["final"] = False
-                            result = result.func(*[
-                                arg.doit(**new_eval_kwargs) if
-                                arg.has(Integral) else arg
-                                for arg in result.args
-                            ]).expand(multinomial=False,
-                                      log=False,
-                                      power_exp=False,
-                                      power_base=False)
+
+                            if isinstance(result, Integral):
+                                result = result.doit(**new_eval_kwargs)
+                            else:
+                                result = result.func(*[
+                                    arg.doit(**new_eval_kwargs) if
+                                    arg.has(Integral) else arg
+                                    for arg in result.args
+                                ]).expand(multinomial=False,
+                                          log=False,
+                                          power_exp=False,
+                                          power_base=False)
+
                         if not result.has(Integral):
                             parts.append(coeff * result)
                             continue
                 except (ValueError, PolynomialError):
                     # can't handle some SymPy expressions
                     pass
+
 
             # if we failed maybe it was because we had
             # a product that could have been expanded,

@@ -19,7 +19,8 @@ from sympy.functions.special.zeta_functions import polylog
 from sympy.integrals.integrals import (Integral, integrate)
 from sympy.logic.boolalg import And
 from sympy.integrals.manualintegrate import (manualintegrate, find_substitutions,
-    _parts_rule, bioche_substitution, integral_steps, manual_subs, IntegrationSolver)
+    _parts_rule, bioche_substitution, integral_steps, manual_subs, IntegrationSolver,
+    RewriteRule)
 from sympy.testing.pytest import raises, slow
 from typing import TYPE_CHECKING
 
@@ -1471,3 +1472,16 @@ def test_manualintegrate_trig_log_hang():
     expr = log((cos(x)/2 + 1) / (1 - cos(x)/2)) / cos(x)
     res = manualintegrate(expr, x)
     assert res is not None
+
+
+def test_manualintegrate_issue_30374():
+    x = Symbol('x', positive=True)
+    expr = 1/sqrt(x + 1/x)
+
+    steps = integral_steps(expr, x)
+
+    assert isinstance(steps, RewriteRule)
+    assert steps.rewritten == sqrt(x)/sqrt(x**2 + 1)
+
+    result = integrate(expr, x)
+    assert not result.has(Integral)
