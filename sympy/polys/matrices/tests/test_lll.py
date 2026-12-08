@@ -106,6 +106,10 @@ def test_lll_linear_dependent():
         raises(DMRankError, lambda: not_basis.rep.to_sdm().lll_transform())
         raises(DMRankError, lambda: not_basis.lll_transform())
 
+    # a valid non-zero single-row matrix is full rank and must pass
+    assert _ddm_lll(DM([[3, 4]], ZZ).rep.to_ddm())[0].to_list() == [[3, 4]]
+    assert _ddm_lll(DM([[2]], ZZ).rep.to_ddm())[0].to_list() == [[2]]
+
 
 def test_lll_wrong_delta():
     dummy_matrix = DomainMatrix.ones((3, 3), ZZ)
