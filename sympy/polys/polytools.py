@@ -110,6 +110,69 @@ def _polifyit(func):
     return wrapper
 
 
+def _count_real_roots_upto(f, bound):
+    """Number of distinct real roots of ``f`` that are ``<= bound``.
+
+    ``bound`` is an exact real number (an ``Expr``). Rational bounds are
+    handled by the Sturm-based counter directly. For other exact real
+    bounds (e.g. ``sqrt(2)`` or ``pi``) rational brackets ``lo < bound <
+    hi`` are refined until the Sturm counts at ``lo`` and ``hi`` agree,
+    which proves that no root lies strictly between the brackets. If the
+    counts differ by exactly one and ``bound`` itself is a root, that
+    root is the one inside the bracket.
+    """
+    try:
+        return f.rep.count_real_roots(sup=QQ.convert(bound))
+    except CoercionFailed:
+        pass
+
+    from sympy.core.numbers import Rational
+
+    is_root = f.eval(bound) == 0
+    precision = 30
+
+    while precision <= 1000:
+        approx = bound.evalf(precision)
+        if not approx.is_number:
+            break
+        approx = Rational(approx)
+        delta = Rational(1, 10**(precision//3))
+        lo, hi = approx - delta, approx + delta
+
+        if (bound - lo).is_positive and (hi - bound).is_positive:
+            count_lo = f.rep.count_real_roots(sup=lo)
+            count_hi = f.rep.count_real_roots(sup=hi)
+
+            if count_hi == count_lo:
+                return count_lo
+            if count_hi == count_lo + 1 and is_root:
+                return count_hi
+
+        precision *= 2
+
+    raise CoercionFailed('expected an exact real bound, got %s' % bound)
+
+
+def _count_real_roots_exact(f, inf, sup):
+    """Count distinct real roots of ``f`` in ``[inf, sup]``.
+
+    The bounds are exact real numbers (``Expr`` or ``QQ`` elements) or
+    ``None`` for an unbounded side.
+    """
+    if sup is None:
+        count_sup = f.rep.count_real_roots()
+    else:
+        count_sup = _count_real_roots_upto(f, sup)
+
+    if inf is None:
+        count_inf = 0
+    else:
+        count_inf = _count_real_roots_upto(f, inf)
+        if f.eval(inf) == 0:
+            count_inf -= 1
+
+    return count_sup - count_inf
+
 
 @public
 class Poly(Basic):
@@ -3588,6 +3651,7 @@ class Poly(Basic):
 
         """
         inf_real, sup_real = True, True
+        inf_exact, sup_exact = False, False
 
         if inf is not None:
             inf = sympify(inf)
@@ -3598,7 +3662,10 @@ class Poly(Basic):
                 re, im = inf.as_real_imag()
 
                 if not im:
-                    inf = QQ.convert(inf)
+                    try:
+                        inf = QQ.convert(inf)
+                    except CoercionFailed:
+                        inf_exact = True
                 else:
                     inf, inf_real = list(map(QQ.convert, (re, im))), False
 
@@ -3611,12 +3678,20 @@ class Poly(Basic):
                 re, im = sup.as_real_imag()
 
                 if not im:
-                    sup = QQ.convert(sup)
+                    try:
+                        sup = QQ.convert(sup)
+                    except CoercionFailed:
+                        sup_exact = True
                 else:
                     sup, sup_real = list(map(QQ.convert, (re, im))), False
 
         if inf_real and sup_real:
-            if hasattr(f.rep, 'count_real_roots'):
+            if inf_exact or sup_exact:
+                if hasattr(f.rep, 'count_real_roots'):
+                    count = _count_real_roots_exact(f, inf, sup)
+                else:  # pragma: no cover
+                    raise OperationNotSupported(f, 'count_real_roots')
+            elif hasattr(f.rep, 'count_real_roots'):
                 count = f.rep.count_real_roots(inf=inf, sup=sup)
             else:  # pragma: no cover
                 raise OperationNotSupported(f, 'count_real_roots')
