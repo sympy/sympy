@@ -17,7 +17,7 @@ from sympy.core.random import _randint
 from sympy.core.singleton import S
 from sympy.external.gmpy import (SYMPY_INTS, gcd, sqrt as isqrt,
                                  sqrtrem, iroot, bit_scan1, remove)
-from .primetest import isprime, MERSENNE_PRIME_EXPONENTS, is_mersenne_prime
+from .primetest import isprime, MERSENNE_PRIME_EXPONENTS, NUM_ORDERED_MERSENNE_PRIMES, is_mersenne_prime
 from .generate import sieve, primerange, nextprime
 from .digits import digits
 from sympy.utilities.decorator import deprecated
@@ -206,7 +206,7 @@ def multiplicity(p, n):
                     return -multiplicity(p.p, n.q)
                 return multiplicity(p.p, n.p) - multiplicity(p.p, n.q)
             elif p.p == 1:
-                return multiplicity(p.q, n.q)
+                return -multiplicity(p.q, n)
             else:
                 like = min(
                     multiplicity(p.p, n.p),
@@ -559,18 +559,16 @@ def perfect_power(n, candidates=None, big=True, factor=True):
             new_den = den_base ** (den_exp // exponent)
             return n.func(new_num, new_den), exponent
 
-        if candidates:
-            valid_candidates = [i for i in candidates
-                                if num_exp % i == 0 and den_exp % i == 0]
-            if not valid_candidates:
-                return False
-
-            e = max(valid_candidates) if big else min(valid_candidates)
-            return compute_tuple(e)
-
         g = math.gcd(num_exp, den_exp)
         if g == 1:
             return False
+
+        if candidates:
+            valid_candidates = [i for i in candidates if i > 1 and g % i == 0]
+            if not valid_candidates:
+                return False
+            e = max(valid_candidates) if big else min(valid_candidates)
+            return compute_tuple(e)
 
         if big:
             return compute_tuple(g)
@@ -2614,8 +2612,9 @@ def mersenne_prime_exponent(nth):
     n = as_int(nth)
     if n < 1:
         raise ValueError("nth must be a positive integer; mersenne_prime_exponent(1) == 2")
-    if n > 51:
-        raise ValueError("There are only 51 perfect numbers; nth must be less than or equal to 51")
+    if n > NUM_ORDERED_MERSENNE_PRIMES:
+        raise ValueError(
+            f"Only the first {NUM_ORDERED_MERSENNE_PRIMES} Mersenne primes are known in order")
     return MERSENNE_PRIME_EXPONENTS[n - 1]
 
 

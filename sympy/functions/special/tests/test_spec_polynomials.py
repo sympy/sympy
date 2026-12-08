@@ -1,6 +1,6 @@
 from __future__ import annotations
 from sympy.concrete.summations import Sum
-from sympy.core.function import (Derivative, diff)
+from sympy.core.function import (Derivative, diff, expand)
 from sympy.core.numbers import (Rational, oo, pi, zoo)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol)
@@ -460,7 +460,10 @@ def test_assoc_laguerre():
         -assoc_laguerre(n - 1, alpha + 1, x)
     _k = Dummy('k')
     assert diff(assoc_laguerre(n, alpha, x), alpha).dummy_eq(
-        Sum(assoc_laguerre(_k, alpha, x)/(-alpha + n), (_k, 0, n - 1)))
+        Sum(assoc_laguerre(_k, alpha, x)/(n - _k), (_k, 0, n - 1)))
+    for i in range(5):
+        assert expand(diff(assoc_laguerre(n, alpha, x), alpha).subs(n, i).doit()
+            - diff(assoc_laguerre(i, alpha, x), alpha)) == 0
 
     assert conjugate(assoc_laguerre(n, alpha, x)) == \
         assoc_laguerre(n, conjugate(alpha), conjugate(x))

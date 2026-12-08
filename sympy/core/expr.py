@@ -549,10 +549,7 @@ class Expr(Basic, EvalfMixin):
     def _eval_is_comparable(self):
         # Basic._eval_is_comparable always returns False, so we override it
         # here
-        is_extended_real = self.is_extended_real
-        if is_extended_real is False:
-            return False
-        if not self.is_number:
+        if not self.is_number or self.is_extended_real is False:
             return False
 
         # XXX: as_real_imag() can be a very expensive operation. It should not

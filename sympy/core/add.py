@@ -501,19 +501,20 @@ class Add(Expr, AssocOp):
     def _eval_power(self, expt):
         from .evalf import pure_complex
         from .relational import is_eq
-        if len(self.args) == 2 and any(_.is_infinite for _ in self.args):
-            if expt.is_zero is False and is_eq(expt, S.One) is False:
-                # looking for literal a + I*b
-                a, b = self.args
-                if a.coeff(S.ImaginaryUnit):
-                    a, b = b, a
-                ico = b.coeff(S.ImaginaryUnit)
-                if ico and ico.is_extended_real and a.is_extended_real:
+        if len(self.args) == 2:
+            # Look for a literal a + I*b before testing for infinity.
+            a, b = self.args
+            if a.coeff(S.ImaginaryUnit):
+                a, b = b, a
+            ico = b.coeff(S.ImaginaryUnit)
+            if (ico or pure_complex(self)) and any(_.is_infinite for _ in self.args):
+                if (ico and expt.is_zero is False and is_eq(expt, S.One) is False
+                        and ico.is_extended_real and a.is_extended_real):
                     if expt.is_extended_negative:
                         return S.Zero
                     if expt.is_extended_positive:
                         return S.ComplexInfinity
-            return
+                return
         if expt.is_Rational and self.is_number:
             ri = pure_complex(self)
             if ri:
