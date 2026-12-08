@@ -69,7 +69,7 @@ def _is_number_args(args: tuple[Basic, ...],
         if prop is Expr.is_number:
             if not _is_number_args(obj.args, seen):
                 return False
-        elif obj.is_number is not True:
+        elif not obj.is_number:
             return False
     return True
 
