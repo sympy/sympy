@@ -1246,8 +1246,8 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
     a large number and only is interested in finding small factors (if
     any). Note that setting a limit does not prevent larger factors
     from being found early; it simply means that the largest factor may
-   from being found early; it means that some of the returned factors may be composite.
-   Since checking for perfect power is relatively cheap, it is
+    from being found early; it means that some of the returned factors may be composite.
+    Since checking for perfect power is relatively cheap, it is
     done regardless of the limit setting.
 
     This number, for example, has two small factors and a huge
