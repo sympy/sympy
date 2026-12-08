@@ -1,5 +1,5 @@
 from __future__ import annotations
-from sympy.functions import bspline_basis_set, interpolating_spline
+from sympy.functions import binomial, bspline_basis_set, interpolating_spline
 from sympy.core.numbers import Rational
 from sympy.core.singleton import S
 from sympy.core.symbol import symbols
@@ -105,6 +105,15 @@ def test_repeated_degree_2():
     assert splines[4] == Piecewise((x**2/2 - 2*x + 2, And(x <= 3, x >= 2)),
                                    (-3*x**2/2 + 10*x - 16, And(x <= 4, x >= 3)),
                                    (0, True))
+
+
+def test_clamped_degree_5():
+    d = 5
+    knots = [0]*(d + 1) + [1]*(d + 1)
+    assert bspline_basis_set(d, knots, x) == [
+        Piecewise(((binomial(d, n)*x**n*(1 - x)**(d - n)).expand(),
+                   (x >= 0) & (x <= 1)), (0, True))
+        for n in range(d + 1)]
 
 # Tests for interpolating_spline
 
