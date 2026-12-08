@@ -5,8 +5,7 @@ from sympy.testing.pytest import raises
 
 
 def test_symmetric_residue():
-    # 31619: reduce a mod m first so the result stays within half the
-    # modulus; symmetric_residue(5, 3) returned 2 instead of -1
+    # 31619: the result is the centered residue, within half the modulus
     assert symmetric_residue(5, 3) == -1
     assert symmetric_residue(2, 3) == -1
     assert symmetric_residue(-1, 3) == -1
