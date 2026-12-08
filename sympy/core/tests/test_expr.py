@@ -2216,7 +2216,7 @@ def test_round_negative_one_digit():
     assert str(S('-0.055').round(1)) == '-0.1'
     assert str(Float('-0.6').round(0)) == '-1.00000000000000'
     assert str(round(Rational(-1, 15), 1)) == '-0.1'
-
+    assert str(Rational(1, 10**5).round(5)) == '1.e-5'
 
 def test_held_expression_UnevaluatedExpr():
     x = symbols("x")
