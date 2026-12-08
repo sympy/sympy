@@ -2534,7 +2534,7 @@ def _make_find_query(query):
 # Delayed to avoid cyclic import
 from .singleton import S
 from .traversal import (preorder_traversal as _preorder_traversal,
-   _iterargs_unique, _iterfreeargs_unique)
+   iterargs, _iterargs_unique, _iterfreeargs_unique)
 
 preorder_traversal = deprecated(
     """
