@@ -225,3 +225,7 @@ def test_Tuple_evalf():
     assert t.evalf() == Tuple(Float(1), pi.evalf(), Tuple(sqrt(2).evalf()))
     assert t.n(30)[1] == pi.evalf(30)
     assert isinstance(t.n(), Tuple)
+    assert Tuple(S.true, pi).evalf()[0] is S.true
+    x, y, z = symbols('x y z')
+    assert Tuple(x + y - z).evalf(
+        subs={x: 1e16, y: 1, z: 1e16}) == Tuple(Float(1))
