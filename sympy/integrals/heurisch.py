@@ -7,6 +7,7 @@ from itertools import permutations
 from sympy.core.add import Add
 from sympy.core.basic import Basic
 from sympy.core.mul import Mul
+from sympy.core.power import Pow
 from sympy.core.symbol import Wild, Dummy, Symbol
 from sympy.core.basic import sympify
 from sympy.core.numbers import Rational, pi, I
@@ -286,7 +287,19 @@ class DiffCache:
             cache[f] = cancel(f.exp*f*self.get_diff(f.base)/f.base)
         elif (not hasattr(f, 'func') or
             not _bessel_table.has(f.func)):
-            cache[f] = cancel(f.diff(self.x))
+            d = f.diff(self.x)
+            if d.has(Piecewise):
+                # Composed functions need the same generic derivatives
+                # of symbolic powers as the powers themselves.
+                reps = {}
+                for p in f.atoms(Pow):
+                    if (p.exp.is_integer and not p.exp.is_number
+                            and not p.exp.has_free(self.x)):
+                        dp = p.diff(self.x)
+                        if isinstance(dp, Piecewise):
+                            reps[dp] = self.get_diff(p)
+                d = d.xreplace(reps)
+            cache[f] = cancel(d)
         else:
             n, z = f.args
             d0, d1 = _bessel_table.diffs(f.func, n, z)
