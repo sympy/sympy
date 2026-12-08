@@ -4029,7 +4029,7 @@ class Expr(Basic, EvalfMixin):
             # use str or else it won't be a float
             return Float(str(rv), dps)  # keep same precision
         else:
-            if not allow and rv > self:
+            if not allow and abs(rv) > abs(self):
                 allow += 1
             return Float(rv, allow)
 

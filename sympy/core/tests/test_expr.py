@@ -2207,6 +2207,17 @@ def test_round():
     assert a(857) == a857
 
 
+def test_round_negative_one_digit():
+    # rounding a negative number to a single significant digit must not
+    # give a zero Float (-0.e-1)
+    assert str(Float('-0.06').round(1)) == '-0.1'
+    assert str(Rational(-3, 50).round(1)) == '-0.1'
+    assert str(Rational(3, 50).round(1)) == '0.1'
+    assert str(S('-0.055').round(1)) == '-0.1'
+    assert str(Float('-0.6').round(0)) == '-1.00000000000000'
+    assert str(round(Rational(-1, 15), 1)) == '-0.1'
+
+
 def test_held_expression_UnevaluatedExpr():
     x = symbols("x")
     he = UnevaluatedExpr(1/x)
