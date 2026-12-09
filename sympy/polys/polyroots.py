@@ -36,10 +36,11 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from sympy.core.expr import Expr
     from sympy.core.numbers import NegativeInfinity
+    from sympy.core.relational import Equality
     from typing import TypeVar
 
     Tcoeff = TypeVar('Tcoeff', bound='Expr | complex')
-
+    Tmonom = TypeVar('Tmonom', bound=int | tuple[int, ...])
 
 
 z = Symbol('z')  # importing from abc cause O to be lost as clashing symbol
@@ -804,7 +805,7 @@ def preprocess_roots(poly: Poly) -> tuple[Expr, Poly]:
         base, strips = strips[0], strips[1:]
 
         for gen, strip in zip(list(gens), strips):
-            reverse: bool = False
+            reverse = False
 
             if strip[0] < strip[-1]:
                 strip = strip[::-1]
@@ -816,7 +817,6 @@ def preprocess_roots(poly: Poly) -> tuple[Expr, Poly]:
                 if not a and not b:
                     continue
                 if not a or not b or b % a != 0:
-                    # This break comes too soon for the type checkers to know what will happen to `ratio`.
                     break
 
                 _ratio: int = b // a
@@ -825,7 +825,7 @@ def preprocess_roots(poly: Poly) -> tuple[Expr, Poly]:
                 elif ratio != _ratio:
                     break
             else:
-                assert ratio is not None  # Design by Brinkmanship
+                assert ratio is not None
                 if reverse:
                     ratio = -ratio
 
@@ -855,7 +855,8 @@ def preprocess_roots(poly: Poly) -> tuple[Expr, Poly]:
 
 @overload
 def roots(
-    f: Expr | Poly | list[Tcoeff],
+    f: (Expr | Equality | Poly | complex | str | list[Tcoeff]
+        | tuple[Expr | complex, ...] | dict[Tmonom, Tcoeff]),
     *gens: Expr,
     auto: bool = True,
     cubics: bool = True,
@@ -870,7 +871,8 @@ def roots(
 ) -> dict[Expr, int]: ...
 @overload
 def roots(
-    f: Expr | Poly | list[Tcoeff],
+    f: (Expr | Equality | Poly | complex | str | list[Tcoeff]
+        | tuple[Expr | complex, ...] | dict[Tmonom, Tcoeff]),
     *gens: Expr,
     auto: bool = True,
     cubics: bool = True,
@@ -885,7 +887,8 @@ def roots(
 ) -> list[Expr]: ...
 @overload
 def roots(
-    f: Expr | Poly | list[Tcoeff],
+    f: (Expr | Equality | Poly | complex | str | list[Tcoeff]
+        | tuple[Expr | complex, ...] | dict[Tmonom, Tcoeff]),
     *gens: Expr,
     auto: bool = True,
     cubics: bool = True,
@@ -900,23 +903,31 @@ def roots(
 ) -> dict[Expr, int] | list[Expr]: ...
 
 @public
-def roots(f: Expr | Poly | list[Tcoeff], *gens: Expr,
-        auto: bool = True,
-        cubics: bool = True,
-        trig: bool = False,
-        quartics: bool = True,
-        quintics: bool = False,
-        multiple: bool = False,
-        filter: Literal['C', 'Z', 'Q', 'R', 'I'] | None = None,
-        predicate: Callable[[Expr], bool | None] | None = None,
-        strict: bool = False,
-        **flags: Any) -> dict[Expr, int] | list[Expr]:
+def roots(
+    f: (Expr | Equality | Poly | complex | str | list[Tcoeff]
+        | tuple[Expr | complex, ...] | dict[Tmonom, Tcoeff]),
+    *gens: Expr,
+    auto: bool = True,
+    cubics: bool = True,
+    trig: bool = False,
+    quartics: bool = True,
+    quintics: bool = False,
+    multiple: bool = False,
+    filter: Literal['C', 'Z', 'Q', 'R', 'I'] | None = None,
+    predicate: Callable[[Expr], bool | None] | None = None,
+    strict: bool = False,
+    **flags: Any,
+) -> dict[Expr, int] | list[Expr]:
     """
     Computes symbolic roots of a univariate polynomial.
 
     Given a univariate polynomial f with symbolic coefficients (or
     a list of the polynomial's coefficients), returns a dictionary
     with its roots and their multiplicities.
+
+    You can also pass an equation, a polynomial written as a string, or a
+    constant. For a tuple of coefficients or a dictionary mapping exponents
+    to coefficients, supply the generator.
 
     Only roots expressible via radicals will be returned.  To get
     a complete set of roots use RootOf class or numerical methods

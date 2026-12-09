@@ -555,15 +555,15 @@ class Poly(Basic):
     @overload
     def per(
         f, rep: DMP, gens: tuple[Expr, ...] | None = None, *, remove: int
-    ) -> Poly | Expr: ...
+    ) -> Self | Expr: ...
     @overload
     def per(
         f, rep: DMP, gens: tuple[Expr, ...] | None = None, remove: None = None
-    ) -> Poly: ...
+    ) -> Self: ...
 
     def per(
         f, rep: DMP, gens: tuple[Expr, ...] | None = None, remove: int | None = None
-    ) -> Poly | Expr:
+    ) -> Self | Expr:
         """
         Create a Poly out of the given representation.
 
@@ -827,7 +827,7 @@ class Poly(Basic):
 
         return f.per(result)
 
-    def to_field(f) -> Poly:
+    def to_field(f) -> Self:
         """
         Make the ground domain a field.
 
@@ -1287,7 +1287,7 @@ class Poly(Basic):
 
         return f.new(result, *_gens)
 
-    def terms_gcd(f) -> tuple[tuple[int, ...], Poly]:
+    def terms_gcd(f) -> tuple[tuple[int, ...], Self]:
         """
         Remove GCD of terms from the polynomial ``f``.
 

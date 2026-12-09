@@ -167,6 +167,8 @@ Symbolic root-finding algorithms
 
 .. py:class:: Tcoeff
 
+.. py:class:: Tmonom
+
 Special polynomials
 ===================
 
