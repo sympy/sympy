@@ -18,7 +18,7 @@ from sympy.matrices import Matrix
 from sympy.simplify.ratsimp import ratsimp
 from sympy.simplify.simplify import simplify
 from sympy.integrals.heurisch import components, heurisch, heurisch_wrapper
-from sympy.testing.pytest import XFAIL, slow
+from sympy.testing.pytest import slow
 from sympy.integrals.integrals import integrate
 from sympy import S
 
@@ -216,16 +216,14 @@ def test_heurisch_hacking():
 def test_heurisch_function():
     assert heurisch(f(x), x) is None
 
-@XFAIL
 def test_heurisch_function_derivative():
-    # TODO: Support integrands involving derivatives of undefined
-    # functions without requiring a differentially closed generator set.
-
     df = diff(f(x), x)
 
     assert heurisch(f(x)*df, x) == f(x)**2/2
     assert heurisch(f(x)**2*df, x) == f(x)**3/3
     assert heurisch(df/f(x), x) == log(f(x))
+    assert heurisch(x*df + f(x), x) == x*f(x)
+    assert heurisch(df**2, x) is None
 
 
 def test_heurisch_wrapper():
