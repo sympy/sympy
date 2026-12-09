@@ -243,11 +243,12 @@ class Module:
         Examples
         ========
 
+        >>> from sympy import sstr
         >>> from sympy.polys import Poly, cyclotomic_poly
         >>> from sympy.polys.numberfields.modules import PowerBasis
         >>> T = Poly(cyclotomic_poly(5))
         >>> A = PowerBasis(T)
-        >>> print(A.mult_tab())  # doctest: +SKIP
+        >>> print(sstr(A.mult_tab()))
         {0: {0: [1, 0, 0, 0], 1: [0, 1, 0, 0], 2: [0, 0, 1, 0],     3: [0, 0, 0, 1]},
                           1: {1: [0, 0, 1, 0], 2: [0, 0, 0, 1],     3: [-1, -1, -1, -1]},
                                            2: {2: [-1, -1, -1, -1], 3: [1, 0, 0, 0]},
@@ -1961,9 +1962,11 @@ class EndomorphismRing:
         and consider the inner endomorphism $\tau$ on the ring of integers,
         induced by $\zeta$:
 
+        >>> from sympy import sstr
+        >>> show = lambda x: print(sstr(x))
         >>> zeta = M(1)
         >>> tau = E.inner_endomorphism(zeta)
-        >>> tau.matrix().transpose()  # doctest: +SKIP
+        >>> show(tau.matrix().transpose())
         DomainMatrix(
             [[0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [-1, -1, -1, -1]],
             (4, 4), ZZ)
@@ -1975,7 +1978,7 @@ class EndomorphismRing:
         The ``represent`` method of the endomorphism ring ``E`` stacks these
         into a single column:
 
-        >>> E.represent(tau).transpose()  # doctest: +SKIP
+        >>> show(E.represent(tau).transpose())
         DomainMatrix(
             [[0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1, -1, -1, -1]],
             (1, 16), ZZ)
@@ -1987,7 +1990,7 @@ class EndomorphismRing:
 
         and we want to compute the matrix of such a homomorphism:
 
-        >>> phi.matrix().transpose()  # doctest: +SKIP
+        >>> show(phi.matrix().transpose())
         DomainMatrix(
             [[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
             [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1, -1, -1, -1],
