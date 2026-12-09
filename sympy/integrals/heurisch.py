@@ -525,8 +525,8 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
         mapping = list(mapping)
         mapping = mapping + unnecessary_permutations
         diffs = [ _substitute(dcache.get_diff(g)) for g in terms ]
-        denoms = [ g.as_numer_denom()[1] for g in diffs ]
         if all(d.is_rational_function(*V) for d in diffs) and _substitute(f).is_rational_function(*V):
+            denoms = [ g.as_numer_denom()[1] for g in diffs ]
             denom = reduce(lambda p, q: lcm(p, q, *V), denoms)
             break
     else:
@@ -723,8 +723,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
             elif expr.is_Add or expr.is_Mul or expr.is_Pow:
                 list(map(find_non_syms, expr.args))
             else:
-                # TODO: Non-polynomial expression. This should have been
-                # filtered out at an earlier stage.
+                # Non-polynomial expressions should not reach this stage.
                 raise PolynomialError
 
         try:
