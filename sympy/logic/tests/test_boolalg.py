@@ -137,9 +137,10 @@ def test_rewrite_as_Nor():
 
 
 def test_Not():
-    for do_evaluate in (True, False):
-        raises(TypeError, lambda: Not(evaluate=do_evaluate))
-        raises(TypeError, lambda: Not(True, False, evaluate=do_evaluate))
+    raises(TypeError, lambda: Not(evaluate=True))
+    raises(TypeError, lambda: Not(evaluate=False))
+    raises(TypeError, lambda: Not(True, False, evaluate=True))
+    raises(TypeError, lambda: Not(True, False, evaluate=False))
     assert Not(True) is false
     assert Not(False) is true
     assert Not(0) is true
@@ -195,9 +196,10 @@ def test_Xnor():
 
 
 def test_Implies():
-    for do_evaluate in (True, False):
-        raises(ValueError, lambda: Implies(A, evaluate=do_evaluate))
-        raises(ValueError, lambda: Implies(A, B, C, evaluate=do_evaluate))
+    raises(ValueError, lambda: Implies(A, evaluate=True))
+    raises(ValueError, lambda: Implies(A, evaluate=False))
+    raises(ValueError, lambda: Implies(A, B, C, evaluate=True))
+    raises(ValueError, lambda: Implies(A, B, C, evaluate=False))
     assert Implies(True, True) is true
     assert Implies(True, False) is false
     assert Implies(False, True) is true
@@ -689,18 +691,26 @@ def test_ITE():
     assert ITE(Eq(S.false, x), y, x) == ITE(~x, y, x)
     assert ITE(Ne(S.true, x), y, x) == ITE(~x, y, x)
     assert ITE(Ne(S.false, x), y, x) == ITE(x, y, x)
-    for relation, expected in ((Eq, false), (Ne, true)):
-        condition = relation(x, y)
-        expr = ITE(condition, ~x, x)
-        assert expr.args == (condition, ~x, x)
-        assert expr.subs({x: true, y: true}) is expected
+
+    condition = Eq(x, y)
+    expr = ITE(condition, ~x, x)
+    assert expr.args == (condition, ~x, x)
+    assert expr.subs({x: true, y: true}) is false
+
+    condition = Ne(x, y)
+    expr = ITE(condition, ~x, x)
+    assert expr.args == (condition, ~x, x)
+    assert expr.subs({x: true, y: true}) is true
+
     condition = Eq(x, true)
     assert ITE(condition, y, x, evaluate=False).args == (condition, y, x)
     with evaluate(False):
         assert ITE(condition, y, x).args == (condition, y, x)
-    for operand in (S(2), Symbol('nc', commutative=False)):
-        condition = Eq(operand, true, evaluate=False)
-        assert ITE(condition, true, false) == condition
+
+    condition = Eq(S(2), true, evaluate=False)
+    assert ITE(condition, true, false) == condition
+    condition = Eq(Symbol('nc', commutative=False), true, evaluate=False)
+    assert ITE(condition, true, false) == condition
     raises(TypeError, lambda: ITE(1.0, x, y))
     # 0 and 1 in the context are not treated as True/False
     # so the equality must always be False since dissimilar
@@ -1030,8 +1040,8 @@ def test_boolean_operand_coercion():
             assert op(value, *tail) == op(expected, *tail)
             assert op(value, *tail, evaluate=False).args == (expected, *tail)
         for value in (2, -1, S.Half, nc):
-            for do_evaluate in (True, False):
-                raises(TypeError, lambda: op(*tail, value, evaluate=do_evaluate))
+            raises(TypeError, lambda: op(*tail, value, evaluate=True))
+            raises(TypeError, lambda: op(*tail, value, evaluate=False))
 
 
 def test_binary_symbols():
