@@ -1333,10 +1333,16 @@ def _solveset(f, symbol, domain, _check=False):
             # rather than in the inverter since here it
             # is only done once whereas there it would
             # be repeated for each step of the inversion
-            if isinstance(rhs_s, FiniteSet):
-                rhs_s = FiniteSet(*[Mul(*
+            def _normalize(fs):
+                return FiniteSet(*[Mul(*
                     signsimp(i).as_content_primitive())
-                    for i in rhs_s])
+                    for i in fs])
+            if isinstance(rhs_s, FiniteSet):
+                rhs_s = _normalize(rhs_s)
+            elif isinstance(rhs_s, Intersection):
+                rhs_s = Intersection(*[
+                    _normalize(a) if isinstance(a, FiniteSet) else a
+                    for a in rhs_s.args])
             result = rhs_s
 
         elif isinstance(rhs_s, FiniteSet):
