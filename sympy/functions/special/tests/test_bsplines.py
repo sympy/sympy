@@ -1,6 +1,6 @@
 from __future__ import annotations
 from sympy.functions import binomial, bspline_basis_set, interpolating_spline
-from sympy.core.numbers import Rational
+from sympy.core.numbers import Float, Rational
 from sympy.core.singleton import S
 from sympy.core.symbol import symbols
 from sympy.functions.elementary.piecewise import Piecewise
@@ -114,6 +114,13 @@ def test_clamped_degree_5():
         Piecewise(((binomial(d, n)*x**n*(1 - x)**(d - n)).expand(),
                    (x >= 0) & (x <= 1)), (0, True))
         for n in range(d + 1)]
+
+def test_mixed_precision_knots():
+    a = S.One
+    b = a + Rational(1, 10**20)
+    f, = bspline_basis_set(1, (a, b, Float(2)), x)
+    assert f.subs(x, (a + b)/2) == S.Half
+
 
 # Tests for interpolating_spline
 
