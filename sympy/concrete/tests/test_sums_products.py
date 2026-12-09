@@ -1696,3 +1696,9 @@ def test_issue_23952():
     expr = Sum(abs(k1 - k2)*p**k1 *(1 - q)**(n - k2),
         (k1, 0, n), (k2, 0, n))
     assert expr.subs(p,0).subs(q,1).subs(n, 3).doit() == 3
+
+
+def test_regression_31488():
+    # temporarily induced in https://github.com/sympy/sympy/pull/31488
+    # (see smichr's comments thereupon)
+    assert abs(summation(f, (i, 4, oo)) - 0.107060842299602) < 1e-14
