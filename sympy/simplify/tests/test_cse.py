@@ -308,7 +308,7 @@ def test_cse_bound_variables():
         Derivative(x0, i) + Derivative(x0, i)**2, (i, 1, 2))])
 
 
-def test_cse_indefinite_integrals():
+def test_cse_integrals():
     p = x + 1
     e = p**2 + p**3
     s = Integral(e, x)
@@ -325,16 +325,29 @@ def test_cse_indefinite_integrals():
     f = q**2 + q**3
     g = x0**2 + x0**3
     # Preserve implicit limits and genuine evaluation points alike.
-    for limits in [(x,), (x, w), (x, (w, w)), ((w, w), x)]:
+    for limits in [(x,), ((x, x),), (x, w), (x, (w, w)), ((w, w), x)]:
         assert cse(Integral(e + f, *limits)) == ([(x0, q)],
             [Integral(e + g, *limits)])
 
-    s = Integral(e + f, x, (x, 0, 1))
-    assert cse(s) == ([], [s])
+    # Repeated integration variables and nested scopes.
+    for limits in [(x, (x, 0, 1)), ((x, p), (x, 0, 1))]:
+        assert cse(Integral(e + f, *limits)) == ([(x0, q)],
+            [Integral(e + g, *limits)])
     s = Integral(sin(Integral(e + f, x)), (x, 0, 1))
     assert cse(s) == ([(x0, q)],
         [Integral(sin(Integral(e + g, x)), (x, 0, 1))])
 
+    # An outer limit binds the inner evaluation point but not its own.
+    r = w + 1
+    s = Integral(e + f, (x, r), (w, r, r))
+    assert cse(s) == ([(x0, q), (x1, r)],
+        [Integral(e + g, (x, r), (w, x1, x1))])
+    s = Integral(e + f, (x, r), (w, 0, 1), (z, 0, 1))
+    assert cse(s) == ([], [s])
+
+    s = Integral(e + f, x)
+    assert cse([s, s**2]) == ([(x0, q), (x1, Integral(e + g, x))],
+        [x1, x1**2])
     assert cse(Integral(f + x0, x0)) == ([(x1, q)],
         [Integral(x1**2 + x1**3 + x0, x0)])
 
