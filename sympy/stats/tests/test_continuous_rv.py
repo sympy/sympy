@@ -1609,3 +1609,10 @@ def test_issue_16318():
 def test_compute_density():
     X = Normal('X', 0, Symbol("sigma")**2)
     raises(ValueError, lambda: density(X**5 + X))
+
+
+def test_expectation_undefined_mgf_fallback():
+    T = StudentT('T', 3)
+    assert E(T) == 0
+    L = LogNormal('L', 0, 1)
+    assert E(L) == exp(S.Half)
