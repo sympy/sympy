@@ -523,7 +523,7 @@ def mrv_leadterm(e, x):
 
     try:
         lt = f.leadterm(w, logx=logw)
-    except (NotImplementedError, PoleError, ValueError):
+    except (NotImplementedError, PoleError, ValueError) as exc:
         n0 = 1
         _series = Order(1)
         incr = S.One
@@ -539,6 +539,9 @@ def mrv_leadterm(e, x):
                 base = f.as_base_exp()[0].as_coeff_exponent(w)
                 ex = f.as_base_exp()[1]
                 lt = (base[0]**ex, base[1]*ex)
+        if any(limitinf(g.exp/logw, x) != 0 for g in lt[0].atoms(exp)
+                if g.has(x) and not g.has(w)):
+            raise exc
     return (lt[0].subs(log(w), logw), lt[1])
 
 
