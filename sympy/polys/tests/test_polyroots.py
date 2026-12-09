@@ -543,6 +543,19 @@ def test_roots0():
     assert roots(f, x, multiple=True, predicate=lambda r: r.has(y)) == list(
         ordered(r))
 
+    f = x**3 - x**2
+    assert roots(f, x, predicate=lambda r: r != 0) == {S.One: 1}
+    assert roots(f, x, filter='I') == {}
+    assert roots((x - 1)*(x**2 - 2), x, filter='Q', strict=True) == {S.One: 1}
+
+    for f in [x**3 - x**2, x**3 - (y + 1)**3,
+              2*sqrt(2)*x**3 - sqrt(2)*x - 1,
+              x**4 - 4*sqrt(2)*x**3 + 12*x**2 - 8*sqrt(2)*x + 5]:
+        r = roots(f, x)
+        seen = []
+        assert roots(f, x, predicate=lambda z: seen.append(z) or True) == r
+        assert set(seen) == set(r)
+
     f = x**6 - x**5 + x**4 - x**3 + x**2 - x + 1
 
     assert roots(f) == {

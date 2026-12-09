@@ -1213,7 +1213,6 @@ def roots(f, *gens,
         for currentroot, k in _result.items():
             result[coeff*currentroot] = k
 
-    _apply_filters(result)
     if rescale_x:
         result1 = {}
         for k, v in result.items():
@@ -1235,6 +1234,8 @@ def roots(f, *gens,
             roots with strict=False to get solutions expressible in
             radicals (if there are any).
             '''))
+
+    _apply_filters(result)
 
     if not multiple:
         return result
