@@ -444,8 +444,8 @@ def _hermite_normal_form_modulo_D(A, D):
         # and m[:, j] by (c*m[:, i] + d*m[:, j]) % R
         for k in range(len(m)):
             e = m[k][i]
-            m[k][i] = symmetric_residue((a * e + b * m[k][j]) % R, R)
-            m[k][j] = symmetric_residue((c * e + d * m[k][j]) % R, R)
+            m[k][i] = symmetric_residue(a * e + b * m[k][j], R)
+            m[k][j] = symmetric_residue(c * e + d * m[k][j], R)
 
     W = defaultdict(dict)
 
