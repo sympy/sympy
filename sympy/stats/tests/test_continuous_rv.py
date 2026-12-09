@@ -70,7 +70,7 @@ def test_single_normal():
     assert P(X**2 < 1) == erf(2**S.Half/2)
     ans = quantile(Y)(x)
     assert ans == Complement(Intersection(FiniteSet(
-        sqrt(2)*sigma*(sqrt(2)*mu/(2*sigma)+ erfinv(2*x - 1))),
+        sqrt(2)*sigma*(sqrt(2)*mu/sigma + 2*erfinv(2*x - 1))/2),
         Interval(-oo, oo)), FiniteSet(mu))
     assert E(X, Eq(X, mu)) == mu
 
