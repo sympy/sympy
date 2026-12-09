@@ -103,6 +103,9 @@ def test_riemann_xi_eval():
     assert riemann_xi(1) == Rational(1, 2)
     assert riemann_xi(3).rewrite(zeta) == 3*zeta(3)/(2*pi)
     assert riemann_xi(4) == pi**2/15
+    assert riemann_xi(-2) == riemann_xi(3)
+    assert riemann_xi(-3) == riemann_xi(4) == pi**2/15
+    assert riemann_xi(-4).rewrite(zeta) == 15*zeta(5)/(2*pi**2)
 
 
 def test_rewriting():

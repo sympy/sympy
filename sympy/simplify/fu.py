@@ -2025,7 +2025,7 @@ def _osbornei(e, d):
         if not isinstance(rv, (TrigonometricFunction, HyperbolicFunction)):
             return rv
         if isinstance(rv, HyperbolicFunction):
-            a = rv.args[0].xreplace({d: I})
+            a = rv.args[0].xreplace({d: -I})
             return rv.func(a)
         const, x = rv.args[0].as_independent(d, as_Add=True)
         a = x.xreplace({d: S.One}) + const*I
@@ -2087,7 +2087,7 @@ def hyper_as_trig(rv):
     d = Dummy()
 
     return _osborne(masked, d), lambda x: collect(signsimp(
-        _osbornei(x, d).xreplace(dict(reps))), S.ImaginaryUnit)
+        _osbornei(x, d).xreplace({d: -I}).xreplace(dict(reps))), I)
 
 
 def sincos_to_sum(expr):

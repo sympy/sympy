@@ -455,7 +455,7 @@ def guess(l, all=False, evaluate=True, niter=2, variables=None):
     if variables is None:
         symb = symbols('i:'+str(niter))
     else:
-        symb = variables
+        symb = variables[:niter]
     for k, s in enumerate(symb):
         g.append(l)
         n, r = len(l), []

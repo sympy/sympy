@@ -223,9 +223,12 @@ def _smith_normal_decomp(m, domain, shape, full):
         return DomainMatrix(m, shape=(len(m), len(m[0])), domain=domain)
 
     if m[0][0] != zero:
-        c = domain.canonical_unit(m[0][0])
         if domain.is_Field:
             c = 1 / m[0][0]
+        elif domain.is_PolynomialRing:
+            c = one.quo_ground(m[0][0].LC)
+        else:
+            c = domain.canonical_unit(m[0][0])
         if c != domain.one:
             m[0][0] *= c
             if full:
@@ -441,8 +444,8 @@ def _hermite_normal_form_modulo_D(A, D):
         # and m[:, j] by (c*m[:, i] + d*m[:, j]) % R
         for k in range(len(m)):
             e = m[k][i]
-            m[k][i] = symmetric_residue((a * e + b * m[k][j]) % R, R)
-            m[k][j] = symmetric_residue((c * e + d * m[k][j]) % R, R)
+            m[k][i] = symmetric_residue(a * e + b * m[k][j], R)
+            m[k][j] = symmetric_residue(c * e + d * m[k][j], R)
 
     W = defaultdict(dict)
 

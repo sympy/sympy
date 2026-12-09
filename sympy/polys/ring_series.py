@@ -78,15 +78,10 @@ def _invert_monoms(p1):
 
     sympy.polys.densebasic.dup_reverse
     """
-    terms = list(p1.items())
-    terms.sort()
     deg = p1.degree()
-    R = p1.ring
-    p = R.zero
-    cv = p1.listcoeffs()
-    mv = p1.listmonoms()
-    for mvi, cvi in zip(mv, cv):
-        p[(deg - mvi[0],)] = cvi
+    p = p1.ring.zero
+    for m, c in p1.items():
+        p[(deg - m[0],)] = c
     return p
 
 def _giant_steps(target):
@@ -1136,17 +1131,19 @@ def rs_LambertW(p, x, prec):
     if _has_constant_term(p, x):
         raise NotImplementedError("Polynomial must not have constant term in "
                                   "the series variables")
-    if x in R.gens:
-        for precx in _giant_steps(prec):
-            e = rs_exp(p1, x, precx)
-            p2 = rs_mul(e, p1, x, precx) - p
-            p3 = rs_mul(e, p1 + 1, x, precx)
-            p3 = rs_series_inversion(p3, x, precx)
-            tmp = rs_mul(p2, p3, x, precx)
-            p1 -= tmp
-        return p1
-    else:
+    if x not in R.gens:
         raise NotImplementedError
+    ix = R.gens.index(x)
+    for precx in _giant_steps(prec):
+        e = rs_exp(p1, x, precx)
+        p2 = rs_mul(e, p1, x, precx)
+        residual = rs_trunc(p2 - p, x, precx)
+        if not residual:
+            continue
+        v = min(m[ix] for m in residual)
+        p3 = rs_series_inversion(p2 + e, x, precx - v)
+        p1 -= rs_mul(residual, p3, x, precx)
+    return p1
 
 def _exp1(p, x, prec):
     r"""Helper function for `rs\_exp`. """
@@ -1599,26 +1596,20 @@ def rs_cos_sin(p, x, prec):
     cn, sn = 1, 1
     for k in range(2, prec+2, 2):
         coeffs.extend([(one/cn, 0), (0, one/sn)])
-        cn, sn = -cn*k*(k - 1), -sn*k*(k + 1)
+        cn, sn = -k*(k - 1)*cn, -k*(k + 1)*sn
 
     c, s = zip(*coeffs)
     return (rs_series_from_list(p, c, x, prec), rs_series_from_list(p, s, x, prec))
 
-def _atanh(p, x, prec):
-    """
-    Expansion using formula
+def _atanh(p, x, prec, denom):
+    """Compute atanh(p) using the precomputed denominator 1 - p**2.
 
-    Faster for very small and univariate series
+    Expand the derivative, dp/(1 - p**2), as a series and integrate
+    to obtain atanh(p), up to an additive constant.
     """
-    R = p.ring
-    one = R(1)
-    c = [one]
-    p2 = rs_square(p, x, prec)
-    for k in range(1, prec):
-        c.append(one/(2*k + 1))
-    s = rs_series_from_list(p2, c, x, prec)
-    s = rs_mul(s, p, x, prec)
-    return s
+    dp = rs_diff(p, x)
+    inv = rs_series_inversion(denom, x, prec - 1)
+    return rs_integrate(rs_mul(dp, inv, x, prec - 1), x)
 
 def rs_atanh(p, x, prec):
     """
@@ -1653,15 +1644,8 @@ def rs_atanh(p, x, prec):
         except ValueError:
             raise DomainError("The given series cannot be expanded in "
                 "this domain.")
-
-    # Instead of using a closed form formula, we differentiate atanh(p) to get
-    # `1/(1-p**2) * dp`, whose series expansion is much easier to calculate.
-    # Finally we integrate to get back atanh
-    dp = rs_diff(p, x)
-    p1 = - rs_square(p, x, prec) + 1
-    p1 = rs_series_inversion(p1, x, prec - 1)
-    p1 = rs_mul(dp, p1, x, prec - 1)
-    return rs_integrate(p1, x) + const
+    denom = 1 - rs_square(p, x, prec)
+    return _atanh(p, x, prec, denom) + const
 
 def rs_asinh(p, x, prec):
     """
@@ -1863,9 +1847,9 @@ def _tanh(p, x, prec):
     R = p.ring
     p1 = R(0)
     for precx in _giant_steps(prec):
-        tmp = p - rs_atanh(p1, x, precx)
-        tmp = rs_mul(tmp, 1 - rs_square(p1, x, precx), x, precx)
-        p1 += tmp
+        denom = 1 - rs_square(p1, x, precx)
+        tmp = p - _atanh(p1, x, precx, denom)
+        p1 += rs_mul(tmp, denom, x, precx)
     return p1
 
 def rs_tanh(p, x, prec):

@@ -6,7 +6,7 @@ from .sympify import _sympify
 from .cache import cacheit
 from .singleton import S
 from .expr import Expr
-from .evalf import PrecisionExhausted
+from .evalf import PrecisionExhausted, pure_complex
 from .function import (expand_complex, expand_multinomial,
     expand_mul, _mexpand, PoleError)
 from .logic import fuzzy_bool, fuzzy_not, fuzzy_and, fuzzy_or
@@ -283,7 +283,7 @@ class Pow(Expr):
                 if getattr(e, 'q', None) == 2:
                     return True
                 n, d = e.as_numer_denom()
-                if n.is_integer and d == 2:
+                if d == 2 and n.is_integer:
                     return True
             def _n2(e):
                 """Return ``e`` evaluated to a Number with 2 significant
@@ -318,7 +318,7 @@ class Pow(Expr):
                     s = 1  # floor = 0
                 elif b.is_extended_nonnegative:
                     s = 1  # floor = 0
-                elif re(b).is_extended_nonnegative and (abs(e) < 2) == True:
+                elif (abs(e) < 2) == True and re(b).is_extended_nonnegative:
                     s = 1  # floor = 0
                 elif _half(expt):
                     s = exp(2*S.Pi*S.ImaginaryUnit*expt*floor(
@@ -1054,11 +1054,10 @@ class Pow(Expr):
                         g = expand_multinomial(f**(n - 1), deep=False)
                         return expand_mul(f*g, deep=False) + n*g*o
 
-                if base.is_number:
+                if (ri := pure_complex(base, or_real=True)):
                     # Efficiently expand expressions of the form (a + b*I)**n
                     # where 'a' and 'b' are real numbers and 'n' is integer.
-                    a, b = base.as_real_imag()
-
+                    a, b = ri
                     if a.is_Rational and b.is_Rational:
                         if not a.is_Integer:
                             if not b.is_Integer:
