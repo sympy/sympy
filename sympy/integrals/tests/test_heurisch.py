@@ -11,7 +11,7 @@ from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (acos, asin, atan, cos, sin, tan)
 from sympy.functions.special.bessel import (besselj, besselk, bessely, jn)
-from sympy.functions.special.error_functions import erf
+from sympy.functions.special.error_functions import erf, Ci
 from sympy.integrals.integrals import Integral
 from sympy.logic.boolalg import And
 from sympy.matrices import Matrix
@@ -422,3 +422,7 @@ def test_heurisch_issue_26504():
     ans = 972*2**(3*x)*3**(7*x)/(3*log(2) + 7*log(3))
     assert heurisch(f, x) == ans
     assert integrate(f, x) == ans
+
+
+def test_nonrational_derivatives():
+    assert heurisch(Ci(x)*besselj(0, 2*sqrt(7*x)), x) is None

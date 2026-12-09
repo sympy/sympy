@@ -526,7 +526,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
         mapping = mapping + unnecessary_permutations
         diffs = [ _substitute(dcache.get_diff(g)) for g in terms ]
         denoms = [ g.as_numer_denom()[1] for g in diffs ]
-        if all(h.is_polynomial(*V) for h in denoms) and _substitute(f).is_rational_function(*V):
+        if all(d.is_rational_function(*V) for d in diffs) and _substitute(f).is_rational_function(*V):
             denom = reduce(lambda p, q: lcm(p, q, *V), denoms)
             break
     else:
