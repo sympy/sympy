@@ -673,7 +673,12 @@ class polygamma(DefinedFunction):
         if n is S.NaN or z is S.NaN:
             return S.NaN
         elif z is oo:
-            return oo if n.is_zero else S.Zero
+            # psi(0, z) ~ log(z), and every integral of it (n < 0) grows
+            # without bound too; only the derivatives (n > 0) decay to 0
+            if n.is_integer and n.is_nonpositive:
+                return oo
+            if n.is_integer and n.is_positive:
+                return S.Zero
         elif z.is_Integer and z.is_nonpositive:
             return S.ComplexInfinity
         elif n is S.NegativeOne:

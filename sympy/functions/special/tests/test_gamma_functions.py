@@ -246,6 +246,9 @@ def test_polygamma():
     assert polygamma(0, -I*oo) is oo
     assert polygamma(1, oo) == 0
     assert polygamma(5, oo) == 0
+    assert polygamma(-1, oo) is oo
+    assert polygamma(-2, oo) is oo
+    assert polygamma(n, oo).func is polygamma
 
     assert polygamma(0, -9) is zoo
 
