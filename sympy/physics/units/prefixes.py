@@ -113,9 +113,9 @@ class Prefix(Expr):
 
         fact = self.scale_factor / other.scale_factor
 
-        if fact == 1:
-            return S.One
-        elif isinstance(other, Prefix):
+        if isinstance(other, Prefix):
+            if fact == 1:
+                return S.One
             prefix = self._prefix_with_scale_factor(fact)
             if prefix is not None:
                 return prefix
