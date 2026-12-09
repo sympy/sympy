@@ -119,7 +119,7 @@ debug this function to figure out the exact problem.
 from __future__ import annotations
 from functools import reduce
 
-from sympy.core import Basic, S, Mul, PoleError
+from sympy.core import Add, Basic, S, Mul, PoleError
 from sympy.core.cache import cacheit
 from sympy.core.function import AppliedUndef
 from sympy.core.intfunc import ilcm
@@ -539,8 +539,9 @@ def mrv_leadterm(e, x):
                 base = f.as_base_exp()[0].as_coeff_exponent(w)
                 ex = f.as_base_exp()[1]
                 lt = (base[0]**ex, base[1]*ex)
-        if any(limitinf(g.exp/logw, x) != 0 for g in lt[0].atoms(exp)
-                if g.has(x) and not g.has(w)):
+        c = Add(*[g.exp for g in Mul.make_args(lt[0])
+                  if isinstance(g, exp) and g.has(x) and not g.has(w)])
+        if c != 0 and limitinf(c/logw, x) != 0:
             raise exc
     return (lt[0].subs(log(w), logw), lt[1])
 
