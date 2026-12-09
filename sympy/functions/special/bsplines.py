@@ -89,6 +89,9 @@ def _bspline_polys(d, knots, x):
     from sympy.polys.rings import ring
 
     domain, t = construct_domain(knots, field=True)
+    if not domain.is_Exact:
+        # Domain conversion may make distinct knots equal.
+        return None
     R, T = ring(x, domain)
     row = [[R.one] for _ in range(len(knots) - 1)]
     for k in range(1, d + 1):
@@ -211,8 +214,9 @@ def bspline_basis(d, knots, n, x):
         support = tuple(knots[i] for i in range(n, n + d + 2))
         if all(k.is_finite is True for k in support) and all(
                 (a <= b) is S.true for a, b in pairwise(support)):
-            pieces = _bspline_polys(d, support, x)[0]
-            return _bspline_piecewise(pieces, support, x).xreplace({x: xvar})
+            row = _bspline_polys(d, support, x)
+            if row is not None:
+                return _bspline_piecewise(row[0], support, x).xreplace({x: xvar})
         denom = knots[n + d + 1] - knots[n + 1]
         if denom != S.Zero:
             B = (knots[n + d + 1] - x) / denom
