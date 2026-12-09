@@ -1396,7 +1396,7 @@ def eval_sum_hyper(f, i_a_b):
         return None
 
     from sympy.simplify.simplify import hypersimp
-    if f.has(Piecewise):
+    if f.has(Piecewise, Float):
         hs = None
     else:
         hs = hypersimp(f, i)
