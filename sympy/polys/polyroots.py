@@ -1146,6 +1146,7 @@ def roots(f, *gens,
     dumgens = symbols('x:%d' % len(f.gens), cls=Dummy)
     f = f.per(f.rep, dumgens)
 
+    degree = f.degree()
     (k,), f = f.terms_gcd()
 
     if not k:
@@ -1227,7 +1228,7 @@ def roots(f, *gens,
     # adding zero roots after non-trivial roots have been translated
     result.update(zeros)
 
-    if strict and sum(result.values()) < f.degree():
+    if strict and sum(result.values()) < degree:
         raise UnsolvableFactorError(filldedent('''
             Strict mode: some factors cannot be solved in radicals, so
             a complete list of solutions cannot be returned. Call
