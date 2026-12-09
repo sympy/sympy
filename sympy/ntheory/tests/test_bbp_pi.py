@@ -1,4 +1,5 @@
 from __future__ import annotations
+from sympy.core.numbers import Integer
 from sympy.core.random import randint
 
 from sympy.ntheory.bbp_pi import pi_hex_digits
@@ -133,3 +134,13 @@ def test_hex_pi_nth_digits():
     n = randint(0, len(dig))
     prec = randint(0, len(dig) - n)
     assert pi_hex_digits(n, prec) == dig[n: n + prec]
+
+
+def test_hex_pi_supports_index():
+    class Index:
+        def __index__(self):
+            return 3
+
+    assert pi_hex_digits(0, Integer(3)) == '324'
+    assert pi_hex_digits(3, Index()) == '3f6'
+    raises(ValueError, lambda: pi_hex_digits(0, 3.0))
