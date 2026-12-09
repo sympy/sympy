@@ -511,7 +511,7 @@ class Mul(Expr, AssocOp):
             new_c_powers = []
             for b, e in c_powers:
                 coeff, term = e.as_coeff_Mul()
-                new_c_powers.append((b, term if coeff == 1 else coeff*term))
+                new_c_powers.append((b, term if coeff is S.One else coeff*term))
 
             return new_c_powers
 
