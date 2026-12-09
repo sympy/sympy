@@ -2077,7 +2077,11 @@ class Mul(Expr, AssocOp):
         return self.func(*[t.as_leading_term(x, logx=logx, cdir=cdir) for t in self.args])
 
     def _eval_conjugate(self):
-        return self.func(*[t.conjugate() for t in self.args])
+        c, nc = self.args_cnc()
+        if len(nc) < 2:
+            return self.func(*[t.conjugate() for t in self.args])
+        if c:
+            return self.func(*[t.conjugate() for t in c])*self.func(*nc).conjugate()
 
     def _eval_transpose(self):
         return self.func(*[t.transpose() for t in self.args[::-1]])
