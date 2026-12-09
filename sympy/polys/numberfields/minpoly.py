@@ -15,7 +15,8 @@ from sympy.core.traversal import preorder_traversal
 from sympy.functions.elementary.complexes import conjugate
 from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.miscellaneous import sqrt, cbrt
-from sympy.functions.elementary.trigonometric import cos, sin, tan
+from sympy.functions.elementary.trigonometric import (cos, cot, csc, sec,
+    sin, tan)
 from sympy.ntheory.factor_ import divisors
 from sympy.utilities.iterables import subsets
 
@@ -626,6 +627,12 @@ def _minpoly_compose(ex, x, dom):
         res = _minpoly_cos(ex, x)
     elif ex.__class__ is tan:
         res = _minpoly_tan(ex, x)
+    elif ex.__class__ is sec:
+        res = _minpoly_compose(1/cos(ex.args[0]), x, dom)
+    elif ex.__class__ is csc:
+        res = _minpoly_compose(1/sin(ex.args[0]), x, dom)
+    elif ex.__class__ is cot:
+        res = _minpoly_compose(cos(ex.args[0])/sin(ex.args[0]), x, dom)
     elif ex.__class__ is exp:
         res = _minpoly_exp(ex, x)
     elif ex.__class__ is CRootOf:

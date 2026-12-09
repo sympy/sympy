@@ -9,7 +9,8 @@ from sympy.core.singleton import S
 from sympy.functions.elementary.complexes import conjugate
 from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.miscellaneous import (cbrt, sqrt)
-from sympy.functions.elementary.trigonometric import (cos, sin, tan)
+from sympy.functions.elementary.trigonometric import (cos, cot, csc, sec,
+    sin, tan)
 from sympy.ntheory.generate import nextprime
 from sympy.polys.polytools import Poly
 from sympy.polys.rootoftools import CRootOf
@@ -345,6 +346,15 @@ def test_minpoly_compose():
     assert mp.subs(x, tan(pi/10)).is_zero
 
     raises(NotAlgebraic, lambda: minimal_polynomial(tan(pi*sqrt(2)), x))
+
+
+def test_minpoly_issue_31643():
+    # sec, csc and cot at rational multiples of pi are handled by
+    # rewriting them in terms of sin and cos
+    assert minimal_polynomial(sec(pi/7), x) == x**3 - 4*x**2 - 4*x + 8
+    assert minimal_polynomial(csc(pi/7), x) == \
+        7*x**6 - 56*x**4 + 112*x**2 - 64
+    assert minimal_polynomial(cot(pi/7), x) == 7*x**6 - 35*x**4 + 21*x**2 - 1
 
 
 def test_minpoly_issue_7113():
