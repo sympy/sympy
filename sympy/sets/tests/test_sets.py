@@ -1925,3 +1925,16 @@ def test_issue_24726():
     expected_case_6 = Union(ImageSet(Lambda(n, 2*n*pi + 4*pi), Range(0, oo, 1)),
                             ImageSet(Lambda(n, 2*n*pi + 5*pi), Range(0, oo, 1)))
     assert sin_zeros.intersect(Interval(10, oo)).dummy_eq(expected_case_6)
+
+
+def test_issue_18081():
+    from sympy.functions.elementary.exponential import log
+    from sympy.functions.elementary.miscellaneous import sqrt
+    n, m = symbols('n, m')
+    assert imageset(Lambda(n, n*log(2)), S.Integers).intersection(S.Integers) == FiniteSet(0)
+    assert imageset(Lambda(n, n*log(2) + 3), S.Integers).intersection(S.Integers) == FiniteSet(3)
+    assert imageset(Lambda(n, n*sqrt(2) + S(1)/2), S.Integers).intersection(S.Integers) is S.EmptySet
+    assert imageset(Lambda(n, n*log(2) + 2), S.Integers).intersection(
+        imageset(Lambda(m, 2*m + 1), S.Integers)) is S.EmptySet
+    assert imageset(Lambda(n, n*log(2) + 3), S.Integers).intersection(
+        imageset(Lambda(m, 2*m + 1), S.Integers)) == FiniteSet(3)

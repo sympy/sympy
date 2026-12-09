@@ -279,6 +279,25 @@ def _(self, other):
         except (TypeError, NotImplementedError):
             # TypeError if equation not polynomial with rational coeff.
             # NotImplementedError if correct format but no solver.
+            # Handle linear fn = a*n + b with irrational a and rational b
+            # intersected with Integers or a rational linear ImageSet.
+            if fn.is_polynomial(n):
+                a = fn.coeff(n, 1)
+                b = fn.subs(n, 0)
+                if fn == a*n + b and a.is_irrational:
+                    r, b_a = b.as_independent(a, as_Add=True)
+                    k = b_a / a
+                    if k.is_integer and r.is_rational:
+                        if other is S.Integers:
+                            if r.is_integer:
+                                return FiniteSet(r)
+                            if r.is_integer is False:
+                                return S.EmptySet
+                        elif gm.is_polynomial(m):
+                            c = gm.coeff(m, 1)
+                            d = gm.subs(m, 0)
+                            if gm == c*m + d and c.is_rational and d.is_rational:
+                                return FiniteSet(r).intersection(other)
             return
         # 3 cases are possible for solns:
         # - empty set,
