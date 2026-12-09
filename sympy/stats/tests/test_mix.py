@@ -73,6 +73,8 @@ def test_mix_expression():
     Y, E = Poisson('Y', 1), Exponential('E', 1)
     assert P(Eq(Y + E, 1)) == 0
     assert P(Ne(Y + E, 2)) == 1
+    assert P(Ne(Y + E, Y + E, evaluate=False)) == 0
+    assert P(Ne(Y + E, Y + E + 1, evaluate=False)) == 1
 
     k, j, z = Dummy('k'), Dummy('j'), Dummy('z')
 

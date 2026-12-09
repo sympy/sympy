@@ -231,13 +231,18 @@ class DiscretePSpace(PSpace):
         complement = isinstance(condition, Ne)
         if complement:
             condition = Eq(condition.args[0], condition.args[1])
+            if condition is S.true:
+                return S.Zero
+            if condition is S.false:
+                return S.One
         try:
             _domain = self.where(condition).set
             if condition == False or _domain is S.EmptySet:
-                return S.Zero
-            if condition == True or _domain == self.domain.set:
-                return S.One
-            prob = self.eval_prob(_domain)
+                prob = S.Zero
+            elif condition == True or _domain == self.domain.set:
+                prob = S.One
+            else:
+                prob = self.eval_prob(_domain)
         except NotImplementedError:
             from sympy.stats.rv import density
             expr = condition.lhs - condition.rhs
