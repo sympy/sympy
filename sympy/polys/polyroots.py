@@ -885,22 +885,6 @@ def roots(
     strict: bool = False,
     **flags: Any,
 ) -> list[Expr]: ...
-@overload
-def roots(
-    f: (Expr | Equality | Poly | complex | str
-        | Sequence[Expr | complex | str] | dict[Tmonom, Tcoeff]),
-    *gens: Expr,
-    auto: bool = True,
-    cubics: bool = True,
-    trig: bool = False,
-    quartics: bool = True,
-    quintics: bool = False,
-    multiple: bool = False,
-    filter: Literal['C', 'Z', 'Q', 'R', 'I'] | None = None,
-    predicate: Callable[[Expr], bool | None] | None = None,
-    strict: bool = False,
-    **flags: Any,
-) -> dict[Expr, int] | list[Expr]: ...
 
 @public
 def roots(
