@@ -1407,31 +1407,15 @@ def eval_sum_hyper(f, i_a_b):
             hs = nsimplify(hs)
 
     old_sum = Sum(f, (i, a, b))
+
+
     if a is S.NegativeInfinity:
         hs_neg = None if hs is None else 1 / hs.subs(i, -1 - i)
-
-    if b != S.Infinity:
-        if a is S.NegativeInfinity:
+        if b != S.Infinity:
             res = _eval_sum_hyper(f.subs(i, -i), hs_neg, i, -b)
             if res is not None:
                 return Piecewise(res, (old_sum, True))
-        else:
-            n_illegal = lambda x: sum(x.count(_) for _ in _illegal)
-            had = n_illegal(f)
-            # check that no extra illegals are introduced
-            res1 = _eval_sum_hyper(f, hs, i, a)
-            if res1 is None or n_illegal(res1) > had:
-                return
-            res2 = _eval_sum_hyper(f, hs, i, b + 1)
-            if res2 is None or n_illegal(res2) > had:
-                return
-            (res1, cond1), (res2, cond2) = res1, res2
-            cond = And(cond1, cond2)
-            if cond == False:
-                return None
-            return Piecewise((res1 - res2, cond), (old_sum, True))
 
-    if a is S.NegativeInfinity:
         res1 = _eval_sum_hyper(f.subs(i, -i), hs_neg, i, 1)
         res2 = _eval_sum_hyper(f, hs, i, 0)
         if res1 is None or res2 is None:
@@ -1442,6 +1426,21 @@ def eval_sum_hyper(f, i_a_b):
         if cond == False or cond.as_set() == S.EmptySet:
             return None
         return Piecewise((res1 + res2, cond), (old_sum, True))
+    elif b != S.Infinity:
+        n_illegal = lambda x: sum(x.count(_) for _ in _illegal)
+        had = n_illegal(f)
+        # check that no extra illegals are introduced
+        res1 = _eval_sum_hyper(f, hs, i, a)
+        if res1 is None or n_illegal(res1) > had:
+            return
+        res2 = _eval_sum_hyper(f, hs, i, b + 1)
+        if res2 is None or n_illegal(res2) > had:
+            return
+        (res1, cond1), (res2, cond2) = res1, res2
+        cond = And(cond1, cond2)
+        if cond == False:
+            return None
+        return Piecewise((res1 - res2, cond), (old_sum, True))
 
     # Now b == oo, a != -oo
     res = _eval_sum_hyper(f, hs, i, a)
