@@ -63,7 +63,11 @@ def _add_atan_floor_terms(antideriv, x):
     determined: ``c`` must be real, with a sign that does not change with
     ``x``, the rest of the argument must be finite at the poles, and if
     several ``tan`` and ``cot`` are present, it must be possible to tell
-    which poles they have in common. Otherwise the ``atan``
+    which poles they have in common. If the argument of the ``atan`` is
+    instead a rational function of ``x`` with rational coefficients, its
+    jumps at the real poles of odd order are canceled by ``Heaviside``
+    terms, provided the coefficients of the polynomial in the ``atan`` are
+    rational functions of ``x``. Otherwise the ``atan``
     remains discontinuous at its poles, and a definite integral computed
     from the antiderivative is wrong if there is a pole between the limits:
     Integral.doit() does not check for discontinuities of the
@@ -99,6 +103,10 @@ def _add_atan_floor_terms(antideriv, x):
         return antideriv
     A = Dummy('A')
     for atan_term in antideriv.atoms(atan):
+        correction = _atan_pole_correction(antideriv, atan_term, x)
+        if correction is not None:
+            antideriv += correction
+            continue
         correction = _atan_floor_correction(atan_term.args[0], x)
         if correction is None:
             continue
@@ -211,6 +219,43 @@ def _atan_floor_correction(atan_arg, x):
             (g['phi'] - k)/ratio.q))
     return Add(*result)
 
+
+
+def _atan_pole_correction(antideriv, atan_term, x):
+    # Heaviside terms making antideriv continuous at the real poles of the
+    # argument of atan_term, if it is a rational function of x with rational
+    # coefficients and antideriv is a polynomial in atan_term whose
+    # coefficients are rational functions of x finite at the poles. At a pole
+    # r of odd order k, the argument num/den goes from -s*oo to s*oo with
+    # s = sign(num(r)*den^(k)(r)), so atan_term goes from -s*pi/2 to s*pi/2.
+    num, den = cancel(atan_term.args[0]).as_numer_denom()
+    try:
+        num, den = Poly(num, x), Poly(den, x)
+    except PolynomialError:
+        return None
+    if not all(p.domain.is_ZZ or p.domain.is_QQ for p in (num, den)):
+        return None
+    A = Dummy('A')
+    poly = antideriv.xreplace({atan_term: A}).as_poly(A)
+    if poly is None:
+        return None
+    coeffs = [cancel(c) for c in poly.all_coeffs()[:-1]]
+    if not all(c.is_rational_function(x) for c in coeffs):
+        return None
+    terms = []
+    for f, k in den.sqf_list()[1]:
+        if k % 2 == 0:
+            continue
+        dk = den.diff((x, k))
+        for r in f.real_roots():
+            s = sign(num.eval(r)*dk.eval(r))
+            cr = [c.subs(x, r) for c in coeffs]
+            if any(c.is_finite is not True for c in cr):
+                return None
+            jump = Add(*[c*((s*pi/2)**i - (-s*pi/2)**i)
+                for i, c in enumerate(reversed(cr), 1)])
+            terms.append(-jump*Heaviside(x - r))
+    return Add(*terms) if terms else None
 
 class Integral(AddWithLimits):
     """Represents unevaluated integral."""
