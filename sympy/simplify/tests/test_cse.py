@@ -19,6 +19,7 @@ from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (cos, sin)
+from sympy.integrals.integrals import Integral
 from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions import Inverse, MatAdd, MatMul, Transpose
 from sympy.polys.rootoftools import CRootOf
@@ -305,6 +306,37 @@ def test_cse_bound_variables():
     s = Sum(d + d**2, (i, 1, 2))
     assert cse(s) == ([(x0, f(x))], [Sum(
         Derivative(x0, i) + Derivative(x0, i)**2, (i, 1, 2))])
+
+
+def test_cse_indefinite_integrals():
+    p = x + 1
+    e = p**2 + p**3
+    s = Integral(e, x)
+    assert cse(s) == ([], [s])
+    assert cse([s, e]) == ([(x0, p)], [s, x0**2 + x0**3])
+
+    s = Integral(e, x, (y, 0, 1))
+    assert cse(s) == ([], [s])
+    s = Integral(e, x, (y, p, p))
+    assert cse([s, e]) == ([(x0, p)],
+        [Integral(e, x, (y, x0, x0)), x0**2 + x0**3])
+
+    q = y + z
+    f = q**2 + q**3
+    g = x0**2 + x0**3
+    # Preserve implicit limits and genuine evaluation points alike.
+    for limits in [(x,), (x, w), (x, (w, w)), ((w, w), x)]:
+        assert cse(Integral(e + f, *limits)) == ([(x0, q)],
+            [Integral(e + g, *limits)])
+
+    s = Integral(e + f, x, (x, 0, 1))
+    assert cse(s) == ([], [s])
+    s = Integral(sin(Integral(e + f, x)), (x, 0, 1))
+    assert cse(s) == ([(x0, q)],
+        [Integral(sin(Integral(e + g, x)), (x, 0, 1))])
+
+    assert cse(Integral(f + x0, x0)) == ([(x1, q)],
+        [Integral(x1**2 + x1**3 + x0, x0)])
 
 
 def test_cse_Subs():

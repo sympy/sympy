@@ -9,7 +9,7 @@ from sympy.core.function import Function, AppliedUndef, Derivative
 from sympy.core.exprtools import factor_terms
 from sympy.core.singleton import S
 from sympy.core.sorting import ordered
-from sympy.core.symbol import symbols, Symbol
+from sympy.core.symbol import symbols, Symbol, Dummy
 from sympy.core.traversal import iterargs, preorder_traversal
 from sympy.matrices import (MatrixBase, Matrix, ImmutableMatrix,
                             SparseMatrix, ImmutableSparseMatrix)
@@ -524,25 +524,53 @@ class _CSEBindings:
         self.nodes = {}
         self.dummies = set()
 
+    @staticmethod
+    def collapse_implicit(args, implicit):
+        # Collapse only the evaluation points introduced by get().
+        return [args[0]] + [l[:1] if len(l) == 2 and l[1] in implicit else l
+                            for l in args[1:]]
+
     def get(self, expr):
         variables = getattr(expr, 'bound_symbols', None)
         if variables is None:
-            return expr, {}
+            return expr, {}, ()
         key = id(expr)
         if key in self.nodes:
             return self.nodes[key][1:]
-        # Compound patterns and implicit limits cannot in general be
-        # renamed without changing the meaning of the expression.
-        fresh, restore = None, {}
+
+        from sympy.integrals.integrals import Integral
+        is_integral = isinstance(expr, Integral)
+        if is_integral:
+            variables = expr.variables
+        # Compound patterns and repeated binding variables are kept opaque.
+        fresh, restore, implicit = None, {}, ()
         if (variables and len(set(variables)) == len(variables)
                 and all(v.is_Symbol for v in variables)):
-            fresh, restore = expr._freshen_bound_symbols()
-            if not restore or fresh.xreplace(restore) != expr:
-                fresh, restore = None, {}
+            target = expr
+            if is_integral and any(len(l) == 1 for l in expr.limits):
+                # Expose implicit evaluation points with private markers.
+                # Unlike (x, x), (x, marker) will not collapse during subs.
+                limits, markers = [], []
+                for l in expr.limits:
+                    if len(l) == 1:
+                        marker = Dummy(commutative=l[0].is_commutative)
+                        markers.append(marker)
+                        l = (l[0], marker)
+                    limits.append(l)
+                target = expr.func(expr.function, *limits)
+                implicit = tuple(markers)
+            fresh, restore = target._freshen_bound_symbols()
+            restored = fresh
+            if implicit:
+                restored = (expr.func(*self.collapse_implicit(fresh.args, implicit))
+                            if isinstance(fresh, Integral) else None)
+            if not restore or restored is None or restored.xreplace(restore) != expr:
+                fresh, restore, implicit = None, {}, ()
         self.dummies.update(restore)
+        self.dummies.update(implicit)
         # Retain the original object: id alone is not a lasting identity.
-        self.nodes[key] = expr, fresh, restore
-        return fresh, restore
+        self.nodes[key] = expr, fresh, restore, implicit
+        return fresh, restore, implicit
 
 
 def opt_cse(exprs, order='canonical', *, _bindings=None):
@@ -599,7 +627,7 @@ def opt_cse(exprs, order='canonical', *, _bindings=None):
         seen_subexp.add(expr)
 
         if _bindings is not None:
-            fresh, restore = _bindings.get(expr)
+            fresh, restore, _ = _bindings.get(expr)
             if fresh is None:
                 return
             if restore:
@@ -740,7 +768,7 @@ def tree_cse(exprs, symbols, opt_subs=None, order='canonical', ignore=(), *, _bi
                 expr = opt_subs[expr]
 
             if scoped:
-                fresh, restore = _bindings.get(expr)
+                fresh, restore, _ = _bindings.get(expr)
                 if fresh is None:
                     excluded_symbols.update(s.name for s in expr.atoms(Symbol))
                     return
@@ -782,7 +810,7 @@ def tree_cse(exprs, symbols, opt_subs=None, order='canonical', ignore=(), *, _bi
         orig_expr = expr
         if expr in opt_subs:
             expr = opt_subs[expr]
-        fresh, restore = _bindings.get(expr) if scoped else (expr, {})
+        fresh, restore, implicit = _bindings.get(expr) if scoped else (expr, {}, ())
 
         # If enabled, parse Muls and Adds arguments by order to ensure
         # replacement order independent from hashes
@@ -806,6 +834,8 @@ def tree_cse(exprs, symbols, opt_subs=None, order='canonical', ignore=(), *, _bi
 
         new_args = list(map(_rebuild, args))
         if isinstance(expr, Unevaluated) or new_args != list(args):
+            if implicit:
+                new_args = _bindings.collapse_implicit(new_args, implicit)
             new_expr = expr.func(*new_args)
             if restore:
                 new_expr = new_expr.xreplace(restore)
