@@ -5,7 +5,6 @@ from sympy.core.numbers import (I, Rational, pi)
 from sympy.core.singleton import S
 from sympy.core.sorting import ordered
 from sympy.core.symbol import (Symbol, Wild, symbols)
-from sympy.core.sorting import ordered
 from sympy.functions.elementary.complexes import (conjugate, im, re)
 from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.miscellaneous import (root, sqrt)
@@ -534,8 +533,6 @@ def test_roots0():
 
     assert roots(x**3, x, multiple=True) == [S.Zero, S.Zero, S.Zero]
     assert roots(1234, x, multiple=True) == []
-    f = x**3 - (y + 1)**3
-    assert roots(f, x, multiple=True) == list(ordered(roots(f, x)))
 
     f = x**3 - (y + 1)**3
     r = roots(f, x)
