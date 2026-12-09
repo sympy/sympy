@@ -315,6 +315,11 @@ def test_chebyshev():
     raises(ArgumentIndexError, lambda: chebyshevu(n, x).fdiff(3))
 
 
+    # negative non-integer order stays unevaluated instead of raising
+    assert chebyshevu(Rational(-1, 2), x).args == (Rational(-1, 2), x)
+    assert chebyshevu(Rational(-5, 2), x).args == (Rational(-5, 2), x)
+    assert chebyshevu(-2.5, x).args == (-2.5, x)
+
 def test_hermite():
     assert hermite(0, x) == 1
     assert hermite(1, x) == 2*x

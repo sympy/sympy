@@ -656,7 +656,7 @@ class chebyshevu(OrthogonalPolynomial):
                 # U_{-n}(x)  --->  -U_{n-2}(x)
                 if n == S.NegativeOne:
                     return S.Zero
-                else:
+                elif n.is_integer:
                     return -cls._eval_at_order(-n - 2, x)
             else:
                 return cls._eval_at_order(n, x)
