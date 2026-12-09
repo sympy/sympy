@@ -410,7 +410,7 @@ def isolate(alg, eps=None, fast=False):
     ========
 
     >>> from sympy import isolate, sqrt, Rational
-    >>> print(isolate(sqrt(2)))  # doctest: +SKIP
+    >>> print(isolate(sqrt(2)))
     (1, 2)
     >>> print(isolate(sqrt(2), eps=Rational(1, 100)))
     (24/17, 17/12)
