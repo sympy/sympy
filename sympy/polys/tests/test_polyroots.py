@@ -418,6 +418,11 @@ def test_roots_input_types() -> None:
     assert roots({2: 1, 0: -1}, x) == expected
     assert roots({(2,): 1, (0,): -1}, x) == expected
     assert roots((1, 0, -1), x) == expected
+    assert roots([1, '0', -1]) == expected
+    assert roots((1, '0', -1), x) == expected
+    assert roots(range(1, -2, -1), x) == expected
+    coefficients: dict[int, int | str] = {2: '1', 0: -1}
+    assert roots(coefficients, x) == expected
     assert roots('x**2 - 1') == expected
     assert roots(1) == {}
 

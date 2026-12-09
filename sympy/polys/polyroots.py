@@ -33,13 +33,13 @@ from sympy.utilities import public
 from sympy.utilities.misc import filldedent
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
     from sympy.core.expr import Expr
     from sympy.core.numbers import NegativeInfinity
     from sympy.core.relational import Equality
     from typing import TypeVar
 
-    Tcoeff = TypeVar('Tcoeff', bound='Expr | complex')
+    Tcoeff = TypeVar('Tcoeff', bound='Expr | complex | str')
     Tmonom = TypeVar('Tmonom', bound=int | tuple[int, ...])
 
 
@@ -855,8 +855,8 @@ def preprocess_roots(poly: Poly) -> tuple[Expr, Poly]:
 
 @overload
 def roots(
-    f: (Expr | Equality | Poly | complex | str | list[Tcoeff]
-        | tuple[Expr | complex, ...] | dict[Tmonom, Tcoeff]),
+    f: (Expr | Equality | Poly | complex | str
+        | Sequence[Expr | complex | str] | dict[Tmonom, Tcoeff]),
     *gens: Expr,
     auto: bool = True,
     cubics: bool = True,
@@ -871,8 +871,8 @@ def roots(
 ) -> dict[Expr, int]: ...
 @overload
 def roots(
-    f: (Expr | Equality | Poly | complex | str | list[Tcoeff]
-        | tuple[Expr | complex, ...] | dict[Tmonom, Tcoeff]),
+    f: (Expr | Equality | Poly | complex | str
+        | Sequence[Expr | complex | str] | dict[Tmonom, Tcoeff]),
     *gens: Expr,
     auto: bool = True,
     cubics: bool = True,
@@ -887,8 +887,8 @@ def roots(
 ) -> list[Expr]: ...
 @overload
 def roots(
-    f: (Expr | Equality | Poly | complex | str | list[Tcoeff]
-        | tuple[Expr | complex, ...] | dict[Tmonom, Tcoeff]),
+    f: (Expr | Equality | Poly | complex | str
+        | Sequence[Expr | complex | str] | dict[Tmonom, Tcoeff]),
     *gens: Expr,
     auto: bool = True,
     cubics: bool = True,
@@ -904,8 +904,8 @@ def roots(
 
 @public
 def roots(
-    f: (Expr | Equality | Poly | complex | str | list[Tcoeff]
-        | tuple[Expr | complex, ...] | dict[Tmonom, Tcoeff]),
+    f: (Expr | Equality | Poly | complex | str
+        | Sequence[Expr | complex | str] | dict[Tmonom, Tcoeff]),
     *gens: Expr,
     auto: bool = True,
     cubics: bool = True,
@@ -926,8 +926,9 @@ def roots(
     with its roots and their multiplicities.
 
     You can also pass an equation, a polynomial written as a string, or a
-    constant. For a tuple of coefficients or a dictionary mapping exponents
-    to coefficients, supply the generator.
+    constant. Lists of coefficients use an implicit generator. Supply the
+    generator for other coefficient sequences and for dictionaries mapping
+    exponents to coefficients. Coefficients can be given as strings.
 
     Only roots expressible via radicals will be returned.  To get
     a complete set of roots use RootOf class or numerical methods
