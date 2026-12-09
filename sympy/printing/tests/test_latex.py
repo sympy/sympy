@@ -1734,6 +1734,11 @@ def test_latex_mul_symbol():
     assert latex(4*x, mul_symbol='dot') == r"4 \cdot x"
     assert latex(4*x, mul_symbol='ldot') == r"4 \,.\, x"
 
+    assert latex(2*x, mul_symbol=r'\star') == r"2\star x"
+    assert latex(2*x*y, mul_symbol=r'\star') == r"2\star x\star y"
+    assert latex(1.5*3**x, mul_symbol=r'\star') == r"1.5\star 3^{x}"
+    assert latex(3*x**2*y, mul_symbol='\\,') == r"3\,x^{2}\,y"
+
 
 def test_latex_issue_24112():
     from sympy.parsing.sympy_parser import parse_expr

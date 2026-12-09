@@ -194,12 +194,15 @@ class LatexPrinter(Printer):
             "dot": r" \cdot ",
             "times": r" \times "
         }
+        custom_mul_symbol = self._settings['mul_symbol']
+        if (isinstance(custom_mul_symbol, str)
+                and re.search(r'\\[A-Za-z]+$', custom_mul_symbol)):
+            custom_mul_symbol += ' '
         try:
             self._settings['mul_symbol_latex'] = \
                 mul_symbol_table[self._settings['mul_symbol']]
         except KeyError:
-            self._settings['mul_symbol_latex'] = \
-                self._settings['mul_symbol']
+            self._settings['mul_symbol_latex'] = custom_mul_symbol
         try:
             self._settings['mul_symbol_latex_numbers'] = \
                 mul_symbol_table[self._settings['mul_symbol'] or 'dot']
@@ -209,8 +212,7 @@ class LatexPrinter(Printer):
                 self._settings['mul_symbol_latex_numbers'] = \
                     mul_symbol_table['dot']
             else:
-                self._settings['mul_symbol_latex_numbers'] = \
-                    self._settings['mul_symbol']
+                self._settings['mul_symbol_latex_numbers'] = custom_mul_symbol
 
         self._delim_dict = {'(': ')', '[': ']'}
 
