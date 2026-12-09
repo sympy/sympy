@@ -1701,4 +1701,6 @@ def test_issue_23952():
 def test_regression_31488():
     # temporarily induced in https://github.com/sympy/sympy/pull/31488
     # (see smichr's comments thereupon)
+    i = Symbol('i', integer=True)
+    f = 0.31**i*binomial(i, 2)
     assert abs(summation(f, (i, 4, oo)) - 0.107060842299602) < 1e-14
