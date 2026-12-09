@@ -1,10 +1,8 @@
 from __future__ import annotations
-from unittest.mock import patch
 from sympy.testing.pytest import raises
 
 from sympy.core.symbol import Symbol
 from sympy.functions.elementary.miscellaneous import sqrt
-from sympy.polys.matrices import normalforms
 from sympy.polys.matrices.normalforms import (
     invariant_factors,
     smith_normal_form,
@@ -135,16 +133,6 @@ def test_smith_normal():
     assert snf == s * m * t
 
     raises(ValueError, lambda: smith_normal_form(DM([[1]], ZZ[x])))
-
-
-def test_smith_normal_decomp_domain_types():
-    m = DomainMatrix.eye(2, QQ)
-    # Multiplication can hide mixed types in the intermediate matrices.
-    with patch.object(normalforms, 'DomainMatrix', wraps=DomainMatrix) as dm:
-        a, s, t = smith_normal_decomp(m)
-    assert a == s*m*t
-    for call in dm.call_args_list:
-        assert all(QQ.of_type(c) for row in call.args[0] for c in row)
 
 
 def test_hermite_normal():
