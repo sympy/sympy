@@ -66,6 +66,9 @@ def test_independent_array_derivative_shape():
     assert x.diff(x, 2, Array([x, y])) == Array.zeros(2)
     assert t.diff(Array([x, y]), Array([x, y, z])) == Array.zeros(3, 2)
     assert x.diff(Function("f")(x).diff(x), Array([x, y])) == Array.zeros(2)
+    assert x.diff(Array([z, t]), Matrix([[z, t, t]])) == Array.zeros(1, 3, 2)
+    assert Matrix([[x, y]]).diff(Array([z]), Matrix([[z, t]])) == \
+        Array.zeros(1, 2, 1, 1, 2)
 
 
 def test_derivative_routing_to_array_derivative():

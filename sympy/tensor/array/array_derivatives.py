@@ -53,7 +53,7 @@ class ArrayDerivative(Derivative):
             if isinstance(array, MatrixBase):
                 return array.zeros(*shape)
             return ZeroMatrix(*shape)
-        if isinstance(array, MatrixExpr) or any(
+        if isinstance(array, MatrixExpr) and not isinstance(array, MatrixBase) or any(
                 not isinstance(dim, (int, Integer)) for dim in shape):
             return ZeroArray(*shape)
         if isinstance(array, NDimArray):
