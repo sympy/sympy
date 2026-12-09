@@ -2335,12 +2335,13 @@ def test_issue_14642():
 
 def test_issue_13961():
     V = (ax, bx, cx, gx, jx, lx, mx, nx, q) = symbols('ax bx cx gx jx lx mx nx q')
-    S = (ax*q - lx*q - mx, ax - gx*q - lx, bx*q**2 + cx*q - jx*q - nx, q*(-ax*q + lx*q + mx), q*(-ax + gx*q + lx))
+    eqs = (ax*q - lx*q - mx, ax - gx*q - lx, bx*q**2 + cx*q - jx*q - nx, q*(-ax*q + lx*q + mx), q*(-ax + gx*q + lx))
 
-    sol = FiniteSet((lx + mx/q, (-cx*q + jx*q + nx)/q**2, cx, mx/q**2, jx, lx, mx, nx, Complement({q}, {0})),
-                    (lx + mx/q, (cx*q - jx*q - nx)/q**2*-1, cx, mx/q**2, jx, lx, mx, nx, Complement({q}, {0})))
-    assert nonlinsolve(S, *V) == sol
-    # The two solutions are in fact identical, so even better if only one is returned
+    sol = FiniteSet((lx + mx/q, (-cx*q + jx*q + nx)/q**2, cx, mx/q**2, jx, lx, mx, nx, Complement({q}, {0})))
+    assert nonlinsolve(eqs, *V) == sol
+
+    f = bx*q**2 + cx*q - jx*q - nx
+    assert solveset(f, bx, S.Reals) == Intersection(solveset(f, bx), S.Reals)
 
 
 def test_issue_14541():
@@ -2622,10 +2623,9 @@ def test_substitution_redundant():
     assert substitution([x**2 - y**2, z - 1], [x, z]) == \
            {(-y, 1), (y, 1), (-sqrt(y**2), 1), (sqrt(y**2), 1)}
 
-    # the system below has three solutions. Two of the solutions
-    # returned by substitution are redundant.
+    # the system below has three solutions
     res = substitution([x - y, y**3 - 3*y**2 + 1], [x, y])
-    assert len(res) == 5
+    assert len(res) == 3
 
 
 def test_issue_5132_substitution():
@@ -2815,7 +2815,7 @@ def test_issue_14987():
 def test_simplification():
     eq = x + (a - b)/(-2*a + 2*b)
     assert solveset(eq, x) == FiniteSet(S.Half)
-    assert solveset(eq, x, S.Reals) == Intersection({-((a - b)/(-2*a + 2*b))}, S.Reals)
+    assert solveset(eq, x, S.Reals) == FiniteSet(S.Half)
     # So that ap - bn is not zero:
     ap = Symbol('ap', positive=True)
     bn = Symbol('bn', negative=True)
