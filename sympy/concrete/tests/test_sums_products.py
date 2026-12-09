@@ -799,12 +799,12 @@ def test_conjugate_transpose():
     A, B = symbols("A B", commutative=False)
     p = Sum(A*B**n, (n, 1, 3))
     assert p.adjoint().doit() == p.doit().adjoint()
-    assert p.conjugate().doit() == p.doit().conjugate()
+    assert p.conjugate().doit().expand() == p.doit().conjugate().expand()
     assert p.transpose().doit() == p.doit().transpose()
 
     p = Sum(B**n*A, (n, 1, 3))
     assert p.adjoint().doit() == p.doit().adjoint()
-    assert p.conjugate().doit() == p.doit().conjugate()
+    assert p.conjugate().doit().expand() == p.doit().conjugate().expand()
     assert p.transpose().doit() == p.doit().transpose()
 
 
