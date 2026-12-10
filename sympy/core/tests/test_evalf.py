@@ -904,4 +904,3 @@ def test_issue_31034():
     assert NS((-neg_radicand)**Rational(1, 3), 15) == '2.28942848510666'
     assert NS(exp(1 + e1), 15) == '2.71828182845905'
     assert NS(exp(10**6 + e1), 15) == '3.03321539680209e+434294'
-    
