@@ -355,7 +355,18 @@ def checksol(f, symbol, sol=None, **flags):
             val_n = val.n(18).n(12, chop=True)
             if val_n is S.NaN:
                 return False
-            return (abs(val_n) < 1e-9) is S.true
+            if (abs(val_n) < 1e-9) is not S.true:
+                return False
+            if not val.has(Float, LambertW):
+                # The solver may have a simpler exact representation of
+                # the candidate available for this check.
+                check_zero = flags.get('_check_zero')
+                zero = check_zero(sol) if check_zero is not None else None
+                if zero is None:
+                    zero = val.is_zero
+                if zero is False:
+                    return False
+            return True
 
     if flags.get('warn', False):
         warnings.warn("\n\tWarning: could not verify solution %s." % sol)
@@ -1709,6 +1720,7 @@ def _solve(f, *symbols, **flags):
 
     # fallback if above fails
     # -----------------------
+    check_zero = None
     if result is False:
         # try unrad
         if flags.pop('_unrad', True):
@@ -1721,13 +1733,32 @@ def _solve(f, *symbols, **flags):
                 if cov:
                     isym, ieq = cov
                     inv = _vsolve(ieq, symbol, **flags)[0]
-                    rv = {inv.subs(xi) for xi in _solve(eq, isym, **flags)}
+                    covsol = _solve(eq, isym, **flags)
+                    if check:
+                        unrad_roots = {inv.subs(xi): xi[isym] for xi in covsol}
+                        rv = set(unrad_roots)
+                    else:
+                        rv = {inv.subs(xi) for xi in covsol}
                 else:
+                    isym = inv = symbol
                     try:
                         rv = set(_vsolve(eq, symbol, **flags))
                     except NotImplementedError:
                         rv = None
+                    if check and rv is not None:
+                        unrad_roots = {v: v for v in rv}
                 if rv is not None:
+                    if check:
+                        def check_unrad_zero(sol):
+                            v = unrad_roots.get(sol[symbol])
+                            if (v is not None and v.is_number
+                                    and not v.has(Float) and any(
+                                        p.exp.is_Rational and not p.exp.is_Integer
+                                        and not p.base.is_Rational
+                                        for p in v.atoms(Pow))):
+                                return _check_unrad_zero(f_num, symbol, eq,
+                                                         isym, inv, v)
+                        check_zero = check_unrad_zero
                     result = [{symbol: v} for v in rv]
                     # if the flag wasn't set then unset it since unrad results
                     # can be quite long or of very high order
@@ -1769,8 +1800,28 @@ def _solve(f, *symbols, **flags):
     if check:
         # keep only results if the check is not False
         result = [r for r in result if
-                  checksol(f_num, r, **flags) is not False]
+                  checksol(f_num, r, _check_zero=check_zero, **flags) is not False]
     return result
+
+
+def _check_unrad_zero(f, symbol, eq, isym, inv, v):
+    """Check a known polynomial root without expanding its nested radicals."""
+    p = eq.as_poly(isym)
+    if p is None or not (p.domain.is_ZZ or p.domain.is_QQ):
+        return None
+    if p.degree() > 4:
+        return None
+    p = p.sqf_part()
+    if p.degree() < 2:
+        return None
+    # v is a root of p by construction. Its isolated-root representation
+    # retains the polynomial that would otherwise have to be rediscovered.
+    for root in p.all_roots(radicals=False):
+        if p.same_root(v, root):
+            val = f.subs(symbol, inv.subs(isym, root))
+            if val.is_number and not (val.atoms() & set(_illegal)):
+                return val.is_zero
+            return None
 
 
 def _remove_duplicate_solutions(solutions: list[dict[Expr, Expr]]
