@@ -108,12 +108,12 @@ class Prefix(Expr):
         return self.scale_factor * other
 
     def __truediv__(self, other):
-        if not hasattr(other, "scale_factor"):
+        from sympy.physics.units import Quantity
+        if not isinstance(other, (Quantity, Prefix)):
             return super().__truediv__(other)
 
-        fact = self.scale_factor / other.scale_factor
-
         if isinstance(other, Prefix):
+            fact = self.scale_factor / other.scale_factor
             if fact == 1:
                 return S.One
             prefix = self._prefix_with_scale_factor(fact)
