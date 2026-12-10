@@ -360,9 +360,9 @@ def test_issue_10052():
     assert P(X < oo) == 1
     assert P(X > oo) == 0
     raises(ValueError, lambda: P(X < 2, X > oo))
-    assert P(X < oo, X > oo) == 0
+    raises(ValueError, lambda: P(X < oo, X > oo))
     assert P(X < oo, X > 2) == 1
-    assert P(X < 3, X == 2) == 0
+    raises(ValueError, lambda: P(X < 3, X == 2))
     raises(ValueError, lambda: P(1))
     raises(ValueError, lambda: P(X < 1, 2))
 
