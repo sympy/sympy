@@ -240,9 +240,9 @@ def bspline_basis(d, knots, n, x):
     return result.xreplace({x: xvar})
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=8)
 def _bspline_basis_set(d, knots, x):
-    # Cache just the most recent set: a set may contain many splines.
+    # Keep a small cache since each entry contains an entire basis set.
     support = tuple(sympify(k) for k in knots)
     t = Dummy()
     row = _bspline_polys(d, support, t)
