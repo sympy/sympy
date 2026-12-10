@@ -439,3 +439,13 @@ def test_issue_20286():
     k = Dummy('k', integer = True)
     eq = Sum(Piecewise((-p**k*(1 - p)**(-k + n)*log(p**k*(1 - p)**(-k + n)*binomial(n, k))*binomial(n, k), (k >= 0) & (k <= n)), (nan, True)), (k, 0, n))
     assert eq.dummy_eq(H(B))
+
+
+def test_issue_29778():
+    A = RandomSymbol('A')
+    B = Normal('B', 0, 1)
+    assert pspace(A * B) == PSpace()
+    assert pspace(A + B > 0) == PSpace()
+    assert E(A * B) == Expectation(A * B)
+    assert P(A + B > 0) == Probability(A + B > 0)
+    raises(ValueError, lambda: IndependentProductPSpace(PSpace(), B.pspace))

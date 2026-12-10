@@ -394,6 +394,10 @@ class IndependentProductPSpace(ProductPSpace):
     """
 
     def __new__(cls, *spaces):
+        if any(space == PSpace() for space in spaces):
+            raise ValueError(
+                "Cannot form IndependentProductPSpace with an unspecified PSpace()"
+            )
         rs_space_dict = {}
         for space in spaces:
             for value in space.values:
@@ -648,6 +652,8 @@ def pspace(expr):
     # If only one space present
     if all(rv.pspace == rvs[0].pspace for rv in rvs):
         return rvs[0].pspace
+    if any(rv.pspace == PSpace() for rv in rvs):
+        return PSpace()
     from sympy.stats.compound_rv import CompoundPSpace
     from sympy.stats.stochastic_process import StochasticPSpace
     for rv in rvs:
