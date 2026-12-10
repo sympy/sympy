@@ -1,6 +1,8 @@
 from __future__ import annotations
-from sympy.functions import (binomial, bspline_basis, bspline_basis_set,
-                             interpolating_spline)
+from sympy.functions import binomial
+from sympy.functions.special.bsplines import (
+    bspline_basis, bspline_basis_set, interpolating_spline,
+    _bspline_basis_set)
 from sympy.core.numbers import Float, Rational
 from sympy.core.singleton import S
 from sympy.core.symbol import symbols
@@ -142,6 +144,10 @@ def test_shared_basis_set():
     expected = basis[:]
     basis.clear()
     assert bspline_basis_set(2, knots, x) == expected
+    _bspline_basis_set.cache_clear()
+    for v in (x, y, x, y):
+        bspline_basis_set(2, knots, v)
+    assert _bspline_basis_set.cache_info().hits == 2
 
 
 # Tests for interpolating_spline
