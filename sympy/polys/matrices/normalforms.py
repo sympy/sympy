@@ -200,9 +200,9 @@ def _smith_normal_decomp(
                 continue
             d, r = domain.div(m[0][j], pivot)
             if r == zero:
-                add_columns(m, 0, j, 1, 0, -d, 1)
+                add_columns(m, 0, j, one, zero, -d, one)
                 if full:
-                    add_columns(t, 0, j, 1, 0, -d, 1)
+                    add_columns(t, 0, j, one, zero, -d, one)
             else:
                 a, b, g = domain.gcdex(pivot, m[0][j])
                 d_0 = domain.exquo(m[0][j], g)
