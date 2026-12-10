@@ -747,7 +747,6 @@ def test_uniq():
     raises(RuntimeError, lambda: [f.remove(i) for i in uniq(f)])
     f = [[1]]
     raises(RuntimeError, lambda: [f.remove(i) for i in uniq(f)])
-    #added something to fix
     assert list(uniq([1, [2], 1])) == [1, [2]]
     assert list(uniq([[1], 2, [3], 2])) == [[1], 2, [3]]
 
