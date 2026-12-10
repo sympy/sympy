@@ -632,7 +632,7 @@ def _minpoly_compose(ex, x, dom):
     elif ex.__class__ is csc:
         res = _minpoly_compose(1/sin(ex.args[0]), x, dom)
     elif ex.__class__ is cot:
-        res = _minpoly_compose(cos(ex.args[0])/sin(ex.args[0]), x, dom)
+        res = _minpoly_compose(1/tan(ex.args[0]), x, dom)
     elif ex.__class__ is exp:
         res = _minpoly_exp(ex, x)
     elif ex.__class__ is CRootOf:

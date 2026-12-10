@@ -350,11 +350,14 @@ def test_minpoly_compose():
 
 def test_minpoly_issue_31643():
     # sec, csc and cot at rational multiples of pi are handled by
-    # rewriting them in terms of sin and cos
+    # rewriting them in terms of the sin, cos and tan handlers
     assert minimal_polynomial(sec(pi/7), x) == x**3 - 4*x**2 - 4*x + 8
     assert minimal_polynomial(csc(pi/7), x) == \
         7*x**6 - 56*x**4 + 112*x**2 - 64
     assert minimal_polynomial(cot(pi/7), x) == 7*x**6 - 35*x**4 + 21*x**2 - 1
+    assert minimal_polynomial(cot(pi/3), x) == 3*x**2 - 1
+    assert minimal_polynomial(cot(pi/12), x) == x**2 - 4*x + 1
+    raises(NotAlgebraic, lambda: minimal_polynomial(cot(pi*sqrt(2)), x))
 
 
 def test_minpoly_issue_7113():
