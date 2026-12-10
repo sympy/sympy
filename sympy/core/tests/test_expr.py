@@ -1961,6 +1961,17 @@ def test_is_constant():
     assert (x*meter).is_constant() is False
 
 
+def test_equals_with_order():
+    assert (x + O(x**3)).equals(x + O(x**3))
+    assert (x**2*(1 + I) + O(x**3)).equals(
+        x**2 + I*x**2 + O(x**3))
+    assert (x + O(x**3)).equals(x + x**2 + O(x**3)) is False
+    assert (x + O(x**3)).equals(x + O(x**4)) is False
+    assert (x + O(x**3)).equals(x) is False
+    assert (x + O(x**3)).equals(x + O(x**3) + 1) is False
+    assert O(x**3).equals(S.Zero) is False
+
+
 def test_equals():
     assert (-3 - sqrt(5) + (-sqrt(10)/2 - sqrt(2)/2)**2).equals(0)
     assert (x**2 - 1).equals((x + 1)*(x - 1))
@@ -2195,6 +2206,17 @@ def test_round():
                "520181585966267100")
     assert a(857) == a857
 
+
+def test_round_negative_one_digit():
+    # rounding a negative number to a single significant digit must not
+    # give a zero Float (-0.e-1)
+    assert str(Float('-0.06').round(1)) == '-0.1'
+    assert str(Rational(-3, 50).round(1)) == '-0.1'
+    assert str(Rational(3, 50).round(1)) == '0.1'
+    assert str(S('-0.055').round(1)) == '-0.1'
+    assert str(Float('-0.6').round(0)) == '-1.00000000000000'
+    assert str(round(Rational(-1, 15), 1)) == '-0.1'
+    assert str(Rational(1, 10**5).round(5)) == '1.e-5'
 
 def test_held_expression_UnevaluatedExpr():
     x = symbols("x")

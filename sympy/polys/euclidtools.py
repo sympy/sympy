@@ -10,7 +10,7 @@ from sympy.polys.densearith import (
     dmp_add,
     dmp_sub,
     dup_mul, dmp_mul,
-    dmp_pow,
+    dmp_sqr, dmp_pow,
     dup_div, dmp_div,
     dup_rem,
     dup_quo, dmp_quo,
@@ -20,7 +20,7 @@ from sympy.polys.densearith import (
     dup_exquo_ground,
     dmp_quo_ground,
     dmp_exquo_ground,
-    dup_max_norm, dmp_max_norm)
+    dup_max_norm, dmp_max_norm, dmp_l1_norm)
 from sympy.polys.densebasic import (
     dup, dmp, _dup, _dmp,
     dup_strip, dmp_raise,
@@ -77,6 +77,9 @@ def dup_half_gcdex(f: dup[Ef], g: dup[Ef], K: Field[Ef]) -> tuple[dup[Ef], dup[E
     if not K.is_Field:
         raise DomainError("Cannot compute half extended GCD over %s" % K)
 
+    if not f and not g:
+        return [], []
+
     a: dup[Ef]
     b: dup[Ef]
 
@@ -130,6 +133,9 @@ def dup_gcdex(f: dup[Ef], g: dup[Ef], K: Field[Ef]) -> tuple[dup[Ef], dup[Ef], d
 
     """
     s, h = dup_half_gcdex(f, g, K)
+
+    if not g:
+        return s, [], h
 
     F = dup_sub_mul(h, s, f, K)
     t = dup_quo(F, g, K)
@@ -704,13 +710,19 @@ def dmp_zz_collins_resultant(f, g, u, K):
     if n < 0 or m < 0:
         return dmp_zero(u - 1, K)
 
-    A = dmp_max_norm(f, u, K)
-    B = dmp_max_norm(g, u, K)
+    v = u - 1
+
+    if u:
+        # Each Sylvester determinant term multiplies m coefficients of f
+        # and n of g. The l1 norm bounds their polynomial products.
+        A = max(dmp_l1_norm(c, v, K) for c in f)
+        B = max(dmp_l1_norm(c, v, K) for c in g)
+    else:
+        A = dup_max_norm(_dup(f), K)
+        B = dup_max_norm(_dup(g), K)
 
     a = dmp_ground_LC(f, u, K)
     b = dmp_ground_LC(g, u, K)
-
-    v = u - 1
 
     B = K(2)*K.factorial(K(n + m))*A**m*B**n
     r, p, P = dmp_zero(v, K), K.one, K.one
@@ -831,7 +843,28 @@ def dmp_resultant(
     return dmp_prs_resultant(f, g, u, K)[0]
 
 
-def dup_discriminant(f, K):
+
+def _dup_discriminant_explicit(f: dup[Er], K: Domain[Er]) -> Er:
+    """Discriminant of ``f`` of degree 2, 3 or 4 in ``K[x]`` by formula. """
+    if len(f) == 3:
+        a, b, c = f
+        return b*b - 4*a*c
+    elif len(f) == 4:
+        a, b, c, d = f
+        ad = a*d
+        return (b*b - 4*a*c)*(c*c - 4*b*d) + ad*(2*b*c - 27*ad)
+    elif len(f) == 5:
+        a, b, c, d, e = f
+        ae4 = 4*a*e
+        p = b*d - ae4
+        q = ae4*c - a*d**2 - b**2*e
+        csqr = c**2
+        return p**2*(csqr - 4*p) + q*(c*(4*csqr - 18*p) - 27*q)
+    else:
+        assert False
+
+
+def dup_discriminant(f: dup[Er], K: Domain[Er]) -> Er:
     """
     Computes discriminant of a polynomial in `K[x]`.
 
@@ -849,16 +882,69 @@ def dup_discriminant(f, K):
 
     if d <= 0:
         return K.zero
+    elif d == 1:
+        return K.one
+    elif d <= 4 and K.is_Exact:
+        return _dup_discriminant_explicit(f, K)
     else:
         s = (-1)**((d*(d - 1)) // 2)
         c = dup_LC(f, K)
 
-        r = dup_resultant(f, dup_diff(f, 1, K), K)
+        fp = dup_diff(f, 1, K)
+        if not fp:
+            return K.zero
+
+        r = dup_resultant(f, fp, K)
+        drop = d - 1 - dup_degree(fp)
+        if drop:
+            r *= c**drop
 
         return K.quo(r, c*K(s))
 
 
-def dmp_discriminant(f, u, K):
+def _dmp_discriminant_explicit(f: dmp[Er], u: int, K: Domain[Er]) -> dmp[Er]:
+    """Discriminant of ``f`` of degree 2, 3 or 4 in ``K[X]`` by formula. """
+    assert u
+    v = u - 1
+
+    if len(f) == 3:
+        a, b, c = f
+        ac = dmp_mul(a, c, v, K)
+        return dmp_sub(dmp_sqr(b, v, K), dmp_mul_ground(ac, K(4), v, K), v, K)
+    elif len(f) == 4:
+        a, b, c, d = f
+        ad = dmp_mul(a, d, v, K)
+        ac4 = dmp_mul_ground(dmp_mul(a, c, v, K), K(4), v, K)
+        bd4 = dmp_mul_ground(dmp_mul(b, d, v, K), K(4), v, K)
+        bc2 = dmp_mul_ground(dmp_mul(b, c, v, K), K(2), v, K)
+
+        # (b^2 - 4ac)(c^2 - 4bd) + ad(2bc - 27ad)
+        left = dmp_sub(dmp_sqr(b, v, K), ac4, v, K)
+        right = dmp_sub(dmp_sqr(c, v, K), bd4, v, K)
+        cross = dmp_sub(bc2, dmp_mul_ground(ad, K(27), v, K), v, K)
+        return dmp_add(dmp_mul(left, right, v, K), dmp_mul(ad, cross, v, K), v, K)
+    elif len(f) == 5:
+        a, b, c, d, e = f
+        ae4 = dmp_mul_ground(dmp_mul(a, e, v, K), K(4), v, K)
+        p = dmp_sub(dmp_mul(b, d, v, K), ae4, v, K)
+        ad2 = dmp_mul(a, dmp_sqr(d, v, K), v, K)
+        b2e = dmp_mul(dmp_sqr(b, v, K), e, v, K)
+        q = dmp_sub(dmp_mul(ae4, c, v, K), dmp_add(ad2, b2e, v, K), v, K)
+
+        # p^2(c^2 - 4p) + q(c(4c^2 - 18p) - 27q)
+        csqr = dmp_sqr(c, v, K)
+        psqr = dmp_sqr(p, v, K)
+        csqr4 = dmp_mul_ground(csqr, K(4), v, K)
+        p18 = dmp_mul_ground(p, K(18), v, K)
+        left = dmp_sub(csqr, dmp_mul_ground(p, K(4), v, K), v, K)
+        inner = dmp_sub(csqr4, p18, v, K)
+        right = dmp_sub(dmp_mul(c, inner, v, K), dmp_mul_ground(q, K(27), v, K), v, K)
+        return dmp_add(dmp_mul(psqr, left, v, K), dmp_mul(q, right, v, K), v, K)
+    else:
+        assert False
+
+
+def dmp_discriminant(f: dmp[Er], u: int, K: Domain[Er]) -> dmp[Er] | Er:
     """
     Computes discriminant of a polynomial in `K[X]`.
 
@@ -873,17 +959,28 @@ def dmp_discriminant(f, u, K):
 
     """
     if not u:
-        return dup_discriminant(f, K)
+        return dup_discriminant(_dup(f), K)
 
     d, v = dmp_degree(f, u), u - 1
 
     if d <= 0:
         return dmp_zero(v, K)
+    elif d == 1:
+        return dmp_one(v, K)
+    elif d <= 4 and K.is_Exact:
+        return _dmp_discriminant_explicit(f, u, K)
     else:
         s = (-1)**((d*(d - 1)) // 2)
         c = dmp_LC(f, K)
 
-        r = dmp_resultant(f, dmp_diff(f, 1, u, K), u, K)
+        fp = dmp_diff(f, 1, u, K)
+        if dmp_zero_p(fp, u):
+            return dmp_zero(v, K)
+
+        r = dmp_resultant(f, fp, u, K)
+        drop = d - 1 - dmp_degree(fp, u)
+        if drop:
+            r = dmp_mul(r, dmp_pow(c, drop, v, K), v, K)
         c = dmp_mul_ground(c, K(s), v, K)
 
         return dmp_quo(r, c, v, K)
@@ -1774,7 +1871,8 @@ def dmp_rr_lcm(f, g, u, K):
     h = dmp_quo(dmp_mul(f, g, u, K),
                 dmp_gcd(f, g, u, K), u, K)
 
-    return dmp_mul_ground(h, c, u, K)
+    unit = K.canonical_unit(dmp_ground_LC(h, u, K))
+    return dmp_mul_ground(h, c*unit, u, K)
 
 
 def dmp_ff_lcm(f, g, u, K):

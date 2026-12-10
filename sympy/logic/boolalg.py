@@ -1137,8 +1137,10 @@ class Xor(BooleanFunction):
         # And and Or, we only simplify the partial expressions before using
         # patterns
         rv = self.func(*[a.simplify(**kwargs) for a in self.args])
+        if not isinstance(rv, Xor):
+            return rv
         rv = rv.to_anf()
-        if not isinstance(rv, Xor):  # This shouldn't really happen here
+        if not isinstance(rv, Xor):
             return rv
         patterns = _simplify_patterns_xor()
         return _apply_patternbased_simplification(rv, patterns,
@@ -1368,23 +1370,18 @@ class Equivalent(BooleanFunction):
     def eval(cls, *args: Boolean) -> Boolean | None:
         from sympy.core.relational import Relational
         argset = set(args)
-        rel = []
+        rel = set()
+        remove = []
         for r in argset:
             if isinstance(r, Relational):
-                rel.append((r, r.canonical, r.negated.canonical))
-        remove = []
-        for i, (r, c, nc) in enumerate(rel):
-            for j in range(i + 1, len(rel)):
-                rj, cj = rel[j][:2]
-                if cj == nc:
+                c = r.canonical
+                if c in rel:
+                    remove.append(r)
+                elif r.negated.canonical in rel:
                     return false
-                elif cj == c:
-                    remove.append((r, rj))
-                    break
-        for a, b in remove:
-            argset.remove(a)
-            argset.remove(b)
-            argset.add(true)
+                else:
+                    rel.add(c)
+        argset.difference_update(remove)
         if len(argset) <= 1:
             return true
         if true in argset:

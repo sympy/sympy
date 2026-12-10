@@ -680,6 +680,10 @@ def test_unevaluated_mul():
     eq = Mul(x + y, x + y, evaluate=False)
     assert cse(eq) == ([(x0, x + y)], [x0**2])
 
+    eq = Mul(x, x, evaluate=False)
+    assert cse([eq, 2*x]) == ([], [eq, 2*x])
+    assert cse([eq, 2*x, 2*x]) == ([(x0, 2*x)], [eq, x0, x0])
+
 
 def test_cse_release_variables():
     from sympy.simplify.cse_main import cse_release_variables

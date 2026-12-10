@@ -34,6 +34,7 @@ def test_monomials():
     assert set(itermonomials([], 0, 1)) == set()
     assert set(itermonomials([], 0, 2)) == set()
     assert set(itermonomials([], 0, 3)) == set()
+    assert set(itermonomials([], 3, 1)) == set()
 
     raises(ValueError, lambda: set(itermonomials([], -1)))
     raises(ValueError, lambda: set(itermonomials([x], -1)))

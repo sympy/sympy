@@ -1260,7 +1260,8 @@ def _jordan_form(M: Tmat,
     # roots doesn't like Floats, so replace them with Rationals
     if has_floats:
         from sympy.simplify import nsimplify
-        mat = mat.applyfunc(lambda x: nsimplify(x, rational=True))
+        # Rationalize each distinct Float once across the whole matrix.
+        mat = mat.xreplace({f: nsimplify(f, rational=True) for f in mat.atoms(Float)})
 
     # check if matrix is rational
     has_rationals = all(num.is_number and num.is_rational for num in list(mat.iter_values()))

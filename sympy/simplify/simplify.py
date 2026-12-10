@@ -334,7 +334,10 @@ def hypersimp(f, k):
         g = g.args[-1][0]
     g = expand_func(g)
     g = powsimp(g, deep=True, combine='exp')
-
+    if not g.is_rational_function(k):
+        g = expand_mul(g)
+        g = expand_func(g)
+        g = powsimp(g, deep=True, combine='exp')
     if g.is_rational_function(k):
         return simplify(g, ratio=S.Infinity)
     else:
@@ -1076,7 +1079,7 @@ def logcombine(expr, force=False):
         for a in Add.make_args(rv):
             if isinstance(a, log) and goodlog(a):
                 log1[()].append(([], a))
-            elif not a.is_Mul:
+            elif not a.is_Mul or not any(isinstance(ai, log) for ai in a.args):
                 other.append(a)
             else:
                 ot = []
