@@ -401,7 +401,6 @@ def test_bool_map():
     assert bool_map(Xor(x, y, z), ~Xor(x, y, z)) == False
     assert bool_map(Xor(a, x, y, z), ~Xor(a, x, y, z)) == False
 
-
     assert bool_map(~ITE(b, a, d), ~ITE(b, d, c)) == (
         simplify_logic(~ITE(b, a, d)), {a: d, d: c, b: b})
     f, p, q, r, s, t, u = symbols('f p q r s t u')
@@ -417,6 +416,22 @@ def test_bool_map():
     assert bool_map(a | ~a, b | ~b) == (true, {})
     assert bool_map(a & ~a, b & ~b) == (false, {})
     assert bool_map(a | ~a, b & ~b) is False
+
+
+def test_bool_map_force():
+    v = symbols('v:9')
+    w = symbols('w:9')
+    assert bool_map(And(*v), And(*w)) == (And(*v), dict(zip(v, w)))
+    assert bool_map(And(*v[:8]), Or(*v[:8])) is False
+    raises(ValueError, lambda: bool_map(And(*v), Or(*v)))
+    assert bool_map(And(*v), Or(*v), force=True) is False
+
+    nested = And(v[0] | (v[1] & v[2]), *v[3:])
+    expanded = And(v[0] | v[1], v[0] | v[2], *v[3:])
+    raises(ValueError, lambda: bool_map(nested, expanded))
+    simplified, mapping = bool_map(nested, expanded, force=True)
+    assert simplify_logic(Xor(simplified.xreplace(mapping), expanded),
+                          force=True) is false
 
 
 def test_bool_symbol():
