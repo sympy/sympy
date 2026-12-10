@@ -11,7 +11,7 @@ from sympy.ntheory.modular import symmetric_residue
 from sympy.polys.domains import QQ, ZZ
 
 if TYPE_CHECKING:
-    from sympy.polys.domains.domain import Domain, Er
+    from sympy.polys.domains.domain import Domain, Er, RingElement
     from sympy.polys.rings import PolyElement
 
 
@@ -241,8 +241,8 @@ def _smith_normal_decomp(
         if domain.is_Field:
             c = domain.exquo(one, m[0][0])
         elif domain.is_PolynomialRing:
-            one_poly = cast('PolyElement[Er]', one)
-            pivot = cast('PolyElement[Er]', m[0][0])
+            one_poly = cast('PolyElement[RingElement]', one)
+            pivot = cast('PolyElement[RingElement]', m[0][0])
             c = cast('Er', one_poly.quo_ground(pivot.LC))
         else:
             c = domain.canonical_unit(m[0][0])
