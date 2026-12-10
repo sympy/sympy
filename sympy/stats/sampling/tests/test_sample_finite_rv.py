@@ -27,6 +27,8 @@ def test_sample_numpy():
             samps = sample(X, size=size, library='numpy')
             for sam in samps:
                 assert sam in X.pspace.domain.set
+        population = Hypergeometric("H", 10, 3, 10)
+        assert all(sample(population, size=size, library='numpy', seed=1) == 3)
         raises(NotImplementedError,
                lambda: sample(Die("D"), library='numpy'))
     raises(NotImplementedError,
