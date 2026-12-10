@@ -395,11 +395,28 @@ def test_bool_map():
     assert bool_map(function1, function2) == \
            (function1, {y: a, z: b})
     assert bool_map(Xor(x, y), ~Xor(x, y)) == False
-    assert bool_map(And(x, y), Or(x, y)) is None
-    assert bool_map(And(x, y), And(x, y, z)) is None
+    assert bool_map(And(x, y), Or(x, y)) is False
+    assert bool_map(And(x, y), And(x, y, z)) is False
     # issue 16179
     assert bool_map(Xor(x, y, z), ~Xor(x, y, z)) == False
     assert bool_map(Xor(a, x, y, z), ~Xor(a, x, y, z)) == False
+
+
+    assert bool_map(~ITE(b, a, d), ~ITE(b, d, c)) == (
+        simplify_logic(~ITE(b, a, d)), {a: d, d: c, b: b})
+    f, p, q, r, s, t, u = symbols('f p q r s t u')
+    triangles = (a | b) & (b | c) & (c | a) & (d | e) & (e | f) & (f | d)
+    hexagon = (p | q) & (q | r) & (r | s) & (s | t) & (t | u) & (u | p)
+    assert bool_map(triangles, hexagon) is False
+
+    expr = ~(~(~a ^ (a | c | e)) ^ ~((b & c) ^ ~(b ^ d)))
+    renamed = expr.xreplace({a: b, b: c, c: a})
+    simplified, mapping = bool_map(expr, renamed)
+    assert simplify_logic(Xor(simplified.xreplace(mapping), renamed)) is false
+
+    assert bool_map(a | ~a, b | ~b) == (true, {})
+    assert bool_map(a & ~a, b & ~b) == (false, {})
+    assert bool_map(a | ~a, b & ~b) is False
 
 
 def test_bool_symbol():
