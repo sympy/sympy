@@ -1,12 +1,12 @@
 from __future__ import annotations
-from typing import Callable, TYPE_CHECKING
+from typing import Callable, TYPE_CHECKING, overload, Literal
 from itertools import product
 
 from .sympify import _sympify
 from .cache import cacheit
 from .singleton import S
 from .expr import Expr
-from .evalf import PrecisionExhausted
+from .evalf import PrecisionExhausted, pure_complex
 from .function import (expand_complex, expand_multinomial,
     expand_mul, _mexpand, PoleError)
 from .logic import fuzzy_bool, fuzzy_not, fuzzy_and, fuzzy_or
@@ -133,8 +133,19 @@ class Pow(Expr):
         else:
             return UndefinedKind
 
+    @overload
+    def __new__(
+        cls, b: Expr | complex, e: Expr | complex, evaluate: Literal[False]
+    ) -> Pow: ...
+    @overload
+    def __new__( # type: ignore[misc]
+        cls, b: Expr | complex, e: Expr | complex, evaluate: bool | None = None
+    ) -> Expr: ...
+
     @cacheit
-    def __new__(cls, b: Expr | complex, e: Expr | complex, evaluate=None) -> Expr: # type: ignore
+    def __new__( # type: ignore[misc]
+        cls, b: Expr | complex, e: Expr | complex, evaluate: bool | None = None
+    ) -> Expr:
         if evaluate is None:
             evaluate = global_parameters.evaluate
 
@@ -272,7 +283,7 @@ class Pow(Expr):
                 if getattr(e, 'q', None) == 2:
                     return True
                 n, d = e.as_numer_denom()
-                if n.is_integer and d == 2:
+                if d == 2 and n.is_integer:
                     return True
             def _n2(e):
                 """Return ``e`` evaluated to a Number with 2 significant
@@ -307,7 +318,7 @@ class Pow(Expr):
                     s = 1  # floor = 0
                 elif b.is_extended_nonnegative:
                     s = 1  # floor = 0
-                elif re(b).is_extended_nonnegative and (abs(e) < 2) == True:
+                elif (abs(e) < 2) == True and re(b).is_extended_nonnegative:
                     s = 1  # floor = 0
                 elif _half(expt):
                     s = exp(2*S.Pi*S.ImaginaryUnit*expt*floor(
@@ -392,7 +403,7 @@ class Pow(Expr):
                     return Mod(Pow(base, exp, evaluate=False), q)
 
     def _eval_is_even(self):
-        if self.exp.is_integer and self.exp.is_positive:
+        if self.exp.is_integer and self.exp.is_positive and self.base.is_integer:
             return self.base.is_even
 
     def _eval_is_negative(self):
@@ -623,7 +634,7 @@ class Pow(Expr):
 
     def _eval_is_odd(self):
         if self.exp.is_integer:
-            if self.exp.is_positive:
+            if self.exp.is_positive and self.base.is_integer:
                 return self.base.is_odd
             elif self.exp.is_nonnegative and self.base.is_odd:
                 return True
@@ -795,14 +806,7 @@ class Pow(Expr):
                 return result
 
     def as_base_exp(self):
-        """Return base and exp of self.
-
-        Explanation
-        ===========
-
-        If base a Rational less than 1, then return 1/Rational, -exp.
-        If this extra processing is not needed, the base and exp
-        properties will give the raw arguments.
+        """Return a tuple of the arguments of self.
 
         Examples
         ========
@@ -810,17 +814,14 @@ class Pow(Expr):
         >>> from sympy import Pow, S
         >>> p = Pow(S.Half, 2, evaluate=False)
         >>> p.as_base_exp()
-        (2, -2)
+        (1/2, 2)
         >>> p.args
         (1/2, 2)
         >>> p.base, p.exp
         (1/2, 2)
 
         """
-        b, e = self.args
-        if b.is_Rational and b.p == 1 and b.q != 1:
-            return Integer(b.q), -e
-        return b, e
+        return self.args
 
     def _eval_adjoint(self):
         from sympy.functions.elementary.complexes import adjoint
@@ -916,7 +917,9 @@ class Pow(Expr):
             nc = [Mul(*nc)]
 
         # sift the commutative bases
-        other, maybe_real = sift(cargs, lambda x: x.is_extended_real is False,
+        other, maybe_real = sift(cargs,
+            lambda x: x.is_extended_real is False and
+                x.is_polar is not True,
             binary=True)
         def pred(x):
             if x is S.ImaginaryUnit:
@@ -1051,11 +1054,10 @@ class Pow(Expr):
                         g = expand_multinomial(f**(n - 1), deep=False)
                         return expand_mul(f*g, deep=False) + n*g*o
 
-                if base.is_number:
+                if (ri := pure_complex(base, or_real=True)):
                     # Efficiently expand expressions of the form (a + b*I)**n
                     # where 'a' and 'b' are real numbers and 'n' is integer.
-                    a, b = base.as_real_imag()
-
+                    a, b = ri
                     if a.is_Rational and b.is_Rational:
                         if not a.is_Integer:
                             if not b.is_Integer:
@@ -1271,7 +1273,10 @@ class Pow(Expr):
                 if b == e:  # always rational, even for 0**0
                     return True
             elif b.is_irrational:
-                return e.is_zero
+                if e.is_zero:
+                    return True
+                if e is S.NegativeOne:
+                    return False
         if b is S.Exp1:
             if e.is_rational and e.is_nonzero:
                 return False
@@ -1284,7 +1289,13 @@ class Pow(Expr):
                 # when the operation is not allowed
                 return False
 
-        if self.base.is_zero or _is_one(self.base):
+        if self.base.is_zero:
+            if self.exp.is_extended_negative:
+                return False
+            if self.exp.is_extended_nonnegative:
+                return True
+            return None
+        if _is_one(self.base):
             return True
         elif self.base is S.Exp1:
             s = self.func(*self.args)
@@ -1299,6 +1310,12 @@ class Pow(Expr):
             else:
                 return s.is_algebraic
         elif self.exp.is_rational:
+            if self.base.is_infinite:
+                if self.exp.is_positive:
+                    return False
+                if self.exp.is_nonpositive:
+                    return True
+                return None
             if self.base.is_algebraic is False:
                 return self.exp.is_zero
             if self.base.is_zero is False:
@@ -1739,9 +1756,9 @@ class Pow(Expr):
 
         >>> from sympy import sqrt
         >>> sqrt(4 + 4*sqrt(2)).as_content_primitive()
-        (2, sqrt(1 + sqrt(2)))
+        (2, sqrt(sqrt(2) + 1))
         >>> sqrt(3 + 3*sqrt(2)).as_content_primitive()
-        (1, sqrt(3)*sqrt(1 + sqrt(2)))
+        (1, sqrt(3)*sqrt(sqrt(2) + 1))
 
         >>> from sympy import expand_power_base, powsimp, Mul
         >>> from sympy.abc import x, y

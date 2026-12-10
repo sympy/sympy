@@ -27,6 +27,7 @@ from sympy.core.singleton import S
 from sympy.core.sorting import ordered
 from sympy.core.symbol import _symbol, Dummy, uniquely_named_symbol
 from sympy.core.sympify import sympify
+from sympy.functions.elementary.miscellaneous import Max, Min, sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (_pi_coeff, acos, tan, atan2)
 from .entity import GeometryEntity, GeometrySet
@@ -1273,12 +1274,15 @@ class Line(LinearEntity):
 
     def distance(self, other):
         """
-        Finds the shortest distance between a line and a point.
+        Find the shortest distance from the line to a point, or to
+        another line in 2D. A Piecewise expression is returned if
+        parallelism of the 2D lines cannot be determined.
 
         Raises
         ======
 
-        NotImplementedError is raised if `other` is not a Point
+        NotImplementedError
+            If the distance to `other` is not supported.
 
         Examples
         ========
@@ -1300,6 +1304,31 @@ class Line(LinearEntity):
         """
         if not isinstance(other, GeometryEntity):
             other = Point(other, dim=self.ambient_dimension)
+        if isinstance(other, Point):
+            v = self.direction
+            w = other - self.p1
+            dim = self.ambient_dimension
+            if dim == other.ambient_dimension == 2:
+                d = v.x*w.y - v.y*w.x
+                if d.could_extract_minus_sign():
+                    d = -d
+                return sqrt(d**2/v.dot(v))
+            if dim == other.ambient_dimension == 3:
+                a = v.y*w.z - v.z*w.y
+                b = v.z*w.x - v.x*w.z
+                c = v.x*w.y - v.y*w.x
+                return sqrt((a**2 + b**2 + c**2)/v.dot(v))
+        if isinstance(other, Line) and \
+                self.ambient_dimension == other.ambient_dimension == 2:
+            v, u = self.direction, other.direction
+            det = v.x*u.y - v.y*u.x
+            zero = det.is_zero
+            if zero is False:
+                return S.Zero
+            parallel = self.distance(other.p1)
+            if zero is True:
+                return parallel
+            return Piecewise((parallel, Eq(det, 0)), (S.Zero, True))
         if self.contains(other):
             return S.Zero
         return self.perpendicular_segment(other).length
@@ -1477,12 +1506,14 @@ class Ray(LinearEntity):
 
     def distance(self, other):
         """
-        Finds the shortest distance between the ray and a point.
+        Find the shortest distance from the ray to a point, or to
+        a plane in 3D.
 
         Raises
         ======
 
-        NotImplementedError is raised if `other` is not a Point
+        NotImplementedError
+            If the distance to `other` is not supported.
 
         Examples
         ========
@@ -1506,14 +1537,19 @@ class Ray(LinearEntity):
         """
         if not isinstance(other, GeometryEntity):
             other = Point(other, dim=self.ambient_dimension)
-        if self.contains(other):
-            return S.Zero
 
-        proj = Line(self.p1, self.p2).projection(other)
-        if self.contains(proj):
-            return abs(other - proj)
-        else:
-            return abs(other - self.source)
+        if isinstance(other, Point):
+            v, w = Point._normalize_dimension(
+                self.direction, other - self.p1)
+            t = Max(0, v.dot(w)/v.dot(v))
+            return sqrt(sum((a - t*b)**2 for a, b in zip(w, v)))
+
+        if self.ambient_dimension == 3:
+            from .plane import Plane
+            if isinstance(other, Plane):
+                return other.distance(self)
+
+        raise NotImplementedError()
 
     def equals(self, other):
         """Returns True if self and other are the same mathematical entities"""
@@ -1704,12 +1740,14 @@ class Segment(LinearEntity):
 
     def distance(self, other):
         """
-        Finds the shortest distance between a line segment and a point.
+        Find the shortest distance from the segment to a point, or to
+        a plane in 3D.
 
         Raises
         ======
 
-        NotImplementedError is raised if `other` is not a Point
+        NotImplementedError
+            If the distance to `other` is not supported.
 
         Examples
         ========
@@ -1731,18 +1769,18 @@ class Segment(LinearEntity):
         """
         if not isinstance(other, GeometryEntity):
             other = Point(other, dim=self.ambient_dimension)
-        if isinstance(other, Point):
-            vp1 = other - self.p1
-            vp2 = other - self.p2
 
-            dot_prod_sign_1 = self.direction.dot(vp1) >= 0
-            dot_prod_sign_2 = self.direction.dot(vp2) <= 0
-            if dot_prod_sign_1 and dot_prod_sign_2:
-                return Line(self.p1, self.p2).distance(other)
-            if dot_prod_sign_1 and not dot_prod_sign_2:
-                return abs(vp2)
-            if not dot_prod_sign_1 and dot_prod_sign_2:
-                return abs(vp1)
+        if isinstance(other, Point):
+            v, w = Point._normalize_dimension(
+                self.direction, other - self.p1)
+            t = Min(1, Max(0, v.dot(w)/v.dot(v)))
+            return sqrt(sum((a - t*b)**2 for a, b in zip(w, v)))
+
+        if self.ambient_dimension == 3:
+            from .plane import Plane
+            if isinstance(other, Plane):
+                return other.distance(self)
+
         raise NotImplementedError()
 
     @property
@@ -2633,7 +2671,7 @@ class Line3D(LinearEntity3D, Line):
         >>> l1 = Line3D((0, 0, 0), (0, 0, 1))
         >>> l2 = Line3D((0, x, 0), (y, x, 1))
         >>> l1.distance(l2)
-        Abs(x*y)/Abs(sqrt(y**2))
+        Piecewise((sqrt(x**2), Eq(y**2, 0)), (Abs(x*y)/sqrt(y**2), True))
 
         """
 
@@ -2651,15 +2689,21 @@ class Line3D(LinearEntity3D, Line):
         if isinstance(other, Line3D):
             if self == other:
                 return S.Zero
-            if self.is_parallel(other):
+
+            normal = Matrix(self.direction_ratio).cross(
+                Matrix(other.direction_ratio))
+            delta = normal.dot(normal)
+            zero = delta.is_zero
+
+            if zero is True:
                 return super().distance(other.p1)
 
-            # Skew lines
-            self_direction = Matrix(self.direction_ratio)
-            other_direction = Matrix(other.direction_ratio)
-            normal = self_direction.cross(other_direction)
-            plane_through_self = Plane(p1=self.p1, normal_vector=normal)
-            return other.p1.distance(plane_through_self)
+            skew = abs(normal.dot(other.p1 - self.p1))/sqrt(delta)
+            if zero is False:
+                return skew
+
+            parallel = super().distance(other.p1)
+            return Piecewise((parallel, Eq(delta, 0)), (skew, True))
 
         if isinstance(other, Plane):
             return other.distance(self)

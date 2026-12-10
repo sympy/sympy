@@ -458,6 +458,12 @@ class Domain(Generic[Er]):
     is_Algebraic: bool = False
     """Alias for :py:attr:`~.Domain.is_AlgebraicField`."""
 
+    is_CyclotomicField: bool = False
+    """Boolean flag indicating if the domain is a :py:class:`~.CyclotomicField`."""
+
+    is_Cyclotomic: bool = False
+    """Alias for :py:attr:`~.Domain.is_CyclotomicField`."""
+
     is_PolynomialRing: bool = False
     """Boolean flag indicating if the domain is a :py:class:`~.PolynomialRing`."""
 
@@ -494,6 +500,9 @@ class Domain(Generic[Er]):
 
     is_Simple: bool = False
     """Boolean flag indicating if the domain is a simple domain."""
+
+    is_ConjugateDomain: bool = False
+    """Boolean flag indicating if the domain supports conjugation."""
 
     is_Composite: bool = False
     """Boolean flag indicating if the domain is a composite domain."""
@@ -557,7 +566,7 @@ class Domain(Generic[Er]):
         else:
             method = "from_" + base.__class__.__name__
 
-        _convert = getattr(self, method)
+        _convert = getattr(self, method, None)
 
         if _convert is not None:
             result = _convert(element, base)
@@ -970,7 +979,8 @@ class Domain(Generic[Er]):
                     return K0
                 else:
                     return K1
-            elif K1.is_GaussianRing or K1.is_GaussianField:
+            elif (K1.is_GaussianRing or K1.is_GaussianField
+                  or K1.is_AlgebraicField and K1.ext.root.is_real is not True):
                 from sympy.polys.domains.complexfield import ComplexField
                 return ComplexField(prec=K0.precision)
             else:
@@ -984,7 +994,8 @@ class Domain(Generic[Er]):
             if K1.is_GaussianField:
                 K1 = K1.as_AlgebraicField()
             if K1.is_AlgebraicField:
-                return K0.__class__(K0.dom.unify(K1.dom), *_unify_gens(K0.orig_ext, K1.orig_ext))
+                ground = K0.dom.unify(K1.dom)
+                return ground.algebraic_field(*_unify_gens(K0.orig_ext, K1.orig_ext))
             else:
                 return K0
 
@@ -1025,7 +1036,7 @@ class Domain(Generic[Er]):
         return not self == other
 
     def map(self, seq: Iterable[int | Er]) -> list[Er]:
-        """Rersively apply ``self`` to all elements of ``seq``. """
+        """Recursively apply ``self`` to all elements of ``seq``. """
         result = []
 
         for elt in seq:
@@ -1055,7 +1066,7 @@ class Domain(Generic[Er]):
         else:
             return self.poly_ring(*symbols)
 
-    def poly_ring(self, *symbols: str | Expr, order: str | MonomialOrder = lex) -> PolynomialRing:
+    def poly_ring(self, *symbols: str | Expr, order: str | MonomialOrder = lex) -> PolynomialRing[Er]:
         """Returns a polynomial ring, i.e. `K[X]`. """
         from sympy.polys.domains.polynomialring import PolynomialRing
         return PolynomialRing(self, symbols, order)
@@ -1074,7 +1085,7 @@ class Domain(Generic[Er]):
         from sympy.polys.domains.powerseriesring import PowerSeriesRing
         return PowerSeriesRing(self, symbols[0], prec)
 
-    def frac_field(self, *symbols: str | Expr, order: str | MonomialOrder = lex) -> FractionField:
+    def frac_field(self, *symbols: str | Expr, order: str | MonomialOrder = lex) -> FractionField[Er]:
         """Returns a fraction field, i.e. `K(X)`. """
         from sympy.polys.domains.fractionfield import FractionField
         return FractionField(self, symbols, order)
@@ -1120,11 +1131,11 @@ class Domain(Generic[Er]):
         >>> from sympy.abc import x
         >>> f = Poly(x**2 - 2)
         >>> K = QQ.alg_field_from_poly(f)
-        >>> K.ext.minpoly == f
+        >>> K.ext.minpoly.as_poly(x).set_domain(f.domain) == f
         True
         >>> g = Poly(8*x**3 - 6*x - 1)
         >>> L = QQ.alg_field_from_poly(g, "alpha")
-        >>> L.ext.minpoly == g
+        >>> L.ext.minpoly.as_poly(x).set_domain(g.domain) == g
         True
         >>> L.to_sympy(L([1, 1, 1]))
         alpha**2 + alpha + 1
@@ -1135,9 +1146,13 @@ class Domain(Generic[Er]):
         alpha = AlgebraicNumber(root, alias=alias)
         return self.algebraic_field(alpha, alias=alias)
 
-    def cyclotomic_field(self, n: int, ss: bool = False, alias: str = "zeta",
-                         gen: Expr | None = None, root_index: int = -1
-                         ) -> AlgebraicField:
+    def cyclotomic_field(
+        self,
+        n: int,
+        ss: bool = True,
+        alias: str = "zeta",
+        root_index: int = -1,
+    ) -> AlgebraicField:
         r"""
         Convenience method to construct a cyclotomic field.
 
@@ -1146,13 +1161,10 @@ class Domain(Generic[Er]):
 
         n : int
             Construct the nth cyclotomic field.
-        ss : boolean, optional (default=False)
+        ss : boolean, optional (default=True)
             If True, append *n* as a subscript on the alias string.
         alias : str, optional (default="zeta")
             Symbol name for the generator.
-        gen : :py:class:`~.Symbol`, optional (default=None)
-            Desired variable for the cyclotomic polynomial that defines the
-            field. If ``None``, a dummy variable will be used.
         root_index : int, optional (default=-1)
             Specifies which root of the polynomial is desired. The ordering is
             as defined by the :py:class:`~.ComplexRootOf` class. The default of
@@ -1161,22 +1173,17 @@ class Domain(Generic[Er]):
         Examples
         ========
 
-        >>> from sympy import QQ, latex
+        >>> from sympy import QQ
         >>> K = QQ.cyclotomic_field(5)
         >>> K.to_sympy(K([-1, 1]))
-        1 - zeta
-        >>> L = QQ.cyclotomic_field(7, True)
-        >>> a = L.to_sympy(L([-1, 1]))
-        >>> print(a)
-        1 - zeta7
-        >>> print(latex(a))
-        1 - \zeta_{7}
-
+        1 - zeta5
+        >>> K.zeta_order
+        5
         """
         from sympy.polys.specialpolys import cyclotomic_poly
         if ss:
             alias += str(n)
-        return self.alg_field_from_poly(cyclotomic_poly(n, gen), alias=alias,
+        return self.alg_field_from_poly(cyclotomic_poly(n), alias=alias,
                                         root_index=root_index)
 
     def inject(self, *symbols) -> PolynomialRing:

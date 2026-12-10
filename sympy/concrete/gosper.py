@@ -1,8 +1,9 @@
 """Gosper's algorithm for hypergeometric summation. """
 from __future__ import annotations
 
-from sympy.core import S, Dummy, symbols
-from sympy.polys import Poly, parallel_poly_from_expr, factor
+from sympy.core import S, Dummy, symbols, sympify
+from sympy.core.function import _mexpand
+from sympy.polys import Poly, parallel_poly_from_expr, factor, cancel
 from sympy.utilities.iterables import is_sequence
 
 
@@ -113,25 +114,24 @@ def gosper_term(f, n):
     A, B, C = gosper_normal(p, q, n)
     B = B.shift(-1)
 
-    N = S(A.degree())
-    M = S(B.degree())
-    K = S(C.degree())
+    N = A.degree()
+    M = B.degree()
+    K = C.degree()
 
     if (N != M) or (A.LC() != B.LC()):
-        D = {K - max(N, M)}
+        d = K - max(N, M)
     elif not N:
-        D = {K - N + 1, S.Zero}
+        d = K + 1
     else:
-        D = {K - N + 1, (B.nth(N - 1) - A.nth(N - 1))/A.LC()}
+        d1 = K - N + 1
+        d2 = (B.nth(N - 1) - A.nth(N - 1))/A.LC()
+        if not d2.is_Integer:
+            # could be symbolic or Rational
+            d2 = -1 # invalid degree candidate
+        d = max(d1, d2)
 
-    for d in set(D):
-        if not d.is_Integer or d < 0:
-            D.remove(d)
-
-    if not D:
+    if d < 0:
         return None    # 'f(n)' is *not* Gosper-summable
-
-    d = max(D)
 
     coeffs = symbols('c:%s' % (d + 1), cls=Dummy)
     domain = A.get_domain().inject(*coeffs)
@@ -182,11 +182,11 @@ def gosper_sum(f, k):
 
     >>> f = (4*k + 1)*factorial(k)/factorial(2*k + 1)
     >>> gosper_sum(f, (k, 0, n))
-    (-factorial(n) + 2*factorial(2*n + 1))/factorial(2*n + 1)
+    (2*factorial(2*n + 1) - factorial(n))/factorial(2*n + 1)
     >>> _.subs(n, 2) == sum(f.subs(k, i) for i in [0, 1, 2])
     True
     >>> gosper_sum(f, (k, 3, n))
-    (-60*factorial(n) + factorial(2*n + 1))/(60*factorial(2*n + 1))
+    (factorial(2*n + 1) - 60*factorial(n))/(60*factorial(2*n + 1))
     >>> _.subs(n, 5) == sum(f.subs(k, i) for i in [3, 4, 5])
     True
 
@@ -204,6 +204,7 @@ def gosper_sum(f, k):
     else:
         indefinite = True
 
+    f = sympify(f)
     g = gosper_term(f, k)
 
     if g is None:
@@ -212,11 +213,22 @@ def gosper_sum(f, k):
     if indefinite:
         result = f*g
     else:
-        result = (f*(g + 1)).subs(k, b) - (f*g).subs(k, a)
+        upper, lower = f*(g + 1), f*g
+        d = g.as_numer_denom()[1]
+
+        def _safe_at(x, i):
+            xi = x.subs(k, i)
+            if xi is not S.NaN and d.has(k):
+                di = d.subs(k, i)
+                if di.is_zero or di.is_zero is None and _mexpand(di).is_zero:
+                    return cancel(x).subs(k, i)
+            return xi
+
+        result = _safe_at(upper, b) - _safe_at(lower, a)
 
         if result is S.NaN:
             try:
-                result = (f*(g + 1)).limit(k, b) - (f*g).limit(k, a)
+                result = upper.limit(k, b) - lower.limit(k, a)
             except NotImplementedError:
                 result = None
 

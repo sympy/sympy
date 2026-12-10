@@ -491,11 +491,11 @@ def pde_1st_linear_constant_coeff_homogeneous(eq, func, order, match, solvefun):
           dx              dy
 
         >>> pprint(pdsolve(genform))
-                                 -c*(a*x + b*y)
-                                 ---------------
-                                      2    2
-                                     a  + b
-        f(x, y) = F(-a*y + b*x)*e
+                                -c*(a*x + b*y)
+                                ---------------
+                                     2    2
+                                    a  + b
+        f(x, y) = F(b*x - a*y)*e
 
     Examples
     ========
@@ -573,22 +573,22 @@ def pde_1st_linear_constant_coeff(eq, func, order, match, solvefun):
         a*--(f(x, y)) + b*--(f(x, y)) + c*f(x, y) - G(x, y)
           dx              dy
         >>> pprint(pdsolve(genform, hint='1st_linear_constant_coeff_Integral'))
-                  //          a*x + b*y                                             \         \|
-                  ||              /                                                 |         ||
-                  ||             |                                                  |         ||
-                  ||             |                                      c*xi        |         ||
-                  ||             |                                     -------      |         ||
-                  ||             |                                      2    2      |         ||
-                  ||             |      /a*xi + b*eta  -a*eta + b*xi\  a  + b       |         ||
-                  ||             |     G|------------, -------------|*e        d(xi)|         ||
-                  ||             |      |   2    2         2    2   |               |         ||
-                  ||             |      \  a  + b         a  + b    /               |  -c*xi  ||
-                  ||             |                                                  |  -------||
-                  ||            /                                                   |   2    2||
-                  ||                                                                |  a  + b ||
-        f(x, y) = ||F(eta) + -------------------------------------------------------|*e       ||
-                  ||                                  2    2                        |         ||
-                  \\                                 a  + b                         /         /|eta=-a*y + b*x, xi=a*x + b*y
+                  //          a*x + b*y                                            \         \|
+                  ||              /                                                |         ||
+                  ||             |                                                 |         ||
+                  ||             |                                     c*xi        |         ||
+                  ||             |                                    -------      |         ||
+                  ||             |                                     2    2      |         ||
+                  ||             |      /a*xi + b*eta  b*xi - a*eta\  a  + b       |         ||
+                  ||             |     G|------------, ------------|*e        d(xi)|         ||
+                  ||             |      |   2    2        2    2   |               |         ||
+                  ||             |      \  a  + b        a  + b    /               |  -c*xi  ||
+                  ||             |                                                 |  -------||
+                  ||            /                                                  |   2    2||
+                  ||                                                               |  a  + b ||
+        f(x, y) = ||F(eta) + ------------------------------------------------------|*e       ||
+                  ||                                 2    2                        |         ||
+                  \\                                a  + b                         /         /|eta=b*x - a*y, xi=a*x + b*y
 
     Examples
     ========
@@ -676,6 +676,7 @@ def pde_1st_linear_variable_coeff(eq, func, order, match, solvefun):
     >>> from sympy import Function, pprint
     >>> from sympy.abc import x,y
     >>> f = Function('f')
+    >>> u = f(x,y)
     >>> eq =  x*(u.diff(x)) - y*(u.diff(y)) + y**2*u - y**2
     >>> pdsolve(eq)
     Eq(f(x, y), F(x*y)*exp(y**2/2) + 1)
@@ -854,7 +855,7 @@ def pde_separate(eq, fun, sep, strategy='mul'):
     # Divide by terms when doing multiplicative separation
     if not do_add:
         eq = 0
-        for i in result.args:
+        for i in Add.make_args(result):
             eq += i/functions
         result = eq
 
@@ -919,7 +920,7 @@ def _separate(eq, dep, others):
     # FIRST PASS
     # Extract derivatives depending our separable variable...
     terms = set()
-    for term in eq.args:
+    for term in Add.make_args(eq):
         if term.is_Mul:
             for i in term.args:
                 if i.is_Derivative and not i.has(*others):
@@ -938,13 +939,13 @@ def _separate(eq, dep, others):
     # FIXME: Find lcm() of all the divisors and divide with it, instead of
     # current hack :(
     # https://github.com/sympy/sympy/issues/4597
-    if len(div) > 0:
+    if div and Add(*(1/i for i in div)) != 0:
         # double sum required or some tests will fail
-        eq = Add(*[simplify(Add(*[term/i for i in div])) for term in eq.args])
+        eq = Add(*[simplify(Add(*[term/i for i in div])) for term in Add.make_args(eq)])
     # SECOND PASS - separate the derivatives
     div = set()
     lhs = rhs = 0
-    for term in eq.args:
+    for term in Add.make_args(eq):
         # Check, whether we have already term with independent variable...
         if not term.has(*others):
             lhs += term
@@ -958,7 +959,7 @@ def _separate(eq, dep, others):
         div.add(sep)
         rhs -= term.expand()
     # Do the division
-    fulldiv = reduce(operator.add, div)
+    fulldiv = reduce(operator.add, div) if div else S.One
     lhs = simplify(lhs/fulldiv).expand()
     rhs = simplify(rhs/fulldiv).expand()
     # ...and check whether we were successful :)

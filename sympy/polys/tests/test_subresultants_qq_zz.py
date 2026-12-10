@@ -76,12 +76,14 @@ def test_res_q():
     x = Symbol('x')
 
     assert res_q(3, 5, x) == 1
+    assert res_q(x**2 + 1, 0, x) == res_q(0, x**2 + 1, x) == res_q(0, 0, x) == 0
 
 def test_res_z():
     x = Symbol('x')
 
     assert res_z(3, 5, x) == 1
     assert res(3, 5, x) == res_q(3, 5, x) == res_z(3, 5, x)
+    assert res_z(x**2 + 1, 0, x) == res_z(0, x**2 + 1, x) == res_z(0, 0, x) == 0
 
 def test_bezout():
     x = Symbol('x')
@@ -303,6 +305,8 @@ def test_modified_subresultants_amv():
 def test_subresultants_rem():
     x = Symbol('x')
 
+    assert subresultants_rem(x, x**3 + x + 1, x) == [x**3 + x + 1, x, -1]
+
     p = x**8 + x**6 - 3*x**4 - 3*x**3 + 8*x**2 + 2*x - 5
     q = 3*x**6 + 5*x**4 - 4*x**2 - 9*x + 21
     assert subresultants_rem(p, q, x) == subresultants(p, q, x)
@@ -346,3 +350,30 @@ def test_subresultants_vv_2():
     p = x**3 - 7*x + 7
     q = 3*x**2 - 7
     assert subresultants_vv_2(p, q, x) == euclid_amv(p, q, x)
+
+
+def test_subresultants_pg_common_factor():
+    # a zero pseudo-remainder must terminate the sequence instead of
+    # producing NaN in the Pell-Gordon variables
+    x = Symbol("x")
+
+    p = 4*x**3 + 3*x**2 + x + 2
+    q = x + 1
+
+    assert subresultants_pg(p, q, x) == [p, q]
+    assert modified_subresultants_pg(p, q, x) == [p, q]
+
+    p = 4*x**3 + 3*x**2 + x + 2
+    q = 2*x + 2
+
+    assert subresultants_pg(p, q, x) == subresultants(p, q, x)
+    assert modified_subresultants_pg(p, q, x) == subresultants(p, q, x)
+
+    p = x**3 - x
+    q = x**2 - x
+
+    r = [p, q]
+
+    assert subresultants_pg(p, q, x) == r
+    assert modified_subresultants_pg(p, q, x) == r
+    assert subresultants_pg(x**4 - 1, x**2 - 1, x) == [x**4 - 1, x**2 - 1]

@@ -7,7 +7,7 @@ from sympy.sets.sets import Interval
 from sympy.simplify.simplify import simplify
 from sympy.physics.continuum_mechanics.beam import Beam
 from sympy.functions import SingularityFunction, Piecewise, meijerg, Abs, log, sqrt, factorial
-from sympy.testing.pytest import raises
+from sympy.testing.pytest import raises, slow
 from sympy.physics.units import meter, newton, kilo, giga, milli
 from sympy.physics.continuum_mechanics.beam import Beam3D
 from sympy.geometry import Circle, Polygon, Point2D, Triangle
@@ -337,6 +337,7 @@ def test_beam_units():
     assert b.deflection().subs(x, 1*meter) == 62000*meter/(9*E*I)
 
 
+@slow
 def test_variable_moment():
     E = Symbol('E')
     I = Symbol('I')
@@ -363,9 +364,9 @@ def test_variable_moment():
     b.bc_deflection = [(0, 0)]
     b.bc_slope = [(0, 0)]
     b.solve_for_reaction_loads(R, M)
-    assert b.slope().expand() == ((-80*(-log(-E) + log(-E + x))*SingularityFunction(x, 0, 0)
-        + 80*(-log(-E + 4) + log(-E + x))*SingularityFunction(x, 4, 0) + 20*(-E*log(-E)
-        + E*log(-E + x) + x)*SingularityFunction(x, 0, 0) - 20*(-E*log(-E + 4) + E*log(-E + x)
+    assert b.slope().expand() == ((-80*(-log(E) + log(E - x))*SingularityFunction(x, 0, 0)
+        + 80*(-log(E - 4) + log(E - x))*SingularityFunction(x, 4, 0) + 20*(-E*log(E)
+        + E*log(E - x) + x)*SingularityFunction(x, 0, 0) - 20*(-E*log(E - 4) + E*log(E - x)
         + x - 4)*SingularityFunction(x, 4, 0))/I).expand()
 
 
@@ -430,7 +431,7 @@ def test_composite_beam():
     with raises(ValueError, match="Invalid joining method. Choose from 'fixed' or 'hinge'."):
         b.join(c, "hige")
 
-def test_point_cflexure():
+def test_point_cflexure_single():
     #single contraflexure
     E = Symbol('E')
     I = Symbol('I')
@@ -442,6 +443,8 @@ def test_point_cflexure():
     b.apply_load(3, 6, 0)
     assert b.point_cflexure() == [Rational(10, 3)]
 
+
+def test_point_cflexure_multiple():
     # Multiple contraflexure points
     E = Symbol('E')
     I = Symbol('I')
@@ -455,6 +458,9 @@ def test_point_cflexure():
     b.solve_for_reaction_loads(r0, r10, r15, m15)
     assert b.point_cflexure() == [Rational(1200, 163), 12, Rational(163, 12)]
 
+
+@slow
+def test_point_cflexure_slow_cases():
     # constant zero region in the end
     E = Symbol('E')
     I = Symbol('I')
@@ -931,6 +937,11 @@ def test_max_shear_force():
     b.solve_for_reaction_loads(R, M)
     assert b.max_shear_force() == (Interval(0, 2), 8)
 
+
+@slow
+def test_max_shear_force_symbolic_load():
+    E = Symbol('E')
+    I = Symbol('I')
     l = symbols('l', positive=True)
     P = Symbol('P')
     b = Beam(l, E, I)
@@ -965,6 +976,36 @@ def test_max_bmoment():
     b.apply_load(P, 0, 0, end=l)
     b.solve_for_reaction_loads(R1, R2)
     assert b.max_bmoment() == (l/2, P*l**2/8)
+
+
+def test_max_extrema_spans():
+    # issue 31579: extrema are found from polynomial spans instead of
+    # restricted Piecewise expressions and one-sided limits; this is
+    # tutorial example 5, whose max_bmoment previously took over 30 s
+    E = Symbol('E')
+    I = Symbol('I')
+    V, M = symbols('V, M')
+    b = Beam(6, E, I)
+    b.apply_load(V, 0, -1)
+    b.apply_load(M, 0, -2)
+    b.apply_load(4, 0, 0, end=2)
+    b.apply_load(12, 4, -1)
+    b.apply_load(1, 3, 1, end=6)
+    b.solve_for_reaction_loads(V, M)
+    assert b.max_shear_force() == (0, Rational(49, 2))
+    assert b.max_bmoment() == (0, Rational(157, 2))
+
+
+def test_max_extrema_fractional_order():
+    # fractional-order singularity functions use the legacy calculation
+    E = Symbol('E')
+    I = Symbol('I')
+    b = Beam(4, E, I)
+    R, M = b.apply_support(4, "fixed")
+    b.apply_load(1, 0, S.Half)
+    b.solve_for_reaction_loads(R, M)
+    assert b.max_shear_force() == (4, Rational(16, 3))
+    assert b.max_bmoment() == (4, Rational(128, 15))
 
 
 def test_max_deflection():
@@ -1390,7 +1431,7 @@ def test_max_deflection_Beam3D():
     b.solve_slope_deflection()
     c = sympify("495/14")
     p = sympify("-10 + 10*sqrt(10793)/43")
-    q = sympify("(10 - 10*sqrt(10793)/43)**3/160 - 20/7 + (10 - 10*sqrt(10793)/43)**4/6400 + 20*sqrt(10793)/301 + 27*(10 - 10*sqrt(10793)/43)**2/560")
+    q = 20*sqrt(10793)/301 + p**4/6400 - p**3/160 + 27*p**2/560 - Rational(20, 7)
     assert b.max_deflection() == [(0, 0), (10, c), (p, q)]
 
 def test_torsion_Beam3D():

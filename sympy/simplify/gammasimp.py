@@ -1,5 +1,6 @@
 from __future__ import annotations
 from sympy.core import Function, S, Mul, Pow, Add
+from sympy.core.function import DefinedFunction
 from sympy.core.sorting import ordered, default_sort_key
 from sympy.core.function import expand_func
 from sympy.core.symbol import Dummy
@@ -406,8 +407,10 @@ def _gammasimp(expr, as_comb):
             def compute_ST(expr):
                 if expr in inv:
                     return inv[expr]
-                return (expr.free_symbols, expr.atoms(Function).union(
-                        {e.exp for e in expr.atoms(Pow)}))
+                atoms = expr.atoms(Function, Pow)
+                components = {a for a in atoms if isinstance(a, Function)}
+                components.update(a.exp for a in atoms if isinstance(a, Pow))
+                return (expr.free_symbols, components)
 
             def update_ST(expr):
                 inv[expr] = compute_ST(expr)
@@ -461,7 +464,7 @@ def _gammasimp(expr, as_comb):
     return expr
 
 
-class _rf(Function):
+class _rf(DefinedFunction):
     @classmethod
     def eval(cls, a, b):
         if b.is_Integer:

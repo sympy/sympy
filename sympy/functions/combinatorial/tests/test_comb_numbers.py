@@ -5,7 +5,7 @@ from sympy.concrete.products import Product
 from sympy.concrete.summations import Sum
 from sympy.core.function import (diff, expand_func)
 from sympy.core import (EulerGamma, TribonacciConstant)
-from sympy.core.numbers import (Float, I, Rational, oo, pi)
+from sympy.core.numbers import (Float, I, Rational, comp, oo, pi)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions.combinatorial.numbers import carmichael
@@ -112,10 +112,19 @@ def test_fibonacci():
     assert lucas(n).limit(n, S.Infinity) is S.Infinity
 
     assert fibonacci(n).rewrite(sqrt) == \
-        2**(-n)*sqrt(5)*((1 + sqrt(5))**n - (-sqrt(5) + 1)**n) / 5
+        2**(-n)*sqrt(5)*((1 + sqrt(5))**n - cos(pi*n)*(sqrt(5) - 1)**n) / 5
     assert fibonacci(n).rewrite(sqrt).subs(n, 10).expand() == fibonacci(10)
     assert fibonacci(n).rewrite(GoldenRatio).subs(n,10).evalf() == \
         Float(fibonacci(10))
+
+    # Check rewrites against the documented analytic continuation.
+    for arg in (S.Half, Rational(1, 3), I/2):
+        f = fibonacci(arg)
+        assert comp(f.rewrite(sqrt).n(30), f.n(30))
+        assert comp(f.rewrite(GoldenRatio).n(30), f.n(30))
+
+        l = fibonacci(arg - 1) + fibonacci(arg + 1)
+        assert comp(lucas(arg).rewrite(sqrt).n(30), l.n(30))
     assert lucas(n).rewrite(sqrt) == \
         (fibonacci(n-1).rewrite(sqrt) + fibonacci(n+1).rewrite(sqrt)).simplify()
     assert lucas(n).rewrite(sqrt).subs(n, 10).expand() == lucas(10)
@@ -125,6 +134,12 @@ def test_fibonacci():
 def test_tribonacci():
     assert [tribonacci(n) for n in range(8)] == [0, 1, 1, 2, 4, 7, 13, 24]
     assert tribonacci(100) == 98079530178586034536500564
+
+    a, b, c = 0, 1, 1
+    for i in range(20001):
+        if i in (16381, 16382, 16383, 20000):
+            assert tribonacci(i) == a
+        a, b, c = b, c, a + b + c
 
     assert tribonacci(0, x) == 0
     assert tribonacci(1, x) == 1
@@ -249,6 +264,9 @@ def test_harmonic():
     assert harmonic(-1, 2) is S.NaN
     assert harmonic(-3, -2) == -5
     assert harmonic(-3, -3) == 9
+    for m in (1, 2, 3):
+        for n in (255, 256, 511, 512, 513):
+            assert harmonic(n, m) == sum((S.One / k**m for k in range(1, n + 1)), S.Zero)
 
 
 def test_harmonic_rational():
@@ -804,11 +822,17 @@ def test_mobius():
     # symbolic
     n = Symbol('n', integer=True, positive=True)
     k = Symbol('k', integer=True, positive=True)
-    assert mobius(n**2) == 0
+    assert isinstance(mobius(n**2), mobius)
+    assert mobius((n + 1)**2) == 0
     assert mobius(4*n) == 0
     assert isinstance(mobius(n**k), mobius)
-    assert mobius(n**(k+1)) == 0
+    assert isinstance(mobius(n**(k+1)), mobius)
     assert isinstance(mobius(3**k), mobius)
+    assert isinstance(mobius(2*n), mobius)
+    assert isinstance(mobius(6*n), mobius)
+    assert isinstance(mobius(3*p), mobius)
+    assert isinstance(mobius(5*3**k), mobius)
+    assert mobius(12*n) == 0
     assert mobius(3**(k+1)) == 0
     m = Symbol('m')
     assert isinstance(mobius(4*m), mobius)
@@ -1175,12 +1199,21 @@ def test_motzkin():
     assert motzkin.is_motzkin(4) == True
     assert motzkin.is_motzkin(9) == True
     assert motzkin.is_motzkin(10) == False
+    assert motzkin.find_first_n_motzkins(0) == []
+    assert motzkin.find_first_n_motzkins(1) == [1]
     assert motzkin.find_motzkin_numbers_in_range(10,200) == [21, 51, 127]
     assert motzkin.find_motzkin_numbers_in_range(10,400) == [21, 51, 127, 323]
     assert motzkin.find_motzkin_numbers_in_range(10,1600) == [21, 51, 127, 323, 835]
     assert motzkin.find_first_n_motzkins(5) == [1, 1, 2, 4, 9]
     assert motzkin.find_first_n_motzkins(7) == [1, 1, 2, 4, 9, 21, 51]
     assert motzkin.find_first_n_motzkins(10) == [1, 1, 2, 4, 9, 21, 51, 127, 323, 835]
+    m = 22944749046030949
+    assert motzkin.is_motzkin(m)
+    assert not motzkin.is_motzkin(m - 1)
+    assert motzkin.find_motzkin_numbers_in_range(m - 1, m) == [m]
+    assert motzkin.find_first_n_motzkins(40)[-1] == m
+    assert [motzkin(i) for i in range(10)] == [1, 1, 2, 4, 9, 21, 51, 127, 323, 835]
+    assert motzkin(0) == 1
     raises(ValueError, lambda: motzkin.eval(77.58))
     raises(ValueError, lambda: motzkin.eval(-8))
     raises(ValueError, lambda: motzkin.find_motzkin_numbers_in_range(-2,7))

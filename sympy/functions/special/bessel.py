@@ -340,9 +340,8 @@ class bessely(BesselBase):
         if z == I*S.NegativeInfinity:
             return exp(-I*pi*(nu + 1)/2) * S.Infinity
 
-        if nu.is_integer:
-            if nu.could_extract_minus_sign():
-                return S.NegativeOne**(-nu)*bessely(-nu, z)
+        if nu.could_extract_minus_sign() and nu.is_integer:
+            return S.NegativeOne**(-nu)*bessely(-nu, z)
 
     def _eval_rewrite_as_besselj(self, nu, z, **kwargs):
         if nu.is_integer is False:
@@ -658,9 +657,8 @@ class besselk(BesselBase):
         if z in (S.Infinity, I*S.Infinity, I*S.NegativeInfinity):
             return S.Zero
 
-        if nu.is_integer:
-            if nu.could_extract_minus_sign():
-                return besselk(-nu, z)
+        if nu.could_extract_minus_sign() and nu.is_integer:
+            return besselk(-nu, z)
 
     def _eval_rewrite_as_besseli(self, nu, z, **kwargs):
         if nu.is_integer is False:
@@ -977,7 +975,7 @@ class jn(SphericalBesselBase):
     >>> expand_func(jn(1, z)) == sin(z)/z**2 - cos(z)/z
     True
     >>> expand_func(jn(3, z))
-    (-6/z**2 + 15/z**4)*sin(z) + (1/z - 15/z**3)*cos(z)
+    (15/z**4 - 6/z**2)*sin(z) + (1/z - 15/z**3)*cos(z)
     >>> jn(nu, z).rewrite(besselj)
     sqrt(2)*sqrt(pi)*sqrt(1/z)*besselj(nu + 1/2, z)/2
     >>> jn(nu, z).rewrite(bessely)
@@ -1180,7 +1178,7 @@ class hn1(SphericalHankelBase):
     >>> print(expand_func(hn1(1, z)))
     -I*sin(z)/z - cos(z)/z + sin(z)/z**2 - I*cos(z)/z**2
     >>> hn1(nu, z).rewrite(jn)
-    (-1)**(nu + 1)*I*jn(-nu - 1, z) + jn(nu, z)
+    jn(nu, z) + (-1)**(nu + 1)*I*jn(-nu - 1, z)
     >>> hn1(nu, z).rewrite(yn)
     (-1)**nu*yn(-nu - 1, z) + I*yn(nu, z)
     >>> hn1(nu, z).rewrite(hankel1)
@@ -1203,6 +1201,11 @@ class hn1(SphericalHankelBase):
     @assume_integer_order
     def _eval_rewrite_as_hankel1(self, nu, z, **kwargs):
         return sqrt(pi/(2*z))*hankel1(nu, z)
+
+    def _eval_conjugate(self):
+        z = self.argument
+        if self.order.is_integer or z.is_extended_negative is False:
+            return hn2(self.order.conjugate(), z.conjugate())
 
 
 class hn2(SphericalHankelBase):
@@ -1238,7 +1241,7 @@ class hn2(SphericalHankelBase):
     >>> hn2(nu, z).rewrite(hankel2)
     sqrt(2)*sqrt(pi)*sqrt(1/z)*hankel2(nu, z)/2
     >>> hn2(nu, z).rewrite(jn)
-    -(-1)**(nu + 1)*I*jn(-nu - 1, z) + jn(nu, z)
+    jn(nu, z) - (-1)**(nu + 1)*I*jn(-nu - 1, z)
     >>> hn2(nu, z).rewrite(yn)
     (-1)**nu*yn(-nu - 1, z) - I*yn(nu, z)
 
@@ -1259,6 +1262,11 @@ class hn2(SphericalHankelBase):
     @assume_integer_order
     def _eval_rewrite_as_hankel2(self, nu, z, **kwargs):
         return sqrt(pi/(2*z))*hankel2(nu, z)
+
+    def _eval_conjugate(self):
+        z = self.argument
+        if self.order.is_integer or z.is_extended_negative is False:
+            return hn1(self.order.conjugate(), z.conjugate())
 
 
 def jn_zeros(n, k, method="sympy", dps=15):
@@ -1443,7 +1451,7 @@ class airyai(AiryBase):
 
     >>> from sympy import hyper
     >>> airyai(z).rewrite(hyper)
-    -3**(2/3)*z*hyper((), (4/3,), z**3/9)/(3*gamma(1/3)) + 3**(1/3)*hyper((), (2/3,), z**3/9)/(3*gamma(2/3))
+    3**(1/3)*hyper((), (2/3,), z**3/9)/(3*gamma(2/3)) - 3**(2/3)*z*hyper((), (4/3,), z**3/9)/(3*gamma(1/3))
 
     See Also
     ========
@@ -1844,7 +1852,7 @@ class airyaiprime(AiryBase):
             a = Pow(z, Rational(3, 2))
             b = Pow(a, tt)
             c = Pow(a, -tt)
-            return ot * (z**2*c*besseli(tt, tt*a) - b*besseli(-ot, tt*a))
+            return ot * (z**2*c*besseli(tt, tt*a) - b*besseli(-tt, tt*a))
 
     def _eval_rewrite_as_hyper(self, z, **kwargs):
         pf1 = z**2 / (2*3**Rational(2, 3)*gamma(Rational(2, 3)))
@@ -2070,15 +2078,15 @@ class marcumq(DefinedFunction):
     >>> marcumq(0, a, 0)
     1 - exp(-a**2/2)
     >>> marcumq(1, a, a)
-    1/2 + exp(-a**2)*besseli(0, a**2)/2
+    exp(-a**2)*besseli(0, a**2)/2 + 1/2
     >>> marcumq(2, a, a)
-    1/2 + exp(-a**2)*besseli(0, a**2)/2 + exp(-a**2)*besseli(1, a**2)
+    exp(-a**2)*besseli(0, a**2)/2 + exp(-a**2)*besseli(1, a**2) + 1/2
 
     Differentiation with respect to $a$ and $b$ is supported:
 
     >>> from sympy import diff
     >>> diff(marcumq(m, a, b), a)
-    a*(-marcumq(m, a, b) + marcumq(m + 1, a, b))
+    a*(marcumq(m + 1, a, b) - marcumq(m, a, b))
     >>> diff(marcumq(m, a, b), b)
     -a**(1 - m)*b**m*exp(-a**2/2 - b**2/2)*besseli(m - 1, a*b)
 

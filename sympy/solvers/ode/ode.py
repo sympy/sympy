@@ -239,7 +239,7 @@ from sympy.core.relational import Equality, Eq
 from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.symbol import Symbol, Wild, Dummy, symbols
 from sympy.core.sympify import sympify
-from sympy.core.traversal import preorder_traversal
+from sympy.core.traversal import bottom_up, preorder_traversal
 
 from sympy.logic.boolalg import (BooleanAtom, BooleanTrue,
                                 BooleanFalse)
@@ -487,6 +487,10 @@ def dsolve(eq, func=None, hint="default", simplify=True,
           solves the solution explicitly for the function being solved for.
           Otherwise, it returns an implicit solution.
         - Arbitrary constants are symbols named ``C1``, ``C2``, and so on.
+        - To rename the arbitrary constants after calling ``dsolve``, pass the
+          solution to :py:meth:`~sympy.solvers.ode.ode.constant_renumber`.
+          Set ``newconstants`` to an iterator of the new symbols, for example
+          ``numbered_symbols('K', start=1)``.
         - Because all solutions should be mathematically equivalent, some
           hints may return the exact same result for an ODE. Often, though,
           two different hints will return the same solution formatted
@@ -534,9 +538,9 @@ def dsolve(eq, func=None, hint="default", simplify=True,
 
     >>> eq = sin(x)*cos(f(x)) + cos(x)*sin(f(x))*f(x).diff(x)
     >>> dsolve(eq, hint='1st_exact')
-    [Eq(f(x), -acos(C1/cos(x)) + 2*pi), Eq(f(x), acos(C1/cos(x)))]
+    [Eq(f(x), 2*pi - acos(C1/cos(x))), Eq(f(x), acos(C1/cos(x)))]
     >>> dsolve(eq, hint='almost_linear')
-    [Eq(f(x), -acos(C1/cos(x)) + 2*pi), Eq(f(x), acos(C1/cos(x)))]
+    [Eq(f(x), 2*pi - acos(C1/cos(x))), Eq(f(x), acos(C1/cos(x)))]
     >>> t = symbols('t')
     >>> x, y = symbols('x, y', cls=Function)
     >>> eq = (Eq(Derivative(x(t),t), 12*t*x(t) + 8*y(t)), Eq(Derivative(y(t),t), 21*x(t) + 7*t*y(t)))
@@ -698,20 +702,26 @@ def _helper_simplify(eq, hint, match, simplify=True, ics=None, **kwargs):
         if len(rv) == 1:
             rv = rv[0]
     if ics and 'power_series' not in hint:
-        if isinstance(rv, (Expr, Eq)):
-            solved_constants = solve_ics([rv], [r['func']], cons(rv), ics)
-            rv = rv.subs(solved_constants)
-        else:
-            rv1 = []
-            for s in rv:
-                try:
-                    solved_constants = solve_ics([s], [r['func']], cons(s), ics)
-                except ValueError:
-                    continue
-                rv1.append(s.subs(solved_constants))
-            if len(rv1) == 1:
-                return rv1[0]
-            rv = rv1
+        rv1 = []
+        if not isinstance(rv, list):
+            rv = [rv]
+        for s in rv:
+            try:
+                solved_constants = solve_ics([s], [func], cons(s), ics)
+            except ValueError:
+                continue
+            rv1.append(s.subs(solved_constants))
+
+        if rv_c := _get_constant_solutions(eq, func, ics):
+            rv1 = [s for s in rv1 if s != False]
+            for s in rv_c:
+                if s not in rv1:
+                    rv1.append(s)
+        if simplify and len(rv1) > 1:
+            rv1 = _remove_redundant_solutions(eq, rv1, order, func.args[0])
+        if len(rv1) == 1:
+            return rv1[0]
+        rv = rv1
     return rv
 
 
@@ -816,6 +826,65 @@ def solve_ics(sols, funcs, constants, ics):
         raise NotImplementedError("Initial conditions produced too many solutions for constants")
 
     return solved_constants[0]
+
+
+def _get_constant_solutions(eq, func, ics):
+    """
+    Return constant solutions
+
+    If any solver misses them, this function catches them.
+
+    Example
+    =======
+
+    >>> from sympy import symbols, Function, Eq, Derivative, log
+    >>> from sympy.solvers.ode.ode import _get_constant_solutions
+    >>> x = symbols("x")
+    >>> y = Function("y")
+    >>> ode = Eq(Derivative(y(x), x), log(y(x)))
+    >>> _get_constant_solutions(ode, func=y(x), ics={y(1): 1})
+    [Eq(y(x), 1)]
+
+    """
+    x = func.args[0]
+    const_val = None
+    if ics:
+        for funcarg, value in ics.items():
+            if isinstance(funcarg, Subs):
+                funcarg = funcarg.doit()
+                if isinstance(funcarg, Subs):
+                    funcarg = funcarg.args[0]
+            if isinstance(funcarg, AppliedUndef):
+                if func.func != funcarg.func:
+                    continue
+                if const_val is None:
+                    const_val = value
+                elif const_val != value:
+                    return []
+            elif isinstance(funcarg, Derivative):
+                if func.func != funcarg.args[0].func:
+                    continue
+                if value != S.Zero:
+                    return []
+            else:
+                raise NotImplementedError("Unrecognized initial condition")
+
+    eq = eq.lhs - eq.rhs if isinstance(eq, Equality) else eq
+    eq = eq.replace(lambda e: isinstance(e, Derivative) and e.expr == func,
+                    lambda e: S.Zero)
+    if eq is S.Zero:
+        # e.g., y' = 0
+        if const_val is None:
+            C1 = get_numbered_constants(eq, num=1)
+            return [Eq(func, C1)]
+        else:
+            return [Eq(func, const_val)]
+    result = []
+    for sol in solve(eq, func):
+        if not sol.has(x) and (const_val is None or sol == const_val):
+            result.append(Eq(func, sol))
+    return result
+
 
 def classify_ode(eq, func=None, dict=False, ics=None, *, prep=True, xi=None, eta=None, n=None, **kwargs):
     r"""
@@ -1591,10 +1660,11 @@ def odesimp(ode, eq, func, hint):
 
     >>> from sympy import sin, symbols, dsolve, pprint, Function
     >>> from sympy.solvers.ode.ode import odesimp
-    >>> x, u2, C1= symbols('x,u2,C1')
+    >>> x = symbols('x')
     >>> f = Function('f')
 
-    >>> eq = dsolve(x*f(x).diff(x) - f(x) - x*sin(f(x)/x), f(x),
+    >>> ode = x*f(x).diff(x) - f(x) - x*sin(f(x)/x)
+    >>> eq = dsolve(ode, f(x),
     ... hint='1st_homogeneous_coeff_subs_indep_div_dep_Integral',
     ... simplify=False)
     >>> pprint(eq, wrap_line=False)
@@ -1614,15 +1684,10 @@ def odesimp(ode, eq, func, hint):
                             |
                            /
 
-    >>> pprint(odesimp(eq, f(x), 1, {C1},
+    >>> pprint(odesimp(ode, eq, f(x),
     ... hint='1st_homogeneous_coeff_subs_indep_div_dep'
-    ... )) #doctest: +SKIP
-        x
-    --------- = C1
-       /f(x)\
-    tan|----|
-       \2*x /
-
+    ... ))
+    f(x) = 2*x*atan(C1*x)
     """
     x = func.args[0]
     f = func.func
@@ -1923,6 +1988,44 @@ def __remove_linear_redundancies(expr, Cs):
         return _recursive_walk(expr)
 
 
+def _absorb_constant_subexpressions(expr, Cs, whole=None):
+    for xe in _get_constant_subexpressions(expr, Cs):
+        xes = list(xe.free_symbols)
+        if not xes:
+            continue
+        scope = expr if whole is None else whole
+        if all(scope.count(c) == xe.count(c) for c in xes):
+            xes.sort(key=str)
+            expr = expr.subs(xe, xes[0])
+    return expr
+
+
+def _absorb_radical_coefficients(expr, Cs):
+    def absorb(node):
+        if not node.is_Mul:
+            return node
+        for rad in node.args:
+            if not (rad.is_Pow and rad.base.is_Add and
+                    rad.exp.is_Rational and not rad.exp.is_Integer and
+                    rad.base.has(*Cs)):
+                continue
+            for coeff in node.args:
+                if not (coeff.is_Pow and coeff.base.is_Rational and
+                        coeff.base.is_positive and coeff.exp == rad.exp):
+                    continue
+                # A positive rational can be moved under the power safely.
+                # Distribute it only to enable absorption, and check that
+                # the constant does not occur elsewhere in the solution.
+                base = Add(*(coeff.base*a for a in rad.base.args))
+                absorbed = _absorb_constant_subexpressions(base, Cs, whole=expr)
+                if absorbed != base:
+                    rest = [a for a in node.args if a not in (coeff, rad)]
+                    return Mul(*rest, Pow(absorbed, rad.exp))
+        return node
+
+    return bottom_up(expr, absorb)
+
+
 def constantsimp(expr, constants):
     r"""
     Simplifies an expression with arbitrary constants in it.
@@ -1959,7 +2062,11 @@ def constantsimp(expr, constants):
        C_1 \cos(x)`;
 
     2. powers with exponents that are :py:class:`~sympy.core.add.Add`\s are
-       expanded so `e^{C_1 + x}` will be simplified to `C_1 e^x`.
+       expanded so `e^{C_1 + x}` will be simplified to `C_1 e^x`;
+
+    3. positive rational bases of powers with a matching fractional exponent
+       are distributed over additive bases when this allows absorption, so
+       `\sqrt{2}\sqrt{C_1 + x}` can be simplified to `\sqrt{C_1 + 2x}`.
 
     Use :py:meth:`~sympy.solvers.ode.ode.constant_renumber` to renumber constants
     after simplification or else arbitrary numbers on constants may appear,
@@ -1997,14 +2104,8 @@ def constantsimp(expr, constants):
 
     orig_expr = expr
 
-    constant_subexprs = _get_constant_subexpressions(expr, Cs)
-    for xe in constant_subexprs:
-        xes = list(xe.free_symbols)
-        if not xes:
-            continue
-        if all(expr.count(c) == xe.count(c) for c in xes):
-            xes.sort(key=str)
-            expr = expr.subs(xe, xes[0])
+    expr = _absorb_constant_subexpressions(expr, Cs)
+    expr = _absorb_radical_coefficients(expr, Cs)
 
     # try to perform common sub-expression elimination of constant terms
     try:
@@ -2085,8 +2186,8 @@ def constant_renumber(expr, variables=None, newconstants=None):
     >>> constant_renumber(expr)
     C1 + C2*x + C3*x**2
 
-    The ``variables`` argument specifies which are constants so that the
-    other symbols will not be renumbered:
+    The ``variables`` argument specifies symbols that are not constants and
+    therefore will not be renumbered:
 
     >>> constant_renumber(expr, [C1, x])
     C1*x**2  + C2 + C3*x

@@ -1,6 +1,19 @@
 from __future__ import annotations
+
+from typing import Sequence, TYPE_CHECKING
+
 from .cartan_type import CartanType
-from sympy.core.basic import Atom
+from sympy.core import Atom, Rational
+from sympy.matrices.dense import Matrix
+
+if TYPE_CHECKING:
+    from .type_a import TypeA
+    from .type_b import TypeB
+    from .type_c import TypeC
+    from .type_d import TypeD
+    from .type_e import TypeE
+    from .type_f import TypeF
+    from .type_g import TypeG
 
 class RootSystem(Atom):
     """Represent the root system of a simple Lie algebra
@@ -34,8 +47,9 @@ class RootSystem(Atom):
     .. [2] Lie Algebras and Representation Theory - Humphreys
 
     """
+    cartan_type: TypeA | TypeB | TypeC | TypeD | TypeE | TypeF | TypeG
 
-    def __new__(cls, cartantype):
+    def __new__(cls, cartantype:  str | list[str | int]):
         """Create a new RootSystem object
 
         This method assigns an attribute called cartan_type to each instance of
@@ -49,7 +63,7 @@ class RootSystem(Atom):
         obj.cartan_type = CartanType(cartantype)
         return obj
 
-    def simple_roots(self):
+    def simple_roots(self) -> dict[int, Matrix]:
         """Generate the simple roots of the Lie algebra
 
         The rank of the Lie algebra determines the number of simple roots that
@@ -64,7 +78,7 @@ class RootSystem(Atom):
         >>> c = RootSystem("A3")
         >>> roots = c.simple_roots()
         >>> roots
-        {1: [1, -1, 0, 0], 2: [0, 1, -1, 0], 3: [0, 0, 1, -1]}
+        {1: Matrix([[1, -1, 0, 0]]), 2: Matrix([[0, 1, -1, 0]]), 3: Matrix([[0, 0, 1, -1]])}
 
         """
         n = self.cartan_type.rank()
@@ -72,27 +86,21 @@ class RootSystem(Atom):
         return roots
 
 
-    def all_roots(self):
+    def all_roots(self) -> list[Matrix]:
         """Generate all the roots of a given root system
 
-        The result is a dictionary where the keys are integer numbers.  It
-        generates the roots by getting the dictionary of all positive roots
+        The result is a list of matrices representing the roots.  It
+        generates the roots by getting the list of all positive roots
         from the bases classes, and then taking each root, and multiplying it
-        by -1 and adding it to the dictionary.  In this way all the negative
+        by -1 and adding it to the list.  In this way all the negative
         roots are generated.
 
         """
         alpha = self.cartan_type.positive_roots()
-        keys = list(alpha.keys())
-        k = max(keys)
-        for val in keys:
-            k += 1
-            root = alpha[val]
-            newroot = [-x for x in root]
-            alpha[k] = newroot
+        alpha.extend([-root for root in alpha])
         return alpha
 
-    def root_space(self):
+    def root_space(self) -> str:
         """Return the span of the simple roots
 
         The root space is the vector space spanned by the simple roots, i.e. it
@@ -113,7 +121,7 @@ class RootSystem(Atom):
         rs = " + ".join("alpha["+str(i) +"]" for i in range(1, n+1))
         return rs
 
-    def add_simple_roots(self, root1, root2):
+    def add_simple_roots(self, root1: int, root2: int) -> Matrix:
         """Add two simple roots together
 
         The function takes as input two integers, root1 and root2.  It then
@@ -127,7 +135,7 @@ class RootSystem(Atom):
         >>> c = RootSystem("A3")
         >>> newroot = c.add_simple_roots(1, 2)
         >>> newroot
-        [1, 0, -1, 0]
+        Matrix([[1, 0, -1, 0]])
 
         """
 
@@ -136,10 +144,11 @@ class RootSystem(Atom):
             raise ValueError("You've used a root that doesn't exist!")
         a1 = alpha[root1]
         a2 = alpha[root2]
-        newroot = [_a1 + _a2 for _a1, _a2 in zip(a1, a2)]
-        return newroot
+        return a1 + a2
 
-    def add_as_roots(self, root1, root2):
+    def add_as_roots(self,
+                     root1: Sequence[int | Rational],
+                     root2: Sequence[int | Rational]) -> Matrix | str:
         """Add two roots together if and only if their sum is also a root
 
         It takes as input two vectors which should be roots.  It then computes
@@ -151,22 +160,23 @@ class RootSystem(Atom):
         ========
 
         >>> from sympy.liealgebras.root_system import RootSystem
+        >>> from sympy.matrices import Matrix
         >>> c = RootSystem("A3")
         >>> c.add_as_roots([1, 0, -1, 0], [0, 0, 1, -1])
-        [1, 0, 0, -1]
-        >>> c.add_as_roots([1, -1, 0, 0], [0, 0, -1, 1])
+        Matrix([[1, 0, 0, -1]])
+        >>> c.add_as_roots(Matrix([1, -1, 0, 0]), Matrix([0, 0, -1, 1]))
         'The sum of these two roots is not a root'
 
         """
         alpha = self.all_roots()
-        newroot = [r1 + r2 for r1, r2 in zip(root1, root2)]
-        if newroot in alpha.values():
+        newroot = Matrix([[r1 + r2 for r1, r2 in zip(root1, root2)]])
+        if newroot in alpha:
             return newroot
         else:
             return "The sum of these two roots is not a root"
 
 
-    def cartan_matrix(self):
+    def cartan_matrix(self) -> Matrix:
         """Cartan matrix of Lie algebra associated with this root system
 
         Examples
@@ -182,7 +192,7 @@ class RootSystem(Atom):
         """
         return self.cartan_type.cartan_matrix()
 
-    def dynkin_diagram(self):
+    def dynkin_diagram(self) -> str:
         """Dynkin diagram of the Lie algebra associated with this root system
 
         Examples

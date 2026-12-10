@@ -200,13 +200,13 @@ def _smith_normal_decomp(m, domain, shape, full):
 
     # permute the rows and columns until m[0,0] is non-zero if possible
     ind = [i for i in range(rows) if m[i][0] != zero]
-    if ind and ind[0] != zero:
+    if ind and ind[0] != 0:
         m[0], m[ind[0]] = m[ind[0]], m[0]
         if full:
             s[0], s[ind[0]] = s[ind[0]], s[0]
     else:
         ind = [j for j in range(cols) if m[0][j] != zero]
-        if ind and ind[0] != zero:
+        if ind and ind[0] != 0:
             for row in m:
                 row[0], row[ind[0]] = row[ind[0]], row[0]
             if full:
@@ -222,10 +222,13 @@ def _smith_normal_decomp(m, domain, shape, full):
     def to_domain_matrix(m):
         return DomainMatrix(m, shape=(len(m), len(m[0])), domain=domain)
 
-    if m[0][0] != 0:
-        c = domain.canonical_unit(m[0][0])
+    if m[0][0] != zero:
         if domain.is_Field:
-            c = 1 / m[0][0]
+            c = one / m[0][0]
+        elif domain.is_PolynomialRing:
+            c = one.quo_ground(m[0][0].LC)
+        else:
+            c = domain.canonical_unit(m[0][0])
         if c != domain.one:
             m[0][0] *= c
             if full:
@@ -239,8 +242,8 @@ def _smith_normal_decomp(m, domain, shape, full):
                 shape=(rows - 1, cols - 1), full=full)
         if full:
             invs, s_small, t_small = ret
-            s2 = [[1] + [0]*(rows-1)] + [[0] + row for row in s_small]
-            t2 = [[1] + [0]*(cols-1)] + [[0] + row for row in t_small]
+            s2 = [[one] + [zero]*(rows-1)] + [[zero] + row for row in s_small]
+            t2 = [[one] + [zero]*(cols-1)] + [[zero] + row for row in t_small]
             s, s2, t, t2 = list(map(to_domain_matrix, [s, s2, t, t2]))
             s = s2 * s
             t = t * t2
@@ -441,8 +444,8 @@ def _hermite_normal_form_modulo_D(A, D):
         # and m[:, j] by (c*m[:, i] + d*m[:, j]) % R
         for k in range(len(m)):
             e = m[k][i]
-            m[k][i] = symmetric_residue((a * e + b * m[k][j]) % R, R)
-            m[k][j] = symmetric_residue((c * e + d * m[k][j]) % R, R)
+            m[k][i] = symmetric_residue(a * e + b * m[k][j], R)
+            m[k][j] = symmetric_residue(c * e + d * m[k][j], R)
 
     W = defaultdict(dict)
 

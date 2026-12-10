@@ -311,7 +311,7 @@ class gegenbauer(OrthogonalPolynomial):
     >>> gegenbauer(1, a, x)
     2*a*x
     >>> gegenbauer(2, a, x)
-    -a + x**2*(2*a**2 + 2*a)
+    x**2*(2*a**2 + 2*a) - a
     >>> gegenbauer(3, a, x)
     x**3*(4*a**3/3 + 4*a**2 + 8*a/3) + x*(-2*a**2 - 2*a)
 
@@ -597,7 +597,7 @@ class chebyshevu(OrthogonalPolynomial):
     n + 1
 
     >>> diff(chebyshevu(n, x), x)
-    (-x*chebyshevu(n, x) + (n + 1)*chebyshevt(n + 1, x))/(x**2 - 1)
+    ((n + 1)*chebyshevt(n + 1, x) - x*chebyshevu(n, x))/(x**2 - 1)
 
     See Also
     ========
@@ -1350,7 +1350,7 @@ class assoc_laguerre(OrthogonalPolynomial):
     -assoc_laguerre(n - 1, a + 1, x)
 
     >>> diff(assoc_laguerre(n, a, x), a)
-    Sum(assoc_laguerre(_k, a, x)/(-a + n), (_k, 0, n - 1))
+    Sum(assoc_laguerre(_k, a, x)/(n - _k), (_k, 0, n - 1))
 
     Parameters
     ==========
@@ -1420,7 +1420,7 @@ class assoc_laguerre(OrthogonalPolynomial):
             # Diff wrt alpha
             n, alpha, x = self.args
             k = Dummy("k")
-            return Sum(assoc_laguerre(k, alpha, x) / (n - alpha), (k, 0, n - 1))
+            return Sum(assoc_laguerre(k, alpha, x) / (n - k), (k, 0, n - 1))
         elif argindex == 3:
             # Diff wrt x
             n, alpha, x = self.args

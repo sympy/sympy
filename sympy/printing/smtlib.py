@@ -14,6 +14,8 @@ from sympy.functions.elementary.trigonometric import sin, cos, tan, asin, acos, 
 from sympy.logic.boolalg import And, Or, Xor, Implies, Boolean
 from sympy.logic.boolalg import BooleanTrue, BooleanFalse, BooleanFunction, Not, ITE
 from sympy.printing.printer import Printer
+from sympy.utilities.misc import func_name
+from sympy.utilities.iterables import connected_components
 from sympy.external.mpmath import prec_to_dps, to_str as mlib_to_str
 from sympy.assumptions.relation.binrel import AppliedBinaryRelation
 from sympy.assumptions.ask import Q
@@ -185,7 +187,7 @@ class SMTLibPrinter(Printer):
 
     def _print_AppliedBinaryRelation(self, e: AppliedPredicate):
         if e.function == Q.ne:
-            return self._print_Unequality(Unequality(*e.arguments))
+            return self._print_Unequality(Unequality(*e.arguments, evaluate=False))
         else:
             return self._print_Function(e)
 
@@ -366,7 +368,7 @@ def smtlib_code(
 
     if not symbol_table: symbol_table = {}
     symbol_table = _auto_infer_smtlib_types(
-        *expr, symbol_table=symbol_table
+        *expr, symbol_table=symbol_table, known_types=known_types
     )
     # See [FALLBACK RULES]
     # Need SMTLibPrinter to populate known_functions and known_constants first.
@@ -491,7 +493,8 @@ def _auto_assert_smtlib(e: Expr, p: SMTLibPrinter, log_warn: typing.Callable[[st
 
 def _auto_infer_smtlib_types(
     *exprs: Basic,
-    symbol_table: dict | None = None
+    symbol_table: dict | None = None,
+    known_types: dict | None = None
 ) -> dict:
     # [TYPE INFERENCE RULES]
     # X is alone in an expr => X is bool
@@ -507,12 +510,29 @@ def _auto_infer_smtlib_types(
     # else (e.g. X is Function) => error. must be specified explicitly.
 
     _symbols = dict(symbol_table) if symbol_table else {}
+    default_types = SMTLibPrinter._default_settings['known_types']
+    known_types = known_types or default_types
+
+    def sort_of(t):
+        return known_types.get(t, default_types.get(t, t))
 
     def safe_update(syms: set, inf):
         for s in syms:
             assert s.is_Symbol
             if (old_type := _symbols.setdefault(s, inf)) != inf:
                 raise TypeError(f"Could not infer type of `{s}`. Apparently both `{old_type}` and `{inf}`?")
+
+    boolfuncs: set[BooleanFunction] = set()
+    functions: set[Function] = set()
+    symbols: set[Symbol] = set()
+    for e in exprs:
+        for a in e.atoms(BooleanFunction, Function, Symbol):
+            if isinstance(a, BooleanFunction):
+                boolfuncs.add(a)
+            if isinstance(a, Function):
+                functions.add(a)
+            if isinstance(a, Symbol):
+                symbols.add(a)
 
     # EXPLICIT TYPES
     safe_update({
@@ -523,16 +543,14 @@ def _auto_infer_smtlib_types(
 
     safe_update({
         symbol
-        for e in exprs
-        for boolfunc in e.atoms(BooleanFunction)
+        for boolfunc in boolfuncs
         for symbol in boolfunc.args
         if symbol.is_Symbol
     }, bool)
 
     safe_update({
         symbol
-        for e in exprs
-        for boolfunc in e.atoms(Function)
+        for boolfunc in functions
         if type(boolfunc) in _symbols
         for symbol, param in zip(boolfunc.args, _symbols[type(boolfunc)].__args__)
         if symbol.is_Symbol and param == bool
@@ -540,8 +558,7 @@ def _auto_infer_smtlib_types(
 
     safe_update({
         symbol
-        for e in exprs
-        for intfunc in e.atoms(Function)
+        for intfunc in functions
         if type(intfunc) in _symbols
         for symbol, param in zip(intfunc.args, _symbols[type(intfunc)].__args__)
         if symbol.is_Symbol and param == int
@@ -549,38 +566,69 @@ def _auto_infer_smtlib_types(
 
     safe_update({
         symbol
-        for e in exprs
-        for symbol in e.atoms(Symbol)
+        for symbol in symbols
         if symbol.is_integer
     }, int)
 
     safe_update({
         symbol
-        for e in exprs
-        for symbol in e.atoms(Symbol)
+        for symbol in symbols
         if symbol.is_real and not symbol.is_integer
     }, float)
 
     # EQUALITY RELATION RULE
+    # Keep the equality traversal separate because type propagation is order-sensitive.
     rels_eq = [rel for expr in exprs for rel in expr.atoms(Equality)]
     rels = [
                (rel.lhs, rel.rhs) for rel in rels_eq if rel.lhs.is_Symbol
            ] + [
                (rel.rhs, rel.lhs) for rel in rels_eq if rel.rhs.is_Symbol
            ]
+    # Symbols linked by a chain of equalities must have compatible
+    # sorts, so group them into connected components for type inference.
+    # All type evidence within a component is
+    # collected and validated before anything is assigned, so the
+    # result does not depend on the order in which the equalities are
+    # given (issue 31492).
+    nodes = sorted({infer for infer, reltd in rels}, key=str)
+    edges = [(infer, reltd) for infer, reltd in rels if reltd.is_Symbol]
+    comps = [set(comp) for comp in connected_components((nodes, edges))]
+    comp_of = {s: i for i, comp in enumerate(comps) for s in comp}
+    rels_by_comp: list[list[tuple[Basic, Basic]]] = [[] for _ in comps]
     for infer, reltd in rels:
-        inference = (
-            _symbols[infer] if infer in _symbols else
-            _symbols[reltd] if reltd in _symbols else
+        rels_by_comp[comp_of[infer]].append((infer, reltd))
+    for comp, comp_rels in zip(comps, rels_by_comp):
+        evidence = {_symbols[s] for s in comp if s in _symbols}
+        for infer, reltd in comp_rels:
+            inference = (
+                _symbols[reltd] if reltd in _symbols else
 
-            _symbols[type(reltd)].__args__[-1]
-            if reltd.is_Function and type(reltd) in _symbols else
+                _symbols[type(reltd)].__args__[-1]
+                if reltd.is_Function and type(reltd) in _symbols else
 
-            bool if reltd.is_Boolean else
-            int if reltd.is_integer or reltd.is_Integer else
-            float if reltd.is_real else
-            None
-        )
-        if inference: safe_update({infer}, inference)
+                bool if reltd.is_Boolean else
+                int if reltd.is_integer or reltd.is_Integer else
+                float if reltd.is_real else
+                None
+            )
+            if inference:
+                evidence.add(inference)
+        if not evidence:
+            continue
+        if len(evidence) == 1:
+            inference = evidence.pop()
+        else:
+            # Compatibility depends on the SMT sorts, not Python types.
+            sorts = {sort_of(t) for t in evidence}
+            if len(sorts) > 1 and sorts != {'Int', 'Real'}:
+                s = min(comp, key=str)
+                types = ', '.join(sorted(map(func_name, evidence)))
+                raise TypeError(f"Conflicting types for `{s}`: {types}")
+            # Prefer Real over Int; break ties consistently for aliases.
+            inference = min(evidence, key=lambda t: (
+                sort_of(t) != 'Real', t not in known_types, func_name(t)))
+        for s in comp:
+            if s not in _symbols:
+                _symbols[s] = inference
 
     return _symbols

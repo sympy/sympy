@@ -468,6 +468,10 @@ class IndependentProductPSpace(ProductPSpace):
         cond_inv = False
         if isinstance(condition, Ne):
             condition = Eq(condition.args[0], condition.args[1])
+            if condition is S.true:
+                return S.Zero
+            if condition is S.false:
+                return S.One
             cond_inv = True
         elif isinstance(condition, And): # they are independent
             return Mul(*[self.probability(arg) for arg in condition.args])
@@ -712,14 +716,14 @@ def given(expr, condition=None, **kwargs):
     >>> X = Normal('X', 0, 1)
     >>> Y = Normal('Y', 0, 1)
     >>> pprint(density(X + Y, Y)(z), use_unicode=False)
-                    2
-           -(-Y + z)
-           -----------
-      ___       2
+                   2
+           -(z - Y)
+           ----------
+      ___      2
     \/ 2 *e
-    ------------------
-             ____
-         2*\/ pi
+    -----------------
+            ____
+        2*\/ pi
     """
 
     if not is_random(condition) or pspace_independent(expr, condition):
@@ -1008,7 +1012,7 @@ def characteristic_function(expr, condition=None, evaluate=True, **kwargs):
 
     >>> Y = DiscreteUniform('Y', [1, 2, 7])
     >>> characteristic_function(Y)
-    Lambda(_t, exp(7*_t*I)/3 + exp(2*_t*I)/3 + exp(_t*I)/3)
+    Lambda(_t, exp(_t*I)/3 + exp(2*_t*I)/3 + exp(7*_t*I)/3)
 
     >>> Z = Poisson('Z', 2)
     >>> characteristic_function(Z)

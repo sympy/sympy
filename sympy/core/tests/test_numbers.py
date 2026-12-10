@@ -1,6 +1,9 @@
 from __future__ import annotations
 import numbers as nums
 import decimal
+
+import pytest
+
 from sympy.concrete.summations import Sum
 from sympy.core import (EulerGamma, Catalan, TribonacciConstant,
     GoldenRatio)
@@ -50,6 +53,7 @@ def same_and_same_prec(a, b):
     return a == b and a._prec == b._prec
 
 
+@pytest.mark.thread_unsafe(reason="mutates process-global division error state")
 def test_seterr():
     seterr(divide=True)
     raises(ValueError, lambda: S.Zero/S.Zero)
@@ -192,6 +196,15 @@ def test_divmod():
     assert divmod(-3, S(2)) == (-2, 1)
     assert divmod(S(-3), S(2)) == (-2, 1)
     assert divmod(S(-3), 2) == (-2, 1)
+    assert divmod(Rational(-2, 3), Rational(1, 3)) == Tuple(-2, 0)
+    assert divmod(Rational(-5, 2), Rational(1, 2)) == Tuple(-5, 0)
+    assert divmod(Rational(5, 2), Rational(-1, 2)) == Tuple(-5, 0)
+    assert divmod(Rational(-7, 2), Rational(2, 3)) == Tuple(-6, Rational(1, 2))
+    assert Integer(-7) // Rational(1, 8) == Integer(-56)
+    assert divmod(Float(-1), Rational(1, 10)) == Tuple(-10, 0.0)
+    assert divmod(Float(-1), Float(0.1)) == Tuple(-10, 0.0)
+    assert divmod(Float('-0.9'), Float('0.3'))[0] == -4
+    assert divmod(Rational(-39, 10), Float('3.9')) == Tuple(-1, Float(0))
 
     assert divmod(oo, 1) == (S.NaN, S.NaN)
     assert divmod(S.NaN, 1) == (S.NaN, S.NaN)
@@ -323,6 +336,9 @@ def test_Integer_new():
     assert Integer(Rational('1.' + '9'*20)) == 1
 
 
+@pytest.mark.thread_unsafe(
+    reason="expects warning side effects from cached constructors"
+)
 def test_Rational_new():
     """"
     Test for Rational constructor
@@ -1767,6 +1783,11 @@ def test_zoo():
     assert zoo**zoo is S.NaN
     assert zoo**0 is S.One
     assert zoo**2 is zoo
+    assert zoo**oo is zoo
+    assert zoo**(-2) is S.Zero
+    assert zoo**(-oo) is S.Zero
+    assert zoo**S.NaN is S.NaN
+    assert zoo._eval_power(S.NaN) is S.NaN
     assert 1/zoo is S.Zero
 
     assert Mul.flatten([S.NegativeOne, oo, S(0)]) == ([S.NaN], [], None)
@@ -2229,6 +2250,11 @@ def test_abc():
 
 def test_floordiv():
     assert S(2)//S.Half == 4
+    assert S(7)//S(2) == 3
+    assert 7//S(2) == 3
+    assert -7//S(2) == -4
+    assert -0.5//S(2) == -1
+    assert 0.5//S(-2) == -1
 
 
 def test_negation():
@@ -2335,3 +2361,48 @@ def test_issue_19988_Float_pickle_precision():
     original = Float(pi, dps=100)
     unpickled = pickle.loads(pickle.dumps(original))
     assert original._prec == unpickled._prec
+
+
+def test_no_evalf_for_Rational_assumptions():
+    from unittest.mock import patch
+    from sympy.core.expr import Expr
+
+    cases = [
+        ('is_negative', 101, False),
+        ('is_negative', -101, True),
+        ('is_extended_negative', 103, False),
+        ('is_extended_negative', -103, True),
+        ('is_extended_positive', 107, True),
+        ('is_extended_positive', -107, False),
+    ]
+    with patch.object(Expr, 'evalf', side_effect=AssertionError):
+        for fact, p, expected in cases:
+            assert getattr(Rational(p, 503), fact) is expected
+
+
+def test_issue_26206():
+    import math
+    from sympy import Rational, Float, Integer, sqrt
+
+    cases = [
+        (Rational(3, 2), 1, 2, 1),
+        (Rational(-3, 2), -2, -1, -1),
+        (Float('2.7'), 2, 3, 2),
+        (Float('-2.7'), -3, -2, -2),
+        (Integer(5), 5, 5, 5),
+        (Integer(-5), -5, -5, -5),
+    ]
+    for val, flr, cil, trc in cases:
+        assert type(math.floor(val)) is int
+        assert type(math.ceil(val)) is int
+        assert type(math.trunc(val)) is int
+        assert math.floor(val) == flr
+        assert math.ceil(val) == cil
+        assert math.trunc(val) == trc
+        assert isinstance(val.floor(), Integer)
+        assert isinstance(val.ceiling(), Integer)
+        assert val.floor() == flr
+        assert val.ceiling() == cil
+
+    assert type(math.trunc(sqrt(2))) is int
+    assert math.trunc(sqrt(2)) == 1

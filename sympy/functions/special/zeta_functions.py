@@ -100,17 +100,15 @@ class lerchphi(DefinedFunction):
 
     >>> from sympy import S
     >>> expand_func(lerchphi(z, s, S(1)/2))
-    2**(s - 1)*(polylog(s, sqrt(z))/sqrt(z) -
-                polylog(s, sqrt(z)*exp_polar(I*pi))/sqrt(z))
+    2**(s - 1)*(polylog(s, sqrt(z))/sqrt(z) - polylog(s, sqrt(z)*exp_polar(I*pi))/sqrt(z))
     >>> expand_func(lerchphi(z, s, S(3)/2))
-    -2**s/z + 2**(s - 1)*(polylog(s, sqrt(z))/sqrt(z) -
-                          polylog(s, sqrt(z)*exp_polar(I*pi))/sqrt(z))/z
+    2**(s - 1)*(polylog(s, sqrt(z))/sqrt(z) - polylog(s, sqrt(z)*exp_polar(I*pi))/sqrt(z))/z - 1/((1/2)**s*z)
 
     The derivatives with respect to $z$ and $a$ can be computed in
     closed form:
 
     >>> lerchphi(z, s, a).diff(z)
-    (-a*lerchphi(z, s, a) + lerchphi(z, s - 1, a))/z
+    (lerchphi(z, s - 1, a) - a*lerchphi(z, s, a))/z
     >>> lerchphi(z, s, a).diff(a)
     -s*lerchphi(z, s + 1, a)
 
@@ -692,10 +690,13 @@ class riemann_xi(DefinedFunction):
     @classmethod
     def eval(cls, s):
         from sympy.functions.special.gamma_functions import gamma
-        z = zeta(s)
         if s in (S.Zero, S.One):
             return S.Half
 
+        if s.is_Integer and s.is_negative and s.is_even:
+            return cls(1 - s)
+
+        z = zeta(s)
         if not isinstance(z, zeta):
             return s*(s - 1)*gamma(s/2)*z/(2*pi**(s/2))
 

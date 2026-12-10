@@ -232,7 +232,7 @@ def _roots_quartic_euler(p, q, r, a):
     >>> from sympy.polys.polyroots import _roots_quartic_euler
     >>> p, q, r = -S(64)/5, -S(512)/125, -S(1024)/3125
     >>> _roots_quartic_euler(p, q, r, S(0))[0]
-    -sqrt(32*sqrt(5)/125 + 16/5) + 4*sqrt(5)/5
+    4*sqrt(5)/5 - sqrt(32*sqrt(5)/125 + 16/5)
     """
     # solve the resolvent equation
     x = Dummy('x')
@@ -382,6 +382,7 @@ def roots_binomial(f: Poly) -> list[Expr]:
     sorted (but will be canonical).
     """
     n = f.degree()
+    assert isinstance(n, int)
 
     a, b = f.nth(n), f.nth(0)
     base = -cancel(b/a)
@@ -990,6 +991,29 @@ def roots(f, *gens,
     from sympy.polys.polytools import to_rational_coeffs
     flags = dict(flags)
 
+    def _apply_filters(result):
+        if filter not in [None, 'C']:
+            handlers = {
+                'Z': lambda r: r.is_Integer,
+                'Q': lambda r: r.is_Rational,
+                'R': lambda r: all(a.is_real for a in r.as_numer_denom()),
+                'I': lambda r: r.is_imaginary,
+            }
+
+            try:
+                query = handlers[filter]
+            except KeyError:
+                raise ValueError("Invalid filter: %s" % filter)
+
+            for zero in dict(result).keys():
+                if not query(zero):
+                    del result[zero]
+
+        if predicate is not None:
+            for zero in dict(result).keys():
+                if not predicate(zero):
+                    del result[zero]
+
     if isinstance(f, list):
         if gens:
             raise ValueError('redundant generators given')
@@ -1028,6 +1052,8 @@ def roots(f, *gens,
                             if e.is_Integer and b.is_Add:
                                 bases.append((b, Dummy(positive=True)))
                     if bases:
+                        # Filter the restored roots, not the intermediate
+                        # results containing Dummy bases.
                         rv = roots(Poly((dep + con).xreplace(dict(bases)),
                             *f.gens), *F.gens,
                             auto=auto,
@@ -1035,13 +1061,16 @@ def roots(f, *gens,
                             trig=trig,
                             quartics=quartics,
                             quintics=quintics,
-                            multiple=multiple,
-                            filter=filter,
-                            predicate=predicate,
+                            strict=strict,
                             **flags)
-                        return {factor_terms(k.xreplace(
-                            {v: k for k, v in bases})
-                        ): v for k, v in rv.items()}
+                        reps = {v: k for k, v in bases}
+                        result = {factor_terms(k.xreplace(reps)): v
+                                  for k, v in rv.items()}
+                        _apply_filters(result)
+                        if multiple:
+                            return [k for k in ordered(result)
+                                    for _ in range(result[k])]
+                        return result
 
         if f.is_multivariate:
             raise PolynomialError('multivariate polynomials are not supported')
@@ -1117,6 +1146,7 @@ def roots(f, *gens,
     dumgens = symbols('x:%d' % len(f.gens), cls=Dummy)
     f = f.per(f.rep, dumgens)
 
+    degree = f.degree()
     (k,), f = f.terms_gcd()
 
     if not k:
@@ -1184,27 +1214,6 @@ def roots(f, *gens,
         for currentroot, k in _result.items():
             result[coeff*currentroot] = k
 
-    if filter not in [None, 'C']:
-        handlers = {
-            'Z': lambda r: r.is_Integer,
-            'Q': lambda r: r.is_Rational,
-            'R': lambda r: all(a.is_real for a in r.as_numer_denom()),
-            'I': lambda r: r.is_imaginary,
-        }
-
-        try:
-            query = handlers[filter]
-        except KeyError:
-            raise ValueError("Invalid filter: %s" % filter)
-
-        for zero in dict(result).keys():
-            if not query(zero):
-                del result[zero]
-
-    if predicate is not None:
-        for zero in dict(result).keys():
-            if not predicate(zero):
-                del result[zero]
     if rescale_x:
         result1 = {}
         for k, v in result.items():
@@ -1219,13 +1228,15 @@ def roots(f, *gens,
     # adding zero roots after non-trivial roots have been translated
     result.update(zeros)
 
-    if strict and sum(result.values()) < f.degree():
+    if strict and sum(result.values()) < degree:
         raise UnsolvableFactorError(filldedent('''
             Strict mode: some factors cannot be solved in radicals, so
             a complete list of solutions cannot be returned. Call
             roots with strict=False to get solutions expressible in
             radicals (if there are any).
             '''))
+
+    _apply_filters(result)
 
     if not multiple:
         return result

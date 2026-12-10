@@ -13,10 +13,11 @@ from sympy.core.exprtools import factor_nc
 from sympy.core.parameters import global_parameters
 from sympy.core.function import (expand_log, count_ops, _mexpand,
     nfloat, expand_mul, expand)
+from sympy.core.mul import _unevaluated_Mul, _keep_coeff
 from sympy.core.numbers import Float, I, Integer, pi, Rational, equal_valued
 from sympy.core.relational import Relational
 from sympy.core.rules import Transform
-from sympy.core.sorting import ordered
+from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.sympify import _sympify
 from sympy.core.traversal import bottom_up as _bottom_up, walk as _walk
 from sympy.functions import gamma, exp, sqrt, log, exp_polar, re
@@ -41,6 +42,7 @@ from sympy.simplify.cse_opts import sub_pre, sub_post
 from sympy.simplify.hyperexpand import hyperexpand
 from sympy.simplify.powsimp import powsimp
 from sympy.simplify.radsimp import radsimp, fraction, collect_abs
+from sympy.simplify.ratsimp import ratsimp
 from sympy.simplify.sqrtdenest import sqrtdenest
 from sympy.simplify.trigsimp import trigsimp, exptrigsimp
 from sympy.utilities.decorator import deprecated
@@ -55,6 +57,7 @@ from sympy.external.mpmath import (
 
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from sympy.logic.boolalg import Boolean
     from sympy.sets.sets import Set
     from typing import Literal
@@ -331,7 +334,10 @@ def hypersimp(f, k):
         g = g.args[-1][0]
     g = expand_func(g)
     g = powsimp(g, deep=True, combine='exp')
-
+    if not g.is_rational_function(k):
+        g = expand_mul(g)
+        g = expand_func(g)
+        g = powsimp(g, deep=True, combine='exp')
     if g.is_rational_function(k):
         return simplify(g, ratio=S.Infinity)
     else:
@@ -379,11 +385,11 @@ def signsimp(expr, evaluate=None):
     >>> i = symbols('i', odd=True)
     >>> n = -1 + 1/x
     >>> n/x/(-n)**2 - 1/n/x
-    (-1 + 1/x)/(x*(1 - 1/x)**2) - 1/(x*(-1 + 1/x))
+    (1/x - 1)/(x*(1 - 1/x)**2) - 1/(x*(1/x - 1))
     >>> signsimp(_)
     0
     >>> x*n + x*-n
-    x*(-1 + 1/x) + x*(1 - 1/x)
+    x*(1/x - 1) + x*(1 - 1/x)
     >>> signsimp(_)
     0
 
@@ -396,7 +402,7 @@ def signsimp(expr, evaluate=None):
     exponent into canonical form:
 
     >>> n**i
-    (-1 + 1/x)**i
+    (1/x - 1)**i
 
     By default, signsimp does not leave behind any hollow simplification:
     if making an Add canonical wrt sign didn't change the expression, the
@@ -623,7 +629,8 @@ def simplify(expr, ratio=1.7, measure=count_ops, rational=False, inverse=False, 
     if _eval_simplify is not None:
         return _eval_simplify(**kwargs)
 
-    original_expr = expr = collect_abs(signsimp(expr))
+    original_expr = expr
+    expr = collect_abs(signsimp(expr))
 
     if not isinstance(expr, Basic) or not expr.args:  # XXX: temporary hack
         return expr
@@ -662,6 +669,19 @@ def simplify(expr, ratio=1.7, measure=count_ops, rational=False, inverse=False, 
         expr = nsimplify(expr, rational=True)
 
     expr = _bottom_up(expr, lambda w: getattr(w, 'normal', lambda: w)())
+
+    def safe_ratsimp(arg):
+        if arg.is_commutative is not True or arg.is_Atom:
+            return arg
+        n, d = arg.as_numer_denom()
+        if d.is_Number or not n.has(Add):
+            return arg
+        return ratsimp(arg)
+    expr = expr.replace(
+        lambda e: isinstance(e, exp) and not e.is_Pow,
+        lambda a: exp(safe_ratsimp(a.args[0]))).replace(
+        Pow, lambda b, e: safe_ratsimp(b)**safe_ratsimp(e))
+
     expr = Mul(*powsimp(expr).as_content_primitive())
     _e = cancel(expr)
     expr1 = shorter(_e, _mexpand(_e).cancel())  # issue 6829
@@ -931,7 +951,7 @@ def product_simplify(s, **kwargs):
                     if not used[j] and i != j:
                         tmp_prod = product_mul(p_term1, p_term2, method)
                         if isinstance(tmp_prod, Product):
-                            p_t[i] = tmp_prod
+                            p_term1 = p_t[i] = tmp_prod
                             used[j] = True
 
     result = Mul(*o_t)
@@ -950,8 +970,8 @@ def product_mul(self, other, method=0):
             if self.limits == other.limits:
                 return Product(self.function * other.function, *self.limits)
         elif method == 1:
-            if simplify(self.function - other.function) == 0:
-                if len(self.limits) == len(other.limits) == 1:
+            if len(self.limits) == len(other.limits) == 1:
+                if simplify(self.function - other.function) == 0:
                     i = self.limits[0][0]
                     x1 = self.limits[0][1]
                     y1 = self.limits[0][2]
@@ -1059,7 +1079,7 @@ def logcombine(expr, force=False):
         for a in Add.make_args(rv):
             if isinstance(a, log) and goodlog(a):
                 log1[()].append(([], a))
-            elif not a.is_Mul:
+            elif not a.is_Mul or not any(isinstance(ai, log) for ai in a.args):
                 other.append(a)
             else:
                 ot = []
@@ -1132,6 +1152,24 @@ def logcombine(expr, force=False):
                 other.append(k*log1.pop(k))
 
         return Add(*other)
+
+    if isinstance(expr, Mul):
+        # Push the rational coefficient onto an Add factor with positive numeric log arguments.
+        coefficient, rest = _unevaluated_Mul(*expr.args).as_coeff_Mul()
+        if coefficient.is_Rational and coefficient.q != 1:
+            factors = list(Mul.make_args(rest))
+            for i, term in enumerate(factors):
+                if not term.is_Add:
+                    continue
+                terms = term.as_coefficients_dict()
+                constant = terms.pop(S.One, S.Zero)
+                if (terms and
+                        all(isinstance(k, log) and k.args[0].is_number
+                            and k.args[0].is_positive is True for k in terms)):
+                    factors[i] = Add(coefficient*constant,
+                        *[_keep_coeff(coefficient*v, k) for k, v in terms.items()])
+                    expr = _unevaluated_Mul(*factors)
+                    break
 
     return _bottom_up(expr, f)
 
@@ -1313,20 +1351,21 @@ def besselsimp(expr):
     def _bessel_simp_recursion(expr):
 
         def _use_recursion(bessel, expr):
+            def _order_key(b):
+               c, base = re(b.args[0]).as_coeff_Add()
+               return (default_sort_key(base), c)
             while True:
                 bessels = expr.find(lambda x: isinstance(x, bessel))
-                try:
-                    for ba in sorted(bessels, key=lambda x: re(x.args[0])):
-                        a, x = ba.args
-                        bap1 = bessel(a+1, x)
-                        bap2 = bessel(a+2, x)
-                        if expr.has(bap1) and expr.has(bap2):
-                            expr = expr.subs(ba, 2*(a+1)/x*bap1 - bap2)
-                            break
-                    else:
-                        return expr
-                except (ValueError, TypeError):
+                for ba in sorted(bessels, key=_order_key):
+                    a, x = ba.args
+                    bap1 = bessel(a+1, x)
+                    bap2 = bessel(a+2, x)
+                    if expr.has(bap1) and expr.has(bap2):
+                        expr = expr.subs(ba, 2*(a+1)/x*bap1 - bap2)
+                        break
+                else:
                     return expr
+
         if expr.has(besselj):
             expr = _use_recursion(besselj, expr)
         if expr.has(bessely):
@@ -1400,8 +1439,21 @@ def nthroot(expr, n, max_len=4, prec=15):
     return expr
 
 
-def nsimplify(expr, constants=(), tolerance=None, full=False, rational=None,
-    rational_conversion='base10'):
+@overload
+def nsimplify(expr: Expr | complex, constants: Iterable[Expr | float] = (),
+    tolerance: float | Expr | None = None, full: bool = False,
+    rational: bool | None = None,
+    rational_conversion: Literal['base10', 'exact'] = 'base10') -> Expr: ...
+@overload
+def nsimplify(expr: Basic, constants: Iterable[Expr | float] = (),
+    tolerance: float | Expr | None = None, full: bool = False,
+    rational: bool | None = None,
+    rational_conversion: Literal['base10', 'exact'] = 'base10') -> Basic: ...
+
+def nsimplify(expr: Basic | complex, constants: Iterable[Expr | float] = (),
+    tolerance: float | Expr | None = None, full: bool = False,
+    rational: bool | None = None,
+    rational_conversion: Literal['base10', 'exact'] = 'base10') -> Basic:
     """
     Find a simple representation for a number or, if there are free symbols or
     if ``rational=True``, then replace Floats with their Rational equivalents. If
@@ -1435,7 +1487,7 @@ def nsimplify(expr, constants=(), tolerance=None, full=False, rational=None,
 
     >>> from sympy import nsimplify, sqrt, GoldenRatio, exp, I, pi
     >>> nsimplify(4/(1+sqrt(5)), [GoldenRatio])
-    -2 + 2*GoldenRatio
+    2*GoldenRatio - 2
     >>> nsimplify((1/(exp(3*pi*I/5)+1)))
     1/2 - I*sqrt(sqrt(5)/10 + 1/4)
     >>> nsimplify(I**I, [pi])
@@ -1484,6 +1536,8 @@ def nsimplify(expr, constants=(), tolerance=None, full=False, rational=None,
             raise ValueError("constants must be real-valued")
         constants_dict[str(constant)] = v._to_mpmath(bprec)
 
+    if not isinstance(expr, Expr):
+        return expr
     exprval = expr.evalf(prec, chop=True)
     re, im = exprval.as_real_imag()
 

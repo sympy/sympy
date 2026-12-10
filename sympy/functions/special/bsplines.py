@@ -1,8 +1,10 @@
 from __future__ import annotations
+from itertools import pairwise
 from sympy.core import S, sympify
 from sympy.core.symbol import (Dummy, symbols)
 from sympy.functions import Piecewise, piecewise_fold
 from sympy.logic.boolalg import And
+from sympy.polys.constructor import construct_domain
 from sympy.sets.sets import Interval
 
 from functools import lru_cache
@@ -82,6 +84,36 @@ def _add_splines(c, b1, d, b2, x):
     return rv.expand()
 
 
+def _bspline_polys(d, knots, x):
+    """Compute the polynomial pieces on successive knot intervals."""
+    from sympy.polys.rings import ring
+
+    domain, t = construct_domain(knots, field=True)
+    if not domain.is_Exact:
+        # Domain conversion may make distinct knots equal.
+        return None
+    R, T = ring(x, domain)
+    row = [[R.one] for _ in range(len(knots) - 1)]
+    for k in range(1, d + 1):
+        for i in range(len(row) - 1):
+            a = t[i + k] - t[i]
+            b = t[i + k + 1] - t[i + 1]
+            A = (T - t[i])/a if a else R.zero
+            B = (t[i + k + 1] - T)/b if b else R.zero
+            left, right = row[i], row[i + 1]
+            row[i] = [A*left[0],
+                      *(A*p + B*q for p, q in zip(left[1:], right)),
+                      B*right[-1]]
+        row.pop()
+    return row
+
+
+def _bspline_piecewise(pieces, knots, x):
+    return Piecewise(*[(p.as_expr(), Interval(a, b).contains(x))
+                       for p, a, b in zip(pieces, knots, knots[1:]) if p],
+                     (0, True))
+
+
 @lru_cache(maxsize=128)
 def bspline_basis(d, knots, n, x):
     """
@@ -128,9 +160,8 @@ def bspline_basis(d, knots, n, x):
         >>> bspline_basis(d, knots, 0, x)
         Piecewise((1 - x/2, (x >= 0) & (x <= 2)), (0, True))
 
-    It is quite time consuming to construct and evaluate B-splines. If
-    you need to evaluate a B-spline many times, it is best to lambdify them
-    first:
+    If you need to evaluate a B-spline many times, it is best to
+    lambdify it first:
 
         >>> from sympy import lambdify
         >>> d = 3
@@ -180,6 +211,12 @@ def bspline_basis(d, knots, n, x):
             (S.One, Interval(knots[n], knots[n + 1]).contains(x)), (0, True)
         )
     elif d > 0:
+        support = tuple(knots[i] for i in range(n, n + d + 2))
+        if all(k.is_finite is True for k in support) and all(
+                (a <= b) is S.true for a, b in pairwise(support)):
+            row = _bspline_polys(d, support, x)
+            if row is not None:
+                return _bspline_piecewise(row[0], support, x).xreplace({x: xvar})
         denom = knots[n + d + 1] - knots[n + 1]
         if denom != S.Zero:
             B = (knots[n + d + 1] - x) / denom
@@ -311,7 +348,7 @@ def interpolating_spline(d, x, X, Y):
         raise ValueError("Number of X and Y coordinates must be the same.")
     if len(X) < d + 1:
         raise ValueError("Degree must be less than the number of control points.")
-    if not all(a < b for a, b in zip(X, X[1:])):
+    if not all(a < b for a, b in pairwise(X)):
         raise ValueError("The x-coordinates must be strictly increasing.")
     X = [sympify(i) for i in X]
 

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from sympy.polys.rings import ring
-from sympy.polys.domains import ZZ, QQ, RR
+from sympy.polys.domains import ZZ, QQ, RR, GF
 
 from sympy.polys.specialpolys import (
     f_polys,
@@ -14,6 +14,11 @@ f_0, f_1, f_2, f_3, f_4, f_5, f_6 = f_polys()
 
 def test_dup_gcdex():
     R, x = ring("x", QQ)
+
+    assert R.dup_half_gcdex(0, 0) == (0, 0)
+    assert R.dup_gcdex(0, 0) == (0, 0, 0)
+    assert R.dup_gcdex(2*x, 0) == (QQ(1, 2), 0, x)
+    assert R.dup_gcdex(0, 2*x) == (0, QQ(1, 2), x)
 
     f = x**4 - 2*x**3 - 6*x**2 + 12*x + 15
     g = x**3 + x**2 - 4*x - 4
@@ -199,6 +204,9 @@ def test_dmp_subresultants():
     assert R.dmp_zz_collins_resultant(f, g) == r
     assert R.dmp_qq_collins_resultant(f, g) == r
 
+    c = sum(y**i for i in range(21))
+    assert R.dmp_zz_collins_resultant(x + c, x**4 + 1) == (c**4 + 1).drop(x)
+
     R, x, y, z, u, v = ring("x,y,z,u,v", ZZ)
 
     f = 6*x**2 - 3*x*y - 2*x*z + y*z
@@ -240,7 +248,19 @@ def test_dup_discriminant():
     assert R.dup_discriminant(x**3 + 3*x**2 + 9*x - 13) == -11664
     assert R.dup_discriminant(5*x**5 + x**3 + 2) == 31252160
     assert R.dup_discriminant(x**4 + 2*x**3 + 6*x**2 - 22*x + 13) == 0
+    assert R.dup_discriminant(2*x**4 - 3*x**3 + 5*x**2 - 7*x + 11) == 1307744
     assert R.dup_discriminant(12*x**7 + 15*x**4 + 30*x**3 + x**2 + 1) == -220289699947514112
+
+    # Characteristic 3: the derivative of 2*x**3 + ... drops degree
+    R, x = ring("x", GF(3))
+    assert R.dup_discriminant(2*x**3 + x**2 + 2*x + 1) == R.domain(2)
+    assert R.dup_discriminant(2*x**3 + x + 1) == R.domain.one
+    assert R.dup_discriminant(x**3 + 1) == R.domain.zero
+    assert R.dup_discriminant(2*x**3 + x**2 + 1) == R.domain(2)
+
+    # Inexact domains: avoid cancellation in the explicit formulas
+    Rr, x = ring("x", RR)
+    assert Rr.dup_discriminant((x - 50.0)**4) == 0
 
 
 def test_dmp_discriminant():
@@ -261,6 +281,11 @@ def test_dmp_discriminant():
     assert R.dmp_discriminant(x**2*y + 2*y) == (-8*y**2).drop(x)
     assert R.dmp_discriminant(x*y**2 + 2*x) == 1
 
+    f = (y + 1)*x**3 + x**2 + y*x + 1
+    R3 = R.clone(domain=GF(3))
+    y3, = R3.drop(0).gens
+    assert R3.dmp_discriminant(f.set_ring(R3)) == -y3**4 - y3**3 + y3**2 - 1
+
     R, x, y, z = ring("x,y,z", ZZ)
     assert R.dmp_discriminant(x*y + z) == 1
 
@@ -270,6 +295,18 @@ def test_dmp_discriminant():
     R, x, y, z, u, v = ring("x,y,z,u,v", ZZ)
     assert R.dmp_discriminant(x**3*y + x**2*z + x*u + v) == \
         (-27*y**2*v**2 + 18*y*z*u*v - 4*y*u**3 - 4*z**3*v + z**2*u**2).drop(x)
+
+    R, x, a, b, c, d, e = ring("x,a,b,c,d,e", ZZ)
+    assert R.dmp_discriminant(a*x**4 + b*x**3 + c*x**2 + d*x + e) == (
+        256*a**3*e**3 - 192*a**2*b*d*e**2 - 128*a**2*c**2*e**2
+        + 144*a**2*c*d**2*e - 27*a**2*d**4 + 144*a*b**2*c*e**2
+        - 6*a*b**2*d**2*e - 80*a*b*c**2*d*e + 18*a*b*c*d**3
+        + 16*a*c**4*e - 4*a*c**3*d**2 - 27*b**4*e**2
+        + 18*b**3*c*d*e - 4*b**3*d**3 - 4*b**2*c**3*e + b**2*c**2*d**2
+    ).drop(x)
+
+    R, x, y = ring("x,y", RR)
+    assert R.dmp_discriminant((x - 50.0)**4) == 0
 
 
 def test_dup_gcd():
@@ -580,9 +617,30 @@ def test_dup_lcm():
     assert R.dup_lcm(2*x**2 + x, x) == 2*x**2 + x
     assert R.dup_lcm(2*x**2 + x, 2*x) == 4*x**2 + 2*x
 
+    assert R.dup_lcm(0, 0) == 0
+    assert R.dup_lcm(0, x) == 0
+    assert R.dup_lcm(x, 0) == 0
+
+    assert R.dup_rr_lcm(0, 0) == 0
+    assert R.dup_rr_lcm(0, x) == 0
+    assert R.dup_rr_lcm(x, 0) == 0
+
+    R, x = ring("x", QQ)
+
+    assert R.dup_lcm(0, 0) == 0
+    assert R.dup_lcm(0, x) == 0
+    assert R.dup_lcm(x, 0) == 0
+
+    assert R.dup_ff_lcm(0, 0) == 0
+    assert R.dup_ff_lcm(0, x) == 0
+    assert R.dup_ff_lcm(x, 0) == 0
+
 
 def test_dmp_lcm():
     R, x, y = ring("x,y", ZZ)
+
+    assert R.dmp_lcm(-x - y, x) == x*(x + y)
+    assert R.dmp_lcm(x, -x - y) == x*(x + y)
 
     assert R.dmp_lcm(2, 6) == 6
     assert R.dmp_lcm(x, y) == x*y
@@ -603,6 +661,22 @@ def test_dmp_lcm():
     h = x**5 + x**4*y - 18*x**3*y**2 - 50*x**2*y**3 - 47*x*y**4 - 15*y**5
 
     assert R.dmp_lcm(f, g) == h
+
+    assert R.dmp_lcm(0, 0) == 0
+    assert R.dmp_lcm(0, x*y) == 0
+
+    assert R.dmp_rr_lcm(0, 0) == 0
+    assert R.dmp_rr_lcm(0, x*y) == 0
+    assert R.dmp_rr_lcm(x*y, 0) == 0
+
+    R, x, y = ring("x,y", QQ)
+
+    assert R.dmp_lcm(0, 0) == 0
+    assert R.dmp_lcm(0, x*y) == 0
+
+    assert R.dmp_ff_lcm(0, 0) == 0
+    assert R.dmp_ff_lcm(0, x*y) == 0
+    assert R.dmp_ff_lcm(x*y, 0) == 0
 
 
 def test_dmp_content():

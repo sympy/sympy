@@ -175,6 +175,23 @@ def test_zeta():
     assert simplify(variance(x)) == (
         zeta(s) * zeta(s-2) - zeta(s-1)**2) / zeta(s)**2
 
+    # The MGF may not have a Taylor series at zero.
+    assert E(Zeta('x', 2)) == oo
+    assert E(Zeta('x', 3)**2) == oo
+
+    assert variance(Zeta('x', S(5)/2)) == oo
+    assert E(Zeta('x', S(5)/2)) == zeta(S(3)/2)/zeta(S(5)/2)
+
+
+def test_divergent_expectations():
+    # issue 31438
+    a = Symbol('a', real=True)
+    for X in [YuleSimon('x', S.Half), Zeta('x', S(3)/2)]:
+        assert E(X) == oo
+        assert E(-X) == -oo
+        assert E(X**2) == oo
+        assert E(a**2*X) == Expectation(a**2*X).rewrite(Sum)
+
 
 def test_discrete_probability():
     X = Geometric('X', Rational(1, 5))
@@ -186,6 +203,11 @@ def test_discrete_probability():
     assert P(X >= 3) == Rational(16, 25)
     assert P(X <= 3) == Rational(61, 125)
     assert P(Ne(X, 3)) == Rational(109, 125)
+    assert P(Ne(X, X, evaluate=False)) is S.Zero
+    assert P(Ne(X, X + 1, evaluate=False)) is S.One
+    assert P(Ne(X, 0)) is S.One
+    assert P(Ne(Y, Rational(5, 2))) is S.One
+    assert P(Ne(Y, -1)) is S.One
     assert P(Eq(Y, 3)) == 32*exp(-4)/3
     assert P(Y < 3) == 13*exp(-4)
     assert P(Y > 3).equals(32*(Rational(-71, 32) + 3*exp(4)/32)*exp(-4)/3)
@@ -229,7 +251,7 @@ def test_precomputed_characteristic_functions():
         # second function is the Fourier transform of the density function
         f = lambdify([x, t], pdf(x)*exp(I*x*t), 'mpmath')
         cf2 = lambda t: mpmath.nsum(lambda x: f(x, t), [
-            support_lower_limit, support_upper_limit], maxdegree=10)
+            support_lower_limit, support_upper_limit])
 
         # compare the two functions at various points
         for test_point in [2, 5, 8, 11]:
@@ -306,8 +328,8 @@ def test_product_spaces():
     X1 = Geometric('X1', S.Half)
     X2 = Geometric('X2', Rational(1, 3))
     assert str(P(X1 + X2 < 3).rewrite(Sum)) == (
-        "Sum(Piecewise((1/(4*2**n), n >= -1), (0, True)), (n, -oo, -1))/3")
+        "Sum(Piecewise(((1/2)**n/4, n >= -1), (0, True)), (n, -oo, -1))/3")
     assert str(P(X1 + X2 > 3).rewrite(Sum)) == (
-        'Sum(Piecewise((2**(X2 - n - 2)*(2/3)**(X2 - 1)/6, '
+        'Sum(Piecewise(((1/2)**(-X2 + n + 2)*(2/3)**(X2 - 1)/6, '
         'X2 - n <= 2), (0, True)), (X2, 1, oo), (n, 1, oo))')
     assert P(Eq(X1 + X2, 3)) == Rational(1, 12)
