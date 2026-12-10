@@ -3042,20 +3042,22 @@ def _finger(eq):
 
 def bool_map(bool1, bool2, force=False):
     """
-    Return the simplified version of *bool1*, and the mapping of variables
-    that makes the two expressions *bool1* and *bool2* represent the same
-    logical behaviour for some correspondence between the variables
-    of each.
-    If more than one mappings of this sort exist, one of them
+    Return an equivalent version of *bool1* and a mapping between the
+    essential variables of *bool1* and *bool2* that preserves logical
+    equivalence. Inessential variables are removed from both expressions,
+    and the expression with fewer operations (as measured by ``count_ops``)
+    is returned in terms of the variables of *bool1*. In a tie, the first
+    expression is preferred. If more than one mapping exists, one of them
     is returned.
 
     For example, ``And(x, y)`` is logically equivalent to ``And(a, b)`` for
     the mapping ``{x: a, y: b}`` or ``{x: b, y: a}``.
     If no such mapping exists, return ``False``.
 
-    If a verified fingerprint match cannot be found, an exhaustive search
-    using algebraic normal form is used. For expressions with more than 8 variables this can take a
-    long time, so a ``ValueError`` is raised unless ``force=True``.
+    If a verified fingerprint match cannot be found or inessential variables
+    may be present, an exhaustive search using algebraic normal form is used.
+    For expressions with more than 8 variables this can take a long time,
+    so a ``ValueError`` is raised unless ``force=True``.
 
     Examples
     ========
@@ -3076,7 +3078,7 @@ def bool_map(bool1, bool2, force=False):
     ((x & y) | (w & ~y) | (z & ~y), {w: a, x: b, y: c, z: d})
     >>> eq = And(Xor(a, b), c, And(c,d))
     >>> bool_map(eq, eq.subs(c, x))
-    (c & d & (a | b) & (~a | ~b), {a: a, b: b, c: d, d: x})
+    (c & d & (a ^ b), {a: a, b: b, c: d, d: x})
 
     """
 
@@ -3126,9 +3128,12 @@ def bool_map(bool1, bool2, force=False):
         return matchdict
 
     def finish(mapping):
-        result = a.xreplace(dict.fromkeys(a.free_symbols - mapping.keys(), false))
-        result = simplify_logic(result)
-        return result, {v: mapping[v] for v in mapping if v in result.free_symbols}
+        left = a.xreplace(dict.fromkeys(a.free_symbols - mapping.keys(), false))
+        inverse = {v: k for k, v in mapping.items()}
+        right = b.xreplace(dict.fromkeys(b.free_symbols - inverse.keys(), false))
+        if right.count_ops() < left.count_ops():
+            left = right.xreplace(inverse)
+        return left, mapping
 
     def anf_data(expr):
         variables = list(ordered(expr.free_symbols))
@@ -3155,7 +3160,8 @@ def bool_map(bool1, bool2, force=False):
     if a.has(Relational) or b.has(Relational):
         raise NotImplementedError('expected propositional expressions')
     m = match(a, b)
-    if isinstance(m, dict) and a.xreplace(m) == b:
+    if (isinstance(m, dict) and a.xreplace(m) == b
+            and a.count(lambda e: e.is_Symbol) == len(a.free_symbols)):
         return finish(m)
 
     if not force and max(len(a.free_symbols), len(b.free_symbols)) > 8:
