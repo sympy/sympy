@@ -21,7 +21,6 @@ from typing import TYPE_CHECKING
 
 from sympy.core.power import Pow
 from sympy.core.singleton import S
-from sympy.core.expr import Expr
 from sympy.core.symbol import Symbol
 from sympy.core.sympify import sympify
 from sympy.functions.elementary.exponential import log
@@ -33,15 +32,17 @@ from sympy.utilities.misc import filldedent
 
 if TYPE_CHECKING:
     from typing import Callable
+    from sympy.core.expr import Expr
     from sympy.sets.sets import Set
+    from sympy.core.basic import Basic
     from sympy.logic.boolalg import Boolean
 
 
 def singularities(
     expression: Expr | complex,
-    symbol: Expr,
+    symbol: Symbol | Basic,
     domain: Set | None = None,
-) -> Set:
+) -> set[Symbol]:
     """
     Find singularities of a given function.
 
@@ -126,9 +127,7 @@ def singularities(
                 roots = solveset(i.base, symbol, domain)
                 negative = solveset(i.exp < 0, symbol, domain)
                 sings += roots.intersect(negative)
-        for i in expression.atoms(log):
-            sings += solveset(i.args[0], symbol, domain)
-        for i in expression.atoms(asech, acsch):
+        for i in expression.atoms(log, asech, acsch):
             sings += solveset(i.args[0], symbol, domain)
         for i in expression.atoms(atanh, acoth):
             sings += solveset(i.args[0] - 1, symbol, domain)
@@ -194,8 +193,6 @@ def monotonicity_helper(
             )
 
     variable = symbol or (free.pop() if free else Symbol('x'))
-    if not isinstance(variable, Expr):
-        raise TypeError(f'{variable} is not an Expr')
 
     try:
         sings = singularities(expression, variable, interval)
@@ -524,8 +521,6 @@ def is_monotonic(
         )
 
     variable = symbol or (free.pop() if free else Symbol('x'))
-    if not isinstance(variable, Expr):
-        raise TypeError(f'{variable} is not an Expr')
 
     try:
         sings = singularities(expression, variable, interval)
