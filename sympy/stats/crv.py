@@ -459,6 +459,8 @@ class ContinuousPSpace(PSpace):
             # and in the correct order
             replacement  = {rv: Dummy(str(rv)) for rv in self.symbols}
             norm = domain.compute_expectation(self.pdf, **kwargs)
+            if norm == S.Zero:
+                raise ValueError("Condition has zero probability.")
             pdf = self.pdf / norm.xreplace(replacement)
             # XXX: Converting set to tuple. The order matters to Lambda though
             # so we shouldn't be starting with a set here...

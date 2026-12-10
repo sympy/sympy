@@ -439,3 +439,20 @@ def test_issue_20286():
     k = Dummy('k', integer = True)
     eq = Sum(Piecewise((-p**k*(1 - p)**(-k + n)*log(p**k*(1 - p)**(-k + n)*binomial(n, k))*binomial(n, k), (k >= 0) & (k <= n)), (nan, True)), (k, 0, n))
     assert eq.dummy_eq(H(B))
+
+
+def test_issue_31645():
+    D = Die('D', 6)
+    raises(ValueError, lambda: P(D > 6, D > 6))
+    raises(ValueError, lambda: P(D > 3, D > 6))
+    raises(ValueError, lambda: E(D, D > 6))
+    raises(ValueError, lambda: E(D + 10, D > 6))
+    raises(ValueError, lambda: variance(D, D > 6))
+    raises(ValueError, lambda: given(D, D > 6))
+
+    N = Normal('N', 0, 1)
+    raises(ValueError, lambda: P(N > 0, N > oo))
+    raises(ValueError, lambda: E(N, N > oo))
+
+    Po = Poisson('Po', 1)
+    raises(ValueError, lambda: P(Po > 0, Po < 0))
