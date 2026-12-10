@@ -5,6 +5,7 @@ from sympy.core.add import Add
 from sympy.core.cache import cacheit
 from sympy.core.function import (DefinedFunction, ArgumentIndexError, expand_log,
     expand_mul, FunctionClass, PoleError, expand_multinomial, expand_complex)
+from sympy.core.exprtools import NonlinearError, linear_coeffs
 from sympy.core.logic import fuzzy_and, fuzzy_not, fuzzy_or
 from sympy.core.mul import Mul
 from sympy.core.numbers import Integer, Rational, pi, I
@@ -566,6 +567,30 @@ class exp(ExpBase, metaclass=ExpMeta):
         if arg0.is_infinite is False:
             return exp(arg0)
         raise PoleError("Cannot expand %s around 0" % (self))
+
+    def _eval_derivative_n_times(self, s, n):
+        arg = self.args[0]
+        if (arg == s and n.is_integer and n.is_nonnegative
+                and not s.is_infinite):
+            return self
+        if n is S.One:
+            return self._eval_derivative(s)
+        free = arg.free_symbols
+        if (n.is_integer and n.is_nonnegative
+                and s.is_Symbol and self.is_commutative
+                and free.isdisjoint(n.free_symbols)
+                and not arg.has(S.NaN, S.Infinity, S.NegativeInfinity,
+                                S.ComplexInfinity)
+                and not any(sym.is_infinite for sym in free)):
+            try:
+                slope = linear_coeffs(arg, s)[0]
+            except NonlinearError:
+                pass
+            else:
+                if ((n.is_Integer or slope.is_zero is False)
+                        and self.func(arg) == self):
+                    return self*slope**n
+        return super()._eval_derivative_n_times(s, n)
 
     def _eval_rewrite_as_sin(self, arg, **kwargs):
         from sympy.functions.elementary.trigonometric import sin
