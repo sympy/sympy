@@ -3054,7 +3054,7 @@ def bool_map(bool1, bool2, force=False):
     If no such mapping exists, return ``False``.
 
     If a verified fingerprint match cannot be found, an exhaustive search
-    is used. For expressions with more than 8 variables this can take a
+    using algebraic normal form is used. For expressions with more than 8 variables this can take a
     long time, so a ``ValueError`` is raised unless ``force=True``.
 
     Examples
@@ -3125,35 +3125,63 @@ def bool_map(bool1, bool2, force=False):
                 matchdict[x] = f2[k][i]
         return matchdict
 
-    a = simplify_logic(bool1)
-    b = simplify_logic(bool2)
-    m = match(a, b)
-    if m and a.xreplace(m) == b:
-        return a, m
+    def finish(mapping):
+        result = a.xreplace(dict.fromkeys(a.free_symbols - mapping.keys(), false))
+        result = simplify_logic(result)
+        return result, {v: mapping[v] for v in mapping if v in result.free_symbols}
 
-    if max(len(a.free_symbols), len(b.free_symbols)) > 8:
-        if not force:
-            raise ValueError(filldedent('''
-                Mapping more than 8 variables may take a long time.
-                Use force=True to override this restriction.'''))
-        a, b = [simplify_logic(f, force=True) for f in (a, b)]
-        m = match(a, b)
-        if m and a.xreplace(m) == b:
-            return a, m
-    va, vb = [list(ordered(f.free_symbols)) for f in (a, b)]
-    if len(va) != len(vb):
-        return False
+    def anf_data(expr):
+        variables = list(ordered(expr.free_symbols))
+        values = list(truth_table(expr, variables, input=False))
+        if len(values) != 2**len(variables) or any(
+                v not in (true, false, 0, 1) for v in values):
+            raise NotImplementedError('expected propositional expressions')
+        rows = {frozenset(v for v, bit in zip(variables, ibin(i, len(variables)))
+                          if bit)
+                for i, coeff in enumerate(anf_coeffs([int(bool(v)) for v in values]))
+                if coeff}
+        degrees = defaultdict(list)
+        for row in rows:
+            for v in row:
+                degrees[v].append(len(row))
+        groups = defaultdict(list)
+        for v in variables:
+            if v in degrees:
+                groups[tuple(sorted(degrees[v]))].append(v)
+        return rows, groups
+
+    a, b = sympify(bool1), sympify(bool2)
     from sympy.core.relational import Relational
     if a.has(Relational) or b.has(Relational):
         raise NotImplementedError('expected propositional expressions')
-    ta, tb = [
-        {tuple(bits) for bits, value in truth_table(f, v) if value}
-        for f, v in ((a, va), (b, vb))]
-    if len(ta) != len(tb):
+    m = match(a, b)
+    if isinstance(m, dict) and a.xreplace(m) == b:
+        return finish(m)
+
+    if not force and max(len(a.free_symbols), len(b.free_symbols)) > 8:
+        raise ValueError(filldedent('''
+            Mapping more than 8 variables may take a long time.
+            Use force=True to override this restriction.'''))
+    ra, ga = anf_data(a)
+    rb, gb = anf_data(b)
+    if sorted(map(len, ra)) != sorted(map(len, rb)) or {
+            k: len(v) for k, v in ga.items()} != {
+            k: len(v) for k, v in gb.items()}:
         return False
-    for p in permutations(range(len(vb))):
-        if {tuple(row[i] for i in p) for row in ta} == tb:
-            return a, {va[i]: v for i, v in zip(p, vb)}
+
+    keys = sorted(ga)
+
+    def mappings(i, mapping):
+        if i == len(keys):
+            yield mapping
+            return
+        k = keys[i]
+        for p in permutations(gb[k]):
+            yield from mappings(i + 1, {**mapping, **dict(zip(ga[k], p))})
+
+    for m in mappings(0, {}):
+        if {frozenset(m[v] for v in row) for row in ra} == rb:
+            return finish(m)
     return False
 
 
