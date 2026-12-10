@@ -726,6 +726,9 @@ def given(expr, condition=None, **kwargs):
         2*\/ pi
     """
 
+    if condition is False or condition is S.false:
+        raise ValueError("Condition has zero probability.")
+
     if not is_random(condition) or pspace_independent(expr, condition):
         return expr
 
