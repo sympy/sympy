@@ -1,7 +1,7 @@
 '''Functions returning normal forms of matrices'''
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 from collections import defaultdict
 
@@ -161,7 +161,10 @@ def _smith_normal_decomp(
         s = eye(rows)
         t = eye(cols)
 
-    def add_rows(m, i, j, a, b, c, d):
+    def add_rows(
+        m: list[list[Er]], i: int, j: int,
+        a: Er, b: Er, c: Er, d: Er,
+    ) -> None:
         # replace m[i, :] by a*m[i, :] + b*m[j, :]
         # and m[j, :] by c*m[i, :] + d*m[j, :]
         for k in range(len(m[0])):
@@ -177,9 +180,9 @@ def _smith_normal_decomp(
                 continue
             d, r = domain.div(m[j][0], pivot)
             if r == zero:
-                add_rows(m, 0, j, 1, 0, -d, 1)
+                add_rows(m, 0, j, one, zero, -d, one)
                 if full:
-                    add_rows(s, 0, j, 1, 0, -d, 1)
+                    add_rows(s, 0, j, one, zero, -d, one)
             else:
                 a, b, g = domain.gcdex(pivot, m[j][0])
                 d_0 = domain.exquo(m[j][0], g)
@@ -234,12 +237,13 @@ def _smith_normal_decomp(
         return DomainMatrix(m, shape=(len(m), len(m[0])), domain=domain)
 
     if m[0][0] != zero:
-        c: Any
+        c: Er
         if domain.is_Field:
-            c = domain.revert(m[0][0])
+            c = domain.exquo(one, m[0][0])
         elif domain.is_PolynomialRing:
-            one_poly = cast('PolyElement[Any]', one)
-            c = one_poly.quo_ground(cast('PolyElement[Any]', m[0][0]).LC)
+            one_poly = cast('PolyElement[Er]', one)
+            pivot = cast('PolyElement[Er]', m[0][0])
+            c = cast('Er', one_poly.quo_ground(pivot.LC))
         else:
             c = domain.canonical_unit(m[0][0])
         if c != domain.one:
@@ -280,11 +284,11 @@ def _smith_normal_decomp(
                 alpha = domain.div(a, d)[0]
                 if full:
                     beta = domain.div(b, d)[0]
-                    add_rows(s, i, i + 1, 1, 0, x, 1)
-                    add_columns(t, i, i + 1, 1, y, 0, 1)
-                    add_rows(s, i, i + 1, 1, -alpha, 0, 1)
-                    add_columns(t, i, i + 1, 1, 0, -beta, 1)
-                    add_rows(s, i, i + 1, 0, 1, -1, 0)
+                    add_rows(s, i, i + 1, one, zero, x, one)
+                    add_columns(t, i, i + 1, one, y, zero, one)
+                    add_rows(s, i, i + 1, one, -alpha, zero, one)
+                    add_columns(t, i, i + 1, one, zero, -beta, one)
+                    add_rows(s, i, i + 1, zero, one, -one, zero)
 
                 result[i+1] = b * alpha
                 result[i] = d
