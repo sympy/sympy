@@ -64,6 +64,7 @@ def test_curve_normalized():
     assert n(0) == c(2) and n(1) == c(5) and n(S.Half) == c(Rational(7, 2))
     assert n.arbitrary_point(u) == Point(3*u + 2, (3*u + 2)**2)
     assert c.arbitrary_point(u) == Point(u, u**2)
+    assert n(2) == c(8)  # normalization does not restrict evaluation to [0,1]
 
     c = Curve((s, 2*s), (s, -3, -1))
     assert c.normalized == Curve((2*s - 3, 4*s - 6), (s, 0, 1))
