@@ -23,6 +23,9 @@ import sphinx
 import inspect
 from collections.abc import Callable
 
+from docutils import nodes
+from sphinx.util.docutils import SphinxDirective
+
 if sphinx.__version__ < '1.0.1':
     raise RuntimeError("Sphinx 1.0.1 or newer is required")
 
@@ -107,6 +110,21 @@ def mangle_signature(app, what, name, obj, options, sig, retann):
         return sig, ''
 
 
+class ImplementationSignature(SphinxDirective):
+    """Render autodoc directives using the implementation signature."""
+    has_content = True
+
+    def run(self):
+        container = nodes.container()
+        previous = self.config.autodoc_typehints
+        try:
+            self.config.autodoc_typehints = 'none'
+            self.state.nested_parse(self.content, self.content_offset, container)
+        finally:
+            self.config.autodoc_typehints = previous
+        return container.children
+
+
 def setup(app, get_doc_object_=get_doc_object):
     if not hasattr(app, 'add_config_value'):
         return  # probably called by nose, better bail out
@@ -114,6 +132,7 @@ def setup(app, get_doc_object_=get_doc_object):
     global get_doc_object
     get_doc_object = get_doc_object_
 
+    app.add_directive('implementation-signature', ImplementationSignature)
     app.connect('autodoc-process-docstring', mangle_docstrings)
     app.connect('autodoc-process-signature', mangle_signature)
     app.add_config_value('numpydoc_edit_link', None, False)

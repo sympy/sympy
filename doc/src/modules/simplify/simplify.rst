@@ -6,7 +6,9 @@ Simplify
 
 .. currentmodule:: sympy.simplify.simplify
 
-.. autofunction:: simplify
+.. implementation-signature::
+
+   .. autofunction:: simplify
 
 .. autofunction:: separatevars
 
