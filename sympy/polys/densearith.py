@@ -917,6 +917,16 @@ def dup_series_mul(f: dup[Er], g: dup[Er], n: int, K: Domain[Er]) -> dup[Er]:
     if not f or not g or n <= 0:
         return []
 
+    if len(f) > n:
+        f = dup_truncate(f, n, K)
+    if len(g) > n:
+        g = dup_truncate(g, n, K)
+
+    if not f or not g:
+        return []
+
+    n = min(n, len(f) + len(g) - 1)
+
     if min(len(f), len(g)) < 100:
         return _dup_series_mul_base(f, g, n, K)
     else:
@@ -1037,7 +1047,7 @@ def dup_series_sqr(f: dup[Er], n: int, K: Domain[Er]) -> dup[Er]:
         # Use Karatsuba's algorithm for larger polynomials
         return dup_series_mul(f, f, n, K)
 
-
+    n = min(n, 2*len(f) - 1)
     h: list[Er] = []
 
     for i in range(n):
@@ -1147,7 +1157,7 @@ def _dup_recurse_pow(f: dup[Er], exp: int, prec: int, K: Domain[Er]) -> dup[Er]:
 
     q, r = divmod(exp, 2)
     half = _dup_recurse_pow(f, q, prec, K)
-    square = dup_series_mul(half, half, prec, K)
+    square = dup_series_sqr(half, prec, K)
 
     if r == 0:
         return square

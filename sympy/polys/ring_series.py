@@ -88,7 +88,7 @@ def _giant_steps(target):
     """Return a list of precision steps for the Newton's method"""
     # We use ceil here because giant_steps cannot handle flint.fmpq
     res = giant_steps(2, math.ceil(target))
-    if res[0] != 2:
+    if res[0] > 2:
         res = [2] + res
     return res
 
@@ -226,35 +226,67 @@ def rs_mul(p1, p2, x, prec):
     >>> rs_mul(p1, p2, x, 3)
     3*x**2 + 3*x + 1
     """
+    if not isinstance(p2, (PolyElement, PuiseuxPoly)):
+        raise ValueError('p2 must be a polynomial')
     R = p1.ring
-    p = {}
     if R != p2.ring:
         raise ValueError('p1 and p2 must have the same ring')
     iv = R.gens.index(x)
+    items2 = p2.terms()
+    items2.sort(key=lambda e: e[0][iv])
+    p = {}
+    get = p.get
+    if R.ngens == 1:
+        for (e1,), v1 in p1.iterterms():
+            for (e2,), v2 in items2:
+                exp = e1 + e2
+                if exp < prec:
+                    exp = (exp, )
+                    p[exp] = get(exp, 0) + v1*v2
+                else:
+                    break
+    else:
+        monomial_mul = R.monomial_mul
+        for exp1, v1 in p1.iterterms():
+            for exp2, v2 in items2:
+                if exp1[iv] + exp2[iv] < prec:
+                    exp = monomial_mul(exp1, exp2)
+                    p[exp] = get(exp, 0) + v1*v2
+                else:
+                    break
+
+    return R(p)
+
+def _rs_mul_high(p1, p2, x, low, prec):
+    """
+    Compute only the coefficients ``x**i`` of ``p1*p2`` with ``i>=low``.
+
+    Use in Newton iteration when prior coefficients are unnecessary.
+    """
     if not isinstance(p2, (PolyElement, PuiseuxPoly)):
         raise ValueError('p2 must be a polynomial')
-    if R == p2.ring:
-        get = p.get
-        items2 = p2.terms()
-        items2.sort(key=lambda e: e[0][iv])
-        if R.ngens == 1:
-            for exp1, v1 in p1.iterterms():
-                for exp2, v2 in items2:
-                    exp = exp1[0] + exp2[0]
-                    if exp < prec:
-                        exp = (exp, )
-                        p[exp] = get(exp, 0) + v1*v2
-                    else:
-                        break
-        else:
-            monomial_mul = R.monomial_mul
-            for exp1, v1 in p1.iterterms():
-                for exp2, v2 in items2:
-                    if exp1[iv] + exp2[iv] < prec:
-                        exp = monomial_mul(exp1, exp2)
-                        p[exp] = get(exp, 0) + v1*v2
-                    else:
-                        break
+    R = p1.ring
+    if R != p2.ring:
+        raise ValueError('p1 and p2 must have the same ring')
+    iv = R.gens.index(x)
+    items1 = sorted(p1.iterterms(), key=lambda e: e[0][iv])
+    items2 = sorted(p2.iterterms(), key=lambda e: e[0][iv])
+    start = end = len(items2)
+    p = {}
+    get = p.get
+    mul = R.monomial_mul
+    for exp1, v1 in items1:
+        e1 = exp1[iv]
+        lower = low - e1
+        upper = prec - e1
+        while start and items2[start - 1][0][iv] >= lower:
+            start -= 1
+        while end and items2[end - 1][0][iv] >= upper:
+            end -= 1
+        for i in range(start, end):
+            exp2, v2 = items2[i]
+            exp = mul(exp1, exp2)
+            p[exp] = get(exp, 0) + v1*v2
 
     return R(p)
 
@@ -540,9 +572,14 @@ def _series_inversion1(p, x, prec):
         p1 = R(1)/c
     else:
         p1 = R(1)
+    oldprec = 1
     for precx in _giant_steps(prec):
-        t = 1 - rs_mul(p1, p, x, precx)
-        p1 = p1 + rs_mul(p1, t, x, precx)
+        if precx <= oldprec:
+            continue
+        # p1*p is already 1 modulo x**oldprec.
+        t = -_rs_mul_high(p1, p, x, oldprec, precx)
+        p1 += rs_mul(p1, t, x, precx)
+        oldprec = precx
     return p1
 
 def rs_series_inversion(p, x, prec):
@@ -913,14 +950,31 @@ def _nth_root1(p, n, x, prec):
         sign = 1
     else:
         sign = 0
+    if not sign and n == 2: # from https://cr.yp.to/bib/1994/karp.pdf
+        p = rs_trunc(p, x, prec)
+        index = R.gens.index(x)
+        prec2 = math.ceil(prec)+1 >> 1
+        g = _nth_root1(p, -2, x, prec2)
+        s = rs_mul(g, p, x, prec2)
+        e = p - rs_square(s, x, 2*prec2)
+        e = mul_xin(e, index, -prec2)
+        corr = rs_mul(g, e, x, prec2)/2
+        return rs_trunc(s + mul_xin(corr, index, prec2), x, prec)
+    oldprec = 1
     for precx in _giant_steps(prec):
-        tmp = rs_pow(p1, n + 1, x, precx)
-        tmp = rs_mul(tmp, p, x, precx)
-        p1 += p1/n - tmp/n
+        if precx <= oldprec:
+            continue
+        if n % 2:
+            tmp = rs_pow(p1, n + 1, x, precx)
+            tmp = rs_mul(tmp, p, x, precx)
+            p1 += p1/n - tmp/n
+        else: # rs_pow uses multiplication by squaring, so this trades a mul for a half-mul
+            tmp = rs_pow(p1, n, x, precx)
+            tmp = -_rs_mul_high(tmp, p, x, oldprec, precx)
+            p1 += rs_mul(p1, tmp, x, precx)/n
+        oldprec = precx
     if sign:
         return p1
-    elif n == 2:
-        return rs_mul(p1, p, x, precx)
     else:
         return _series_inversion1(p1, x, prec)
 
@@ -976,6 +1030,9 @@ def rs_nth_root(p, n, x, prec):
         prec = prec - shift
     else:
         shift = 0
+
+    if prec <= 0:
+        return R.zero
 
     if _has_constant_term(p - 1, x):
         zm = R.zero_monom
