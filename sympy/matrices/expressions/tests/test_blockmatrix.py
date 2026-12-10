@@ -144,6 +144,16 @@ def test_BlockMatrix_Determinant():
     assert det(BlockMatrix([A])) == det(A)
     assert det(BlockMatrix([ZeroMatrix(n, n)])) == 0
 
+    # Block triangular matrices (issue #31355)
+    Z = ZeroMatrix(3, 3)
+    M_lower = BlockMatrix([[A, Z], [C, D]])
+    M_upper = BlockMatrix([[A, B], [Z, D]])
+    assert det(M_lower) == det(A) * det(D)
+    assert det(M_upper) == det(A) * det(D)
+    # 3x3 block upper triangular
+    M_3x3 = BlockMatrix([[A, B, C], [Z, D, B], [Z, Z, A]])
+    assert det(M_3x3) == det(A)**2 * det(D)
+
 def test_squareBlockMatrix():
     A = MatrixSymbol('A', n, n)
     B = MatrixSymbol('B', n, m)

@@ -204,6 +204,23 @@ class BlockMatrix(MatrixExpr):
     def _eval_determinant(self):
         if self.blockshape == (1, 1):
             return det(self.blocks[0, 0])
+        if self.rowblocksizes == self.colblocksizes:
+            n = self.blockshape[0]
+            upper_zero = all(
+                self.blocks[i, j].is_ZeroMatrix
+                for i in range(n)
+                for j in range(i + 1, n)
+            )
+            lower_zero = all(
+                self.blocks[i, j].is_ZeroMatrix
+                for i in range(n)
+                for j in range(i)
+            )
+            if upper_zero or lower_zero:
+                res = det(self.blocks[0, 0])
+                for i in range(1, n):
+                    res *= det(self.blocks[i, i])
+                return res
         if self.blockshape == (2, 2):
             [[A, B],
              [C, D]] = self.blocks.tolist()
