@@ -165,6 +165,10 @@ Symbolic root-finding algorithms
 
 .. autofunction:: roots
 
+.. py:class:: Tcoeff
+
+.. py:class:: Tmonom
+
 Special polynomials
 ===================
 
