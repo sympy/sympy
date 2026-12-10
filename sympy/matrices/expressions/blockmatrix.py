@@ -213,6 +213,18 @@ class BlockMatrix(MatrixExpr):
                 return det(D)*det(A - B*D.I*C)
         return Determinant(self)
 
+    def _eval_inverse(self, expand=False):
+        if self.blockshape == (2, 2):
+            [[A, B], [C, D]] = self.blocks.tolist()
+            if A.is_square and D.is_square:
+                if B.is_ZeroMatrix and C.is_ZeroMatrix:
+                    return BlockMatrix([[A.I, B], [C, D.I]])
+                if C.is_ZeroMatrix:
+                    return BlockMatrix([[A.I, -A.I*B*D.I], [C, D.I]])
+                if B.is_ZeroMatrix:
+                    return BlockMatrix([[A.I, B], [-D.I*C*A.I, D.I]])
+        return Inverse(self)
+
     def _eval_as_real_imag(self):
         real_matrices = [re(matrix) for matrix in self.blocks]
         real_matrices = Matrix(self.blockshape[0], self.blockshape[1], real_matrices)

@@ -165,6 +165,16 @@ def test_squareBlockMatrix():
 
     assert isinstance(X.inverse(), Inverse)
 
+    # Block triangular inverse (issue #31366)
+    Z_nm = ZeroMatrix(n, m)
+    Z_mn = ZeroMatrix(m, n)
+    M_upper = BlockMatrix([[A, B], [Z_mn, D]])
+    assert M_upper.inverse() == BlockMatrix([[A.I, -A.I*B*D.I], [Z_mn, D.I]])
+    assert Inverse(M_upper).doit() == BlockMatrix([[A.I, -A.I*B*D.I], [Z_mn, D.I]])
+    M_lower = BlockMatrix([[A, Z_nm], [C, D]])
+    assert M_lower.inverse() == BlockMatrix([[A.I, Z_nm], [-D.I*C*A.I, D.I]])
+    assert Inverse(M_lower).doit() == BlockMatrix([[A.I, Z_nm], [-D.I*C*A.I, D.I]])
+
     assert not X.is_Identity
 
     Z = BlockMatrix([[Identity(n), B], [C, D]])
