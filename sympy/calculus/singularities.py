@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 
 from sympy.core.power import Pow
 from sympy.core.singleton import S
+from sympy.core.expr import Expr
 from sympy.core.symbol import Symbol
 from sympy.core.sympify import sympify
 from sympy.functions.elementary.exponential import log
@@ -32,7 +33,6 @@ from sympy.utilities.misc import filldedent
 
 if TYPE_CHECKING:
     from typing import Callable
-    from sympy.core.expr import Expr
     from sympy.sets.sets import Set
     from sympy.logic.boolalg import Boolean
 
@@ -110,42 +110,34 @@ def singularities(
 
     if domain is None:
         domain = S.Reals if symbol.is_real else S.Complexes
-
     try:
-        sings: Set = S.EmptySet
-        e: Expr = expression.rewrite([sec, csc, cot, tan], cos)
+        sings = S.EmptySet
+        e = expression.rewrite([sec, csc, cot, tan], cos)
         e = e.rewrite([sech, csch, coth, tanh], cosh)
         for i in e.atoms(Pow):
             if i.base == S.Zero:
                 sings += solveset(i.exp < 0, symbol, domain)
                 continue
             if i.exp.is_infinite:
-                message: str = (f"I found the power `{i}`, which has the"
-                    f" infinite exponent `{i.exp}`, but I do not have a method"
-                    " to find the singularities of a power with an infinite"
-                    " exponent.")
-                raise NotImplementedError(filldedent('''
-                    %s''' % message))
+                raise NotImplementedError
             if i.exp.is_negative:
                 sings += solveset(i.base, symbol, domain)
             elif symbol in i.exp.free_symbols:
-                roots: Set = solveset(i.base, symbol, domain)
-                negative: Set = solveset(i.exp < 0, symbol, domain)
+                roots = solveset(i.base, symbol, domain)
+                negative = solveset(i.exp < 0, symbol, domain)
                 sings += roots.intersect(negative)
-        for logarithm in expression.atoms(log):
-            sings += solveset(logarithm.args[0], symbol, domain)
-        for function in expression.atoms(asech, acsch):
-            sings += solveset(function.args[0], symbol, domain)
-        for function in expression.atoms(atanh, acoth):
-            sings += solveset(function.args[0] - 1, symbol, domain)
-            sings += solveset(function.args[0] + 1, symbol, domain)
+        for i in expression.atoms(log):
+            sings += solveset(i.args[0], symbol, domain)
+        for i in expression.atoms(asech, acsch):
+            sings += solveset(i.args[0], symbol, domain)
+        for i in expression.atoms(atanh, acoth):
+            sings += solveset(i.args[0] - 1, symbol, domain)
+            sings += solveset(i.args[0] + 1, symbol, domain)
         return sings
-    except NotImplementedError as error:
-        message = (f"I received `{expression = }`, `{symbol = }`, and"
-            f" `{domain = }`, but I do not have a method to find all of the"
-            " singularities of `expression`.")
+    except NotImplementedError:
         raise NotImplementedError(filldedent('''
-            %s''' % message)) from error
+            Methods for determining the singularities
+            of this function have not been developed.'''))
 
 
 ###########################################################################
@@ -158,7 +150,7 @@ def monotonicity_helper(
     predicate: Callable[[Expr], Boolean],
     interval: Set = S.Reals,
     symbol: Symbol | None = None,
-) -> bool | None:
+) -> bool:
     """
     Helper function for functions checking function monotonicity.
 
@@ -184,7 +176,7 @@ def monotonicity_helper(
     Returns
     =======
 
-    bool
+    Boolean
         True if ``predicate`` is true for all the derivatives when ``symbol``
         is varied in ``range``, False otherwise.
 
@@ -192,41 +184,31 @@ def monotonicity_helper(
     from sympy.solvers.solveset import solveset
 
     expression = sympify(expression)
+    free = expression.free_symbols
 
-    if symbol is not None:
-        variable: Symbol = symbol
-    else:
-        free = expression.free_symbols
+    if symbol is None:
         if len(free) > 1:
-            message: str = (f"I received {expression.free_symbols = }, which has"
-                f" {len(free)} free symbols, but this function does not yet accept"
-                " more than one free symbol (a multivariate expression).")
-            raise NotImplementedError(filldedent('''
-                %s''' % message))
-        elif free:
-            free_symbol = free.pop()
-            if not isinstance(free_symbol, Symbol):
-                message = (f"I received `expression` with {free_symbol = }, which"
-                    f" is a `{type(free_symbol).__name__}` `type`, but this function"
-                    " needs a `Symbol` `type`.")
-                raise TypeError(filldedent('''
-                    %s''' % message))
-            variable = free_symbol
-        else:
-            variable = Symbol('x')
+            raise NotImplementedError(
+                'The function has not yet been implemented'
+                ' for all multivariate expressions.'
+            )
+
+    variable = symbol or (free.pop() if free else Symbol('x'))
+    if not isinstance(variable, Expr):
+        raise TypeError(f'{variable} is not an Expr')
 
     try:
-        sings: Set = singularities(expression, variable, interval)
+        sings = singularities(expression, variable, interval)
     except NotImplementedError:
         pass
     else:
         if interval.is_subset(S.Reals):
-            interior_sings: Set = interval.interior.intersection(sings)
+            interior_sings = interval.interior.intersection(sings)
             if interior_sings != S.EmptySet:
                 return False
 
-    derivative: Expr = expression.diff(variable)
-    predicate_interval: Set = solveset(predicate(derivative), variable, S.Reals)
+    derivative = expression.diff(variable)
+    predicate_interval = solveset(predicate(derivative), variable, S.Reals)
     return interval.is_subset(predicate_interval)
 
 
@@ -234,7 +216,7 @@ def is_increasing(
     expression: Expr | complex,
     interval: Set = S.Reals,
     symbol: Symbol | None = None,
-) -> bool | None:
+) -> bool:
     """
     Return whether the function is increasing in the given interval.
 
@@ -281,7 +263,7 @@ def is_strictly_increasing(
     expression: Expr | complex,
     interval: Set = S.Reals,
     symbol: Symbol | None = None,
-) -> bool | None:
+) -> bool:
     """
     Return whether the function is strictly increasing in the given interval.
 
@@ -328,7 +310,7 @@ def is_decreasing(
     expression: Expr | complex,
     interval: Set = S.Reals,
     symbol: Symbol | None = None,
-) -> bool | None:
+) -> bool:
     """
     Return whether the function is decreasing in the given interval.
 
@@ -379,7 +361,7 @@ def is_strictly_decreasing(
     expression: Expr | complex,
     interval: Set = S.Reals,
     symbol: Symbol | None = None,
-) -> bool | None:
+) -> bool:
     """
     Return whether the function is strictly decreasing in the given interval.
 
@@ -534,37 +516,26 @@ def is_monotonic(
 
     expression = sympify(expression)
 
-    if symbol is not None:
-        variable: Symbol = symbol
-    else:
-        free = expression.free_symbols
-        if len(free) > 1:
-            message: str = (f"I received {expression.free_symbols = }, which has"
-                f" {len(free)} free symbols, but this function does not yet accept"
-                " more than one free symbol (a multivariate expression).")
-            raise NotImplementedError(filldedent('''
-                %s''' % message))
-        elif free:
-            free_symbol = free.pop()
-            if not isinstance(free_symbol, Symbol):
-                message = (f"I received `expression` with {free_symbol = }, which"
-                    f" is a `{type(free_symbol).__name__}` `type`, but this function"
-                    " needs a `Symbol` `type`.")
-                raise TypeError(filldedent('''
-                    %s''' % message))
-            variable = free_symbol
-        else:
-            variable = Symbol('x')
+    free = expression.free_symbols
+    if symbol is None and len(free) > 1:
+        raise NotImplementedError(
+            'is_monotonic has not yet been implemented'
+            ' for all multivariate expressions.'
+        )
+
+    variable = symbol or (free.pop() if free else Symbol('x'))
+    if not isinstance(variable, Expr):
+        raise TypeError(f'{variable} is not an Expr')
 
     try:
-        sings: Set = singularities(expression, variable, interval)
+        sings = singularities(expression, variable, interval)
     except NotImplementedError:
         pass
     else:
         if interval.is_subset(S.Reals):
-            interior_sings: Set = interval.interior.intersection(sings)
+            interior_sings = interval.interior.intersection(sings)
             if interior_sings != S.EmptySet:
                 return False
 
-    turning_points: Set = solveset(expression.diff(variable), variable, interval)
+    turning_points = solveset(expression.diff(variable), variable, interval)
     return interval.intersection(turning_points) is S.EmptySet

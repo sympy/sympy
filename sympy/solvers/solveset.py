@@ -610,13 +610,7 @@ def _invert_abs(f, g_ys, symbol):
         parg = _invert_real(f, pos, symbol)
         narg = _invert_real(-f, pos, symbol)
         if parg[0] != narg[0]:
-            message = (f"I inverted `{f = }` and `-f` over the nonnegative"
-                f" part of `{g_ys = }`, and I got different expressions in"
-                f" `{symbol = }`: `{parg[0] = }` and `{narg[0] = }`. I can"
-                " combine the two branches of `Abs` only if I get the same"
-                " expression from both.")
-            raise NotImplementedError(filldedent('''
-                %s''' % message))
+            raise NotImplementedError
         return parg[0], Union(narg[1], parg[1])
 
     # check conditions: all these must be true. If any are unknown
@@ -2537,7 +2531,6 @@ def solveset(f: Expr | Boolean | complex,
                 relationship between value and 0 is unknown: %s''' % b))
 
     if symbol is None:
-        # After 2027, remove `and isinstance(free_symbols[0], Symbol)` if the dynamic typing is ready.
         if len(free_symbols) == 1 and isinstance(free_symbols[0], Symbol):
             symbol = free_symbols[0]
         else:
@@ -2545,7 +2538,6 @@ def solveset(f: Expr | Boolean | complex,
                 The independent variable must be specified for a
                 multivariate equation.'''))
     elif not isinstance(symbol, Symbol):
-        # new identifiers due to mypy `error: Value of type "Expr | Boolean" is not indexable`
         list_f, list_symbol, swap = recast_to_symbols([f], [symbol])
         # the xreplace will be needed if a ConditionSet is returned
         return solveset(list_f[0], list_symbol[0], domain).xreplace(swap)
