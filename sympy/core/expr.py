@@ -719,6 +719,9 @@ class Expr(Basic, EvalfMixin):
         # simplify unless this has already been done
         expr = self
         if simplify:
+            if expr.has(Float):
+                expr = expr.xreplace({f: Integer(f) for f in expr.atoms(Float)
+                                      if int_valued(f)})
             expr = expr.simplify()
 
         # is_zero should be a quick assumptions check; it can be wrong for
