@@ -3102,6 +3102,10 @@ def bool_map(bool1, bool2, force=False):
         if function1.is_Symbol:
             return {function1: function2}
 
+        if not all(is_cnf(f) or is_dnf(f)
+                   for f in (function1, function2)):
+            return None
+
         # get the fingerprint dictionaries
         f1 = _finger(function1)
         f2 = _finger(function2)
@@ -3123,9 +3127,7 @@ def bool_map(bool1, bool2, force=False):
 
     a = simplify_logic(bool1)
     b = simplify_logic(bool2)
-    m = None
-    if all(is_cnf(f) or is_dnf(f) for f in (a, b)):
-        m = match(a, b)
+    m = match(a, b)
     if m and a.xreplace(m) == b:
         return a, m
 
@@ -3135,6 +3137,9 @@ def bool_map(bool1, bool2, force=False):
                 Mapping more than 8 variables may take a long time.
                 Use force=True to override this restriction.'''))
         a, b = [simplify_logic(f, force=True) for f in (a, b)]
+        m = match(a, b)
+        if m and a.xreplace(m) == b:
+            return a, m
     va, vb = [list(ordered(f.free_symbols)) for f in (a, b)]
     if len(va) != len(vb):
         return False
