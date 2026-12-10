@@ -1,6 +1,7 @@
 from __future__ import annotations
 from sympy.matrices.expressions.slice import MatrixSlice
 from sympy.matrices.expressions import MatrixSymbol
+from sympy.matrices import ImmutableMatrix, Matrix, SparseMatrix
 from sympy.core.symbol import symbols
 from sympy.abc import a, b, c, d, l
 from sympy.testing.pytest import raises
@@ -179,6 +180,20 @@ def test_symmetry():
     assert Y.T.T == Y
     with assuming(Q.symmetric(X)):
         assert Y.T == X[5:, :5]
+
+    M = Matrix([[1, 2], [3, 4]])
+    S = MatrixSlice(M, (0, 2, 1), (0, 2, 1))
+    assert S.T.as_explicit() == M.T
+    assert S.T == MatrixSlice(M.T, (0, 2, 1), (0, 2, 1))
+    assert MatrixSlice(M, (0, 2, 1), (1, 2, 1)).T.as_explicit() == Matrix([[2, 4]])
+
+    M_sym = ImmutableMatrix([[1, 2], [2, 3]])
+    assert MatrixSlice(M_sym, (0, 2, 1), (0, 1, 1)).T == MatrixSlice(
+        M_sym, (0, 1, 1), (0, 2, 1)
+    )
+
+    M_sparse = SparseMatrix([[1, 2], [3, 4]])
+    assert MatrixSlice(M_sparse, (0, 2, 1), (0, 2, 1)).T.as_explicit() == M_sparse.T
 
 
 def test_slice_of_slice():
