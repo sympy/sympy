@@ -387,7 +387,7 @@ def test_bool_map():
     assert bool_map(Not(Not(a)), a) == (a, {a: a})
     assert bool_map(SOPform([w, x, y, z], minterms),
                     POSform([w, x, y, z], minterms)) == \
-           (And(Or(Not(w), y), Or(Not(x), y), z), {x: x, w: w, z: z, y: y})
+           (SOPform([w, x, y, z], minterms), {x: x, w: w, z: z, y: y})
     assert bool_map(SOPform([x, z, y], [[1, 0, 1]]),
                     SOPform([a, b, c], [[1, 0, 1]])) != False
     function1 = SOPform([x, z, y], [[1, 0, 1], [0, 0, 1]])
@@ -402,7 +402,7 @@ def test_bool_map():
     assert bool_map(Xor(a, x, y, z), ~Xor(a, x, y, z)) == False
 
     assert bool_map(~ITE(b, a, d), ~ITE(b, d, c)) == (
-        simplify_logic(~ITE(b, a, d)), {a: d, d: c, b: b})
+        ~ITE(b, a, d), {a: d, d: c, b: b})
     f, p, q, r, s, t, u = symbols('f p q r s t u')
     triangles = (a | b) & (b | c) & (c | a) & (d | e) & (e | f) & (f | d)
     hexagon = (p | q) & (q | r) & (r | s) & (s | t) & (t | u) & (u | p)
@@ -418,6 +418,17 @@ def test_bool_map():
     assert bool_map(a | ~a, b & ~b) is False
 
 
+def test_bool_map_smaller():
+    expanded = (a | b) & (a | c)
+    factored = x | (y & z)
+    assert bool_map(expanded, factored) == (a | (b & c), {a: x, b: y, c: z})
+    assert bool_map(factored, expanded) == (factored, {x: a, y: b, z: c})
+    assert bool_map(a | b, x | y) == (a | b, {a: x, b: y})
+    assert bool_map((a & b) | (a & ~b), (x & y) | (x & ~y)) == (a, {a: x})
+    assert bool_map(a | (a & b), x) == (a, {a: x})
+    assert bool_map(x, a | (a & b)) == (x, {x: a})
+
+
 def test_bool_map_force():
     v = symbols('v:9')
     w = symbols('w:9')
@@ -429,9 +440,10 @@ def test_bool_map_force():
     nested = And(v[0] | (v[1] & v[2]), *v[3:])
     expanded = And(v[0] | v[1], v[0] | v[2], *v[3:])
     raises(ValueError, lambda: bool_map(nested, expanded))
-    simplified, mapping = bool_map(nested, expanded, force=True)
-    assert simplify_logic(Xor(simplified.xreplace(mapping), expanded),
-                          force=True) is false
+    result, mapping = bool_map(nested, expanded, force=True)
+    assert result == nested
+    assert list(truth_table(result.xreplace(mapping), v, input=False)) == list(
+        truth_table(expanded, v, input=False))
 
 
 def test_bool_symbol():
