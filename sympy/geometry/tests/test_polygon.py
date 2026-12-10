@@ -468,15 +468,23 @@ def test_excenters():
     assert t.excenters[t.sides[2]] == Point(2 + sqrt(10), -sqrt(10) - 2)
 
 def test_inradius():
-    assert Triangle(Point(0, 0), Point(4, 0), Point(0, 3)).inradius == 1
+    t = Triangle(Point(0, 0), Point(4, 0), Point(0, 3))
+    assert t.inradius == 1
+    # the radius does not depend on the orientation of the vertices
+    assert Triangle(t.vertices[0], t.vertices[2], t.vertices[1]).inradius == 1
 
 def test_incircle():
     assert Triangle(Point(0, 0), Point(2, 0), Point(0, 2)).incircle \
+        == Circle(Point(2 - sqrt(2), 2 - sqrt(2)), 2 - sqrt(2))
+    assert Triangle(Point(0, 0), Point(0, 2), Point(2, 0)).incircle \
         == Circle(Point(2 - sqrt(2), 2 - sqrt(2)), 2 - sqrt(2))
 
 def test_exradii():
     t = Triangle(Point(0, 0), Point(6, 0), Point(0, 2))
     assert t.exradii[t.sides[2]] == (-2 + sqrt(10))
+    # the radii do not depend on the orientation of the vertices
+    cw = Triangle(Point(0, 0), Point(0, 2), Point(6, 0))
+    assert sorted(cw.exradii.values()) == sorted(t.exradii.values())
 
 def test_medians():
     t = Triangle(Point(0, 0), Point(1, 0), Point(0, 1))

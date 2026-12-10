@@ -2600,7 +2600,7 @@ class Triangle(Polygon):
         1
 
         """
-        return simplify(2 * self.area / self.perimeter)
+        return simplify(2 * abs(self.area) / self.perimeter)
 
     @property
     def incircle(self):
@@ -2674,7 +2674,7 @@ class Triangle(Polygon):
         b = side[1].length
         c = side[2].length
         s = (a+b+c)/2
-        area = self.area
+        area = abs(self.area)
         exradii = {self.sides[0]: simplify(area/(s-a)),
                    self.sides[1]: simplify(area/(s-b)),
                    self.sides[2]: simplify(area/(s-c))}
