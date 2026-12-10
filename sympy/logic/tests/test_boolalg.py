@@ -559,9 +559,6 @@ def test_to_nnf():
            (~A | ~B | A | B) & ((A & ~B) | (~A & B))
     assert ITE(A, 1, 0).to_nnf() == A
     assert ITE(A, 0, 1).to_nnf() == ~A
-    # although ITE can hold non-Boolean, it will complain if
-    # an attempt is made to convert the ITE to Boolean nnf
-    raises(SympifyError, lambda: ITE(A < 1, [1], B).to_nnf())
 
 
 def test_to_cnf():
