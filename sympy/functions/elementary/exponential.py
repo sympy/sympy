@@ -5,9 +5,10 @@ from sympy.core.add import Add
 from sympy.core.cache import cacheit
 from sympy.core.function import (DefinedFunction, ArgumentIndexError, expand_log,
     expand_mul, FunctionClass, PoleError, expand_multinomial, expand_complex)
+from sympy.core.exprtools import NonlinearError, linear_coeffs
 from sympy.core.logic import fuzzy_and, fuzzy_not, fuzzy_or
 from sympy.core.mul import Mul
-from sympy.core.numbers import Float, Integer, Rational, pi, I
+from sympy.core.numbers import Integer, Rational, pi, I
 from sympy.core.parameters import global_parameters
 from sympy.core.power import Pow
 from sympy.core.singleton import S
@@ -18,10 +19,10 @@ from sympy.functions.elementary.complexes import arg, unpolarify, im, re, Abs
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.ntheory import multiplicity, perfect_power
 from sympy.ntheory.factor_ import factorint
-from sympy.utilities.iterables import _sift_true_false
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, overload
 
 if TYPE_CHECKING:
+    from typing import Literal
     from sympy.core.expr import Expr
 
 # NOTE IMPORTANT
@@ -40,6 +41,11 @@ class ExpBase(DefinedFunction):
 
     unbranched = True
     _singularities = (S.ComplexInfinity,)
+
+    if TYPE_CHECKING:
+        @property
+        def args(self) -> tuple[Expr]:
+            ...
 
     @property
     def kind(self):
@@ -78,7 +84,7 @@ class ExpBase(DefinedFunction):
         return self, S.One
 
     @property
-    def exp(self):
+    def exp(self) -> Expr:
         """
         Returns the exponent of the function.
         """
@@ -213,41 +219,6 @@ class exp_polar(ExpBase):
         return ExpBase.as_base_exp(self)
 
 
-def _split_by_dependence(expr, s, operation):
-    independent, dependent = _sift_true_false(
-        operation.make_args(expr), lambda a: s not in a.free_symbols)
-    return operation(*independent), operation._from_args(tuple(dependent))
-
-
-def _linear_slope(expr, s):
-    if expr == s:
-        return S.One
-    if s not in expr.free_symbols:
-        return S.Zero
-    if expr.is_Add:
-        coeffs = [_linear_slope(a, s) for a in expr.args]
-        if all(c is not None for c in coeffs):
-            return Add(*coeffs)
-    elif expr.is_Mul:
-        independent, dependent = _split_by_dependence(expr, s, Mul)
-        if not dependent.is_Mul:
-            coefficient = _linear_slope(dependent, s)
-            if coefficient is not None:
-                return independent*coefficient
-    return None
-
-
-def _exp_monomial_derivative(expr, coefficient, s, exponent, n):
-    q = [1]
-    for order in range(n):
-        q = [(exponent*k - order)*q_current + exponent*q_previous
-             for k, (q_current, q_previous) in enumerate(
-                 zip(q + [0], [0] + q))]
-    return Add(*[Mul(q_current, coefficient**k,
-                     s**(exponent*k - n), expr)
-                 for k, q_current in enumerate(q) if q_current])
-
-
 class ExpMeta(FunctionClass):
     def __instancecheck__(cls, instance):
         if exp in instance.__class__.__mro__:
@@ -377,6 +348,9 @@ class exp(ExpBase, metaclass=ExpMeta):
                         return S.ComplexInfinity
                     if re(terms).is_negative:
                         return S.Zero
+                return None
+
+            if not terms.has(log):
                 return None
 
             coeffs, log_term = [coeff], None
@@ -607,20 +581,14 @@ class exp(ExpBase, metaclass=ExpMeta):
                 and free.isdisjoint(n.free_symbols)
                 and not arg.has(S.NaN, S.Infinity, S.NegativeInfinity,
                                 S.ComplexInfinity)
-                and not any(v.is_infinite for v in free)):
-            slope = _linear_slope(arg, s)
-            if slope is not None:
-                if not slope.is_zero and self.func(arg) == self:
+                and not any(sym.is_infinite for sym in free)):
+            try:
+                slope = linear_coeffs(arg, s)[0]
+            except NonlinearError:
+                pass
+            else:
+                if slope.is_zero is False and self.func(arg) == self:
                     return self*slope**n
-            elif n.is_Integer and not arg.has(Float):
-                _, dependent = _split_by_dependence(arg, s, Add)
-                coefficient, monomial = _split_by_dependence(
-                    dependent, s, Mul)
-                base, exponent_of_s = monomial.as_base_exp()
-                if (base == s and exponent_of_s.is_Integer
-                        and self.func(arg) == self):
-                    return _exp_monomial_derivative(
-                        self, coefficient, s, int(exponent_of_s), int(n))
         return super()._eval_derivative_n_times(s, n)
 
     def _eval_rewrite_as_sin(self, arg, **kwargs):
@@ -695,7 +663,7 @@ class log(DefinedFunction):
     >>> log(8, 2)
     3
     >>> log(S(8)/3, 2)
-    -log(3)/log(2) + 3
+    3 - log(3)/log(2)
     >>> log(-1 + I*sqrt(3))
     log(2) + 2*I*pi/3
 
@@ -706,7 +674,37 @@ class log(DefinedFunction):
 
     """
 
-    args: tuple[Expr]
+    if TYPE_CHECKING:
+
+        @overload
+        def __new__(
+            cls,
+            arg: Expr | complex,
+            base: Expr | complex | None = None,
+            *,
+            evaluate: Literal[False],
+        ) -> log: ...
+        @overload
+        def __new__( # type: ignore[misc]
+            cls,
+            arg: Expr | complex,
+            base: Expr | complex | None = None,
+            *,
+            evaluate: bool = True,
+        ) -> Expr: ...
+
+        def __new__( # type: ignore[misc]
+            cls,
+            arg: Expr | complex,
+            base: Expr | complex | None = None,
+            *,
+            evaluate: bool = True,
+        ) -> Expr:
+            ...
+
+        @property
+        def args(self) -> tuple[Expr]:
+            ...
 
     _singularities = (S.Zero, S.ComplexInfinity)
 
