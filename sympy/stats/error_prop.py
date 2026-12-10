@@ -8,7 +8,7 @@ from sympy.core.mul import Mul
 from sympy.core.power import Pow
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol
-from sympy.functions.elementary.exponential import exp
+from sympy.functions.elementary.exponential import exp, log
 from sympy.simplify.simplify import simplify
 from sympy.stats.symbolic_probability import RandomSymbol, Variance, Covariance
 from sympy.stats.rv import is_random
@@ -78,8 +78,19 @@ def variance_prop(expr, consts=(), include_covar=False):
     if isinstance(expr, Add):
         var_expr = Add(*var_args)
         if include_covar:
-            terms = [2 * Covariance(_arg0_or_var(x), _arg0_or_var(y)).expand() \
-                     for x, y in combinations(var_args, 2)]
+            terms = []
+            for (a, v_a), (b, v_b) in combinations(zip(args, var_args), 2):
+                if v_a == 0 or v_b == 0:
+                    continue
+                c_a, r_a = a.as_coeff_Mul()
+                c_b, r_b = b.as_coeff_Mul()
+                sym_a = r_a if isinstance(r_a, RandomSymbol) else (
+                    RandomSymbol(r_a) if isinstance(r_a, Symbol) else _arg0_or_var(v_a)
+                )
+                sym_b = r_b if isinstance(r_b, RandomSymbol) else (
+                    RandomSymbol(r_b) if isinstance(r_b, Symbol) else _arg0_or_var(v_b)
+                )
+                terms.append(2 * c_a * c_b * Covariance(sym_a, sym_b).expand())
             var_expr += Add(*terms)
     elif isinstance(expr, Mul):
         terms = [v/a**2 for a, v in zip(args, var_args)]
@@ -90,8 +101,12 @@ def variance_prop(expr, consts=(), include_covar=False):
                                                combinations(var_args, 2))]
             var_expr += Add(*terms)
     elif isinstance(expr, Pow):
-        b = args[1]
-        v = var_args[0] * (expr * b / args[0])**2
+        a, b = args[0], args[1]
+        v = S.Zero
+        if var_args[0] != 0:
+            v += var_args[0] * (expr * b / a)**2
+        if var_args[1] != 0:
+            v += var_args[1] * (expr * log(a))**2
         var_expr = simplify(v)
     elif isinstance(expr, exp):
         var_expr = simplify(var_args[0] * expr**2)

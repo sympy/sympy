@@ -1,7 +1,7 @@
 from __future__ import annotations
 from sympy.core.function import Function
 from sympy.core.symbol import symbols
-from sympy.functions.elementary.exponential import exp
+from sympy.functions.elementary.exponential import exp, log
 from sympy.stats.error_prop import variance_prop
 from sympy.stats.symbolic_probability import (RandomSymbol, Variance,
         Covariance)
@@ -26,6 +26,7 @@ def test_variance_prop():
         exp(x): var_x*exp(2*x),
         exp(2*x): 4*var_x*exp(4*x),
         exp(-x*t): t**2*var_x*exp(-2*t*x),
+        2**x: 4**x*log(2)**2*var_x,
         f: Variance(f),
         }
     for inp, out in cases.items():
@@ -46,6 +47,9 @@ def test_variance_prop_with_covar():
     covar_y_z = Covariance(b, c)
     cases = {
         x + y: var_x + var_y + 2*covar_x_y,
+        x - y: var_x + var_y - 2*covar_x_y,
+        2*x - 3*y: 4*var_x + 9*var_y - 12*covar_x_y,
+        x + t: var_x,
         a + y: var_x + var_y + 2*covar_x_y,
         x + y + z: var_x + var_y + var_z + \
                    2*covar_x_y + 2*covar_x_z + 2*covar_y_z,
