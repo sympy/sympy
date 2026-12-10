@@ -3063,7 +3063,7 @@ def bool_map(bool1, bool2):
     >>> bool_map(function1, function2)
     (y & ~z, {y: a, z: b})
 
-    The results are not necessarily unique, but they are canonical. Here,
+    The mapping is not necessarily unique. Here,
     ``(w, z)`` could be ``(a, d)`` or ``(d, a)``:
 
     >>> eq =  Or(And(Not(y), w), And(Not(y), z), And(x, y))
@@ -3120,9 +3120,24 @@ def bool_map(bool1, bool2):
     a = simplify_logic(bool1)
     b = simplify_logic(bool2)
     m = match(a, b)
-    if m:
+    if m and a.xreplace(m) == b:
         return a, m
-    return m
+
+    va, vb = [list(ordered(f.free_symbols)) for f in (a, b)]
+    if len(va) != len(vb):
+        return False
+    from sympy.core.relational import Relational
+    if a.has(Relational) or b.has(Relational):
+        raise NotImplementedError('expected propositional expressions')
+    ta, tb = [
+        {tuple(bits) for bits, value in truth_table(f, v) if value}
+        for f, v in ((a, va), (b, vb))]
+    if len(ta) != len(tb):
+        return False
+    for p in permutations(range(len(vb))):
+        if {tuple(row[i] for i in p) for row in ta} == tb:
+            return a, {va[i]: v for i, v in zip(p, vb)}
+    return False
 
 
 def _apply_patternbased_simplification(rv, patterns, measure,
