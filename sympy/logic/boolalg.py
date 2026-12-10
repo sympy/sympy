@@ -3040,7 +3040,7 @@ def _finger(eq):
     return inv
 
 
-def bool_map(bool1, bool2):
+def bool_map(bool1, bool2, force=False):
     """
     Return the simplified version of *bool1*, and the mapping of variables
     that makes the two expressions *bool1* and *bool2* represent the same
@@ -3052,6 +3052,10 @@ def bool_map(bool1, bool2):
     For example, ``And(x, y)`` is logically equivalent to ``And(a, b)`` for
     the mapping ``{x: a, y: b}`` or ``{x: b, y: a}``.
     If no such mapping exists, return ``False``.
+
+    If a verified fingerprint match cannot be found, an exhaustive search
+    is used. For expressions with more than 8 variables this can take a
+    long time, so a ``ValueError`` is raised unless ``force=True``.
 
     Examples
     ========
@@ -3119,10 +3123,18 @@ def bool_map(bool1, bool2):
 
     a = simplify_logic(bool1)
     b = simplify_logic(bool2)
-    m = match(a, b)
+    m = None
+    if all(is_cnf(f) or is_dnf(f) for f in (a, b)):
+        m = match(a, b)
     if m and a.xreplace(m) == b:
         return a, m
 
+    if max(len(a.free_symbols), len(b.free_symbols)) > 8:
+        if not force:
+            raise ValueError(filldedent('''
+                Mapping more than 8 variables may take a long time.
+                Use force=True to override this restriction.'''))
+        a, b = [simplify_logic(f, force=True) for f in (a, b)]
     va, vb = [list(ordered(f.free_symbols)) for f in (a, b)]
     if len(va) != len(vb):
         return False
