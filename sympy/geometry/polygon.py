@@ -1,10 +1,13 @@
 from __future__ import annotations
 from sympy.core import Expr, S, oo, pi, sympify
 from sympy.core.evalf import N
+from sympy.core.mod import Mod
 from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.symbol import _symbol, Dummy, Symbol
+from sympy.core.sympify import SympifyError
 from sympy.external.mpmath import prec_to_dps
 from sympy.functions.elementary.complexes import sign
+from sympy.functions.elementary.integers import floor
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import cos, sin, tan
 from .ellipse import Circle
@@ -803,30 +806,47 @@ class Polygon(GeometrySet):
             p1x, p1y = p2x, p2y
         return hit_odd
 
-    def arbitrary_point(self, parameter='t'):
+    def arbitrary_point(self, parameter='t', by='perimeter'):
         """A parameterized point on the polygon.
 
-        The parameter, varying from 0 to 1, assigns points to the position on
-        the perimeter that is that fraction of the total perimeter. So the
-        point evaluated at t=1/2 would return the point from the first vertex
-        that is 1/2 way around the polygon.
+        When ``by='perimeter'`` (the default), the parameter varies from 0 to 1
+        and assigns points to the position on the perimeter that is that
+        fraction of the total perimeter. So the point evaluated at ``t=1/2``
+        returns the point from the first vertex that is halfway around the
+        polygon.
+
+        When ``by='side'``, the parameter maps integers ``0, 1, ..., n - 1``
+        (modulo ``n``, the number of sides) to the corresponding vertices of
+        the polygon, and fractional values linearly interpolate along the
+        corresponding side (e.g., ``t=1/2`` is the midpoint of the first side).
+        This avoids computing side lengths and produces simpler expressions
+        without square roots.
 
         Parameters
         ==========
 
-        parameter : str, optional
-            Default value is 't'.
+        parameter : str, Symbol, or real number, optional
+            The name or Symbol of the parameter (default ``'t'``), or a finite
+            real number at which to evaluate the point directly.
+        by : {'perimeter', 'side'}, optional
+            Parameterization mode. Default is ``'perimeter'``.
 
         Returns
         =======
 
-        arbitrary_point : Point
+        arbitrary_point : Piecewise or Point
+            A symbolic ``Piecewise`` expression of ``Point`` objects when
+            ``parameter`` is a string or ``Symbol``, or an evaluated ``Point``
+            when ``parameter`` is a real number.
 
         Raises
         ======
 
         ValueError
-            When `parameter` already appears in the Polygon's definition.
+            When ``by`` is not ``'perimeter'`` or ``'side'``, when
+            ``parameter`` already appears in the Polygon's definition, or when
+            ``parameter`` is not a valid symbol name, ``Symbol``, or finite
+            real number.
 
         See Also
         ========
@@ -836,7 +856,7 @@ class Polygon(GeometrySet):
         Examples
         ========
 
-        >>> from sympy import Polygon, Symbol
+        >>> from sympy import Polygon, Rational, Symbol
         >>> t = Symbol('t', real=True)
         >>> tri = Polygon((0, 0), (1, 0), (1, 1))
         >>> p = tri.arbitrary_point('t')
@@ -845,22 +865,92 @@ class Polygon(GeometrySet):
         >>> p.subs(t, (s1 + s2/2)/perimeter)
         Point2D(1, 1/2)
 
+        Parameterizing by side index avoids computing side lengths:
+
+        >>> p_side = tri.arbitrary_point('t', by='side')
+        >>> p_side.subs(t, Rational(1, 2))
+        Point2D(1/2, 0)
+        >>> p_side.subs(t, Rational(3, 2))
+        Point2D(1, 1/2)
+        >>> tri.arbitrary_point(Rational(5, 2), by='side')
+        Point2D(1/2, 1/2)
+        >>> tri.arbitrary_point(3, by='side')
+        Point2D(0, 0)
+
         """
-        t = _symbol(parameter, real=True)
-        if t.name in (f.name for f in self.free_symbols):
-            raise ValueError('Symbol %s already appears in object and cannot be used as a parameter.' % t.name)
+        if by not in ('perimeter', 'side'):
+            raise ValueError(
+                f"by must be 'perimeter' or 'side', got {by!r}"
+            )
+
+        is_numeric = False
+        val = None
+        if isinstance(parameter, (str, Symbol)):
+            t = _symbol(parameter, real=True)
+            if t.name in (f.name for f in self.free_symbols):
+                raise ValueError(
+                    'Symbol %s already appears in object and cannot be used as a parameter.'
+                    % t.name
+                )
+        else:
+            if isinstance(parameter, bool):
+                raise ValueError(
+                    'parameter must be a symbol name, Symbol, or finite real number'
+                )
+            try:
+                val = sympify(parameter)
+            except (SympifyError, TypeError) as err:
+                raise ValueError(
+                    'parameter must be a symbol name, Symbol, or finite real number'
+                ) from err
+            if not (
+                isinstance(val, Expr)
+                and val.is_number
+                and val.is_real
+                and val.is_finite
+            ):
+                raise ValueError(
+                    'parameter must be a symbol name, Symbol, or finite real number'
+                )
+            t = T
+            is_numeric = True
+
         sides = []
+        if by == 'side':
+            n = len(self.sides)
+            if is_numeric:
+                x = Mod(val, n)
+                if x == n:
+                    # Handle floating-point rounding such as Mod(-1e-17, n) == float(n)
+                    return self.sides[0].arbitrary_point(T).subs(T, S.Zero)
+                idx = floor(x)
+                if idx.is_Integer and 0 <= int(idx) < n:
+                    i = int(idx)
+                    return self.sides[i].arbitrary_point(T).subs(T, x - i)
+            x = Mod(t, n)
+            for i, s in enumerate(self.sides):
+                pt = s.arbitrary_point(T).subs(T, x - i)
+                cond = (
+                    And(i <= x, x <= i + 1)
+                    if i == n - 1
+                    else And(i <= x, x < i + 1)
+                )
+                sides.append((pt, cond))
+            res = Piecewise(*sides)
+            return res.subs(T, val) if is_numeric else res
+
         perimeter = self.perimeter
         perim_fraction_start = 0
         for s in self.sides:
             side_perim_fraction = s.length/perimeter
             perim_fraction_end = perim_fraction_start + side_perim_fraction
-            pt = s.arbitrary_point(parameter).subs(
-                t, (t - perim_fraction_start)/side_perim_fraction)
+            pt = s.arbitrary_point(T).subs(
+                T, (t - perim_fraction_start)/side_perim_fraction)
             sides.append(
                 (pt, (And(perim_fraction_start <= t, t <= perim_fraction_end))))
             perim_fraction_start = perim_fraction_end
-        return Piecewise(*sides)
+        res = Piecewise(*sides)
+        return res.subs(T, val) if is_numeric else res
 
     def parameter_value(self, other, t):
         if not isinstance(other,GeometryEntity):
