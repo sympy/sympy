@@ -360,9 +360,9 @@ class MatrixExpr(Expr):
                 'Matrix with symbolic shape '
                 'cannot be represented explicitly.')
         from sympy.matrices.immutable import ImmutableDenseMatrix
-        return ImmutableDenseMatrix([[self[i, j]
-                            for j in range(self.cols)]
-                            for i in range(self.rows)])
+        return ImmutableDenseMatrix(self.rows, self.cols, [self[i, j]
+                            for i in range(self.rows)
+                            for j in range(self.cols)])
 
     def as_mutable(self):
         """

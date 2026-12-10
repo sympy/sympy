@@ -557,6 +557,11 @@ def test_as_explicit():
     ])
     raises(ValueError, lambda: A.as_explicit())
 
+    assert MatrixSymbol('Z', 0, 3).as_explicit() == zeros(0, 3)
+    assert MatrixSymbol('Z', 3, 0).as_explicit() == zeros(3, 0)
+    assert ZeroMatrix(0, 3).as_explicit() == zeros(0, 3)
+    assert MatrixSymbol('Y', 3, 0).T.as_explicit() == zeros(0, 3)
+
 
 def test_MatrixSet():
     M = MatrixSet(2, 2, set=S.Reals)
