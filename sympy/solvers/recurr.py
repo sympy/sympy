@@ -776,7 +776,7 @@ def rsolve_hyper(coeffs, f, n, **hints):
                 # since the casoratian below does not see that e.g. the
                 # products of n/(n + 1) and of n**2/(n + 1)**2 from 0 are
                 # the same sequence 1, 0, 0, ...
-                if (A, B) not in linear and any(
+                if kernel and (A, B) not in linear and any(
                         k.is_integer and (k >= n0) == True
                         for k in roots(num, n)):
                     continue

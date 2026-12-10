@@ -143,6 +143,8 @@ def test_rsolve_hyper_nonlinear_divisors():
     # solution 1, 0, 0, ... found with A = n, B = n + 1
     assert rsolve((n + 2)**2*y(n + 2) - 2*(n + 1)**2*y(n + 1) + n**2*y(n),
                   y(n)) == C0*rf(0, n)/factorial(n)
+    assert rsolve(y(n + 1) - (n - 1)**2*y(n), y(n), {y(0): 1}
+                  ) == 1/factorial(1 - n)**2
 
 
 def test_rsolve_0_sol_homogeneous():
