@@ -1942,6 +1942,8 @@ def test_is_constant():
     assert x.is_constant() is False
     assert x.is_constant(y) is True
     assert log(x/y).is_constant() is False
+    assert ((1.0*x - y)**2.0 - (x - y)**2.0).is_constant() is True
+    assert ((1.0001*x - y)**2.0 - (x - y)**2.0).is_constant() is False
 
     assert checksol(x, x, Sum(x, (x, 1, n))) is False
     assert checksol(x, x, Sum(x, (x, 1, n))) is False
