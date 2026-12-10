@@ -23,7 +23,7 @@ from sympy.core.parameters import global_parameters
 from sympy.functions.elementary.exponential import match_real_imag
 from sympy.abc import x, y, z
 from sympy.core.expr import unchanged
-from sympy.core.function import ArgumentIndexError, Derivative
+from sympy.core.function import ArgumentIndexError, Derivative, Subs
 from sympy.testing.pytest import raises, XFAIL, _both_exp_pow
 
 
@@ -280,6 +280,11 @@ def test_exp_derivative_n_times():
 
     k = Symbol('k', integer=True)
     assert exp(2*I*pi*k, evaluate=False).diff(k, 2) == 0
+
+
+def test_exp_derivative_n_times_subs():
+    f = exp(x + Subs(x**2, x, 2*x))
+    assert f.diff(x, 2).doit().subs(x, 0) == 9
 
 
 def test_log_values():

@@ -587,7 +587,8 @@ class exp(ExpBase, metaclass=ExpMeta):
             except NonlinearError:
                 pass
             else:
-                if slope.is_zero is False and self.func(arg) == self:
+                if ((n.is_Integer or slope.is_zero is False)
+                        and self.func(arg) == self):
                     return self*slope**n
         return super()._eval_derivative_n_times(s, n)
 
