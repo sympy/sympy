@@ -21,6 +21,7 @@ from sympy.core.mul import Mul, _keep_coeff
 from sympy.core.intfunc import ilcm
 from sympy.core.numbers import I, Integer, Rational, equal_valued, NegativeInfinity
 from sympy.core.relational import Relational, Equality
+from sympy.core.sorting import default_sort_key
 from sympy.core.symbol import Dummy, Symbol
 from sympy.core.sympify import sympify, _sympify
 from sympy.core.traversal import preorder_traversal, bottom_up
@@ -4930,113 +4931,154 @@ def _obvious_leading(expr, gen):
                 result = _obvious_leading(arg, gen)
                 if result is not None and result[0] is S.NegativeInfinity:
                     return S.NegativeInfinity, S.Zero
-            return S.Zero, expr
-
-        if expr.is_Pow:
+        elif expr.is_Pow:
             base, exp = expr.as_base_exp()
             if exp.is_Integer and exp > 0:
                 result = _obvious_leading(base, gen)
                 if result is not None and result[0] is S.NegativeInfinity:
                     return S.NegativeInfinity, S.Zero
-            return S.Zero, expr
-
-        expanded = expand_mul(expr)
-        if expanded is S.Zero:
-            return S.NegativeInfinity, S.Zero
         return S.Zero, expr
 
     if expr.is_Pow:
         base, exp = expr.as_base_exp()
-
         if exp.is_Integer and exp >= 0:
             if exp == 0:
                 return S.Zero, S.One
-
             result = _obvious_leading(base, gen)
-
-            if result is None:
+            if result is None and not _expensive_expansion(base):
                 expanded = expand_mul(base)
                 if expanded != base:
                     result = _obvious_leading(expanded, gen)
-
             if result is None:
                 return None
-
             degree, lc = result
             if degree is S.NegativeInfinity:
                 return degree, S.Zero
-
             return exp*degree, lc**exp
-
         return None
 
     if expr.is_Mul:
         degree = S.Zero
         lc = S.One
-
         for arg in expr.args:
             result = _obvious_leading(arg, gen)
             if result is None:
                 return None
-
             d, c = result
             if d is S.NegativeInfinity:
                 return d, S.Zero
-
             degree += d
             lc *= c
-
         return degree, lc
 
     if expr.is_Add:
         best = None
-
         for arg in expr.args:
             result = _obvious_leading(arg, gen)
             if result is None:
                 return None
-
             degree, lc = result
-
             if best is None or degree > best[0]:
                 best = degree, lc
             elif degree == best[0]:
-                lc += best[1]
-                if lc is S.Zero:
-                    return None
-                best = degree, lc
-
+                best = degree, lc + best[1]
+        if best[1] is S.Zero and best[0] is not S.NegativeInfinity:
+            return None
         return best
 
     return None
 
 
 def _nonzero_witness(expr, trials=3, *, seed=None):
-    """Prove nonzero by exact evaluation of a polynomial over QQ.
-
-    Return True for a nonzero witness, or None if unsupported or inconclusive.
-    Zero evaluations are never evidence of an identity.
-    """
+    """Prove nonzero by modular evaluation over QQ, or return None."""
     from sympy.core.random import _randint
 
-    for node in preorder_traversal(expr):
-        if not (node.is_Rational or node.is_Symbol and node.is_commutative
-                or node.is_Add or node.is_Mul
-                or node.is_Pow and node.exp.is_Integer and node.exp >= 0):
-            return None
-
-    syms = sorted(expr.free_symbols, key=lambda s: s.sort_key())
+    prime = 65537
+    syms = sorted(expr.free_symbols, key=default_sort_key)
     randint = _randint(seed)
+
+    def evaluate(e, values):
+        if e.is_Rational:
+            if e.q % prime:
+                return int(e.p)*pow(int(e.q), -1, prime) % prime
+        elif e.is_Symbol and e.is_commutative:
+            return values[e]
+        elif e.is_Add or e.is_Mul:
+            acc = 0 if e.is_Add else 1
+            for arg in e.args:
+                v = evaluate(arg, values)
+                if v is None:
+                    return None
+                acc = (acc + v if e.is_Add else acc*v) % prime
+            return acc
+        elif e.is_Pow and e.exp.is_Integer and e.exp >= 0:
+            v = evaluate(e.base, values)
+            if v is not None:
+                return pow(v, int(e.exp), prime)
+
     for _ in range(trials):
-        reps = {s: Rational(randint(-10, 10), randint(1, 10)) for s in syms}
-        value = expr.xreplace(reps)
-        if value.is_Rational and value != 0:
+        values = {s: randint(0, prime - 1) for s in syms}
+        v = evaluate(expr, values)
+        if v is None:
+            return None
+        if v:
             return True
     return None
 
 
+def _expensive_expansion(expr, limit=32):
+    """Estimate whether distributing products or powers would be costly."""
+    def size(e):
+        if e.is_Add or e.is_Mul:
+            n = 0 if e.is_Add else 1
+            expands = False
+            for arg in e.args:
+                k, changed = size(arg)
+                expands |= changed or (e.is_Mul and k > 1)
+                n = min(limit + 1, n + k if e.is_Add else n*k)
+            return n, expands
+        if e.is_Pow and e.exp.is_Integer and e.exp > 1:
+            k, changed = size(e.base)
+            if k > 1:
+                # Number of terms before collecting a multinomial power.
+                m = min(k - 1, int(e.exp))
+                n = 1
+                for j in range(1, m + 1):
+                    n = n*(int(e.exp) + k - j)//j
+                    if n > limit:
+                        return limit + 1, True
+                return n, True
+            return k, changed
+        return 1, False
+
+    n, expands = size(expr)
+    return expands and n > limit
+
+
+def _structural_nonzero(expr):
+    """Try proving nonzero by descending through leading coefficients."""
+    if expr.is_Rational:
+        return expr is not S.Zero
+    if expr.is_Symbol:
+        return bool(expr.is_commutative)
+    if expr.is_Mul:
+        return all(_structural_nonzero(arg) for arg in expr.args)
+    if expr.is_Pow and expr.exp.is_Integer and expr.exp > 0:
+        return _structural_nonzero(expr.base)
+    if expr.is_Add and expr.free_symbols:
+        gen = min(expr.free_symbols, key=default_sort_key)
+        result = _obvious_leading(expr, gen)
+        if result is not None:
+            d, c = result
+            if d >= 0 and not c.has(gen):
+                return _structural_nonzero(c)
+    return False
+
+
 def _zero_leading_factor(expr):
     """Find a factor that vanishes on expansion, without expanding products."""
+    if expr is S.Zero:
+        return expr
     if expr.is_Mul:
         for arg in expr.args:
             zero = _zero_leading_factor(arg)
@@ -5044,7 +5086,10 @@ def _zero_leading_factor(expr):
                 return zero
     elif expr.is_Pow and expr.exp.is_Integer and expr.exp > 0:
         return _zero_leading_factor(expr.base)
-    elif expr.is_Add and not _nonzero_witness(expr):
+    elif expr.is_Add:
+        if _expensive_expansion(expr):
+            if _nonzero_witness(expr) or _structural_nonzero(expr):
+                return None
         if _mexpand(expr, recursive=True) is S.Zero:
             return expr
 
@@ -5062,6 +5107,56 @@ def _obvious_generator(gen):
     return (gen**2).as_base_exp() == (gen, 2)
 
 
+def _reciprocal_polynomial(expr, gen, t):
+    """Return (d, t**d * expr(1/t)) without introducing negative powers."""
+    if expr == gen:
+        return S.One, S.One
+    if not expr.has(gen):
+        return S.Zero, expr
+    if expr.is_Pow:
+        base, exp = expr.as_base_exp()
+        if exp.is_Integer and exp >= 0:
+            part = _reciprocal_polynomial(base, gen, t)
+            if part is not None:
+                d, g = part
+                return d*exp, g**exp
+    elif expr.is_Add or expr.is_Mul:
+        parts = []
+        for arg in expr.args:
+            part = _reciprocal_polynomial(arg, gen, t)
+            if part is None:
+                return None
+            parts.append(part)
+        if expr.is_Add:
+            d = max(k for k, g in parts)
+            return d, Add(*(t**(d - k)*g for k, g in parts))
+        return sum(k for k, g in parts), Mul(*(g for k, g in parts))
+
+
+def _affine_leading(expr, gen):
+    """Try recovering a leading term one degree below the nominal degree."""
+    t = Dummy('t')
+    part = _reciprocal_polynomial(expr, gen, t)
+    if part is None:
+        return None
+    d, g = part
+    if d <= 0:
+        return None
+    c = g.xreplace({t: S.Zero})
+    if _zero_leading_factor(c) is None:
+        return None
+    c = g.diff(t).xreplace({t: S.Zero})
+    expensive = _expensive_expansion(c)
+    if expensive and _nonzero_witness(c):
+        return d - 1, c
+    if _structural_nonzero(c):
+        return d - 1, c
+    if not expensive:
+        c = _mexpand(c, recursive=True)
+        if _structural_nonzero(c):
+            return d - 1, c
+
+
 def _obvious_leading_query(expr, gen):
     """Try structural leading-term analysis when it is likely to be cheap."""
     if (
@@ -5069,18 +5164,19 @@ def _obvious_leading_query(expr, gen):
         and gen.is_commutative
         and expr.is_commutative
         and _obvious_generator(gen)
-        # Avoid costly introspection of wide Adds when
-        # fallback may still require full polynomial expansion.
-        and not (expr.is_Add and len(expr.args) >= 17)
     ):
         result = _obvious_leading(expr, gen)
         if result is not None:
+            if result[0] is S.NegativeInfinity:
+                return result
             zero = _zero_leading_factor(result[1])
             if zero is None:
                 return result
             reduced = expr.xreplace({zero: S.Zero})
             if reduced != expr:
                 return _obvious_leading_query(reduced, gen)
+        if gen.is_Symbol:
+            return _affine_leading(expr, gen)
 
 
 def _obvious_leading_data(f, gens, args):
