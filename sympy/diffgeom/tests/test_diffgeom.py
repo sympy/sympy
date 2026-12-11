@@ -192,6 +192,9 @@ def test_products():
     assert TensorProduct(R2.e_x, R2.dy)(R2.x) == R2.dy
     assert TensorProduct(R2.e_y,R2.e_x)(R2.x**2 + R2.y**2,R2.x**2 + R2.y**2) == 4*R2.x*R2.y
 
+    for product in (TensorProduct, WedgeProduct):
+        with raises(ValueError, match="Expected at most 2 fields, got 3"):
+            product(R2.dx, R2.dy)(R2.e_x, R2.e_y, 2*R2.e_x)
     assert WedgeProduct(R2.dx, R2.dy)(R2.e_x, R2.e_y) == 1
     assert WedgeProduct(R2.e_x, R2.e_y)(R2.x, R2.y) == 1
 
