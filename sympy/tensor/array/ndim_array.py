@@ -396,6 +396,8 @@ class NDimArray(Printable):
             if len(shape_left) == 1:
                 return [self[self._get_tuple_index(e)] for e in range(i, j)]
             result = []
+            if shape_left[0] == 0:
+                return result
             sh //= shape_left[0]
             for e in range(shape_left[0]):
                 result.append(f(sh, shape_left[1:], i+e*sh, i+(e+1)*sh))
