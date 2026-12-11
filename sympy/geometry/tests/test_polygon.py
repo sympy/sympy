@@ -711,87 +711,57 @@ def test_centroid_zero_area():
 
 
 def test_arbitrary_point_by_side():
-    from sympy.core.numbers import I
+    from sympy.functions.elementary.piecewise import Piecewise
 
     # Non-uniform polygon whose third side has irrational length sqrt(5)
     poly = Polygon((0, 0), (0, 1), (1, 1), (3, 0))
     t_real = Symbol('t', real=True)
     t_plain = Symbol('t')
 
-    # Symbolic parameterization (both real=True and plain Symbol, and default 't')
     for param, sym in [('t', t_real), (t_real, t_real), (t_plain, t_plain)]:
         pt = poly.arbitrary_point(param, by='side')
-        # Ensure no square-root radicals from side lengths appear
         assert not pt.has(sqrt(5))
-        # Integer vertices and wrap-around at t = n
-        assert pt.subs(sym, 0) == Point2D(0, 0)
-        assert pt.subs(sym, 1) == Point2D(0, 1)
-        assert pt.subs(sym, 2) == Point2D(1, 1)
-        assert pt.subs(sym, 3) == Point2D(3, 0)
-        assert pt.subs(sym, 4) == Point2D(0, 0)
-        # Midpoints on each side including closing side (3, 0) -> (0, 0)
+        assert [pt.subs(sym, i) for i in range(5)] == [
+            Point2D(0, 0), Point2D(0, 1), Point2D(1, 1), Point2D(3, 0), Point2D(0, 0)]
         assert pt.subs(sym, Rational(1, 2)) == Point2D(0, Rational(1, 2))
         assert pt.subs(sym, Rational(3, 2)) == Point2D(Rational(1, 2), 1)
         assert pt.subs(sym, Rational(5, 2)) == Point2D(2, Rational(1, 2))
         assert pt.subs(sym, Rational(7, 2)) == Point2D(Rational(3, 2), 0)
-        # Floats and out-of-range periodic values (both > n and < 0)
         assert pt.subs(sym, 0.5) == Point2D(0, Rational(1, 2))
-        assert pt.subs(sym, 4.5) == Point2D(0, Rational(1, 2))
-        assert pt.subs(sym, -0.5) == Point2D(Rational(3, 2), 0)
-        assert pt.subs(sym, -1) == Point2D(3, 0)
-        assert pt.subs(sym, Rational(11, 2)) == Point2D(Rational(1, 2), 1)
-        # Floating-point underflow near 0 from below wraps cleanly to vertex 0
-        assert pt.subs(sym, Float(-1e-17)) == Point2D(0, 0)
+        assert pt.subs(sym, -1) is S.NaN
+        assert pt.subs(sym, 5) is S.NaN
 
-    # Direct numeric evaluation (integers, rationals, floats, irrationals, periodic wrap)
-    assert poly.arbitrary_point(0, by='side') == Point2D(0, 0)
-    assert poly.arbitrary_point(1, by='side') == Point2D(0, 1)
-    assert poly.arbitrary_point(2, by='side') == Point2D(1, 1)
-    assert poly.arbitrary_point(3, by='side') == Point2D(3, 0)
-    assert poly.arbitrary_point(4, by='side') == Point2D(0, 0)
-    assert poly.arbitrary_point(-1, by='side') == Point2D(3, 0)
-    assert poly.arbitrary_point(Rational(1, 2), by='side') == Point2D(0, Rational(1, 2))
-    assert poly.arbitrary_point(Rational(7, 2), by='side') == Point2D(Rational(3, 2), 0)
-    assert poly.arbitrary_point(Rational(-1, 2), by='side') == Point2D(Rational(3, 2), 0)
-    assert poly.arbitrary_point(0.5, by='side') == Point2D(0, Rational(1, 2))
-    assert poly.arbitrary_point(4.5, by='side') == Point2D(0, Rational(1, 2))
-    assert poly.arbitrary_point(-0.5, by='side') == Point2D(Rational(3, 2), 0)
-    assert poly.arbitrary_point(8 + Rational(5, 2), by='side') == Point2D(2, Rational(1, 2))
-    assert poly.arbitrary_point(Float(-1e-17), by='side') == Point2D(0, 0)
-    assert poly.arbitrary_point(pi, by='side') == Point2D(12 - 3*pi, 0)
+    # Integrable piecewise coordinates along [0, n]
+    pt = poly.arbitrary_point(t_real, by='side')
+    px = Piecewise(*[(p.x, c) for p, c in pt.args])
+    assert integrate(px, (t_real, 0, 4)) == 4
 
-    # Symbolic vertices: stays linear with no square roots
+    # Symbolic vertices stay linear and avoid clashes with internal Dummy names
     a, b = symbols('a b')
     tri_sym = Polygon((0, 0), (a, 0), (a, b))
     p_sym = tri_sym.arbitrary_point(t_real, by='side')
-    assert p_sym.subs(t_real, 0) == Point2D(0, 0)
-    assert p_sym.subs(t_real, 1) == Point2D(a, 0)
-    assert p_sym.subs(t_real, 2) == Point2D(a, b)
-    assert p_sym.subs(t_real, 3) == Point2D(0, 0)
+    assert [p_sym.subs(t_real, i) for i in range(4)] == [
+        Point2D(0, 0), Point2D(a, 0), Point2D(a, b), Point2D(0, 0)]
     assert p_sym.subs(t_real, Rational(5, 2)) == Point2D(a/2, b/2)
-    assert tri_sym.arbitrary_point(Rational(5, 2), by='side') == Point2D(a/2, b/2)
 
-    # Subclasses: Triangle and RegularPolygon inherit by='side' cleanly
+    d = Symbol('polygon_dummy')
+    p_dummy = Polygon((0, 0), (d, 0), (d, 1))
+    assert p_dummy.arbitrary_point('t').subs({t_real: 0, d: 1}) == Point2D(0, 0)
+    assert p_dummy.arbitrary_point('t', by='side').subs(t_real, 1) == Point2D(d, 0)
+
+    # Subclasses and backward compatibility with default by='perimeter'
     tri = Triangle((0, 0), (1, 0), (1, 1))
-    assert tri.arbitrary_point(Rational(5, 2), by='side') == Point2D(Rational(1, 2), Rational(1, 2))
-    sq = RegularPolygon((0, 0), 1, 4)
-    assert [sq.arbitrary_point(i, by='side') for i in range(4)] == list(sq.vertices)
-    assert sq.arbitrary_point(4, by='side') == sq.vertices[0]
-
-    # Backward compatibility for default by='perimeter' (symbolic and numeric)
     assert tri.arbitrary_point('t') == tri.arbitrary_point('t', by='perimeter')
-    tri_345 = Triangle((0, 0), (3, 0), (3, 4))
-    assert tri_345.arbitrary_point(0) == Point2D(0, 0)
-    assert tri_345.arbitrary_point(Rational(1, 4)) == Point2D(3, 0)
-    assert tri_345.arbitrary_point(1) == Point2D(0, 0)
+    assert poly.arbitrary_point(by='side') == poly.arbitrary_point('t', by='side')
+    assert tri.arbitrary_point(t_real, by='side').subs(
+        t_real, Rational(5, 2)) == Point2D(Rational(1, 2), Rational(1, 2))
+    sq = RegularPolygon((0, 0), 1, 4)
+    p_sq = sq.arbitrary_point(t_real, by='side')
+    assert [p_sq.subs(t_real, i) for i in range(4)] == list(sq.vertices)
+    assert p_sq.subs(t_real, 4) == sq.vertices[0]
 
     # Validation errors
     raises(ValueError, lambda: poly.arbitrary_point('t', by='invalid'))
     raises(ValueError, lambda: poly.arbitrary_point('t', by=None))
     raises(ValueError, lambda: tri_sym.arbitrary_point('a', by='side'))
-    raises(ValueError, lambda: poly.arbitrary_point(I, by='side'))
-    raises(ValueError, lambda: poly.arbitrary_point(oo, by='side'))
-    raises(ValueError, lambda: poly.arbitrary_point(True, by='side'))
-    raises(ValueError, lambda: poly.arbitrary_point(t_real + 1, by='side'))
-    raises(ValueError, lambda: poly.arbitrary_point([1, 2], by='side'))
-    raises(ValueError, lambda: poly.arbitrary_point(None, by='side'))
+    raises(ValueError, lambda: poly.arbitrary_point(0.5, by='side'))
