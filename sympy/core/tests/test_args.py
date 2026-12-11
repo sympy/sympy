@@ -22,6 +22,8 @@ from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import sin
 
+from sympy.physics.quantum.gate import BasisPermutationGate
+
 from sympy.testing.pytest import SKIP, warns_deprecated_sympy
 
 a, b, c, x, y, z, s = symbols('a,b,c,x,y,z,s')
@@ -3652,6 +3654,10 @@ def test_sympy__physics__quantum__dagger__Dagger():
     from sympy.physics.quantum.dagger import Dagger
     from sympy.physics.quantum.state import Ket
     assert _test_args(Dagger(Dagger(Ket('psi'))))
+
+
+def test_sympy__physics__quantum__gate__BasisPermutationGate():
+    assert _test_args(BasisPermutationGate((0, 1), {1: (2, -1), 2: 1}))
 
 
 def test_sympy__physics__quantum__gate__CGate():

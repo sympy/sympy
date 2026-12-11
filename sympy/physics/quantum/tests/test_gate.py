@@ -8,7 +8,7 @@ from sympy.matrices import Matrix, ImmutableMatrix
 
 from sympy.physics.quantum.gate import (XGate, YGate, ZGate, random_circuit,
         CNOT, IdentityGate, H, X, Y, S, T, Z, SwapGate, gate_simp, gate_sort,
-        CNotGate, TGate, HadamardGate, PhaseGate, UGate, CGate)
+        CNotGate, TGate, HadamardGate, PhaseGate, UGate, CGate, BasisPermutationGate)
 from sympy.physics.quantum.commutator import Commutator
 from sympy.physics.quantum.anticommutator import AntiCommutator
 from sympy.physics.quantum.represent import represent
@@ -17,6 +17,7 @@ from sympy.physics.quantum.qubit import Qubit, IntQubit, qubit_to_matrix, \
     matrix_to_qubit
 from sympy.physics.quantum.matrixutils import matrix_to_zero
 from sympy.physics.quantum.matrixcache import sqrt2_inv
+from sympy.testing.pytest import raises
 from sympy.physics.quantum import Dagger
 
 
@@ -61,6 +62,23 @@ def test_UGate():
     for i in range(4):
         assert u2Rep*qubit_to_matrix(IntQubit(i, 2)) == \
             qubit_to_matrix(qapply(u2*IntQubit(i, 2)))
+
+
+def test_basis_permutation_gate():
+    gate = BasisPermutationGate((2, 0), {0: (2, I), 2: 1, 1: 0})
+    assert gate.func(*gate.args) == gate
+    assert qapply(gate*Qubit('010')) == I*Qubit('011')
+    assert qapply(gate*Qubit('111')) == Qubit('111')
+    assert qapply(Dagger(gate)*Qubit('011')) == -I*Qubit('010')
+    matrix = represent(gate, nqubits=3)
+    for i in range(8):
+        ket = IntQubit(i, 3)
+        assert matrix*qubit_to_matrix(ket) == represent(qapply(gate*ket))
+
+    wide = BasisPermutationGate(tuple(range(40)), {0: 1, 1: 0})
+    assert qapply(wide*IntQubit(0, 40)) == IntQubit(1, 40)
+    for mapping in ({0: 1}, {0: 0, 1: 0}, {2: 2}, {0: (0, 2)}):
+        raises(ValueError, lambda: BasisPermutationGate(0, mapping))
 
 
 def test_cgate():
