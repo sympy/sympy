@@ -723,6 +723,9 @@ def test_polygon_as_curve():
     assert poly.as_curve()(3.5) == Point(0, 1)
     raises(ValueError, lambda: poly.as_curve(a))
 
+    p = Polygon((0, 0), (3, 0), (0, 4))
+    assert p.as_curve().length == p.perimeter
+
 
 def test_centroid_zero_area():
     p = Polygon((0, 2), (2, 2), (0, 0), (2, 0))
