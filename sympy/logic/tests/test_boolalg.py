@@ -2,9 +2,11 @@ from __future__ import annotations
 from sympy.assumptions.ask import Q
 from sympy.assumptions.refine import refine
 from sympy.core.numbers import oo
+from sympy.core.parameters import evaluate
 from sympy.core.relational import Equality, Eq, Ne
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
+from sympy.core.sympify import SympifyError
 from sympy.functions import Piecewise
 from sympy.functions.elementary.trigonometric import cos, sin
 from sympy.sets.sets import Interval, Union
@@ -135,12 +137,14 @@ def test_rewrite_as_Nor():
 
 
 def test_Not():
-    raises(TypeError, lambda: Not(True, False))
+    raises(TypeError, lambda: Not(evaluate=True))
+    raises(TypeError, lambda: Not(evaluate=False))
+    raises(TypeError, lambda: Not(True, False, evaluate=True))
+    raises(TypeError, lambda: Not(True, False, evaluate=False))
     assert Not(True) is false
     assert Not(False) is true
     assert Not(0) is true
     assert Not(1) is false
-    assert Not(2) is false
 
 
 def test_Nand():
@@ -192,7 +196,10 @@ def test_Xnor():
 
 
 def test_Implies():
-    raises(ValueError, lambda: Implies(A, B, C))
+    raises(ValueError, lambda: Implies(A, evaluate=True))
+    raises(ValueError, lambda: Implies(A, evaluate=False))
+    raises(ValueError, lambda: Implies(A, B, C, evaluate=True))
+    raises(ValueError, lambda: Implies(A, B, C, evaluate=False))
     assert Implies(True, True) is true
     assert Implies(True, False) is false
     assert Implies(False, True) is true
@@ -552,9 +559,6 @@ def test_to_nnf():
            (~A | ~B | A | B) & ((A & ~B) | (~A & B))
     assert ITE(A, 1, 0).to_nnf() == A
     assert ITE(A, 0, 1).to_nnf() == ~A
-    # although ITE can hold non-Boolean, it will complain if
-    # an attempt is made to convert the ITE to Boolean nnf
-    raises(TypeError, lambda: ITE(A < 1, [1], B).to_nnf())
 
 
 def test_to_cnf():
@@ -689,9 +693,9 @@ def test_ITE():
     assert ITE(1, x, y) == x
     assert ITE(0, x, y) == y
     raises(TypeError, lambda: ITE(2, x, y))
-    raises(TypeError, lambda: ITE(1, [], y))
+    raises(SympifyError, lambda: ITE(1, [], y))
     raises(TypeError, lambda: ITE(1, (), y))
-    raises(TypeError, lambda: ITE(1, y, []))
+    raises(SympifyError, lambda: ITE(1, y, []))
     assert ITE(1, 1, 1) is S.true
     assert isinstance(ITE(1, 1, 1, evaluate=False), ITE)
 
@@ -703,6 +707,27 @@ def test_ITE():
     assert ITE(Eq(S.false, x), y, x) == ITE(~x, y, x)
     assert ITE(Ne(S.true, x), y, x) == ITE(~x, y, x)
     assert ITE(Ne(S.false, x), y, x) == ITE(x, y, x)
+
+    condition = Eq(x, y)
+    expr = ITE(condition, ~x, x)
+    assert expr.args == (condition, ~x, x)
+    assert expr.subs({x: true, y: true}) is false
+
+    condition = Ne(x, y)
+    expr = ITE(condition, ~x, x)
+    assert expr.args == (condition, ~x, x)
+    assert expr.subs({x: true, y: true}) is true
+
+    condition = Eq(x, true)
+    assert ITE(condition, y, x, evaluate=False).args == (condition, y, x)
+    with evaluate(False):
+        assert ITE(condition, y, x).args == (condition, y, x)
+
+    condition = Eq(S(2), true, evaluate=False)
+    assert ITE(condition, true, false) == condition
+    condition = Eq(Symbol('nc', commutative=False), true, evaluate=False)
+    assert ITE(condition, true, false) == condition
+    raises(TypeError, lambda: ITE(1.0, x, y))
     # 0 and 1 in the context are not treated as True/False
     # so the equality must always be False since dissimilar
     # objects cannot be equal
@@ -713,6 +738,7 @@ def test_ITE():
     assert ITE(Eq(x, 0), y, z).subs(x, 0) == y
     assert ITE(Eq(x, 0), y, z).subs(x, 1) == z
     raises(ValueError, lambda: ITE(x > 1, y, x, z))
+    raises(ValueError, lambda: ITE(x, y, evaluate=False))
 
 
 def test_is_literal():
@@ -1018,6 +1044,20 @@ def test_as_Boolean():
     assert all(as_Boolean(i) == i for i in (x, x < 0))
     for i in (2, S(2), x + 1, []):
         raises(TypeError, lambda: as_Boolean(i))
+
+
+def test_boolean_operand_coercion():
+    nc = Symbol('nc', commutative=False)
+    nz = Symbol('nz', nonzero=True)
+    binary_ops = (And, Or, Xor, Nand, Nor, Xnor, Implies, Equivalent, Exclusive)
+    cases = [(op, (x,)) for op in binary_ops] + [(Not, ()), (ITE, (x, y))]
+    for op, tail in cases:
+        for value, expected in [(0, false), (1, true), (nz, true)]:
+            assert op(value, *tail) == op(expected, *tail)
+            assert op(value, *tail, evaluate=False).args == (expected, *tail)
+        for value in (2, -1, S.Half, nc):
+            raises(TypeError, lambda: op(*tail, value, evaluate=True))
+            raises(TypeError, lambda: op(*tail, value, evaluate=False))
 
 
 def test_binary_symbols():
