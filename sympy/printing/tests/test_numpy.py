@@ -387,6 +387,66 @@ def test_scipy_print_methods():
     assert prntr.doprint(Ci(x)) == "scipy.special.sici(x)[1]"
     assert prntr.doprint(owens_t(x, a)) == "scipy.special.owens_t(x, a)"
 
+
+def test_scipy_printer_compound_precedence():
+    from sympy.functions.combinatorial.numbers import bernoulli, harmonic
+    from sympy.functions.special.beta_functions import betainc, betainc_regularized
+    from sympy.functions.special.gamma_functions import lowergamma, uppergamma
+
+    x, y = symbols('x y')
+    prntr = SciPyPrinter()
+
+    assert prntr.doprint(2*harmonic(x)) == (
+        "2*(numpy.euler_gamma + scipy.special.polygamma(0, x + 1))"
+    )
+    assert prntr.doprint(harmonic(x)**2) == (
+        "(numpy.euler_gamma + scipy.special.polygamma(0, x + 1))**2"
+    )
+    assert prntr.doprint(1/harmonic(x)) == (
+        "(numpy.euler_gamma + scipy.special.polygamma(0, x + 1))**(-1.0)"
+    )
+    assert prntr.doprint(lowergamma(a, x)**2) == (
+        "(scipy.special.gamma(a)*scipy.special.gammainc(a, x))**2"
+    )
+    assert prntr.doprint(1/lowergamma(a, x)) == (
+        "(scipy.special.gamma(a)*scipy.special.gammainc(a, x))**(-1.0)"
+    )
+    assert prntr.doprint(uppergamma(a, x)**2) == (
+        "(scipy.special.gamma(a)*scipy.special.gammaincc(a, x))**2"
+    )
+    assert prntr.doprint(1/uppergamma(a, x)) == (
+        "(scipy.special.gamma(a)*scipy.special.gammaincc(a, x))**(-1.0)"
+    )
+    assert prntr.doprint(betainc(a, y, 0, x)**2) == (
+        "((scipy.special.betainc(a, y, x) - scipy.special.betainc(a, y, 0))"
+        " * scipy.special.beta(a, y))**2"
+    )
+    assert prntr.doprint(2*betainc_regularized(a, y, 0, x)) == (
+        "2*(scipy.special.betainc(a, y, x) - scipy.special.betainc(a, y, 0))"
+    )
+    assert prntr.doprint(betainc_regularized(a, y, 0, x)**2) == (
+        "(scipy.special.betainc(a, y, x) - scipy.special.betainc(a, y, 0))**2"
+    )
+
+    prntr_loose = SciPyPrinter({'strict': False})
+    assert "2*((1/6)*scipy.constants.pi**2 - zeta(2, x + 1))" in prntr_loose.doprint(
+        2*harmonic(x, 2)
+    )
+    n = Symbol('n', positive=True)
+    assert "(-n*zeta(1 - n, x))**2" in prntr_loose.doprint(bernoulli(n, x)**2)
+
+
+def test_scipy_printer_compound_precedence_numerical():
+    scipy = import_module('scipy')
+    if not scipy:
+        skip("SciPy not installed")
+    from sympy.functions.combinatorial.numbers import bernoulli, harmonic
+
+    x = symbols('x')
+    n = Symbol('n', positive=True)
+    assert abs(lambdify(x, 5*harmonic(x), 'scipy')(3) - 55/6) < 1e-10
+    assert abs(lambdify(n, bernoulli(n)**2, 'scipy')(2) - 1/36) < 1e-10
+
 def test_numpy_contains_integers():
     if not np:
         skip("NumPy not installed")
