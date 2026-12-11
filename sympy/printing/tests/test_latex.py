@@ -198,6 +198,8 @@ def test_latex_basic():
 
     x_star = Symbol('x^*')
     f = Function('f')
+    assert latex(Symbol('etaprime_0')**2) == r"\left({\eta}'_{0}\right)^{2}"
+    assert latex(Symbol('etaprime_0')**2, parenthesize_super=False) == r"{{\eta}'_{0}}^{2}"
     assert latex(x_star**2) == r"\left(x^{*}\right)^{2}"
     assert latex(x_star**2, parenthesize_super=False) == r"{x^{*}}^{2}"
     assert latex(Derivative(f(x_star), x_star,2)) == r"\frac{d^{2}}{d \left(x^{*}\right)^{2}} f{\left(x^{*} \right)}"
