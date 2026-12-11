@@ -190,6 +190,9 @@ class OctaveCodePrinter(CodePrinter):
         return "{} {} {}".format(lhs_code, op, rhs_code)
 
     def _print_Pow(self, expr):
+        if expr.base.is_Matrix or expr.exp.is_Matrix:
+            return self._print_MatPow(expr)
+
         powsymbol = '^' if all(x.is_number for x in expr.args) else '.^'
 
         PREC = precedence(expr)
