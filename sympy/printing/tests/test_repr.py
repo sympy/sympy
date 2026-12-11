@@ -9,6 +9,7 @@ from sympy.core.function import (Function, WildFunction)
 from sympy.core.numbers import (AlgebraicNumber, Float, Integer, Rational)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, Wild, symbols)
+from sympy.calculus.accumulationbounds import AccumBounds
 from sympy.core.sympify import sympify
 from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.miscellaneous import (root, sqrt)
@@ -56,6 +57,11 @@ def test_printmethod():
         def _sympyrepr(self, printer):
             return "foo(%s)" % printer._print(self.args[0])
     assert srepr(R(x)) == "foo(Symbol('x'))"
+
+
+def test_AccumBounds():
+    sT(AccumBounds(-1, 1), "AccumBounds(Integer(-1), Integer(1))")
+    assert S(srepr(AccumBounds(-1, 1))) == AccumBounds(-1, 1)
 
 
 def test_Add():
