@@ -3719,6 +3719,26 @@ def substitution(system, symbols, result=[{}], known_symbols=[],
         for branch in restricted:
             processed_branches.append((res, branch_complements, conditions, branch))
 
+    if processed_branches and all(
+            not conditions and any(s in forbidden and res[s] == s for s in all_symbols)
+            and all(res[s] == s or (branch[s] == res[s] and res[s].is_number)
+                    for s in all_symbols)
+            and not any(domain.has(*all_symbols)
+                        for domain in (*forbidden.values(), *intersections.values()))
+            for res, forbidden, conditions, branch in processed_branches):
+        products = []
+        for res, forbidden, _, branch in processed_branches:
+            factors = []
+            for s in all_symbols:
+                if res[s] == s:
+                    domain = S.Reals if s.is_real else S.Complexes
+                    factors.append((domain & intersections.get(s, domain))
+                                   - forbidden.get(s, S.EmptySet))
+                else:
+                    factors.append(FiniteSet(branch[s]))
+            products.append(ProductSet(*factors))
+        return Union(*products)
+
     # Symbolic-family tuples cannot be mixed with actual point sets in a Union.
     if any(conditions for _, _, conditions, _ in processed_branches):
         return Union(*(_branch_as_conditionset(
