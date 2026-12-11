@@ -841,8 +841,9 @@ def _solve_trig(f, symbol, domain):
         # [0, 2*pi]).  A real argument means that ``trig_expr`` only takes
         # real values, so solve over the reals and let the back-substitution
         # below apply the original domain to ``symbol``.  If the argument may
-        # be complex the original domain is kept, so that complex inversions
-        # are handled as before.
+        # be complex then ``trig_expr`` can take nonreal values, and solving
+        # over the reals would lose solutions, so the original domain is kept
+        # for the auxiliary equation in that case.
         y_domain = S.Reals if trig_expr.args[0].is_real else domain
         sol_cov = solveset(f_cov, y, y_domain)
         if isinstance(sol_cov, FiniteSet):

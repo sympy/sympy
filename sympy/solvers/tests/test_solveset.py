@@ -1045,7 +1045,8 @@ def test_solve_trig_change_of_variable_domain():
     # produce solutions
     assert solveset(sin(x)**2 - 4, x, Interval(0, 2*pi)) == S.EmptySet
 
-    # a possibly complex argument keeps the old behaviour
+    # a nonreal value of the sine is still solved through the original
+    # domain, so the real solutions are returned
     c = 3*I/4
     g = sin(x + I*log(2))
     assert dumeq(solveset(g**2 - 2*c*g + c**2, x, S.Reals),
