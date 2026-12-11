@@ -263,6 +263,13 @@ def test_MatrixSymbol():
     assert mcode(A**S.Half) == "A^(1/2)"
 
 
+def test_Pow_with_matrix_operand():
+    A = Matrix([[1, 2], [3, 4]])
+    assert mcode(Pow(2, A)) == "2^[1 2; 3 4]"
+    assert mcode(Pow(x + y, A)) == "(x + y)^[1 2; 3 4]"
+    assert mcode(Pow(A, S.Half, evaluate=False)) == "[1 2; 3 4]^(1/2)"
+
+
 def test_MatrixSolve():
     n = Symbol('n', integer=True)
     A = MatrixSymbol('A', n, n)
