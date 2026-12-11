@@ -1068,16 +1068,15 @@ class Xor(BooleanFunction):
         pending = {}
         for r, c, nc in rel:
             if c in pending:
-                argset.remove(pending.pop(c))
-                argset.remove(r)
-
+                match = pending.pop(c)
             elif nc in pending:
-                argset.remove(pending.pop(nc))
-                argset.remove(r)
+                match = pending.pop(nc)
                 odd = not odd
-
             else:
                 pending[c] = r
+                continue
+            argset.remove(match)
+            argset.remove(r)
 
         if odd:
             argset.remove(true) if true in argset else argset.add(true)
