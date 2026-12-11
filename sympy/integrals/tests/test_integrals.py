@@ -538,6 +538,26 @@ def test_atan_floor_terms():
         atan(tan(r) + 2*t) - pi*floor((r + pi/2)/pi)
 
 
+def test_atan_pole_terms():
+    # issue 30319
+    assert integrate(atan((3*x - x**3)/(1 - 3*x**2)), (x, 0, sqrt(3))) == \
+        sqrt(3)*pi/3 - 3*log(4)/2
+    assert integrate(atan(1/x), (x, -1, 2)) == \
+        -pi/4 - log(2)/2 + log(5)/2 + 2*atan(S.Half)
+
+    r = Symbol('r', real=True)
+    A = _add_atan_floor_terms
+    assert A(r*atan(1/(r - 1)), r) == r*atan(1/(r - 1)) - pi*Heaviside(r - 1)
+    assert A(atan(1/(r**2 - 2)), r) == atan(1/(r**2 - 2)) - \
+        pi*Heaviside(r - sqrt(2)) + pi*Heaviside(r + sqrt(2))
+    # No jump at poles of even order or of an even function of the atan
+    assert A(atan(1/r**2), r) == atan(1/r**2)
+    assert A(atan(1/r)**2, r) == atan(1/r)**2
+    # The coefficients must be rational functions of r
+    assert A(log(r)*atan(1/(r - 1)), r) == log(r)*atan(1/(r - 1))
+    assert A(atan(y/r), r) == atan(y/r)
+
+
 def test_issue_18133():
     assert integrate(exp(x)/(1 + x)**2, x) == -exp(-1)*expint(2, -x - 1)/(x + 1)
 
