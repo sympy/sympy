@@ -1487,8 +1487,6 @@ def test_simplify_univariate_endpoints():
         assert res.subs(x, v) == expr.subs(x, v)
 
 def test_Xor_relational_pairing():
-    x, a = symbols('x a')
-
     assert Xor(Eq(x, 1), Eq(1, x), Ne(x, 1)).canonical == Ne(x, 1)
     assert Xor(x > 1, x <= 1, Ge(1, x)).canonical == (x > 1)
     assert _canonical(Xor(x > 1, Lt(1, x), -x < -1, a)) == Xor(x > 1, a)
