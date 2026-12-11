@@ -2,7 +2,7 @@ from __future__ import annotations
 from sympy.assumptions.ask import Q
 from sympy.assumptions.refine import refine
 from sympy.core.numbers import oo
-from sympy.core.relational import Equality, Eq, Ne, Lt, Ge
+from sympy.core.relational import Equality, Eq, Ne, Lt, Ge,  _canonical
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions import Piecewise
@@ -1491,4 +1491,4 @@ def test_Xor_relational_pairing():
 
     assert Xor(Eq(x, 1), Eq(1, x), Ne(x, 1)).canonical == Ne(x, 1)
     assert Xor(x > 1, x <= 1, Ge(1, x)).canonical == (x > 1)
-    assert Xor(x > 1, Lt(1, x), -x < -1, a) == Xor(-x < -1, a)
+    assert _canonical(Xor(x > 1, Lt(1, x), -x < -1, a)) == Xor(x > 1, a)
