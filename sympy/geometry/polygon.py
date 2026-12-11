@@ -880,8 +880,16 @@ class Polygon(GeometrySet):
         takes one quarter of the interval, regardless of its length.
 
         >>> n = p.as_curve().normalized
-        >>> n(S(1)/4), n(S.Half)
-        (Point2D(4, 0), Point2D(4, 2))
+        >>> fourth = S(1)/4
+        >>> n(fourth)
+        Point2D(4, 0)
+
+        By contrast, ``arbitrary_point`` parameterizes the perimeter by
+        fraction of its length.
+
+        >>> from sympy.abc import t
+        >>> p.arbitrary_point(t).subs(t, fourth)
+        Point2D(3, 0)
 
         See Also
         ========
