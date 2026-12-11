@@ -67,6 +67,15 @@ def test_issue_17851():
         assert list(A) == []
 
 
+def test_tolist_zero_dimension():
+    for array_type in array_types:
+        assert array_type([], (0, 3)).tolist() == []
+        assert array_type([], (3, 0)).tolist() == [[], [], []]
+        assert array_type([], (0, 0)).tolist() == []
+        assert array_type([], (2, 0, 3)).tolist() == [[], []]
+    assert Array(Matrix.zeros(0, 3)).tolist() == Matrix.zeros(0, 3).tolist()
+
+
 def test_issue_and_18715():
     for array_type in mutable_array_types:
         A = array_type([0, 1, 2])
