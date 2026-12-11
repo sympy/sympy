@@ -3477,7 +3477,7 @@ class MatrixBase(Printable):
         [2*r1 - r2]]))
         """
         r, _ = _rref(self.hstack(self, self.eye(self.rows), rhs))
-        return r[:, :self.cols], r[:, -rhs.cols:]
+        return r[:, :self.cols], r[:, r.cols - rhs.cols:]
 
     @overload
     def rref(self,

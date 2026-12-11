@@ -318,6 +318,9 @@ def test_rref_rhs():
     [          a],
     [          b]]))
 
+    empty_rhs = zeros(A.rows, 0)
+    assert A.rref_rhs(empty_rhs) == (A.rref()[0], empty_rhs)
+
 
 def test_issue_17827():
     C = Matrix([
