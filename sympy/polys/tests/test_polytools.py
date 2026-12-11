@@ -31,7 +31,8 @@ from sympy.polys.polytools import (
     GroebnerBasis, is_zero_dimensional,
     _torational_factor_list,
     to_rational_coeffs,
-    gcdex_steps, _obvious_leading, _obvious_generator, _obvious_leading_query)
+    gcdex_steps, _obvious_leading, _obvious_generator, _obvious_leading_query,
+    _nonzero_witness)
 
 from sympy.polys.polyerrors import (
     MultivariatePolynomialError,
@@ -1525,6 +1526,21 @@ def test_obvious_leading_queries():
     assert LC(f, x) == 2
     assert LM(f, x) == x
     assert LT(f, x) == 2*x
+
+
+def test_nonzero_witness():
+    # The first two evaluations vanish; the third proves nonzero.
+    points = [1, 1, -1, 1, 2, 1]
+    assert _nonzero_witness(y**2 - 1, seed=points) is True
+    assert _nonzero_witness(y**2 - 1, trials=2, seed=points) is None
+    z = (y + 1)**2 - y**2 - 2*y - 1
+    assert _nonzero_witness(z, seed=points) is None
+    assert _nonzero_witness(y + S.Half, trials=1, seed=[1, 3]) is True
+
+    # Only exact polynomial arithmetic is used for the witness.
+    assert _nonzero_witness(Float(0.1)*y) is None
+    assert _nonzero_witness(sin(y)) is None
+    assert _nonzero_witness(1/y) is None
 
 
 def test_obvious_leading_coefficient_cancellation():
