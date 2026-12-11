@@ -1687,6 +1687,7 @@ def partitions(n, m=None, k=None, size=False):
 
     Parameters
     ==========
+
     n : int
     m : int, optional
         limits number of parts in partition (mnemonic: m, maximum parts)
@@ -1815,6 +1816,7 @@ def ordered_partitions(n, m=None, sort=True):
 
     Parameters
     ==========
+
     n : int
     m : int, optional
         The default value gives partitions of all sizes else only

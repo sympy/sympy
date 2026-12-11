@@ -4624,6 +4624,7 @@ class WildTensorHead(TensorHead):
 
     Examples
     ========
+
     >>> from sympy.tensor.tensor import TensorHead, TensorIndex, WildTensorHead, TensorIndexType
     >>> R3 = TensorIndexType('R3', dim=3)
     >>> p = TensorIndex('p', R3)
@@ -4661,12 +4662,14 @@ class WildTensorHead(TensorHead):
 
     Parameters
     ==========
+
     name : name of the tensor
     unordered_indices : whether the order of the indices matters for matching
         (default: False)
 
     See also
     ========
+
     ``WildTensor``
     ``TensorHead``
 
@@ -4709,10 +4712,12 @@ class WildTensor(Tensor):
 
     Explanation
     ===========
+
     This is instantiated by attaching indices to a ``WildTensorHead`` instance.
 
     Examples
     ========
+
     >>> from sympy.tensor.tensor import TensorHead, TensorIndex, WildTensorHead, TensorIndexType
     >>> W = WildTensorHead("W")
     >>> R3 = TensorIndexType('R3', dim=3)
@@ -4735,6 +4740,7 @@ class WildTensor(Tensor):
 
     See Also
     ========
+
     ``WildTensorHead``
     ``Tensor``
 
@@ -4892,6 +4898,7 @@ class WildTensorIndex(TensorIndex):
 
     Examples
     ========
+
     >>> from sympy.tensor.tensor import TensorIndex, TensorIndexType, WildTensorIndex
     >>> R3 = TensorIndexType('R3', dim=3)
     >>> p = TensorIndex("p", R3)
@@ -4915,6 +4922,7 @@ class WildTensorIndex(TensorIndex):
 
     Parameters
     ==========
+
     name : name of the index (string), or ``True`` if you want it to be
         automatically assigned
     tensor_index_type : ``TensorIndexType`` of the index
@@ -4975,6 +4983,7 @@ class _WildTensExpr(Basic):
 
     Examples
     ========
+
     >>> from sympy.tensor.tensor import WildTensorHead, TensorIndex, TensorHead, TensorIndexType
     >>> W = WildTensorHead("W")
     >>> R3 = TensorIndexType('R3', dim=3)

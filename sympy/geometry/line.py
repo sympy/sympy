@@ -2,6 +2,7 @@
 
 Contains
 ========
+
 LinearEntity
 Line
 Ray

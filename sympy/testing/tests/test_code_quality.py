@@ -509,3 +509,44 @@ def test_test_unicode_encoding():
     test_file = ['abc']
     _test_this_file_encoding(
         fname, test_file, unicode_whitelist, unicode_strict_whitelist)
+
+
+def test_docstring_section_blank_lines():
+    """Check that section headings in Python docstrings have a blank line after them."""
+    def check_docstring(docstring):
+        lines = docstring.splitlines()
+        return [
+            i + 1 for i in range(len(lines) - 2)
+            if len(lines[i + 1].strip()) >= 3
+            and set(lines[i + 1].strip()) == {'='}
+            and lines[i + 2].strip()
+        ]
+
+    assert check_docstring("Examples\n========\n\n>>> x") == []
+    assert check_docstring("Examples\n========\n>>> x") == [1]
+
+    section_underline = re.compile(r'(?m)^[ \t]*={3,}[ \t]*$')
+    for directory, _, filenames in walk(SYMPY_PATH):
+        for filename in filenames:
+            if not filename.endswith('.py'):
+                continue
+            path = join(directory, filename)
+            with open(path, encoding='utf-8') as f:
+                source = f.read()
+            # Most Python files cannot contain a section heading. Avoid the
+            # relatively expensive AST parse when no underline is present.
+            if not section_underline.search(source):
+                continue
+            try:
+                tree = ast.parse(source)
+            except SyntaxError:
+                continue
+            for node in ast.walk(tree):
+                if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                                         ast.AsyncFunctionDef)):
+                    continue
+                docstring = ast.get_docstring(node, clean=False)
+                if docstring is not None:
+                    assert not check_docstring(docstring), (
+                        "Docstring section heading is not followed by a blank line: "
+                        f"{path}:{node.lineno}")

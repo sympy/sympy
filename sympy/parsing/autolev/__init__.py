@@ -8,18 +8,21 @@ def parse_autolev(autolev_code, include_numeric=False):
 
     Parameters
     =========
+
     autolev_code : Can be an str or any object with a readlines() method (such as a file handle or StringIO).
     include_numeric : boolean, optional
         If True NumPy, PyDy, or other numeric code is included for numeric evaluation lines in the Autolev code.
 
     Returns
     =======
+
     sympy_code : str
         Equivalent SymPy and/or numpy/pydy code as the input code.
 
 
     Example (Double Pendulum)
     =========================
+
     >>> my_al_text = ("MOTIONVARIABLES' Q{2}', U{2}'",
     ... "CONSTANTS L,M,G",
     ... "NEWTONIAN N",

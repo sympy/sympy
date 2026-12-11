@@ -98,6 +98,7 @@ def _adaptive_eval(f, x):
 
     Parameters
     ==========
+
     f : callable
     x : float
     """
@@ -355,6 +356,7 @@ class BaseSeries:
 
         Notes
         =====
+
         The old sympy.plotting used experimental_lambdify. It created one
         lambda function each time an evaluation was requested. If that failed,
         it went on to create a different lambda function and evaluated it,
@@ -731,6 +733,7 @@ class BaseSeries:
 
         Returns
         =======
+
         new_a : np.ndarray
             An array with the correct shape.
         """
@@ -829,6 +832,7 @@ class BaseSeries:
 
         Parameters
         ==========
+
         use_latex : bool
             If False, the string representation of the expression is returned.
             If True, the latex representation is returned.
@@ -838,6 +842,7 @@ class BaseSeries:
 
         Returns
         =======
+
         label : str
         """
         if use_latex is False:
@@ -879,11 +884,13 @@ class BaseSeries:
 
         Parameters
         ==========
+
         args : tuple
             Results of numerical evaluation.
 
         Returns
         =======
+
         transformed_args : tuple
             Tuple containing the transformed results.
         """
@@ -937,6 +944,7 @@ def _detect_poles_numerical_helper(x, y, eps=0.01, expr=None, symb=None, symboli
 
     Returns
     =======
+
     x : np.ndarray
         Unchanged x-data.
     yy : np.ndarray
@@ -960,6 +968,7 @@ def _detect_poles_symbolic_helper(expr, symb, start, end):
 
     Returns
     =======
+
     pole : list
         List of symbolic poles, possibly empty.
     """
@@ -1352,6 +1361,7 @@ class LineOver1DRangeSeries(Line2DBaseSeries):
 
         Returns
         =======
+
             x : list
                 List of x-coordinates
 
@@ -1442,6 +1452,7 @@ class ParametricLineBaseSeries(Line2DBaseSeries):
 
         Parameters
         ==========
+
         label : str
             label passed in by the pre-processor or the user
         """
@@ -1526,6 +1537,7 @@ class ParametricLineBaseSeries(Line2DBaseSeries):
 
         Returns
         =======
+
             x : list
                 List of x-coordinates
             y : list
@@ -1859,6 +1871,7 @@ class SurfaceOver2DRangeSeries(SurfaceBaseSeries):
 
         Returns
         =======
+
         mesh_x : np.ndarray
             Discretized x-domain.
         mesh_y : np.ndarray
@@ -1983,6 +1996,7 @@ class ParametricSurfaceSeries(SurfaceBaseSeries):
 
         Returns
         =======
+
         x : np.ndarray [n2 x n1]
             x-coordinates.
         y : np.ndarray [n2 x n1]
@@ -2036,6 +2050,7 @@ class GenericDataSeries(BaseSeries):
 
     Notes
     =====
+
     This class serves the purpose of back-compatibility with the "markers,
     annotations, fill, rectangles" keyword arguments that represent
     user-provided numerical data. In particular, it solves the problem of
@@ -2410,6 +2425,7 @@ class ImplicitSeries(BaseSeries):
 
         Parameters
         ==========
+
         use_latex : bool
             If False, the string representation of the expression is returned.
             If True, the latex representation is returned.
@@ -2419,6 +2435,7 @@ class ImplicitSeries(BaseSeries):
 
         Returns
         =======
+
         label : str
         """
         if use_latex is False:
@@ -2509,6 +2526,7 @@ def adaptive_sampler(f_point, start, end, depth_max, tol=1e-3, use_log_sampling=
 
     Parameters
     ==========
+
     f_point : callable
         Function t -> numpy array of coordinates [x, y, ...].
         Note: for 1D, this should return [t, y].
@@ -2523,6 +2541,7 @@ def adaptive_sampler(f_point, start, end, depth_max, tol=1e-3, use_log_sampling=
 
     Returns
     =======
+
     list_of_points : list of numpy arrays
     list_of_params : list of floats
     """

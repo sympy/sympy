@@ -300,6 +300,7 @@ class Set(Basic, EvalfMixin):
 
         References
         ==========
+
         .. [1] https://en.wikipedia.org/wiki/Symmetric_difference
 
         """
@@ -741,6 +742,7 @@ class Set(Basic, EvalfMixin):
 
         Examples
         ========
+
         >>> from sympy import S
         >>> S.Reals.is_open
         True
@@ -763,6 +765,7 @@ class Set(Basic, EvalfMixin):
 
         Examples
         ========
+
         >>> from sympy import Interval
         >>> Interval(0, 1).is_closed
         True
@@ -778,6 +781,7 @@ class Set(Basic, EvalfMixin):
 
         Examples
         ========
+
         >>> from sympy import S, Interval
         >>> S.Reals.closure
         Reals
@@ -795,6 +799,7 @@ class Set(Basic, EvalfMixin):
 
         Examples
         ========
+
         >>> from sympy import Interval
         >>> Interval(0, 1).interior
         Interval.open(0, 1)
@@ -1076,6 +1081,7 @@ class Interval(Set):
 
     Notes
     =====
+
     - Only real end points are supported
     - ``Interval(a, b)`` with $a > b$ will return the empty set
     - Use the ``evalf()`` method to turn an Interval into an mpmath
@@ -1334,6 +1340,7 @@ class Union(Set, LatticeOp):
 
     Parameters
     ==========
+
     args : iterable[Set]
         The input sets to be united.
 
@@ -1524,6 +1531,7 @@ class Intersection(Set, LatticeOp):
 
     Parameters
     ==========
+
     args : iterable[Set]
         The input sets to be intersected.
 

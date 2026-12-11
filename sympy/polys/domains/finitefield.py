@@ -365,6 +365,7 @@ class FiniteField(Field, SimpleDomain):
 
         Explanation
         ===========
+
         Always returns the square root that is no larger than ``p // 2``.
         """
         # x**2-a is not square-free if a=0 or the field is characteristic 2

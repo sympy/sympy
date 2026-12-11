@@ -32,6 +32,7 @@ def filldedent(s: str, w: int = 70, **kwargs: Any) -> str:
 
     See Also
     ========
+
     strlines, rawlines
 
     """
@@ -65,6 +66,7 @@ def strlines(s, c=64, short=False):
 
     See Also
     ========
+
     filldedent, rawlines
     """
     if not isinstance(s, str):
@@ -148,6 +150,7 @@ def rawlines(s):
 
     See Also
     ========
+
     filldedent, strlines
     """
     lines = s.split('\n')

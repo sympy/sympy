@@ -35,6 +35,7 @@ We define >, < ~ according to::
 
 Examples
 ========
+
 ::
     2 < x < exp(x) < exp(x**2) < exp(exp(x))
     2 ~ 3 ~ -5

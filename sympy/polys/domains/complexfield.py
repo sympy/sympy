@@ -189,6 +189,7 @@ class ComplexField(Field, CharacteristicZero, SimpleDomain, ConjugateDomain):
 
         Explanation
         ===========
+
         The argument of the principal square root is always within
         $(-\frac{\pi}{2}, \frac{\pi}{2}]$. The square root may be
         slightly inaccurate due to floating point rounding error.

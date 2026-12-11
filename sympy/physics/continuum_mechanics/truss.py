@@ -146,6 +146,7 @@ class Truss:
 
         Parameters
         ==========
+
         The input(s) for this method are tuples of the form (label, x, y).
 
         label:  String or a Symbol
@@ -199,6 +200,7 @@ class Truss:
 
         Parameters
         ==========
+
         The input(s) for this method are the labels of the nodes to be removed.
 
         label:  String or Symbol
@@ -249,6 +251,7 @@ class Truss:
 
         Parameters
         ==========
+
         The input(s) of the method are tuple(s) of the form (label, start, end).
 
         label: String or Symbol
@@ -297,6 +300,7 @@ class Truss:
 
         Parameters
         ==========
+
         labels: String or Symbol
             The label for the member to be removed.
 
@@ -330,6 +334,7 @@ class Truss:
 
         Parameters
         ==========
+
         The input(s) of this method are tuple(s) of the form (label, new_label).
 
         label: String or Symbol
@@ -425,6 +430,7 @@ class Truss:
 
         Parameters
         ==========
+
         The input(s) of this method are tuple(s) of the form (label, new_label)
 
         label: String or Symbol
@@ -474,6 +480,7 @@ class Truss:
 
         Parameters
         ==========
+
         The input(s) of the method are tuple(s) of the form (location, magnitude, direction).
 
         location: String or Symbol
@@ -523,6 +530,7 @@ class Truss:
 
         Parameters
         ==========
+
         The input(s) of this method are tuple(s) of the form (location, magnitude, direction).
 
         location: String or Symbol
@@ -575,6 +583,7 @@ class Truss:
 
         Parameters
         ==========
+
         The input(s) of this method are of the form (location, type).
 
         location: String or Symbol

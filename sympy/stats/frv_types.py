@@ -3,6 +3,7 @@ Finite Discrete Random Variables - Prebuilt variable types
 
 Contains
 ========
+
 FiniteRV
 DiscreteUniform
 Die

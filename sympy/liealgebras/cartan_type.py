@@ -155,6 +155,7 @@ class Standard_Cartan(Atom):
 
         Sources
         =======
+
         - https://en.wikipedia.org/wiki/Cartan_matrix
         - https://mathworld.wolfram.com/CartanMatrix.html
 
@@ -211,6 +212,7 @@ class Standard_Cartan(Atom):
 
         Explanation
         ===========
+
         The weights of an algebra, lambda, can be
         written as a linear combination of the simple roots, $\alpha_i$.
         The following theorem,
@@ -226,6 +228,7 @@ class Standard_Cartan(Atom):
 
         Sources
         =======
+
         - https://en.wikipedia.org/wiki/Weight_(representation_theory)
         - http://www.math.columbia.edu/~woit/notes11.pdf
         """

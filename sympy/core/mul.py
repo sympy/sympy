@@ -215,6 +215,7 @@ class Mul(Expr, AssocOp):
 
         Notes
         =====
+
             * In an expression like ``a*b*c``, Python process this through SymPy
               as ``Mul(Mul(a, b), c)``. This can have undesirable consequences.
 

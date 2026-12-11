@@ -158,6 +158,7 @@ class Prufer(Basic):
 
         See Also
         ========
+
         prufer_repr: returns Prufer sequence of a Prufer object.
 
         """
@@ -213,6 +214,7 @@ class Prufer(Basic):
 
         See Also
         ========
+
         tree_repr: returns tree representation of a Prufer object.
 
         """

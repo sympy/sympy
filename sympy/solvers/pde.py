@@ -810,6 +810,7 @@ def pde_separate(eq, fun, sep, strategy='mul'):
 
     See Also
     ========
+
     pde_separate_add, pde_separate_mul
     """
 

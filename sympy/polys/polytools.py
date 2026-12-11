@@ -924,6 +924,7 @@ class Poly(Basic):
 
         See Also
         ========
+
         all_coeffs
         coeff_monomial
         nth
@@ -946,6 +947,7 @@ class Poly(Basic):
 
         See Also
         ========
+
         all_monoms
 
         """
@@ -966,6 +968,7 @@ class Poly(Basic):
 
         See Also
         ========
+
         all_terms
 
         """
@@ -1002,6 +1005,7 @@ class Poly(Basic):
 
         See Also
         ========
+
         all_terms
 
         """
@@ -2132,6 +2136,7 @@ class Poly(Basic):
 
         See Also
         ========
+
         nth: more efficient query using exponents of the monomial's generators
 
         """
@@ -2159,6 +2164,7 @@ class Poly(Basic):
 
         See Also
         ========
+
         coeff_monomial
 
         """
@@ -3466,6 +3472,7 @@ class Poly(Basic):
 
         References
         ==========
+
         .. [#] Alkiviadis G. Akritas and Adam W. Strzebonski: A Comparative Study of Two Real Root
             Isolation Methods . Nonlinear Analysis: Modelling and Control, Vol. 10, No. 4, 297-304, 2005.
         .. [#] Alkiviadis G. Akritas, Adam W. Strzebonski and Panagiotis S. Vigklas: Improving the
@@ -5114,6 +5121,7 @@ def total_degree(f, *gens):
 
     Examples
     ========
+
     >>> from sympy import total_degree, Poly
     >>> from sympy.abc import x, y
 
@@ -5144,6 +5152,7 @@ def total_degree(f, *gens):
 
     See also
     ========
+
     degree
     """
 
@@ -5843,6 +5852,7 @@ def invert(f, g, *gens, **args):
 
     See Also
     ========
+
     sympy.core.intfunc.mod_inverse
 
     """
@@ -6333,6 +6343,7 @@ def terms_gcd(f, *gens, **args):
 
     See Also
     ========
+
     sympy.core.exprtools.gcd_terms, sympy.core.exprtools.factor_terms
 
     """
@@ -7175,6 +7186,7 @@ def factor(f, *gens, deep=False, **args):
 
     See Also
     ========
+
     sympy.ntheory.factor_.factorint
 
     """

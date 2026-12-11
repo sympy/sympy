@@ -86,6 +86,7 @@ class Tr(Expr):
 
     Parameters
     ==========
+
     o : operator, matrix, expr
     i : tuple/list indices (optional)
 
@@ -113,6 +114,7 @@ class Tr(Expr):
 
         Parameters
         ==========
+
         args = SymPy expression
         indices = tuple/list if indices, optional
 

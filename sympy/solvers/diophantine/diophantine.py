@@ -2428,6 +2428,7 @@ def length(P, Q, D):
 
     See Also
     ========
+
     sympy.ntheory.continued_fraction.continued_fraction_periodic
     """
     from sympy.ntheory.continued_fraction import continued_fraction_periodic
@@ -3046,6 +3047,7 @@ def square_factor(a):
 
     See Also
     ========
+
     sympy.ntheory.factor_.core
     """
     f = a if isinstance(a, dict) else factorint(a)

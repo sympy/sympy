@@ -263,6 +263,7 @@ class Linearizer:
 
         Parameters
         ==========
+
         op_point : dict or iterable of dicts, optional
             Dictionary or iterable of dictionaries containing the operating
             point conditions for all or a subset of the generalized
@@ -282,6 +283,7 @@ class Linearizer:
 
         Returns
         =======
+
         M, A, B : Matrices, ``A_and_B=False``
             Matrices from the implicit form:
                 ``[M]*[q', u']^T = [A]*[q_ind, u_ind]^T + [B]*r``
