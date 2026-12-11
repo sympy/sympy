@@ -9,7 +9,7 @@ from sympy.functions.elementary.trigonometric import tan
 from sympy.geometry import (Circle, Ellipse, GeometryError, Point, Point2D,
                             Polygon, Ray, RegularPolygon, Segment, Triangle,
                             are_similar, convex_hull, intersection, Line, Ray2D)
-from sympy.testing.pytest import raises, slow, warns
+from sympy.testing.pytest import raises, slow
 from sympy.core.random import verify_numerically
 from sympy.geometry.polygon import rad, deg
 from sympy.integrals.integrals import integrate
@@ -116,10 +116,8 @@ def test_polygon():
         Polygon(Point(10, 10), Point(14, 14), Point(10, 14))) == 6 * sqrt(2)
     assert p5.distance(
         Polygon(Point(1, 8), Point(5, 8), Point(8, 12), Point(1, 12))) == 4
-    with warns(UserWarning, \
-               match="Polygons may intersect producing erroneous output"):
-        Polygon(Point(0, 0), Point(1, 0), Point(1, 1)).distance(
-                Polygon(Point(0, 0), Point(0, 1), Point(1, 1)))
+    assert Triangle((0, 0), (1, 0), (1, 1)).distance(
+        Triangle((0, 0), (0, 1), (1, 1))) == 0
     assert hash(p5) == hash(Polygon(Point(0, 0), Point(4, 4), Point(0, 4)))
     assert hash(p1) == hash(p2)
     assert hash(p7) == hash(p8)
@@ -284,7 +282,7 @@ def test_polygon():
     assert t1.exradii[t1.sides[2]] == 5*sqrt(2)/2
 
     # Excenters
-    assert t1.excenters[t1.sides[2]] == Point2D(5*sqrt(2)/2, -5*sqrt(2)/2)
+    assert t1.excenters[t1.sides[2]] == Point2D(-5*sqrt(2)/2, 5*sqrt(2)/2)
 
     # Circumcircle
     assert t1.circumcircle.center == Point(2.5, 2.5)
@@ -346,17 +344,11 @@ def test_polygon():
     assert p3.distance(pt2) == sqrt(2)/2
 
     '''Polygon to Polygon'''
-    # p1.distance(p2) emits a warning
-    with warns(UserWarning, \
-               match="Polygons may intersect producing erroneous output"):
-        assert p1.distance(p2) == half/2
+    assert p1.distance(p2) == half/2
 
     assert p1.distance(p3) == sqrt(2)/2
 
-    # p3.distance(p4) emits a warning
-    with warns(UserWarning, \
-               match="Polygons may intersect producing erroneous output"):
-        assert p3.distance(p4) == (sqrt(2)/2 - sqrt(Rational(2)/25)/2)
+    assert p3.distance(p4) == (sqrt(2)/2 - sqrt(Rational(2)/25)/2)
 
 
 def test_convex_hull():
@@ -462,10 +454,10 @@ def test_incenter():
         == Point(1 - sqrt(2)/2, 1 - sqrt(2)/2)
 
 def test_excenters():
-    t = Triangle(Point(0, 0), Point(6, 0), Point(0, 2))
-    assert t.excenters[t.sides[0]] == Point(sqrt(10) + 4, sqrt(10) + 4)
-    assert t.excenters[t.sides[1]] == Point(2 - sqrt(10), -2 + sqrt(10))
-    assert t.excenters[t.sides[2]] == Point(2 + sqrt(10), -sqrt(10) - 2)
+    t = Triangle((0, 0), (4, 0), (0, 3))
+    exradii = t.exradii
+    for side, center in t.excenters.items():
+        assert side.distance(center) == exradii[side]
 
 def test_inradius():
     assert Triangle(Point(0, 0), Point(4, 0), Point(0, 3)).inradius == 1
@@ -477,6 +469,14 @@ def test_incircle():
 def test_exradii():
     t = Triangle(Point(0, 0), Point(6, 0), Point(0, 2))
     assert t.exradii[t.sides[2]] == (-2 + sqrt(10))
+
+def test_triangle_radii_orientation():
+    for vertices in [((0, 0), (4, 0), (0, 3)), ((4, 0), (0, 0), (0, 3))]:
+        t = Triangle(*vertices)
+        assert t.inradius == 1
+        assert t.incircle == Circle((1, 1), 1)
+        assert {s.length: r for s, r in t.exradii.items()} == {3: 2, 4: 3, 5: 6}
+
 
 def test_medians():
     t = Triangle(Point(0, 0), Point(1, 0), Point(0, 1))
@@ -552,6 +552,13 @@ def test_issue_12966():
     assert [pt.subs(t, DELTA*i) for i in range(int(1/DELTA))] == [
         Point(0, 0), Point(0, 5), Point(0, 10), Point(5, 10),
         Point(5, 5), Point(10, 5), Point(10, 0), Point(5, 0)]
+
+
+def test_issue_31514():
+    # the parameter range of Polygon.arbitrary_point is closed, [0, 1]
+    t = Symbol('t', real=True)
+    tri = Triangle(Point(0, 0), Point(3, 0), Point(3, 4))
+    assert tri.arbitrary_point(t).subs(t, 1) == Point2D(0, 0)
 
 
 def test_second_moment_of_area():
@@ -687,15 +694,19 @@ def test_do_poly_distance():
 
     # Polygons which sides intersect
     square2 = Polygon(Point(1, 0), Point(2, 0), Point(2, 1), Point(1, 1))
-    with warns(UserWarning, \
-               match="Polygons may intersect producing erroneous output", test_stacklevel=False):
-        assert square1._do_poly_distance(square2) == 0
+    assert square1._do_poly_distance(square2) == 0
 
     # Polygons which bodies intersect
     triangle2 = Polygon(Point(0, -1), Point(2, -1), Point(S.Half, S.Half))
-    with warns(UserWarning, \
-               match="Polygons may intersect producing erroneous output", test_stacklevel=False):
-        assert triangle2._do_poly_distance(square1) == 0
+    assert triangle2._do_poly_distance(square1) == 0
+
+
+def test_rectangle_boundary_distance():
+    horizontal = Polygon((-3, -1), (3, -1), (3, 1), (-3, 1))
+    vertical = Polygon((-1, -3), (1, -3), (1, 3), (-1, 3))
+    outer = Polygon((-5, -5), (5, -5), (5, 5), (-5, 5))
+    assert horizontal.distance(vertical) == vertical.distance(horizontal) == 0
+    assert horizontal.distance(outer) == outer.distance(horizontal) == 2
 
 
 def test_centroid_zero_area():

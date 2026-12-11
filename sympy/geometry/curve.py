@@ -300,6 +300,35 @@ class Curve(GeometrySet):
         integrand = sqrt(sum(diff(func, self.limits[0])**2 for func in self.functions))
         return integrate(integrand, self.limits)
 
+    @property
+    def normalized(self):
+        """Return a curve reparameterized over [0, 1] using the same variable.
+
+        Raises
+        ======
+
+        ValueError
+            When a parameter limit is infinite.
+
+        Examples
+        ========
+
+        >>> from sympy import Curve
+        >>> from sympy.abc import s
+        >>> c = Curve((s, s**2), (s, 2, 5))
+        >>> n = c.normalized; n
+        Curve((3*s + 2, (3*s + 2)**2), (s, 0, 1))
+        >>> n(0) == c(2), n(1) == c(5)
+        (True, True)
+        >>> n.arbitrary_point('t')
+        Point2D(3*t + 2, (3*t + 2)**2)
+
+        """
+        t, a, b = self.limits
+        if a.is_infinite or b.is_infinite:
+            raise ValueError("Cannot normalize an unbounded parameter interval.")
+        return self.func(self.functions.subs(t, a + t*(b - a)), (t, 0, 1))
+
     def plot_interval(self, parameter='t'):
         """The plot interval for the default geometric plot of the curve.
 

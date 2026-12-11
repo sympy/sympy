@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from sympy.core.numbers import (I, Rational, pi)
 from sympy.core.singleton import S
+from sympy.core.sorting import ordered
 from sympy.core.symbol import (Symbol, Wild, symbols)
 from sympy.functions.elementary.complexes import (conjugate, im, re)
 from sympy.functions.elementary.exponential import exp
@@ -16,7 +17,8 @@ from sympy.polys import Poly, cyclotomic_poly, intervals, nroots, rootof
 
 from sympy.polys.polyroots import (root_factors, roots_linear,
     roots_quadratic, roots_cubic, roots_quartic, roots_quintic,
-    roots_cyclotomic, roots_binomial, preprocess_roots, roots)
+    roots_cyclotomic, roots_binomial, preprocess_roots, roots,
+    _inv_totient_estimate)
 
 from sympy.polys.orthopolys import legendre_poly
 from sympy.polys.polyerrors import PolynomialError, \
@@ -258,6 +260,11 @@ def test_roots_quintic():
         roots = roots_quintic(Poly(eq))
         assert len(roots) == 5
         assert all(eq.subs(x, r.n(10)).n(chop = 1e-5) == 0 for r in roots)
+
+
+def test_inv_totient_estimate():
+    m = 2**47
+    assert _inv_totient_estimate(m) == (m, 969976760290107)
 
 
 def test_roots_cyclotomic():
@@ -533,8 +540,10 @@ def test_roots0():
     assert roots(x**3, x, multiple=True) == [S.Zero, S.Zero, S.Zero]
     assert roots(1234, x, multiple=True) == []
 
-    f = x**6 - x**5 + x**4 - x**3 + x**2 - x + 1
+    f = x**3 - (y + 1)**3
+    assert roots(f, x, multiple=True) == list(ordered(roots(f, x)))
 
+    f = x**6 - x**5 + x**4 - x**3 + x**2 - x + 1
     assert roots(f) == {
         -I*sin(pi/7) + cos(pi/7): 1,
         -I*sin(pi*Rational(2, 7)) - cos(pi*Rational(2, 7)): 1,
@@ -649,12 +658,40 @@ def test_roots_preprocessed():
         assert match is not None and abs(match[w] - r2) < 1e-10
 
 
+def test_roots_filter():
+    f = x**3 - (y + 1)**3
+    r = roots(f, x)
+    assert roots(f, x, predicate=lambda r: r.has(y)) == r
+    assert roots(f, x, predicate=lambda r: not r.has(y)) == {}
+    assert roots(f, x, filter='R') == {}
+    assert roots(f, x, multiple=True, predicate=lambda r: r.has(y)) == list(
+        ordered(r))
+
+    f = x**3 - x**2
+    assert roots(f, x, predicate=lambda r: r != 0) == {S.One: 1}
+    assert roots(f, x, filter='I') == {}
+
+    for f in [x**3 - x**2, x**3 - (y + 1)**3,
+              2*sqrt(2)*x**3 - sqrt(2)*x - 1,
+              x**4 - 4*sqrt(2)*x**3 + 12*x**2 - 8*sqrt(2)*x + 5]:
+        r = roots(f, x)
+        seen = []
+        assert roots(f, x, predicate=lambda z: seen.append(z) or True) == r
+        assert set(seen) == set(r)
+
+
 def test_roots_strict():
     assert roots(x**2 - 2*x + 1, strict=False) == {1: 2}
     assert roots(x**2 - 2*x + 1, strict=True) == {1: 2}
 
     assert roots(x**6 - 2*x**5 - x**2 + 3*x - 2, strict=False) == {2: 1}
     raises(UnsolvableFactorError, lambda: roots(x**6 - 2*x**5 - x**2 + 3*x - 2, strict=True))
+
+    assert roots((x - 1)*(x**2 - 2), x, filter='Q', strict=True) == {S.One: 1}
+
+    f = x**5*(x**5 - x + 1)
+    assert roots(f, x) == {0: 5}
+    raises(UnsolvableFactorError, lambda: roots(f, x, strict=True))
 
 
 def test_roots_mixed():

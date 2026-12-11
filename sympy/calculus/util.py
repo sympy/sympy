@@ -87,7 +87,9 @@ def continuous_domain(f, symbol, domain):
                    asin, acos, atan, acot, asec, acsc,
                    sinh, cosh, tanh, coth, sech, csch,
                    asinh, acosh, atanh, acoth, asech, acsch]
-    used = [fct.func for fct in f.atoms(Function) if fct.has(symbol)]
+    atoms = f.atoms(Function, Pow)
+    functions = {a for a in atoms if isinstance(a, Function)}
+    used = [fct.func for fct in functions if fct.has(symbol)]
     if any(func not in implemented for func in used):
         raise NotImplementedError(filldedent('''
             Unable to determine the domain of the given function.
@@ -109,7 +111,9 @@ def continuous_domain(f, symbol, domain):
     }
 
     cont_domain = domain
-    for atom in f.atoms(Pow):
+    for atom in atoms:
+        if not isinstance(atom, Pow):
+            continue
         den = atom.exp.as_numer_denom()[1]
         if atom.exp.is_rational and den.is_odd:
             pass    # 0**negative handled by singularities()
@@ -118,7 +122,7 @@ def continuous_domain(f, symbol, domain):
                                                         symbol).as_set()
             cont_domain = Intersection(constraint, cont_domain)
 
-    for atom in f.atoms(Function):
+    for atom in functions:
         if atom.func in constraints:
             for c in constraints[atom.func]:
                 constraint_relational = c.subs(x, atom.args[0])

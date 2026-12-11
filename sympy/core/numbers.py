@@ -413,13 +413,17 @@ class Number(AtomicExpr):
         else:
             rat = self/other
         if other.is_finite:
-            w = int(rat) if rat >= 0 else int(rat) - 1
+            w = rat.floor()
             r = self - other*w
-            if r == Float(other):
-                w += 1
-                r = 0
             if isinstance(self, Float) or isinstance(other, Float):
-                r = Float(r)  # in case w or r is 0
+                if isinstance(r, Float):
+                    if r == Float(other):
+                        w += 1
+                        r = 0
+                    elif r and (r < 0) != (other < 0):
+                        w -= 1
+                        r = self - other*w
+                r = Float(r)
         else:
             w = 0 if not self or (sign(self) == sign(other)) else -1
             r = other if w else self
@@ -2619,6 +2623,12 @@ class AlgebraicNumber(Expr):
     def _eval_evalf(self, prec):
         return self.as_expr()._evalf(prec)
 
+    def _eval_conjugate(self):
+        root = self.root.conjugate()
+        if root == self.root or self.is_extended_real:
+            return self
+        return self.func((self.minpoly, root), self.coeffs(), alias=self.alias)
+
     @property
     def is_aliased(self):
         """Returns ``True`` if ``alias`` was set. """
@@ -3641,11 +3651,12 @@ class ComplexInfinity(AtomicExpr, metaclass=Singleton):
         if isinstance(expt, Number):
             if expt.is_zero:
                 return S.NaN
-            else:
-                if expt.is_positive:
-                    return S.ComplexInfinity
-                else:
-                    return S.Zero
+            elif expt.is_extended_positive:
+                return S.ComplexInfinity
+            elif expt.is_extended_negative:
+                return S.Zero
+            elif expt is S.NaN:
+                return S.NaN
 
 
 zoo = S.ComplexInfinity

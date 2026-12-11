@@ -398,6 +398,10 @@ class ContinuousPSpace(PSpace):
         cond_inv = False
         if isinstance(condition, Ne):
             condition = Eq(condition.args[0], condition.args[1])
+            if condition is S.true:
+                return S.Zero
+            if condition is S.false:
+                return S.One
             cond_inv = True
         # Univariate case can be handled by where
         try:

@@ -196,6 +196,15 @@ def test_divmod():
     assert divmod(-3, S(2)) == (-2, 1)
     assert divmod(S(-3), S(2)) == (-2, 1)
     assert divmod(S(-3), 2) == (-2, 1)
+    assert divmod(Rational(-2, 3), Rational(1, 3)) == Tuple(-2, 0)
+    assert divmod(Rational(-5, 2), Rational(1, 2)) == Tuple(-5, 0)
+    assert divmod(Rational(5, 2), Rational(-1, 2)) == Tuple(-5, 0)
+    assert divmod(Rational(-7, 2), Rational(2, 3)) == Tuple(-6, Rational(1, 2))
+    assert Integer(-7) // Rational(1, 8) == Integer(-56)
+    assert divmod(Float(-1), Rational(1, 10)) == Tuple(-10, 0.0)
+    assert divmod(Float(-1), Float(0.1)) == Tuple(-10, 0.0)
+    assert divmod(Float('-0.9'), Float('0.3'))[0] == -4
+    assert divmod(Rational(-39, 10), Float('3.9')) == Tuple(-1, Float(0))
 
     assert divmod(oo, 1) == (S.NaN, S.NaN)
     assert divmod(S.NaN, 1) == (S.NaN, S.NaN)
@@ -1092,6 +1101,10 @@ def test_integer_log():
     assert integer_log(3**2, 3) == (2, True)
     assert integer_log(3*4, 3) == (2, False)
     assert integer_log(3**3, 3) == (3, True)
+    assert integer_log(3**5, 3) == (5, True)
+    assert integer_log(3**32 - 1, 3) == (31, False)
+    assert integer_log(3**32, 3) == (32, True)
+    assert integer_log(3**32 + 1, 3) == (32, False)
     assert integer_log(27, 5) == (2, False)
     assert integer_log(2, 3) == (0, False)
     assert integer_log(-4, 2) == (2, False)
@@ -1774,6 +1787,11 @@ def test_zoo():
     assert zoo**zoo is S.NaN
     assert zoo**0 is S.One
     assert zoo**2 is zoo
+    assert zoo**oo is zoo
+    assert zoo**(-2) is S.Zero
+    assert zoo**(-oo) is S.Zero
+    assert zoo**S.NaN is S.NaN
+    assert zoo._eval_power(S.NaN) is S.NaN
     assert 1/zoo is S.Zero
 
     assert Mul.flatten([S.NegativeOne, oo, S(0)]) == ([S.NaN], [], None)

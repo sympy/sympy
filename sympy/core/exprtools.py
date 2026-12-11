@@ -7,7 +7,7 @@ from .mul import Mul, _keep_coeff
 from .power import Pow
 from .basic import Basic
 from .expr import Expr
-from .function import expand_power_exp
+from .function import expand_power_exp, Function
 from .sympify import sympify, _sympify
 from .numbers import Rational, Integer, Number, I, equal_valued
 from .singleton import S
@@ -1516,18 +1516,21 @@ def factor_terms(expr: Expr | complex, radical=False, clear=False, fraction=Fals
 
 def _mask_nc(eq, name=None):
     """
-    Return ``eq`` with non-commutative objects replaced with Dummy
-    symbols. A dictionary that can be used to restore the original
-    values is returned: if it is None, the expression is noncommutative
-    and cannot be made commutative. The third value returned is a list
-    of any non-commutative symbols that appear in the returned equation.
+    Return ``eq`` with non-commutative and opaque compound objects
+    replaced with Dummy symbols, a dictionary to restore the original
+    objects, and a list of the remaining non-commutative symbols. An
+    expression known to be commutative is returned unchanged.
 
     Explanation
     ===========
 
-    All non-commutative objects other than Symbols are replaced with
-    a non-commutative Symbol. Identical objects will be identified
-    by identical symbols.
+    Traverse only Add, Mul, Pow and commutative Functions
+    with commutative args which are of type Expr.
+    All other nodes are treated as leaves. Leaves not known to be
+    commutative are treated as non-commutative and, other than Symbols,
+    are masked with non-commutative Dummies. Compound commutative
+    leaves are masked with commutative Dummies so that replacements
+    cannot modify their contents. Identical objects share a Dummy.
 
     If there is only 1 non-commutative object in an expression it will
     be replaced with a commutative symbol. Otherwise, the non-commutative
@@ -1601,41 +1604,49 @@ def _mask_nc(eq, name=None):
     if expr.is_commutative:
         return eq, {}, []
 
-    # identify nc-objects; symbols and other
-    rep = []
+    # Identify leaves to mask without traversing their contents.
+    rep = {}
     nc_obj = set()
     nc_syms = set()
+    c_obj = set()
     pot = preorder_traversal(expr, keys=default_sort_key)
     for a in pot:
-        if any(a == r[0] for r in rep):
-            pot.skip()
-        elif not a.is_commutative:
+        if (a.is_Add or a.is_Mul or a.is_Pow
+                or (isinstance(a, Function) and a.is_commutative and all(
+                    isinstance(arg, Expr) and arg.is_commutative
+                    for arg in a.args))):
+            continue
+        pot.skip()
+        if not a.is_commutative:
             if a.is_symbol:
                 nc_syms.add(a)
-                pot.skip()
-            elif not (a.is_Add or a.is_Mul or a.is_Pow):
+            else:
                 nc_obj.add(a)
-                pot.skip()
+        elif a.args:
+            c_obj.add(a)
 
     # If there is only one nc symbol or object, it can be factored regularly
     # but polys is going to complain, so replace it with a Dummy.
     if len(nc_obj) == 1 and not nc_syms:
-        rep.append((nc_obj.pop(), Dummy()))
+        rep[nc_obj.pop()] = Dummy()
     elif len(nc_syms) == 1 and not nc_obj:
-        rep.append((nc_syms.pop(), Dummy()))
+        rep[nc_syms.pop()] = Dummy()
 
     # Any remaining nc-objects will be replaced with an nc-Dummy and
     # identified as an nc-Symbol to watch out for
     nc_obj = sorted(nc_obj, key=default_sort_key)
     for n in nc_obj:
         nc = Dummy(commutative=False)
-        rep.append((n, nc))
+        rep[n] = nc
         nc_syms.add(nc)
-    expr = expr.subs(rep)
+    for a in sorted(c_obj, key=default_sort_key):
+        rep[a] = Dummy()
+    # Replace whole leaves before any of their contents can be changed.
+    expr = expr.xreplace(rep)
 
     nc_syms = list(nc_syms)
     nc_syms.sort(key=default_sort_key)
-    return expr, {v: k for k, v in rep}, nc_syms
+    return expr, {v: k for k, v in rep.items()}, nc_syms
 
 
 def factor_nc(expr):

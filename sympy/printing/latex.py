@@ -259,7 +259,7 @@ class LatexPrinter(Printer):
         If the parenthesize_super option is set, protect with parentheses, else
         wrap in braces.
         """
-        if "^" in s:
+        if "^" in s or "'" in s:
             if self._settings['parenthesize_super']:
                 return self._add_parens(s)
             else:

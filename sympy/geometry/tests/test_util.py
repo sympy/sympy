@@ -1,13 +1,13 @@
 from __future__ import annotations
 import pytest
-from sympy.core.numbers import Float
+from sympy.core.numbers import Float, pi
 from sympy.core.function import (Derivative, Function)
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol
 from sympy.functions import exp, cos, sin, tan, cosh, sinh
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.geometry import Point, Point2D, Line, Polygon, Segment, convex_hull,\
-    intersection, centroid, Point3D, Line3D, Ray, Ellipse
+    intersection, centroid, Point3D, Line3D, Ray, Ellipse, Circle
 from sympy.geometry.util import idiff, closest_points, farthest_points, _ordered_points, are_coplanar
 from sympy.solvers.solvers import solve
 from sympy.testing.pytest import raises
@@ -89,12 +89,37 @@ def test_centroid():
     p = Polygon((0, 0), (10, 0), (10, 10))
     q = p.translate(0, 20)
     assert centroid(p, q) == Point(20, 40)/3
+    # An oppositely oriented polygon contributes negative area (a hole).
+    outer = Polygon((0, 0), (4, 0), (4, 4), (0, 4))
+    hole = Polygon((2, 1), (2, 2), (3, 2), (3, 1))
+    assert (outer.area, hole.area) == (16, -1)
+    assert centroid(outer, hole) == Point(59, 61)/30
     p = Segment((0, 0), (2, 0))
     q = Segment((0, 0), (2, 2))
     assert centroid(p, q) == Point(1, -sqrt(2) + 2)
     assert centroid(Point(0, 0), Point(2, 0)) == Point(2, 0)/2
     assert centroid(Point(0, 0), Point(0, 0), Point(2, 0)) == Point(2, 0)/3
     assert centroid(Point(0, 0), Segment((0, 0), (1, 1))) is None
+
+
+def test_centroid_ellipse():
+    # issue 31567: Ellipse and Polygon can be mixed since both contribute
+    # signed area; an ellipse's weight is its area positioned at its center
+    c1, c2 = Circle((0, 0), 1), Circle((4, 0), 1)
+    assert centroid(c1, c2) == Point(2, 0)
+    e = Ellipse((0, 0), 3, 1)
+    p = Polygon((10, 0), (12, 0), (12, 2), (10, 2))
+    assert (e.area, p.area, p.centroid) == (3*pi, 4, Point(11, 1))
+    assert centroid(e, p) == Point(44, 4)/(3*pi + 4)
+    assert centroid(p, e) == Point(44, 4)/(3*pi + 4)
+    # mixtures with other entity types are still None
+    assert centroid(e, Point(0, 0)) is None
+    assert centroid(e, Segment((0, 0), (1, 1))) is None
+    # a negatively oriented ellipse (negative hradius/vradius) contributes
+    # negative signed area, like a hole
+    p = Polygon((0, 0), (4, 0), (4, 4), (0, 4))
+    h = Circle((1, 1), -1)
+    assert centroid(p, h) == Point(32 - pi, 32 - pi)/(16 - pi)
 
 
 def test_farthest_points_closest_points():

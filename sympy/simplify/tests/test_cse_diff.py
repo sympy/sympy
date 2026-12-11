@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+from sympy.concrete.summations import Sum
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.core.numbers import Integer
 from sympy.core.function import Function
@@ -112,6 +113,26 @@ def test_remove_cse_from_derivative_postprocess():
         assert replacements == [(x0, g)]
         assert type(reduced) is type(expr)
         assert reduced == matrix_type([[x0 + d, x0], [x0, x0**2]])
+
+
+def test_remove_cse_from_derivative_wrt():
+    g = Function('g')(x)
+    d = Derivative(y, g)
+    x0 = Symbol('x0')
+    assert cse([g, d]) == ([(x0, g)], [x0, Derivative(y, x0)])
+    assert cse([g, d], postprocess=_remove_cse_from_derivative) == (
+        [(x0, g)], [x0, d])
+
+
+def test_remove_cse_from_derivative_bound_scope():
+    i = Symbol('i', integer=True)
+    x0 = Symbol('x0')
+    p = x + 1
+    q = i + 1
+    d = Derivative(p**2 + p**3, x)
+    s = Sum(d + i*p + q**2 + q**3, (i, 1, 2))
+    assert cse(s, postprocess=_remove_cse_from_derivative) == (
+        [(x0, p)], [Sum(d + i*x0 + q**2 + q**3, (i, 1, 2))])
 
 
 def test_io_matrix_type():

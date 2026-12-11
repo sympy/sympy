@@ -53,6 +53,37 @@ def test_curve():
     raises(ValueError, lambda: Curve((s, s + t), (t, 1, 2)).arbitrary_point(s))
 
 
+def test_curve_normalized():
+    s = Symbol('s', real=True)
+    a, b, u = symbols('a b u')
+
+    c = Curve((s, s**2), (s, 2, 5))
+    n = c.normalized
+    assert n == Curve((3*s + 2, (3*s + 2)**2), (s, 0, 1))
+    assert n.parameter is s
+    assert n(0) == c(2) and n(1) == c(5) and n(S.Half) == c(Rational(7, 2))
+    assert n.arbitrary_point(u) == Point(3*u + 2, (3*u + 2)**2)
+    assert c.arbitrary_point(u) == Point(u, u**2)
+    assert n(2) == c(8)  # normalization does not restrict evaluation to [0,1]
+
+    c = Curve((s, 2*s), (s, -3, -1))
+    assert c.normalized == Curve((2*s - 3, 4*s - 6), (s, 0, 1))
+
+    c = Curve((s, s**2), (s, Rational(1, 3), Rational(1, 2)))
+    assert c.normalized(S.Half) == Point(Rational(5, 12), Rational(25, 144))
+
+    c = Curve((s, s**2), (s, a, b))
+    n = c.normalized
+    assert n(0) == c(a) and n(1) == c(b)
+
+    c = Curve((2*s, s**2), (s, 0, 1))
+    assert c.normalized == c
+
+    for lo, hi in [(0, S.Infinity), (S.NegativeInfinity, 1),
+            (S.NegativeInfinity, S.Infinity)]:
+        raises(ValueError, lambda: Curve((s, s**2), (s, lo, hi)).normalized)
+
+
 @slow
 def test_free_symbols():
     a, b, c, d, e, f, s = symbols('a:f,s')

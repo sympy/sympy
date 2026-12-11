@@ -520,10 +520,7 @@ class Expr(Basic, EvalfMixin):
     def _eval_is_comparable(self):
         # Basic._eval_is_comparable always returns False, so we override it
         # here
-        is_extended_real = self.is_extended_real
-        if is_extended_real is False:
-            return False
-        if not self.is_number:
+        if not self.is_number or self.is_extended_real is False:
             return False
 
         # XXX: as_real_imag() can be a very expensive operation. It should not
@@ -722,6 +719,9 @@ class Expr(Basic, EvalfMixin):
         # simplify unless this has already been done
         expr = self
         if simplify:
+            if expr.has(Float):
+                expr = expr.xreplace({f: Integer(f) for f in expr.atoms(Float)
+                                      if int_valued(f)})
             expr = expr.simplify()
 
         # is_zero should be a quick assumptions check; it can be wrong for
@@ -813,6 +813,17 @@ class Expr(Basic, EvalfMixin):
 
         if self == other:
             return True
+
+        # Compare series remainders separately. Substituting a numerical
+        # value for an Order variable is not valid, and can raise TypeError
+        # during the ordinary equality checks below.
+        order = self.getO()
+        other_order = other.getO()
+        if order is not None or other_order is not None:
+            if order != other_order:
+                return False
+            return self.removeO().equals(
+                other.removeO(), failing_expression=failing_expression)
 
         # they aren't the same so see if we can make the difference 0;
         # don't worry about doing simplification steps one at a time
@@ -1384,16 +1395,13 @@ class Expr(Basic, EvalfMixin):
         >>> (-oo).args_cnc() # -oo is a singleton
         [[-1, oo], []]
         """
-        args = list(Mul.make_args(self))
-
-        for i, mi in enumerate(args):
-            if not mi.is_commutative:
-                c = args[:i]
-                nc = args[i:]
-                break
-        else:
-            c = args
-            nc = []
+        c = []
+        nc = []
+        for factor in Mul.make_args(self):
+            if factor.is_commutative:
+                c.append(factor)
+            else:
+                nc.append(factor)
 
         if c and split_1 and (
             c[0].is_Number and
@@ -4021,9 +4029,7 @@ class Expr(Basic, EvalfMixin):
             # use str or else it won't be a float
             return Float(str(rv), dps)  # keep same precision
         else:
-            if not allow and rv > self:
-                allow += 1
-            return Float(rv, allow)
+            return Float(rv, max(1, allow))  # rv !=0 so we need at least 1 dig
 
     __round__ = round
 

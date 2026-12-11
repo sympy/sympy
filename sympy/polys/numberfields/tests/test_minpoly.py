@@ -6,9 +6,10 @@ from sympy.core import (GoldenRatio, TribonacciConstant)
 from sympy.core.numbers import (AlgebraicNumber, I, Rational, oo, pi)
 from sympy.core.power import Pow
 from sympy.core.singleton import S
+from sympy.functions.elementary.complexes import conjugate
 from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.miscellaneous import (cbrt, sqrt)
-from sympy.functions.elementary.trigonometric import (cos, sin, tan)
+from sympy.functions.elementary.trigonometric import (cos, cot, csc, sec, sin, tan)
 from sympy.ntheory.generate import nextprime
 from sympy.polys.polytools import Poly
 from sympy.polys.rootoftools import CRootOf
@@ -178,6 +179,14 @@ def test_minimal_polynomial():
     assert minimal_polynomial(phi, x) == x**2 - x - 1
 
 
+def test_minpoly_conjugate():
+    a = AlgebraicNumber(sqrt(2) + sqrt(2)*I)
+    b = conjugate(a, evaluate=False)
+    assert minimal_polynomial(b, x) == x**4 + 16
+    assert minimal_polynomial(a + b, x) == x**2 - 8
+    assert minimal_polynomial(a*b, x) == x - 4
+
+
 def test_issue_26903():
     p1 = nextprime(10**16)  # greater than 10**15
     p2 = nextprime(p1)
@@ -228,6 +237,16 @@ def test_minimal_polynomial_sq():
     p = Add(*[sqrt(i) for i in range(1, 12)])
     mp = minimal_polynomial(p, x)
     assert mp.subs({x: 0}) == -71965773323122507776
+
+
+def test_minpoly_scaled_root_of_unity():
+    w = S.NegativeOne**Rational(1, 3)
+    assert minimal_polynomial(2*w, x) == x**2 - 2*x + 4
+    assert minimal_polynomial(-w/2, x) == 4*x**2 + 2*x + 1
+
+
+def test_minpoly_root_of_unity_times_radical():
+    assert minimal_polynomial(S(-4)**Rational(1, 4), x) == x**2 - 2*x + 2
 
 
 def test_minpoly_compose():
@@ -327,6 +346,29 @@ def test_minpoly_compose():
 
     raises(NotAlgebraic, lambda: minimal_polynomial(tan(pi*sqrt(2)), x))
 
+
+
+def test_minpoly_reciprocal_trig():
+    # issue 31643
+    assert minimal_polynomial(sec(pi/7), x) == x**3 - 4*x**2 - 4*x + 8
+    assert minimal_polynomial(csc(pi/7), x) == \
+        7*x**6 - 56*x**4 + 112*x**2 - 64
+    assert minimal_polynomial(cot(pi/7), x) == 7*x**6 - 35*x**4 + 21*x**2 - 1
+    assert minimal_polynomial(sec(pi/9), x) == x**3 + 6*x**2 - 8
+    assert minimal_polynomial(csc(pi*Rational(2, 7)), x) == \
+        7*x**6 - 56*x**4 + 112*x**2 - 64
+    assert minimal_polynomial(cot(pi*Rational(3, 10)), x) == \
+        x**4 - 10*x**2 + 5
+
+    assert minimal_polynomial(sec(pi/7)*cos(pi/7), x) == x - 1
+    assert minimal_polynomial(cot(pi/7) - 1/tan(pi/7), x) == x
+    assert minimal_polynomial(csc(pi/7) + sqrt(2), x) == \
+        49*x**12 - 1372*x**10 + 12348*x**8 - 40096*x**6 + 29680*x**4 - \
+        4032*x**2 + 64
+
+    raises(NotAlgebraic, lambda: minimal_polynomial(sec(pi*sqrt(2)), x))
+    raises(NotAlgebraic, lambda: minimal_polynomial(csc(pi*sqrt(2)), x))
+    raises(NotAlgebraic, lambda: minimal_polynomial(cot(1), x))
 
 def test_minpoly_issue_7113():
     # see discussion in https://github.com/sympy/sympy/pull/2234

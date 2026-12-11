@@ -34,7 +34,7 @@ from sympy.solvers import solve_linear_system, solve_linear_system_LU, \
     solve_undetermined_coeffs
 from sympy.solvers.bivariate import _filtered_gens, _solve_lambert, _lambert
 from sympy.solvers.solvers import _invert, unrad, checksol, posify, _ispow, \
-    det_quick, det_perm, det_minor, _simple_dens, denoms, _tsolve
+    det_quick, det_perm, det_minor, inv_quick, _simple_dens, denoms, _tsolve
 
 from sympy.physics.units import cm
 from sympy.polys.rootoftools import CRootOf
@@ -2159,6 +2159,8 @@ def test_issue_5114_6611():
 
 
 def test_det_quick():
+    for M in (Matrix(), Matrix([[x]]), Matrix([[0]])):
+        assert det_perm(M) == det_minor(M) == det_quick(M) == M.det()
     m = Matrix(3, 3, symbols('a:9'))
     assert m.det() == det_quick(m)  # calls det_perm
     m[0, 0] = 1
@@ -2168,6 +2170,12 @@ def test_det_quick():
     # make sure they work with Sparse
     s = SparseMatrix(2, 2, (1, 2, 1, 4))
     assert det_perm(s) == det_minor(s) == s.det()
+
+
+def test_inv_quick():
+    assert inv_quick(Matrix([[x]])) == Matrix([[1/x]])
+    assert inv_quick(Matrix([[x, 0], [0, y]])) == Matrix([[1/x, 0], [0, 1/y]])
+    assert inv_quick(Matrix([[x, 1], [1, 0]])) == Matrix([[0, 1], [1, -x]])
 
 
 def test_real_imag_splitting():

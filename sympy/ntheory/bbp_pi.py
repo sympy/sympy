@@ -111,7 +111,7 @@ def _series(j: int, n: int, prec: int = 14) -> int:
     return total
 
 
-def pi_hex_digits(n: SupportsIndex, prec: int = 14) -> str:
+def pi_hex_digits(n: SupportsIndex, prec: SupportsIndex = 14) -> str:
     """Returns a string containing ``prec`` (default 14) digits
     starting at the nth digit of pi in hex. Counting of digits
     starts at 0 and the decimal is not counted, so for n = 0 the

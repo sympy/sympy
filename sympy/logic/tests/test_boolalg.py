@@ -224,7 +224,26 @@ def test_Equivalent():
     assert Equivalent(A < 1, A >= 1, 1) is false
     assert Equivalent(A < 1, S.One > A) == Equivalent(1, 1) == Equivalent(0, 0)
     assert Equivalent(Equality(A, B), Equality(B, A)) is true
-
+    x, y, a = symbols('x y a')
+    # Test duplicate relational pairs
+    result = Equivalent(Eq(x, y), Eq(y, x), a)
+    assert result.subs({x: 0, y: 1, a: True}) == false
+    assert result.subs({x: 0, y: 1, a: False}) == true
+    # Test duplicate equivalent inequalities
+    result = Equivalent(x > 1, -x < -1, a)
+    assert result.subs({x: 0, a: True}) == false
+    assert result.subs({x: 0, a: False}) == true
+    # Test multiple duplicate relational pairs
+    result = Equivalent(
+        Eq(x, y),
+        Eq(y, x),
+        Eq(-x, -y),
+        a
+    )
+    assert result.subs({x: 0, y: 1, a: True}) == false
+    assert result.subs({x: 0, y: 1, a: False}) == true
+    # Test contradictory equality and inequality
+    assert Equivalent(Eq(x, y), Eq(y, x), Ne(x, y)) is false
 
 def test_Exclusive():
     assert Exclusive(False, False, False) is true
@@ -1116,6 +1135,11 @@ def test_relational_simplification():
            (Eq(x, y) & Eq(d, e) & (d >= e))
     assert And(Eq(x, y), Eq(x, -y)).simplify() == And(Eq(x, 0), Eq(y, 0))
     assert Xor(x >= y, x <= y).simplify() == Ne(x, y)
+    assert Xor(And(A, Or(B, ~B)), A).simplify() is false
+    assert (A ^ ~(A | ~A)).simplify() == A
+    assert Xor(Or(A, ~A), And(A, ~A)).simplify() is true
+    assert Xor(A, B, A & B, A | B).simplify() is false
+    assert Xor(A & (B | ~B), A, C | D).simplify() == (C | D)
     assert And(x > 1, x < -1, Eq(x, y)).simplify() == S.false
     # From #16690
     assert And(x >= y, Eq(y, 0)).simplify() == And(x >= 0, Eq(y, 0))
