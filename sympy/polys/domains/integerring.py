@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING
 
 from sympy.external.gmpy import MPZ, GROUND_TYPES
 
-from sympy.core.intfunc import integer_log
 from sympy.core.numbers import int_valued
 from sympy.polys.domains.groundtypes import (
     SymPyInteger,
@@ -19,7 +18,6 @@ from sympy.polys.domains.simpledomain import SimpleDomain
 from sympy.polys.domains.conjugatedomain import ConjugateDomain
 from sympy.polys.polyerrors import CoercionFailed
 from sympy.utilities import public
-
 
 if TYPE_CHECKING:
     from sympy.polys.domains.cyclotomicfield import CyclotomicField
@@ -148,38 +146,6 @@ class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain, ConjugateDomain):
         """
         if a.is_ground:
             return K1.convert(a.LC(), K0.dom)
-
-    def log(self, a, b):
-        r"""Logarithm of *a* to the base *b*.
-
-        Parameters
-        ==========
-
-        a: positive integer
-        b: integer greater than one
-
-        Returns
-        =======
-
-        $\\lfloor\log(a, b)\\rfloor$:
-            Floor of the logarithm of *a* to the base *b*
-
-        Examples
-        ========
-
-        >>> from sympy import ZZ
-        >>> ZZ.log(ZZ(8), ZZ(2))
-        3
-        >>> ZZ.log(ZZ(9), ZZ(2))
-        3
-        """
-        if a <= 0 or b <= 0:
-            raise ValueError("log arguments must be positive")
-        if b == 1:
-            raise ZeroDivisionError("log base cannot be 1")
-        if b == 2:
-            return self.dtype(int(a).bit_length() - 1)
-        return self.dtype(integer_log(int(a), int(b))[0])
 
     def from_FF(K1, a, K0):
         """Convert ``ModularInteger(int)`` to GMPY's ``mpz``. """
