@@ -94,6 +94,12 @@ class Quaternion(Expr):
     >>> q
     1 + 2*i + 3*j + 4*k
 
+    Quaternion conjugation negates the three vector components and keeps
+    the scalar component unchanged:
+
+    >>> q.conjugate()
+    1 + (-2)*i + (-3)*j + (-4)*k
+
     Quaternions over complex fields can be defined as:
 
     >>> from sympy import Quaternion

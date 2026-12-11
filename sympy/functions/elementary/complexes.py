@@ -856,17 +856,24 @@ class conjugate(DefinedFunction):
     >>> conjugate(5 - I)
     5 + I
 
+    For a :class:`~sympy.algebras.quaternion.Quaternion`, this gives the
+    quaternion conjugate:
+
+    >>> from sympy import Quaternion
+    >>> conjugate(Quaternion(1, 2, 3, 4))
+    1 + (-2)*i + (-3)*j + (-4)*k
+
     Parameters
     ==========
 
     arg : Expr
-        Real or complex expression.
+        Real or complex expression, or a quaternion.
 
     Returns
     =======
 
     arg : Expr
-        Complex conjugate of arg as real, imaginary or mixed expression.
+        Conjugate of the argument.
 
     See Also
     ========
