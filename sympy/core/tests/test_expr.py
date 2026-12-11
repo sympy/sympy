@@ -1632,6 +1632,9 @@ def test_args_cnc():
     raises(ValueError, lambda: Mul(x, x, evaluate=False).args_cnc(cset=True))
     assert Mul(x, y, x, evaluate=False).args_cnc() == \
         [[x, y, x], []]
+    B = symbols('B', commutative=False)
+    assert Mul(B, y, A, x, evaluate=False).args_cnc() == [[y, x], [B, A]]
+    raises(ValueError, lambda: Mul(A, x, x, evaluate=False).args_cnc(cset=True))
     # always split -1 from leading number
     assert (-1.*x).args_cnc() == [[-1, 1.0, x], []]
 
