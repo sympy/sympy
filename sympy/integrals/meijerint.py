@@ -1663,7 +1663,10 @@ def meijerint_indefinite(f, x):
     >>> meijerint_indefinite(sin(x), x)
     -cos(x)
     """
-    f = sympify(f)
+    from sympy.simplify.powsimp import powsimp
+
+    # Combine powers of opposite bases before translating a branch point.
+    f = powsimp(factor_terms(sympify(f)), combine='exp')
     results = []
     for a in sorted(_find_splitting_points(f, x) | {S.Zero}, key=default_sort_key):
         res = _meijerint_indefinite_1(f.subs(x, x + a), x)

@@ -54,6 +54,15 @@ def test_rewrite_single():
     # It is probably not worth fixing
     #u(exp(-x)*sin(x)*cos(x), x)
 
+
+def test_issue_31365():
+    f = (x - 1)**2*sqrt(x)*sqrt(1 - x)
+    assert integrate(f, (x, 0, 1)) == 5*pi/128
+    assert integrate(f, (x, 0, 1), meijerg=True) == 5*pi/128
+    g = x*(1 - x)*(2*x - 2)**2*sqrt(x)*sqrt(1 - x)
+    assert integrate(g, (x, 0, 1), meijerg=True) == 7*pi/256
+    assert integrate(f, (x, 1, 0), meijerg=True) == -5*pi/128
+
     # This one cannot be done numerically, since it comes out as a g-function
     # of argument 4*pi
     # NOTE This also tests a bug in inverse mellin transform (which used to
