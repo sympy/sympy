@@ -36,6 +36,9 @@ class OmegaPower(Basic):
         if not isinstance(other, OmegaPower):
             if not isinstance(other, (Integer, int)):
                 return NotImplemented
+            if other <= 0:
+                # every OmegaPower is a positive ordinal
+                return False
             other = OmegaPower(0, other)
         return self.args == other.args
 
@@ -44,14 +47,25 @@ class OmegaPower(Basic):
 
     def __lt__(self, other: OmegaPower | Integer | int) -> bool:
         if not isinstance(other, OmegaPower):
-            try:
-                other = OmegaPower(0, other)
-            except TypeError:
+            if not isinstance(other, (Integer, int)):
                 return NotImplemented
+            if other <= 0:
+                # every OmegaPower is a positive ordinal
+                return False
+            other = OmegaPower(0, other)
         if self.exp == other.exp:
             return bool(self.mult < other.mult)
         else:
             return bool(self.exp < other.exp)
+
+    def __le__(self, other: OmegaPower | Integer | int) -> bool:
+        return self == other or self < other
+
+    def __gt__(self, other: OmegaPower | Integer | int) -> bool:
+        return not self <= other
+
+    def __ge__(self, other: OmegaPower | Integer | int) -> bool:
+        return not self < other
 
 
 class Ordinal(Basic):

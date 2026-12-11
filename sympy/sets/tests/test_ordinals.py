@@ -28,6 +28,28 @@ def test_comparison():
     assert not Ordinal(OmegaPower(5, 3), OmegaPower(3, 2)) == Ordinal(OmegaPower(5, 3))
     assert Ordinal(OmegaPower(omega, 3)) > Ordinal(OmegaPower(5, 3))
 
+def test_comparison_of_OmegaPower():
+    assert OmegaPower(1, 1) >= OmegaPower(0, 5)
+    assert not OmegaPower(1, 1) <= OmegaPower(0, 5)
+    assert OmegaPower(0, 5) <= OmegaPower(1, 1)
+    assert OmegaPower(0, 5) < OmegaPower(1, 1)
+
+    assert OmegaPower(2, 3) >= OmegaPower(2, 3)
+    assert OmegaPower(2, 3) <= OmegaPower(2, 3)
+    assert not OmegaPower(2, 3) > OmegaPower(2, 3)
+    assert not OmegaPower(2, 3) < OmegaPower(2, 3)
+
+    # OmegaPower is a positive ordinal, so it also compares with integers
+    assert OmegaPower(0, 1) > 0
+    assert OmegaPower(0, 1) >= 0
+    assert not OmegaPower(0, 1) < 0
+    assert not OmegaPower(0, 1) <= 0
+    assert not OmegaPower(0, 1) == 0
+    assert OmegaPower(0, 1) <= 1
+    assert OmegaPower(0, 3) >= 3
+    assert OmegaPower(1, 1) > 100
+
+
 def test_multiplication_with_integers():
     w = omega
     assert 3*w == w
