@@ -979,8 +979,14 @@ def test_issue_9538():
 
 
 def test_issue_29269():
-    raises(ValueError, lambda: diophantine(x + y + z - 3, syms=[x, y]))
-    raises(ValueError, lambda: diophantine(x + y + z - 3, syms=[y, x]))
+    f = x + 2*y + 3*z - 4
+    raises(ValueError, lambda: diophantine(f, syms=[x, y]))
+    raises(ValueError, lambda: diophantine(f, syms=[x, y, z, w]))
+    raises(ValueError, lambda: diophantine(f, syms=[x, y, z, z]))
+
+    syms = [y, z, x]
+    sol, = diophantine(f, syms=syms)
+    assert f.subs(dict(zip(syms, sol)), simultaneous=True).expand() == 0
 
 
 def test_ternary_quadratic():
