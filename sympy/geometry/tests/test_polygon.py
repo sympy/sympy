@@ -709,6 +709,25 @@ def test_rectangle_boundary_distance():
     assert horizontal.distance(outer) == outer.distance(horizontal) == 2
 
 
+def test_polygon_as_curve():
+    t, a = symbols('t polygon_dummy', real=True)
+    poly = Polygon((0, 0), (a, 0), (a, 2), (0, 2))
+    for shape in (poly, Polygon(*reversed(poly.vertices)),
+                  Triangle((0, 0), (2, 0), (1, 4)),
+                  RegularPolygon((0, 0), 2, 4)):
+        curve = shape.as_curve(t)
+        assert curve.limits == (t, 0, len(shape.vertices))
+        for i, side in enumerate(shape.sides):
+            assert curve(i) == side.p1
+            assert curve(i + S.Half) == side.midpoint
+        assert curve(len(shape.vertices)) == curve(0)
+    assert poly.as_curve()(3.5) == Point(0, 1)
+    raises(ValueError, lambda: poly.as_curve(a))
+
+    p = Polygon((0, 0), (3, 0), (0, 4))
+    assert p.as_curve().length == p.perimeter
+
+
 def test_centroid_zero_area():
     p = Polygon((0, 2), (2, 2), (0, 0), (2, 0))
     raises(GeometryError, lambda: p.centroid)

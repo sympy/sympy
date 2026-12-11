@@ -7,6 +7,7 @@ from sympy.external.mpmath import prec_to_dps
 from sympy.functions.elementary.complexes import sign
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import cos, sin, tan
+from .curve import Curve
 from .ellipse import Circle
 from .entity import GeometryEntity, GeometrySet
 from .exceptions import GeometryError
@@ -858,6 +859,54 @@ class Polygon(GeometrySet):
                 (pt, (And(perim_fraction_start <= t, t <= perim_fraction_end))))
             perim_fraction_start = perim_fraction_end
         return Piecewise(*sides)
+
+    def as_curve(self, parameter='t'):
+        """Return the polygon boundary as a piecewise linear Curve.
+
+        Each side spans one unit of the parameter. On the closed interval
+        from 0 to the number of sides, integer values visit the vertices
+        in order, ending at the first vertex again.
+
+        Examples
+        ========
+
+        >>> from sympy import Polygon, S
+        >>> p = Polygon((0, 0), (4, 0), (4, 2), (0, 2))
+        >>> c = p.as_curve()
+        >>> all(c(i + S.Half) == s.midpoint for i, s in enumerate(p.sides))
+        True
+
+        On the normalized interval [0, 1], each side of this rectangle
+        takes one quarter of the interval, regardless of its length.
+
+        >>> n = p.as_curve().normalized
+        >>> fourth = S(1)/4
+        >>> n(fourth)
+        Point2D(4, 0)
+
+        By contrast, ``arbitrary_point`` parameterizes the perimeter by
+        fraction of its length.
+
+        >>> from sympy.abc import t
+        >>> p.arbitrary_point(t).subs(t, fourth)
+        Point2D(3, 0)
+
+        See Also
+        ========
+
+        arbitrary_point : Parameterize by fraction of perimeter.
+        """
+        t = _symbol(parameter, real=True)
+        if any(t.name == s.name for s in self.free_symbols):
+            raise ValueError(f"Symbol {t} already appears in the polygon.")
+        sides = self.sides
+        coordinates = []
+        for axis in range(2):
+            pieces = [(s.p1[axis] + (t - i)*(s.p2[axis] - s.p1[axis]),
+                       t <= i + 1 if i < len(sides) - 1 else True)
+                      for i, s in enumerate(sides)]
+            coordinates.append(Piecewise(*pieces))
+        return Curve(coordinates, (t, 0, len(sides)))
 
     def parameter_value(self, other, t):
         if not isinstance(other,GeometryEntity):
