@@ -20,7 +20,7 @@ dimsys_cgs = dimsys_length_weight_time.extend(
         "inductance": {"time": 2, "length": -1},
         "charge": {"mass": S.Half, "length": S(3)/2, "time": -1},
         "current": {"mass": One/2, "length": 3*One/2, "time": -2},
-        "voltage": {"length": -One/2, "mass": One/2, "time": -1},
+        "voltage": {"length": One/2, "mass": One/2, "time": -1},
         "magnetic_density": {"length": -One/2, "mass": One/2, "time": -1},
         "magnetic_flux": {"length": 3*One/2, "mass": One/2, "time": -1},
     }
