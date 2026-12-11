@@ -877,6 +877,10 @@ def test_sinc():
     assert sinc(x).diff(x, x) == (sin(x)/x).diff(x, x)
     assert limit(sinc(x).diff(x), x, 0) == 0
     assert limit(sinc(x).diff(x, x), x, 0) == -S(1)/3
+    assert limit(sinc(x), x, 0) == 1
+    assert limit(sinc(x), x, 0, dir='-') == 1
+    assert sinc(x).as_leading_term(x) == 1
+    assert sinc(x**2).as_leading_term(x) == 1
 
     # https://github.com/sympy/sympy/issues/11402
     #
