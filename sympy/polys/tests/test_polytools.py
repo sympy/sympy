@@ -31,7 +31,7 @@ from sympy.polys.polytools import (
     GroebnerBasis, is_zero_dimensional,
     _torational_factor_list,
     to_rational_coeffs,
-    gcdex_steps, _obvious_leading, _obvious_generator)
+    gcdex_steps, _obvious_leading, _obvious_generator, _obvious_leading_query)
 
 from sympy.polys.polyerrors import (
     MultivariatePolynomialError,
@@ -1525,6 +1525,27 @@ def test_obvious_leading_queries():
     assert LC(f, x) == 2
     assert LM(f, x) == x
     assert LT(f, x) == 2*x
+
+
+def test_obvious_leading_coefficient_cancellation():
+    z = (y + 1)**2 - y**2 - 2*y - 1
+    grouped = z*x**2 + x
+    product = (z*x + 1)*(x + 1)
+    distributed = x**2*(y + 1)**2 - x**2*y**2 - 2*x**2*y - x**2 + x
+
+    # A literal zero coefficient can be removed without expanding in x.
+    assert _obvious_leading_query(grouped, x) == (1, 1)
+    assert _obvious_leading_query(product, x) == (1, 1)
+    assert _obvious_leading_query((z*x + 1)**1000, x) == (0, 1)
+
+    # An assembled coefficient need not occur in the original expression.
+    assert _obvious_leading_query(distributed, x) is None
+    for f in (grouped, product, distributed):
+        assert degree(f, x) == 1
+        assert LC(f, x) == 1
+        assert LM(f, x) == x
+        assert LT(f, x) == x
+
 
 def test_Poly_TC():
     assert Poly(0, x).TC() == 0
