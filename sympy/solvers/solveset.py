@@ -834,7 +834,17 @@ def _solve_trig(f, symbol, domain):
         # solve by change of variable
         y = Dummy('y')
         f_cov = f.subs(trig_expr, y)
-        sol_cov = solveset(f_cov, y, domain)
+        # The domain restricts the solutions in ``symbol``, not the values
+        # taken by ``trig_expr``, so it must not be used for the auxiliary
+        # equation: it can exclude values of ``trig_expr`` that are attained
+        # inside the domain (for example ``sin(x) = -1`` for x in
+        # [0, 2*pi]).  A real argument means that ``trig_expr`` only takes
+        # real values, so solve over the reals and let the back-substitution
+        # below apply the original domain to ``symbol``.  If the argument may
+        # be complex the original domain is kept, so that complex inversions
+        # are handled as before.
+        y_domain = S.Reals if trig_expr.args[0].is_real else domain
+        sol_cov = solveset(f_cov, y, y_domain)
         if isinstance(sol_cov, FiniteSet):
             return Union(
                 *[_solve_trig(trig_expr-s, symbol, domain) for s in sol_cov])
