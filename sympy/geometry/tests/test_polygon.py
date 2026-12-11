@@ -712,7 +712,7 @@ def test_rectangle_boundary_distance():
 def test_polygon_as_curve():
     t, a = symbols('t polygon_dummy', real=True)
     poly = Polygon((0, 0), (a, 0), (a, 2), (0, 2))
-    for shape in (poly, Poly(*reversed(poly.vertices)),
+    for shape in (poly, Polygon(*reversed(poly.vertices)),
                   Triangle((0, 0), (2, 0), (1, 4)),
                   RegularPolygon((0, 0), 2, 4)):
         curve = shape.as_curve(t)
