@@ -71,7 +71,7 @@ def symmetrize(F, *gens, **args):
 
     if not opt.formal:
         for i, (sym, non_sym) in enumerate(result):
-            result[i] = (sym.subs(polys), non_sym)
+            result[i] = (sym.xreplace(dict(polys)), non_sym)
 
     if not iterable:
         result, = result
