@@ -3286,9 +3286,7 @@ def substitution(system, symbols, result=[{}], known_symbols=[],
     if not system:
         return S.EmptySet
 
-    for i, e in enumerate(system):
-        if isinstance(e, Eq):
-            system[i] = e.lhs - e.rhs
+    system = [e.lhs - e.rhs if isinstance(e, Eq) else e for e in system]
 
     if not symbols:
         msg = ('Symbols must be given, for which solution of the '

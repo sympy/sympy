@@ -2627,6 +2627,10 @@ def test_substitution_redundant():
     res = substitution([x - y, y**3 - 3*y**2 + 1], [x, y])
     assert len(res) == 5
 
+    L = [Eq(x, 1), Eq(y, x)]
+    assert substitution(L, [x, y]) == {(1, 1)}
+    assert L == [Eq(x, 1), Eq(y, x)]
+
 
 def test_issue_5132_substitution():
     x, y, z, r, t = symbols('x, y, z, r, t', real=True)
