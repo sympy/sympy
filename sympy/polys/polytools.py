@@ -7233,36 +7233,41 @@ def intervals(F, all=False, eps=None, inf=None, sup=None, strict=False, fast=Fal
             return []
 
         return F.intervals(all=all, eps=eps, inf=inf, sup=sup, fast=fast, sqf=sqf)
-    else:
-        polys, opt = parallel_poly_from_expr(F, domain='QQ')
 
-        if len(opt.gens) > 1:
-            raise MultivariatePolynomialError
+    if all:
+        raise NotImplementedError("complex root isolation is not supported for a list of polynomials")
 
-        for i, poly in enumerate(polys):
-            polys[i] = poly.rep.to_list()
+    polys, opt = parallel_poly_from_expr(F, domain='QQ')
 
-        if eps is not None:
-            eps = opt.domain.convert(eps)
+    if len(opt.gens) > 1:
+        raise MultivariatePolynomialError
 
-            if eps <= 0:
-                raise ValueError("'eps' must be a positive rational")
+    for i, poly in enumerate(polys):
+        if sqf:
+            poly = poly.sqf_part()
+        polys[i] = poly.rep.to_list()
 
-        if inf is not None:
-            inf = opt.domain.convert(inf)
-        if sup is not None:
-            sup = opt.domain.convert(sup)
+    if eps is not None:
+        eps = opt.domain.convert(eps)
 
-        intervals = dup_isolate_real_roots_list(polys, opt.domain,
-            eps=eps, inf=inf, sup=sup, strict=strict, fast=fast)
+        if eps <= 0:
+            raise ValueError("'eps' must be a positive rational")
 
-        result = []
+    if inf is not None:
+        inf = opt.domain.convert(inf)
+    if sup is not None:
+        sup = opt.domain.convert(sup)
 
-        for (s, t), indices in intervals:
-            s, t = opt.domain.to_sympy(s), opt.domain.to_sympy(t)
-            result.append(((s, t), indices))
+    intervals = dup_isolate_real_roots_list(polys, opt.domain,
+        eps=eps, inf=inf, sup=sup, strict=strict, fast=fast)
 
-        return result
+    result = []
+
+    for (s, t), indices in intervals:
+        s, t = opt.domain.to_sympy(s), opt.domain.to_sympy(t)
+        result.append(((s, t), indices))
+
+    return result
 
 
 @public
