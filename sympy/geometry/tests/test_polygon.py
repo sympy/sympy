@@ -432,6 +432,14 @@ def test_reflect():
     assert Polygon((1, 0), (2, 0), (2, 2)).reflect(Line((3, 0), slope=0)) \
         == Triangle(Point(1, 0), Point(2, 0), Point(2, -2))
 
+    p = RegularPolygon((0, 0), 1, 4)
+    q = RegularPolygon((0, 0), -1, 4)
+    assert q.vertices == [Point(1, 0), Point(0, -1), Point(-1, 0), Point(0, 1)]
+    assert p.area == Polygon(*p.vertices).area
+    assert q.area == Polygon(*q.vertices).area
+    ref = p.reflect(Line((0, 0), (1, 0)))
+    assert ref.vertices == [Point(1, 0), Point(0, -1), Point(-1, 0), Point(0, 1)]
+
 @slow
 def test_bisectors():
     p1, p2, p3 = Point(0, 0), Point(1, 0), Point(0, 1)

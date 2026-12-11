@@ -2029,7 +2029,7 @@ class RegularPolygon(Polygon):
         c = self._center
         r = abs(self._radius)
         rot = self._rot
-        v = 2*S.Pi/self._n
+        v = sign(self._radius)*2*S.Pi/self._n
 
         return [Point(c.x + r*cos(k*v + rot), c.y + r*sin(k*v + rot))
                 for k in range(self._n)]
