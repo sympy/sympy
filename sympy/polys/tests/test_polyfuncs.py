@@ -99,6 +99,10 @@ def test_interpolate():
     assert interpolate(((x, 1), (2, 3)), x) is S.One
     assert interpolate({x: 1, 2: 3}, x) is S.One
     assert interpolate(((2, x), (1, 3)), x) == x**2 - 4*x + 6
+    assert interpolate([1, 4, 9], 2.0) == 4
+    assert interpolate([1, 4, 9], 2.5) == 6.25
+    raises(ValueError, lambda: interpolate([(1, 1), (1, 2)], x))
+    assert interpolate([(1, 1), (2, 4)], 2) == 4
 
 
 def test_rational_interpolate():

@@ -191,13 +191,17 @@ def interpolate(data, x):
     else:
         if isinstance(data[0], tuple):
             X, Y = list(zip(*data))
-            if x in X:
-                return S(Y[X.index(x)])
         else:
             if x in range(1, n + 1):
-                return S(data[x - 1])
+                return S(data[int(x) - 1])
             Y = list(data)
             X = list(range(1, n + 1))
+
+    if len(set(X)) != len(X):
+        raise ValueError("Interpolation points must be distinct")
+
+    if x in X:
+        return S(Y[X.index(x)])
 
     try:
         return interpolating_poly(n, x, X, Y).expand()
