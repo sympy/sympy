@@ -5397,18 +5397,27 @@ def pexquo(f, g, *gens, **args):
 @public
 def div(f, g, *gens, **args):
     """
-    Compute polynomial division of ``f`` and ``g``.
+    Return the quotient and remainder of polynomial division of ``f`` by ``g``.
 
     Examples
     ========
 
     >>> from sympy import div, ZZ, QQ
-    >>> from sympy.abc import x
+    >>> from sympy.abc import x, y
 
     >>> div(x**2 + 1, 2*x - 4, domain=ZZ)
     (0, x**2 + 1)
     >>> div(x**2 + 1, 2*x - 4, domain=QQ)
     (x/2 + 1, 5)
+
+    For multivariate expressions, the first generator is the main variable
+    for division. SymPy infers the generator order if it is omitted.
+    Pass the generators explicitly to choose the main variable:
+
+    >>> div(x + y, x, x, y)
+    (1, y)
+    >>> div(x + y, x, y, x)
+    (0, x + y)
 
     """
     options.allowed_flags(args, ['auto', 'polys'])
