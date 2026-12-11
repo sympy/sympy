@@ -11,14 +11,14 @@ from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (acos, asin, atan, cos, sin, tan)
 from sympy.functions.special.bessel import (besselj, besselk, bessely, jn)
-from sympy.functions.special.error_functions import erf
+from sympy.functions.special.error_functions import erf, Ci
 from sympy.integrals.integrals import Integral
 from sympy.logic.boolalg import And
 from sympy.matrices import Matrix
 from sympy.simplify.ratsimp import ratsimp
 from sympy.simplify.simplify import simplify
 from sympy.integrals.heurisch import components, heurisch, heurisch_wrapper
-from sympy.testing.pytest import XFAIL, slow
+from sympy.testing.pytest import slow
 from sympy.integrals.integrals import integrate
 from sympy import S
 
@@ -216,17 +216,14 @@ def test_heurisch_hacking():
 def test_heurisch_function():
     assert heurisch(f(x), x) is None
 
-@XFAIL
 def test_heurisch_function_derivative():
-    # TODO: it looks like this used to work just by coincindence and
-    # thanks to sloppy implementation. Investigate why this used to
-    # work at all and if support for this can be restored.
-
     df = diff(f(x), x)
 
     assert heurisch(f(x)*df, x) == f(x)**2/2
     assert heurisch(f(x)**2*df, x) == f(x)**3/3
     assert heurisch(df/f(x), x) == log(f(x))
+    assert heurisch(x*df + f(x), x) == x*f(x)
+    assert heurisch(df**2, x) is None
 
 
 def test_heurisch_wrapper():
@@ -422,3 +419,22 @@ def test_heurisch_issue_26504():
     ans = 972*2**(3*x)*3**(7*x)/(3*log(2) + 7*log(3))
     assert heurisch(f, x) == ans
     assert integrate(f, x) == ans
+
+
+def test_heurisch_function_products():
+    f = Function('f')(x)
+    g = Function('g')(x)
+
+    for F in (
+            f*sin(x),
+            f*g,
+            f/g,
+            f/(1 + g**2),
+            g*sin(f),
+            sqrt(1 + f**2),
+    ):
+        assert heurisch(F.diff(x), x) == F
+
+
+def test_nonrational_derivatives():
+    assert heurisch(Ci(x)*besselj(0, 2*sqrt(7*x)), x) is None
