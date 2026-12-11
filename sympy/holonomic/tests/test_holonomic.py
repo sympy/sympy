@@ -243,6 +243,18 @@ def test_from_meijerg():
     assert p == q
 
 
+def test_HolonomicSequence_default_u0():
+    n = symbols('n', integer=True)
+    _, Sn = RecurrenceOperators(ZZ.old_poly_ring(n), 'Sn')
+    a = HolonomicSequence(Sn)
+    b = HolonomicSequence(Sn)
+    assert a.u0 == [] and b.u0 == []
+    assert a.u0 is not b.u0
+    a.u0.append(1)
+    assert b.u0 == []
+    assert HolonomicSequence(Sn).u0 == []
+
+
 def test_to_Sequence():
     x = symbols('x')
     R, Dx = DifferentialOperators(ZZ.old_poly_ring(x), 'Dx')
