@@ -2797,3 +2797,15 @@ def test_issue_26504_solve_empty_symbols():
     assert solve([log(2) + log(3) - log(6)]) == {}
     assert solve([x - 1, cos(1)**2 + sin(1)**2 - 1], x) == {x: 1}
     assert solve([x - 1, cos(1)**2 + sin(1)**2 - 2], x) == []
+
+
+def test_issue_31702():
+    # unrad can introduce a change of variable with more than one inverse;
+    # every branch has to be inverted back or valid roots are dropped.
+    x = symbols('x', real=True)
+    u = x**2 + 7
+    assert solve(sqrt(u) + sqrt(sqrt(u)) - 6, x) == [-3, 3]
+
+    xp = symbols('xp', positive=True)
+    up = xp**2 + 7
+    assert solve(sqrt(up) + sqrt(sqrt(up)) - 6, xp) == [3]
