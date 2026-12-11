@@ -1711,6 +1711,11 @@ class LatexPrinter(Printer):
     def _deal_with_super_sub(self, string: str, style='plain') -> str:
         name, supers, subs = self._split_super_sub(string)
 
+        if name and '{' in string and not self._settings["disable_split_super_sub"]:
+            base = re.match(r"[A-Za-z]+(?=[_^])", name)
+            if base and base[0].lower().endswith(tuple(modifier_dict)):
+                name = translate(base[0]) + name[base.end():]
+
         # apply the style only to the name
         if style == 'bold':
             name = "\\mathbf{{{}}}".format(name)

@@ -442,6 +442,7 @@ def test_latex_symbols():
     assert latex(Symbol('omega1')) == r"\omega_{1}"
     assert latex(Symbol('91')) == r"91"
     assert latex(Symbol('alpha_new')) == r"\alpha_{new}"
+    assert latex(Symbol('xdot^{sup}_{sub}')) == r"\dot{x}^{sup}_{sub}"
     assert latex(Symbol('C^orig')) == r"C^{orig}"
     assert latex(Symbol('x^alpha')) == r"x^{\alpha}"
     assert latex(Symbol('beta^alpha')) == r"\beta^{\alpha}"
