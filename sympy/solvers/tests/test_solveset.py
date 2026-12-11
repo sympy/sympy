@@ -1957,9 +1957,9 @@ def test_nonlinsolve_positive_dimensional():
 def test_nonlinsolve_issue_30522():
     x, y = symbols('x y', real=True)
     assert nonlinsolve([(x**2 - 1)/(x - 1) - x - 1, y - 1], [x, y]) == \
-        FiniteSet((Complement(FiniteSet(x), FiniteSet(1)), 1))
+        ProductSet(S.Reals - FiniteSet(1), FiniteSet(1))
     assert nonlinsolve([(x**2 - 4)/(x - 2) - x - 2, y - 3], [x, y]) == \
-        FiniteSet((Complement(FiniteSet(x), FiniteSet(2)), 3))
+        ProductSet(S.Reals - FiniteSet(2), FiniteSet(3))
 
 
 def test_nonlinsolve_issue_30521():
@@ -2089,7 +2089,7 @@ def test_nonlinsolve_denominator_restrictions_polynomial():
     assert nonlinsolve([(x*y - x)/(x - 1) - y, y - 1], [x, y]) is S.EmptySet
     assert nonlinsolve([(x - y)/(x - 1), y - 2], [x, y]) == FiniteSet((2, 2))
     assert nonlinsolve([(x**2 - 1)/(x - 1) - x - 1], [x, y]) == \
-        FiniteSet((Complement(FiniteSet(x), FiniteSet(1)), y))
+        ProductSet(S.Complexes - FiniteSet(1), S.Complexes)
 
 
 def test_nonlinsolve_polysys():
