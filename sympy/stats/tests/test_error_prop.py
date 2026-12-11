@@ -46,6 +46,11 @@ def test_variance_prop_with_covar():
     covar_y_z = Covariance(b, c)
     cases = {
         x + y: var_x + var_y + 2*covar_x_y,
+        x - y: var_x + var_y - 2*covar_x_y,
+        -x - y: var_x + var_y + 2*covar_x_y,
+        2*x - 3*y: 4*var_x + 9*var_y - 12*covar_x_y,
+        t*x - phi*y: t**2*var_x + phi**2*var_y - 2*t*phi*covar_x_y,
+        x - y + z: var_x + var_y + var_z - 2*covar_x_y + 2*covar_x_z - 2*covar_y_z,
         a + y: var_x + var_y + 2*covar_x_y,
         x + y + z: var_x + var_y + var_z + \
                    2*covar_x_y + 2*covar_x_z + 2*covar_y_z,
