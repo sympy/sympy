@@ -19,7 +19,7 @@ from sympy.core.evalf import (
 from sympy.core.function import Derivative, expand_mul, _mexpand
 from sympy.core.mul import Mul, _keep_coeff
 from sympy.core.intfunc import ilcm
-from sympy.core.numbers import I, Integer, equal_valued, NegativeInfinity
+from sympy.core.numbers import I, Integer, Rational, equal_valued, NegativeInfinity
 from sympy.core.relational import Relational, Equality
 from sympy.core.symbol import Dummy, Symbol
 from sympy.core.sympify import sympify, _sympify
@@ -5011,6 +5011,30 @@ def _obvious_leading(expr, gen):
     return None
 
 
+def _nonzero_witness(expr, trials=3, *, seed=None):
+    """Prove nonzero by exact evaluation of a polynomial over QQ.
+
+    Return True for a nonzero witness, or None if unsupported or inconclusive.
+    Zero evaluations are never evidence of an identity.
+    """
+    from sympy.core.random import _randint
+
+    for node in preorder_traversal(expr):
+        if not (node.is_Rational or node.is_Symbol and node.is_commutative
+                or node.is_Add or node.is_Mul
+                or node.is_Pow and node.exp.is_Integer and node.exp >= 0):
+            return None
+
+    syms = sorted(expr.free_symbols, key=lambda s: s.sort_key())
+    randint = _randint(seed)
+    for _ in range(trials):
+        reps = {s: Rational(randint(-10, 10), randint(1, 10)) for s in syms}
+        value = expr.xreplace(reps)
+        if value.is_Rational and value != 0:
+            return True
+    return None
+
+
 def _zero_leading_factor(expr):
     """Find a factor that vanishes on expansion, without expanding products."""
     if expr.is_Mul:
@@ -5020,8 +5044,9 @@ def _zero_leading_factor(expr):
                 return zero
     elif expr.is_Pow and expr.exp.is_Integer and expr.exp > 0:
         return _zero_leading_factor(expr.base)
-    elif expr.is_Add and _mexpand(expr, recursive=True) is S.Zero:
-        return expr
+    elif expr.is_Add and not _nonzero_witness(expr):
+        if _mexpand(expr, recursive=True) is S.Zero:
+            return expr
 
 
 def _obvious_generator(gen):
