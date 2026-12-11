@@ -1697,6 +1697,10 @@ class LatexPrinter(Printer):
     _print_RandomSymbol = _print_Symbol
 
     def _split_super_sub(self, name: str) -> tuple[str, list[str], list[str]]:
+        if name and '{' in name and not self._settings["disable_split_super_sub"]:
+            base = re.match(r"[A-Za-z]+(?=[_^])", name)
+            if base and (base[0] in tex_greek_dictionary or base[0].lower() in greek_letters_set):
+                return (translate(base[0]) + name[base.end():], [], [])
         if name is None or '{' in name:
             return (name, [], [])
         elif self._settings["disable_split_super_sub"]:

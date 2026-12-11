@@ -438,6 +438,7 @@ def test_latex_symbols():
     assert latex(Gamma * lmbda) == r"\Gamma \lambda"
     assert latex(Symbol('q1')) == r"q_{1}"
     assert latex(Symbol('q21')) == r"q_{21}"
+    assert latex(Symbol('mu_{n-2}')) == r"\mu_{n-2}"
     assert latex(Symbol('epsilon0')) == r"\epsilon_{0}"
     assert latex(Symbol('omega1')) == r"\omega_{1}"
     assert latex(Symbol('91')) == r"91"
