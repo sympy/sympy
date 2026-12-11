@@ -287,3 +287,12 @@ def test_issue_30061():
 
     for k in invalid:
         assert construct_domain(k) == (EX, EX(k))
+
+
+def test_issue_23775_expanded_constants():
+    assert construct_domain([-y**2 + (y - 1)*(y + 1) + 1]) == (ZZ, [ZZ(0)])
+    assert construct_domain([-y**2 + (y - 1)*(y + 1) + 1], field=True) == (QQ, [QQ(0)])
+    assert construct_domain([((y + 1)**2 - y**2 - 2*y) / 2]) == (QQ, [QQ(1, 2)])
+    assert construct_domain([1 / ((y + 1)*(y - 1) - y**2 + 1)])[0] == EX
+    assert construct_domain([-y**2 + (y - 1)*(y + 1) + 1], expand=False)[0] == EX
+    assert construct_domain([I*(1.0 - I)], expand=False)[0] == EX
