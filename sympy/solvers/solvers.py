@@ -1720,8 +1720,15 @@ def _solve(f, *symbols, **flags):
                 eq, cov = u
                 if cov:
                     isym, ieq = cov
-                    inv = _vsolve(ieq, symbol, **flags)[0]
-                    rv = {inv.subs(xi) for xi in _solve(eq, isym, **flags)}
+                    inverses = _vsolve(ieq, symbol, **flags)
+                    if inverses:
+                        # every inverse branch of the change of variable has
+                        # to be inverted back; keeping only the first one can
+                        # drop valid roots (e.g. for nested square roots)
+                        rv = {inv.subs(xi) for inv in inverses
+                              for xi in _solve(eq, isym, **flags)}
+                    else:
+                        rv = None
                 else:
                     try:
                         rv = set(_vsolve(eq, symbol, **flags))
