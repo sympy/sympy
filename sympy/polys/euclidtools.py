@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from functools import cache
+import math
+import operator
 from typing import overload, Literal, TYPE_CHECKING
 
 from sympy.polys.densearith import (
@@ -31,6 +34,7 @@ from sympy.polys.densebasic import (
     dup_LC, dmp_LC, dmp_ground_LC,
     dmp_multi_deflate, dmp_inflate,
     dup_convert, dmp_convert,
+    dmp_to_dict, dmp_from_dict,
     dmp_apply_pairs)
 from sympy.polys.densetools import (
     dup_clear_denoms, dmp_clear_denoms,
@@ -53,6 +57,8 @@ from sympy.polys.polyerrors import (
 if TYPE_CHECKING:
     from sympy.polys.domains.field import Field
     from sympy.polys.domains.domain import Domain, Er, Ef
+    from sympy.polys.monomials import monom
+    from sympy.polys.sparsetools import smp
 
 
 def dup_half_gcdex(f: dup[Ef], g: dup[Ef], K: Field[Ef]) -> tuple[dup[Ef], dup[Ef]]:
@@ -844,6 +850,506 @@ def dmp_resultant(
 
 
 
+def _dup_prs_discriminant(f: dup[Er], K: Domain[Er]) -> Er:
+    """Compute the discriminant of ``f`` in ``K[x]`` via subresultant PRS."""
+    d = dup_degree(f)
+    s = -1 if ((d * (d - 1)) // 2) % 2 else 1
+    c = dup_LC(f, K)
+
+    fp = dup_diff(f, 1, K)
+    if not fp:
+        return K.zero
+
+    r = dup_resultant(f, fp, K)
+    drop = d - 1 - dup_degree(fp)
+    if drop:
+        r *= c**drop
+
+    return K.quo(r, c*K(s))
+
+
+def _int_bezout_bareiss(f: list[int]) -> int:
+    """Compute the discriminant of an integer polynomial via Bezout-Bareiss."""
+    n = len(f) - 1
+    c = f[::-1]
+    g = [(i + 1)*c[i + 1] for i in range(n)] + [0]
+    B = [[0]*n for _ in range(n)]
+
+    for p in range(1, n + 1):
+        cp, gp = c[p], g[p]
+        for q in range(p):
+            if p == n and q == n - 1:
+                B[n - 1][n - 1] = n
+                continue
+            t = cp*g[q] - c[q]*gp
+            for k in range(p - q):
+                i, j = p - 1 - k, q + k
+                if i == n - 1:
+                    B[i][j] = g[j]
+                elif j == n - 1:
+                    B[i][j] = g[i]
+                else:
+                    B[i][j] += t
+
+    uf = 1
+    for k in range(n - 1):
+        akk = B[k][k]
+        if not akk:
+            for i in range(k + 1, n):
+                if B[i][k]:
+                    B[k], B[i] = B[i], B[k]
+                    uf = -uf
+                    akk = B[k][k]
+                    break
+            else:
+                return 0
+        akkm1 = B[k - 1][k - 1] if k else 1
+        bk = B[k]
+        for i in range(k + 1, n):
+            bi = B[i]
+            bik = bi[k]
+            for j in range(k + 1, n):
+                bi[j] = (bi[j]*akk - bik*bk[j]) // akkm1
+
+    return uf*B[-1][-1]
+
+
+def _dup_zz_discriminant_int(f: list[int], zz_dom: Domain) -> int:
+    """Compute the discriminant of a non-constant integer polynomial ``f``."""
+    acc = 1
+    while len(f) > 2 and not f[-1]:
+        if not f[-2]:
+            return 0
+        acc *= f[-2]*f[-2]
+        f = f[:-1]
+
+    n = len(f) - 1
+    if n == 1:
+        return acc
+    if not any(f[1:-1]):
+        s = -1 if ((n*(n - 1)) // 2) % 2 else 1
+        return acc*s*(n**n)*(f[0]**(n - 1))*(f[-1]**(n - 1))
+    if n == 2:
+        a, b, c = f
+        return acc*(b*b - 4*a*c)
+    if n == 3:
+        a, b, c, d = f
+        ad = a*d
+        return acc*((b*b - 4*a*c)*(c*c - 4*b*d) + ad*(2*b*c - 27*ad))
+    if n == 4:
+        a, b, c, d, e = f
+        ae4 = 4*a*e
+        p = b*d - ae4
+        q = ae4*c - a*d*d - b*b*e
+        csqr = c*c
+        return acc*(p*p*(csqr - 4*p) + q*(c*(4*csqr - 18*p) - 27*q))
+    if n <= 7:
+        return acc*_int_bezout_bareiss(f)
+    return acc*int(_dup_prs_discriminant([zz_dom(v) for v in f], zz_dom))
+
+
+def _bezout_matrix(f, zero, from_int, add, sub, mul):
+    """Build the symmetric ``n x n`` Bezout matrix for ``Res(f, f') / lc(f)``."""
+    n = len(f) - 1
+    c = f[::-1]
+    g = [mul(from_int(i + 1), c[i + 1]) for i in range(n)] + [zero]
+    B = [[zero for _ in range(n)] for _ in range(n)]
+
+    for p in range(1, n + 1):
+        cp, gp = c[p], g[p]
+        for q in range(p):
+            if p == n and q == n - 1:
+                B[n - 1][n - 1] = from_int(n)
+                continue
+            t = sub(mul(cp, g[q]), mul(c[q], gp))
+            for k in range(p - q):
+                i, j = p - 1 - k, q + k
+                if i == n - 1:
+                    B[i][j] = g[j]
+                elif j == n - 1:
+                    B[i][j] = g[i]
+                else:
+                    B[i][j] = add(B[i][j], t)
+
+    return B
+
+
+def _det_laplace_bitmask(B, zero, add, sub, mul):
+    """Evaluate ``det(B)`` division-free via column-sorted bitmask memoization."""
+    n = len(B)
+    col_order = sorted(range(n), key=lambda col: sum(1 for row in range(n) if B[row][col]))
+    inv = sum(
+        1
+        for i in range(n)
+        for j in range(i + 1, n)
+        if col_order[i] > col_order[j]
+    )
+    last_col = col_order[-1]
+
+    @cache
+    def det(mask: int, depth: int):
+        if depth == n - 1:
+            row = (mask & -mask).bit_length() - 1
+            return B[row][last_col]
+        col = col_order[depth]
+        acc = zero
+        sign = 0
+        m = mask
+        while m:
+            lsb = m & -m
+            row = lsb.bit_length() - 1
+            val = B[row][col]
+            if val:
+                term = mul(val, det(mask ^ lsb, depth + 1))
+                acc = sub(acc, term) if (sign & 1) else add(acc, term)
+            m ^= lsb
+            sign += 1
+        return acc
+
+    res = det((1 << n) - 1, 0)
+    return sub(zero, res) if (inv & 1) else res
+
+
+def _supports_bareiss(K: Domain) -> bool:
+    """Return True if ``K`` is an exact integral domain suitable for ``ddm_idet``."""
+    if K.is_ZZ or K.is_QQ or K.is_FF or K.is_ZZ_I or K.is_QQ_I or K.is_AlgebraicField:
+        return True
+    if K.is_FractionField:
+        return True
+    if K.is_Poly:
+        return _supports_bareiss(K.dom) # type: ignore[attr-defined]
+    return False
+
+
+def _use_laplace_bezout(B: list[list], n: int) -> bool:
+    """Return True when the Bezout matrix size/sparsity avoids exponential Laplace blowup."""
+    if n <= 8:
+        return True
+    if n <= 12:
+        nnz = sum(1 for row in B for val in row if val)
+        return nnz <= 4*n
+    return False
+
+
+def _dup_bezout_discriminant(f: dup[Er], K: Domain[Er]) -> Er:
+    """Compute the discriminant of ``f`` in ``K[x]`` via Bezout determinant or PRS."""
+    n = len(f) - 1
+    B = _bezout_matrix(f, K.zero, K, operator.add, operator.sub, operator.mul)
+    if _use_laplace_bezout(B, n):
+        return _det_laplace_bitmask(B, K.zero, operator.add, operator.sub, operator.mul)
+    if _supports_bareiss(K):
+        from sympy.polys.matrices.dense import ddm_idet
+        return ddm_idet(B, K)
+    return _dup_prs_discriminant(f, K)
+
+
+def _sylvester_var_bound(degs: list[int], deg_w: int) -> int:
+    """Upper bound on parameter degree of ``disc(f)`` from Sylvester columns."""
+    total = 0
+    for col in range(2*deg_w - 1):
+        mx = -1
+        for r in range(deg_w - 1):
+            j = col - r
+            if 0 <= j <= deg_w and degs[j] > mx:
+                mx = degs[j]
+        for r in range(deg_w):
+            j = col - r
+            if 0 <= j < deg_w and degs[j] > mx:
+                mx = degs[j]
+        if mx < 0:
+            return -1
+        total += mx
+    return total - degs[0]
+
+
+def _dict_to_dense_int(d: dict[monom, int], degs: list[int]):
+    """Convert a sparse integer polynomial dict into ascending nested lists."""
+    if not degs:
+        return d.get((), 0)
+    D = degs[0]
+    sub_degs = degs[1:]
+    buckets: list[dict[monom, int]] = [{} for _ in range(D + 1)]
+    for mon, coeff in d.items():
+        buckets[mon[0]][mon[1:]] = coeff
+    if not sub_degs:
+        return [b.get((), 0) for b in buckets]
+    return [_dict_to_dense_int(b, sub_degs) if b else None for b in buckets]
+
+
+def _dense_copy_int(p, level: int):
+    if level == 1:
+        return list(p)
+    return [_dense_copy_int(sub, level - 1) if sub is not None else None for sub in p]
+
+
+def _dense_scale_int(p, xv: int, level: int) -> None:
+    if level == 1:
+        for i in range(len(p)):
+            p[i] *= xv
+        return
+    for sub in p:
+        if sub is not None:
+            _dense_scale_int(sub, xv, level - 1)
+
+
+def _dense_scale_add_int(acc, xv: int, add, level: int) -> None:
+    if level == 1:
+        if add is None:
+            for i in range(len(acc)):
+                acc[i] *= xv
+        else:
+            la, lb = len(acc), len(add)
+            if lb > la:
+                acc.extend([0]*(lb - la))
+            for i in range(len(acc)):
+                acc[i] = acc[i]*xv + (add[i] if i < lb else 0)
+        return
+    if add is None:
+        for sub in acc:
+            if sub is not None:
+                _dense_scale_int(sub, xv, level - 1)
+        return
+    la, lb = len(acc), len(add)
+    if lb > la:
+        acc.extend([None]*(lb - la))
+    for i in range(len(acc)):
+        bi = add[i] if i < lb else None
+        if acc[i] is None:
+            if bi is not None:
+                acc[i] = _dense_copy_int(bi, level - 1)
+        else:
+            _dense_scale_add_int(acc[i], xv, bi, level - 1)
+
+
+def _dense_eval_int(p, xv: int, level: int):
+    """Evaluate ascending dense integer polynomial ``p`` at outermost ``xv``."""
+    if p is None:
+        return 0 if level == 1 else None
+    if level == 1:
+        if not xv:
+            return p[0]
+        res = 0
+        for c in reversed(p):
+            res = res*xv + c
+        return res
+    if not xv:
+        return _dense_copy_int(p[0], level - 1) if p[0] is not None else None
+    acc = None
+    for sub in reversed(p):
+        if acc is None:
+            if sub is not None:
+                acc = _dense_copy_int(sub, level - 1)
+        else:
+            _dense_scale_add_int(acc, xv, sub, level - 1)
+    return acc
+
+
+def _dense_has_nonzero(p, level: int) -> bool:
+    if p is None:
+        return False
+    if level == 1:
+        return any(p)
+    return any(_dense_has_nonzero(sub, level - 1) for sub in p)
+
+
+def _sym_int_points():
+    yield 0
+    k = 1
+    while True:
+        yield k
+        yield -k
+        k += 1
+
+
+def _newton_1d_rows(ys_rows: list[list[int]], pts: list[int], D: int, L: int) -> list[int]:
+    """Interpolate ``D + 1`` vector-valued points into flat row-major coefficients."""
+    dd = [list(r) for r in ys_rows]
+    for j in range(1, D + 1):
+        for i in range(D, j - 1, -1):
+            step = pts[i] - pts[i - j]
+            cur, prev = dd[i], dd[i - 1]
+            for col in range(L):
+                cur[col] = (cur[col] - prev[col]) // step
+
+    out = [[0]*L for _ in range(D + 1)]
+    out[0] = dd[D]
+    for i in range(D - 1, -1, -1):
+        p = pts[i]
+        deg = D - i
+        row_dd = dd[i]
+        for k in range(deg, 0, -1):
+            ck, ck1 = out[k], out[k - 1]
+            for col in range(L):
+                ck[col] = ck1[col] - p*ck[col]
+        c0 = out[0]
+        for col in range(L):
+            c0[col] = row_dd[col] - p*c0[col]
+
+    flat: list[int] = []
+    for r in out:
+        flat.extend(r)
+    return flat
+
+
+def _mv_flat_zz_interp(f_dense: list, bounds: list[int], zz_dom: Domain) -> list[int]:
+    """Recursively evaluate and interpolate the discriminant over ``ZZ``."""
+    m = len(bounds)
+    if m == 1:
+        D = bounds[0]
+        pts: list[int] = []
+        ys: list[list[int]] = []
+        pg = _sym_int_points()
+        while len(pts) <= D:
+            xv = next(pg)
+            lc = _dense_eval_int(f_dense[0], xv, 1)
+            if lc:
+                fx = [lc] + [_dense_eval_int(p, xv, 1) for p in f_dense[1:]]
+                pts.append(xv)
+                ys.append([_dup_zz_discriminant_int(fx, zz_dom)])
+        return _newton_1d_rows(ys, pts, D, 1)
+
+    D = bounds[0]
+    rem = bounds[1:]
+    pts = []
+    ys = []
+    pg = _sym_int_points()
+    while len(pts) <= D:
+        xv = next(pg)
+        sub_lc = _dense_eval_int(f_dense[0], xv, m)
+        if _dense_has_nonzero(sub_lc, m - 1):
+            pts.append(xv)
+            sub_f = [sub_lc] + [_dense_eval_int(p, xv, m) for p in f_dense[1:]]
+            ys.append(_mv_flat_zz_interp(sub_f, rem, zz_dom))
+    return _newton_1d_rows(ys, pts, D, len(ys[0]))
+
+
+def _composite_dicts_discriminant(
+    dicts_k: list[dict[monom, Er]], ngens: int, K0: Domain[Er]
+) -> dict[monom, Er] | None:
+    """Compute multivariate parameter discriminant over ``ZZ`` or ``QQ`` if interpolation is favorable."""
+    n = len(dicts_k) - 1
+    zz_dom = K0 if K0.is_ZZ else K0.get_ring()
+
+    dicts: list[dict[monom, int]]
+    if K0.is_QQ:
+        denom_lcm = 1
+        for cd_k in dicts_k:
+            for coeff in cd_k.values():
+                denom_lcm = math.lcm(denom_lcm, int(K0.denom(coeff)))
+        dicts = [
+            {mon: int(K0.numer(c))*(denom_lcm // int(K0.denom(c))) for mon, c in cd_k.items()}
+            for cd_k in dicts_k
+        ]
+    else:
+        denom_lcm = 1
+        dicts = [{mon: int(K0.numer(c)) for mon, c in cd_k.items()} for cd_k in dicts_k]
+
+    g_int = math.gcd(*(c for cd in dicts for c in cd.values()))
+    if g_int > 1:
+        dicts = [{mon: c // g_int for mon, c in cd.items()} for cd in dicts]
+
+    min_exp = [min((mon[vi] for cd in dicts for mon in cd)) for vi in range(ngens)]
+    if any(min_exp):
+        dicts = [
+            {tuple(e - m_e for e, m_e in zip(mon, min_exp)): c for mon, c in cd.items()}
+            for cd in dicts
+        ]
+
+    deflate_strides = [0]*ngens
+    for cd in dicts:
+        for mon in cd:
+            for vi, exp in enumerate(mon):
+                deflate_strides[vi] = math.gcd(deflate_strides[vi], exp)
+    for vi, step in enumerate(deflate_strides):
+        if not step:
+            deflate_strides[vi] = 1
+    if any(step > 1 for step in deflate_strides):
+        deflated = [
+            {tuple(exp // step for exp, step in zip(mon, deflate_strides)): c for mon, c in cd.items()}
+            for cd in dicts
+        ]
+    else:
+        deflated = dicts
+
+    active: list[tuple[int, int]] = []
+    for vi in range(ngens):
+        var_degs = [max((mon[vi] for mon in cd), default=-1) for cd in deflated]
+        if max(var_degs) > 0:
+            bound = _sylvester_var_bound(var_degs, n)
+            if bound < 0:
+                return {}
+            active.append((bound, vi))
+
+    cg = math.gcd(g_int, denom_lcm)
+    num_pow = (g_int // cg)**(2*n - 2)
+    den_pow = (denom_lcm // cg)**(2*n - 2)
+
+    def _convert_coeff(val: int) -> Er:
+        v = val*num_pow
+        if den_pow == 1:
+            return K0(v)
+        return K0.exquo(K0(v), K0(den_pow))
+
+    if not active:
+        zero_mon = (0,)*ngens
+        scalar_val = _dup_zz_discriminant_int([cd.get(zero_mon, 0) for cd in deflated], zz_dom)
+        if not scalar_val:
+            return {}
+        out_mon = tuple(m_e*(2*n - 2) for m_e in min_exp)
+        return {out_mon: _convert_coeff(scalar_val)}
+
+    active.sort()
+    bounds = [b for b, _ in active]
+    act_vars = [vi for _, vi in active]
+
+    n_pts = math.prod(b + 1 for b in bounds)
+    nnz_c = sum(1 for cd in deflated if cd)
+    avg_terms = sum(len(cd) for cd in deflated) / nnz_c
+
+    if n == 4:
+        use_interp = len(act_vars) >= 2 and avg_terms >= 16 and n_pts <= 50_000
+    else:
+        use_interp = n_pts <= 200_000 and (
+            len(act_vars) == 1
+            or n_pts <= 100*(avg_terms*avg_terms)*(1 << min(n - 3, 6))
+        )
+
+    if not use_interp:
+        return None
+
+    proj = [
+        {tuple(mon[vi] for vi in act_vars): c for mon, c in cd.items()}
+        for cd in deflated
+    ]
+    max_degs = [
+        max((mon[ai] for cd in proj for mon in cd), default=0)
+        for ai in range(len(act_vars))
+    ]
+    f_dense = [_dict_to_dense_int(cd, max_degs) if cd else None for cd in proj]
+
+    flat = _mv_flat_zz_interp(f_dense, bounds, zz_dom)
+    base_mon = [m_e*(2*n - 2) for m_e in min_exp]
+    m_act = len(act_vars)
+    exps = [0]*m_act
+    res: dict[monom, Er] = {}
+
+    for val in flat:
+        if val:
+            full = list(base_mon)
+            for ai, vi in enumerate(act_vars):
+                full[vi] += exps[ai]*deflate_strides[vi]
+            res[tuple(full)] = _convert_coeff(val)
+        pos = m_act - 1
+        while pos >= 0:
+            exps[pos] += 1
+            if exps[pos] <= bounds[pos]:
+                break
+            exps[pos] = 0
+            pos -= 1
+
+    return res
+
+
 def _dup_discriminant_explicit(f: dup[Er], K: Domain[Er]) -> Er:
     """Discriminant of ``f`` of degree 2, 3 or 4 in ``K[x]`` by formula. """
     if len(f) == 3:
@@ -882,24 +1388,45 @@ def dup_discriminant(f: dup[Er], K: Domain[Er]) -> Er:
 
     if d <= 0:
         return K.zero
-    elif d == 1:
+    if d == 1:
         return K.one
-    elif d <= 4 and K.is_Exact:
-        return _dup_discriminant_explicit(f, K)
-    else:
-        s = (-1)**((d*(d - 1)) // 2)
-        c = dup_LC(f, K)
+    if not K.is_Exact:
+        return _dup_prs_discriminant(f, K)
 
-        fp = dup_diff(f, 1, K)
-        if not fp:
+    factor = K.one
+    while len(f) > 2 and not f[-1]:
+        if not f[-2]:
             return K.zero
+        factor *= f[-2]*f[-2]
+        f = f[:-1]
 
-        r = dup_resultant(f, fp, K)
-        drop = d - 1 - dup_degree(fp)
-        if drop:
-            r *= c**drop
+    d = dup_degree(f)
+    if d == 1:
+        return factor
+    if not any(f[1:-1]):
+        s = -1 if ((d*(d - 1)) // 2) % 2 else 1
+        return factor*K(s)*(K(d)**d)*(f[0]**(d - 1))*(f[-1]**(d - 1))
 
-        return K.quo(r, c*K(s))
+    if K.is_ZZ:
+        return factor*K(_dup_zz_discriminant_int([int(c) for c in f], K))
+    if K.is_QQ:
+        zz_dom = K.get_ring()
+        common, fz = dup_clear_denoms(f, K, zz_dom, convert=True)
+        val = _dup_zz_discriminant_int([int(c) for c in fz], zz_dom)
+        return factor*K.exquo(K(val), K(common)**(2*d - 2))
+
+    if K.is_Poly and (K.dom.is_ZZ or K.dom.is_QQ) and d >= 4: # type: ignore[attr-defined]
+        res_dict = _composite_dicts_discriminant(
+            [c.to_dict() for c in f], len(K.gens), K.dom # type: ignore[attr-defined]
+        )
+        if res_dict is not None:
+            return factor*K.new(res_dict)
+
+    if d <= 4:
+        return factor*_dup_discriminant_explicit(f, K)
+    if K.is_Poly or K.is_FractionField:
+        return factor*_dup_bezout_discriminant(f, K)
+    return factor*_dup_prs_discriminant(f, K)
 
 
 def _dmp_discriminant_explicit(f: dmp[Er], u: int, K: Domain[Er]) -> dmp[Er]:
@@ -944,6 +1471,54 @@ def _dmp_discriminant_explicit(f: dmp[Er], u: int, K: Domain[Er]) -> dmp[Er]:
         assert False
 
 
+def _dmp_prs_discriminant(f: dmp[Er], u: int, K: Domain[Er]) -> dmp[Er] | Er:
+    """Compute the discriminant of ``f`` in ``K[X]`` via multivariate subresultant PRS."""
+    d, v = dmp_degree(f, u), u - 1
+    s = (-1)**((d*(d - 1)) // 2)
+    c = dmp_LC(f, K)
+
+    fp = dmp_diff(f, 1, u, K)
+    if dmp_zero_p(fp, u):
+        return dmp_zero(v, K)
+
+    r = dmp_resultant(f, fp, u, K)
+    drop = d - 1 - dmp_degree(fp, u)
+    if drop:
+        r = dmp_mul(r, dmp_pow(c, drop, v, K), v, K)
+    c = dmp_mul_ground(c, K(s), v, K)
+
+    return dmp_quo(r, c, v, K)
+
+
+def _dmp_bezout_or_prs_discriminant(
+    f: dmp[Er], dicts: list[smp[Er]], u: int, K: Domain[Er]
+) -> dmp[Er] | Er:
+    """Compute multivariate discriminant via sparse Bezout determinant, or PRS for large dense inputs."""
+    from sympy.polys.sparsetools import smp_add, smp_sub, smp_mul
+
+    d = len(f) - 1
+    z_mon = (0,)*u
+    zero_d: smp[Er] = {}
+
+    def _from_int(k: int) -> smp[Er]:
+        c = K(k)
+        return {z_mon: c} if c else {}
+
+    def _add(a: smp[Er], b: smp[Er]) -> smp[Er]:
+        return smp_add(a, b, K, u)
+
+    def _sub(a: smp[Er], b: smp[Er]) -> smp[Er]:
+        return smp_sub(a, b, K, u)
+
+    def _mul(a: smp[Er], b: smp[Er]) -> smp[Er]:
+        return smp_mul(a, b, K, u)
+
+    B = _bezout_matrix(dicts, zero_d, _from_int, _add, _sub, _mul)
+    if _use_laplace_bezout(B, d):
+        return dmp_from_dict(_det_laplace_bitmask(B, zero_d, _add, _sub, _mul), u - 1, K)
+    return _dmp_prs_discriminant(f, u, K)
+
+
 def dmp_discriminant(f: dmp[Er], u: int, K: Domain[Er]) -> dmp[Er] | Er:
     """
     Computes discriminant of a polynomial in `K[X]`.
@@ -965,25 +1540,41 @@ def dmp_discriminant(f: dmp[Er], u: int, K: Domain[Er]) -> dmp[Er] | Er:
 
     if d <= 0:
         return dmp_zero(v, K)
-    elif d == 1:
+    if d == 1:
         return dmp_one(v, K)
-    elif d <= 4 and K.is_Exact:
-        return _dmp_discriminant_explicit(f, u, K)
-    else:
-        s = (-1)**((d*(d - 1)) // 2)
-        c = dmp_LC(f, K)
+    if not K.is_Exact:
+        return _dmp_prs_discriminant(f, u, K)
 
-        fp = dmp_diff(f, 1, u, K)
-        if dmp_zero_p(fp, u):
+    factor = dmp_one(v, K)
+    while len(f) > 2 and dmp_zero_p(f[-1], v):
+        if dmp_zero_p(f[-2], v):
             return dmp_zero(v, K)
+        factor = dmp_mul(factor, dmp_sqr(f[-2], v, K), v, K)
+        f = f[:-1]
 
-        r = dmp_resultant(f, fp, u, K)
-        drop = d - 1 - dmp_degree(fp, u)
-        if drop:
-            r = dmp_mul(r, dmp_pow(c, drop, v, K), v, K)
-        c = dmp_mul_ground(c, K(s), v, K)
+    d = dmp_degree(f, u)
+    if d == 1:
+        return factor
 
-        return dmp_quo(r, c, v, K)
+    if all(dmp_zero_p(c, v) for c in f[1:-1]):
+        s = -1 if ((d*(d - 1)) // 2) % 2 else 1
+        a_b = dmp_pow(dmp_mul(f[0], f[-1], v, K), d - 1, v, K)
+        disc = dmp_mul_ground(a_b, K(s)*(K(d)**d), v, K)
+        return dmp_mul(factor, disc, v, K)
+
+    dicts: list[smp[Er]] | None = None
+    if d >= 4 and (K.is_ZZ or K.is_QQ):
+        dicts = [dmp_to_dict(c, v, K) for c in f]
+        res_dict = _composite_dicts_discriminant(dicts, u, K)
+        if res_dict is not None:
+            return dmp_mul(factor, dmp_from_dict(res_dict, v, K), v, K)
+
+    if d <= 4:
+        return dmp_mul(factor, _dmp_discriminant_explicit(f, u, K), v, K)
+
+    if dicts is None:
+        dicts = [dmp_to_dict(c, v, K) for c in f]
+    return dmp_mul(factor, _dmp_bezout_or_prs_discriminant(f, dicts, u, K), v, K)
 
 
 def _dup_rr_trivial_gcd(f, g, K):
