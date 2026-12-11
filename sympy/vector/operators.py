@@ -311,7 +311,7 @@ def gradient(field, doit=True):
 
     if not isinstance(field, (Vector, Dyadic)):
         # scalar field
-        if len(coord_sys) > 1:
+        if len({system._root for system in coord_sys}) < len(coord_sys):
             if isinstance(field, Add):
                 return VectorAdd.fromiter(gradient(i) for i in field.args)
             if isinstance(field, Mul):
@@ -319,18 +319,13 @@ def gradient(field, doit=True):
                 return VectorAdd.fromiter(field / i * gradient(i) for i in s)
             return Gradient(field)
 
-        coord_sys = next(iter(coord_sys))
-        h1, h2, h3 = coord_sys.lame_coefficients()
-        i, j, k = coord_sys.base_vectors()
-        x, y, z = coord_sys.base_scalars()
-        vx = Derivative(field, x) / h1
-        vy = Derivative(field, y) / h2
-        vz = Derivative(field, z) / h3
-
-        if doit:
-            return (vx * i + vy * j + vz * k).doit()
-        return vx * i + vy * j + vz * k
-
+        result = VectorAdd.fromiter(
+            Derivative(field, q) / h * e
+            for system in coord_sys
+            for q, h, e in zip(system.base_scalars(), system.lame_coefficients(),
+                               system.base_vectors())
+        )
+        return result.doit() if doit else result
     elif isinstance(field, Vector):
         # vector field
         if len(coord_sys) > 1:
