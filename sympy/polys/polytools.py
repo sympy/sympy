@@ -16,7 +16,7 @@ from sympy.core.decorators import _sympifyit
 from sympy.core.exprtools import Factors, factor_nc, factor_terms
 from sympy.core.evalf import (
     pure_complex, evalf, fastlog, _evalf_with_bounded_error, quad_to_mpmath)
-from sympy.core.function import Derivative, expand_mul
+from sympy.core.function import Derivative, expand_mul, _mexpand
 from sympy.core.mul import Mul, _keep_coeff
 from sympy.core.intfunc import ilcm
 from sympy.core.numbers import I, Integer, equal_valued, NegativeInfinity
@@ -5011,6 +5011,19 @@ def _obvious_leading(expr, gen):
     return None
 
 
+def _zero_leading_factor(expr):
+    """Find a factor that vanishes on expansion, without expanding products."""
+    if expr.is_Mul:
+        for arg in expr.args:
+            zero = _zero_leading_factor(arg)
+            if zero is not None:
+                return zero
+    elif expr.is_Pow and expr.exp.is_Integer and expr.exp > 0:
+        return _zero_leading_factor(expr.base)
+    elif expr.is_Add and _mexpand(expr, recursive=True) is S.Zero:
+        return expr
+
+
 def _obvious_generator(gen):
     # Conservatively require the generator to behave atomically under
     # exponentiation and not be an Add (since
@@ -5035,7 +5048,14 @@ def _obvious_leading_query(expr, gen):
         # fallback may still require full polynomial expansion.
         and not (expr.is_Add and len(expr.args) >= 17)
     ):
-        return _obvious_leading(expr, gen)
+        result = _obvious_leading(expr, gen)
+        if result is not None:
+            zero = _zero_leading_factor(result[1])
+            if zero is None:
+                return result
+            reduced = expr.xreplace({zero: S.Zero})
+            if reduced != expr:
+                return _obvious_leading_query(reduced, gen)
 
 
 def _obvious_leading_data(f, gens, args):
