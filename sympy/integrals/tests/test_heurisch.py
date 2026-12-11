@@ -421,5 +421,20 @@ def test_heurisch_issue_26504():
     assert integrate(f, x) == ans
 
 
+def test_heurisch_function_products():
+    f = Function('f')(x)
+    g = Function('g')(x)
+
+    for F in (
+            f*sin(x),
+            f*g,
+            f/g,
+            f/(1 + g**2),
+            g*sin(f),
+            sqrt(1 + f**2),
+    ):
+        assert heurisch(F.diff(x), x) == F
+
+
 def test_nonrational_derivatives():
     assert heurisch(Ci(x)*besselj(0, 2*sqrt(7*x)), x) is None
