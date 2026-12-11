@@ -160,7 +160,7 @@ class LatexPrinter(Printer):
         "symbol_names": {},
         "root_notation": True,
         "mat_symbol_style": "plain",
-        "vector_zero_symbol": None,
+        "vector_zero_symbol": r"\mathbf{0}",
         "imaginary_unit": "i",
         "gothic_re_im": False,
         "decimal_separator": "period",
@@ -779,15 +779,19 @@ class LatexPrinter(Printer):
 
         return tex
 
+    def _print_VectorZero(self, expr):
+        return self._settings['vector_zero_symbol']
+
+    def _print_DyadicZero(self, expr):
+        z = self._settings['vector_zero_symbol']
+        return rf"({z}|{z})"
+
     def _print_BasisDependent(self, expr: 'BasisDependent'):
         from sympy.vector import Vector
 
         o1: list[str] = []
         if expr == expr.zero:
-            symbol = self._settings['vector_zero_symbol']
-            if symbol is None:
-                return expr.zero._latex_form
-            return symbol if isinstance(expr, Vector) else rf"({symbol}|{symbol})"
+            return expr.zero._latex_form
         if isinstance(expr, Vector):
             items = expr.separate().items()
         else:
@@ -3172,8 +3176,8 @@ def latex(expr, **settings):
         If set to ``False``, exponents of the form ``1/n`` are printed in fractional
         form. Default is ``True``, to print exponent in root form.
     vector_zero_symbol : string, optional
-        LaTeX notation for the zero vector, including its occurrences in the
-        zero dyadic. Defaults to a bold zero. For example, use
+        LaTeX notation for the zero vector and both factors of the zero dyadic
+        in :mod:`sympy.vector` only. Defaults to a bold zero. For example, use
         ``vector_zero_symbol=r"\vec{0}"`` for arrow notation.
 
     mat_symbol_style : string, optional
