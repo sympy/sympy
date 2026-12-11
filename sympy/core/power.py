@@ -392,7 +392,7 @@ class Pow(Expr):
                 base = Mod(base, q)
                 return Mod(Pow(base, exp, evaluate=False), q)
 
-            if isinstance(exp, Pow) and exp.is_integer and exp.is_number:
+            if (isinstance(exp, Pow) and exp.is_integer and exp.is_number and q.is_Integer):
                 bit_length = int(q).bit_length()
                 # XXX Mod-Pow actually attempts to do a hanging evaluation
                 # if this dispatched function returns None.
