@@ -2116,7 +2116,14 @@ def test_mathml_piecewise():
     assert mathml(Piecewise((x, x <= 1), (x**2, True))) == \
         '<piecewise><piece><ci>x</ci><apply><leq/><ci>x</ci><cn>1</cn></apply></piece><otherwise><apply><power/><ci>x</ci><cn>2</cn></apply></otherwise></piecewise>'
 
-    raises(ValueError, lambda: mathml(Piecewise((x, x <= 1))))
+    assert mathml(Piecewise((x, x <= 1))) == (
+        '<piecewise><piece><ci>x</ci><apply><leq/><ci>x</ci><cn>1</cn></apply>'
+        '</piece></piecewise>')
+
+    pw = Piecewise((1, x < 0), (2, x < 1))
+    assert mathml(pw) == (
+        '<piecewise><piece><cn>1</cn>' + mathml(x < 0) + '</piece>'
+        '<piece><cn>2</cn>' + mathml((x >= 0) & (x < 1)) + '</piece></piecewise>')
 
 
 def test_issue_17857():
