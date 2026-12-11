@@ -1,5 +1,8 @@
 from __future__ import annotations
-from sympy.functions import binomial, bspline_basis_set, interpolating_spline
+from sympy.functions import binomial
+from sympy.functions.special.bsplines import (
+    bspline_basis, bspline_basis_set, interpolating_spline,
+    _bspline_basis_set)
 from sympy.core.numbers import Float, Rational
 from sympy.core.singleton import S
 from sympy.core.symbol import symbols
@@ -115,11 +118,36 @@ def test_clamped_degree_5():
                    (x >= 0) & (x <= 1)), (0, True))
         for n in range(d + 1)]
 
+
 def test_mixed_precision_knots():
     a = S.One
     b = a + Rational(1, 10**20)
     f, = bspline_basis_set(1, (a, b, Float(2)), x)
     assert f.subs(x, (a + b)/2) == S.Half
+
+
+def test_shared_basis_set():
+    a = symbols('a', positive=True)
+    z = symbols('z', nonnegative=True)
+    for knots in [(0, 0, 1, Rational(3, 2), 3, 3, 4),
+                  (0, a, 2*a, 3*a, 4*a),
+                  (0, 1, 2, Float(3), 4), (0, 0, 0, 0)]:
+        for d in range(len(knots) - 1):
+            expected = [bspline_basis(d, knots, i, z)
+                        for i in range(len(knots) - d - 1)]
+            assert bspline_basis_set(d, knots, z) == expected
+    assert bspline_basis_set(4, range(5), x) == []
+
+    # Repeated calls must return independent lists.
+    knots = tuple(range(5))
+    basis = bspline_basis_set(2, knots, x)
+    expected = basis[:]
+    basis.clear()
+    assert bspline_basis_set(2, knots, x) == expected
+    _bspline_basis_set.cache_clear()
+    for v in (x, y, x, y):
+        bspline_basis_set(2, knots, v)
+    assert _bspline_basis_set.cache_info().hits == 2
 
 
 # Tests for interpolating_spline

@@ -88,6 +88,9 @@ def _bspline_polys(d, knots, x):
     """Compute the polynomial pieces on successive knot intervals."""
     from sympy.polys.rings import ring
 
+    if not all(k.is_finite is True for k in knots) or not all(
+            (a <= b) is S.true for a, b in pairwise(knots)):
+        return None
     domain, t = construct_domain(knots, field=True)
     if not domain.is_Exact:
         # Domain conversion may make distinct knots equal.
@@ -212,11 +215,9 @@ def bspline_basis(d, knots, n, x):
         )
     elif d > 0:
         support = tuple(knots[i] for i in range(n, n + d + 2))
-        if all(k.is_finite is True for k in support) and all(
-                (a <= b) is S.true for a, b in pairwise(support)):
-            row = _bspline_polys(d, support, x)
-            if row is not None:
-                return _bspline_piecewise(row[0], support, x).xreplace({x: xvar})
+        row = _bspline_polys(d, support, x)
+        if row is not None:
+            return _bspline_piecewise(row[0], support, x).xreplace({x: xvar})
         denom = knots[n + d + 1] - knots[n + 1]
         if denom != S.Zero:
             B = (knots[n + d + 1] - x) / denom
@@ -239,6 +240,19 @@ def bspline_basis(d, knots, n, x):
     return result.xreplace({x: xvar})
 
 
+@lru_cache(maxsize=8)
+def _bspline_basis_set(d, knots, x):
+    # Keep a small cache since each entry contains an entire basis set.
+    support = tuple(sympify(k) for k in knots)
+    t = Dummy()
+    row = _bspline_polys(d, support, t)
+    if row is not None:
+        return tuple(
+            _bspline_piecewise(pieces, support[i:i + d + 2], t).xreplace({t: x})
+            for i, pieces in enumerate(row))
+    return None
+
+
 def bspline_basis_set(d, knots, x):
     """
     Return the ``len(knots)-d-1`` B-splines at *x* of degree *d*
@@ -249,8 +263,8 @@ def bspline_basis_set(d, knots, x):
 
     This function returns a list of piecewise polynomials that are the
     ``len(knots)-d-1`` B-splines of degree *d* for the given knots.
-    This function calls ``bspline_basis(d, knots, n, x)`` for different
-    values of *n*.
+    The polynomial recurrence is shared across the basis splines when
+    possible.
 
     Examples
     ========
@@ -287,8 +301,15 @@ def bspline_basis_set(d, knots, x):
     bspline_basis
 
     """
-    n_splines = len(knots) - d - 1
-    return [bspline_basis(d, tuple(knots), i, x) for i in range(n_splines)]
+    indices = range(len(knots) - d - 1)
+    if not indices:
+        return []
+    knots = tuple(knots)
+    if d > 0:
+        basis = _bspline_basis_set(d, knots, x)
+        if basis is not None:
+            return list(basis)
+    return [bspline_basis(d, knots, i, x) for i in indices]
 
 
 def interpolating_spline(d, x, X, Y):
