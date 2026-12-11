@@ -73,6 +73,25 @@ def test_atomic_classes():
 def test_ordinal():
     assert Ordinal() is ord0
 
+
+def test_hash_consistency_with_integers():
+    from sympy import Integer
+
+    assert hash(ord0) == hash(0) == hash(Integer(0))
+    assert len({ord0, 0, Integer(0)}) == 1
+
+    for n in (1, 5):
+        ordinal = Ordinal.convert(n)
+        omega_power = OmegaPower(0, n)
+
+        assert hash(ordinal) == hash(n) == hash(Integer(n))
+        assert len({ordinal, n, Integer(n)}) == 1
+
+        assert omega_power == n
+        assert hash(omega_power) == hash(n) == hash(Integer(n))
+        assert len({omega_power, n, Integer(n)}) == 1
+
+
 def test_ordinal_canonical():
     assert raises(ValueError, lambda: Ordinal(OmegaPower(0, 3), OmegaPower(0, 2)))
     assert raises(ValueError, lambda: Ordinal(OmegaPower(0, 1), OmegaPower(1, 1)))
