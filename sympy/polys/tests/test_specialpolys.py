@@ -6,7 +6,7 @@ from sympy.core.numbers import Rational as Q
 from sympy.core.symbol import symbols
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.ntheory.generate import prime
-from sympy.polys.domains.integerring import ZZ
+from sympy.polys.domains import GF, ZZ
 from sympy.polys.numberfields.minpoly import minimal_polynomial
 from sympy.polys.polytools import Poly
 from sympy.utilities.iterables import permute_signs
@@ -90,6 +90,17 @@ def test_random_poly():
 
     assert poly.degree() == 10
     assert all(-100 <= coeff <= 100 for coeff in poly.coeffs()) is True
+
+    poly = random_poly(x, 3, 0, 5, domain=GF(5), polys=True)
+    assert poly.degree() == 3
+
+    raises(ValueError, lambda: random_poly(x, 3, 0, 0))
+    raises(ValueError, lambda: random_poly(x, 0, 0, 0))
+    raises(ValueError, lambda: random_poly(x, -1, 1, 3))
+    raises(ValueError, lambda: random_poly(x, 2, 5, 5, domain=GF(5)))
+    raises(ValueError, lambda: random_poly(x, 2, -5, 5, domain=GF(1)))
+    raises(ValueError, lambda: random_poly(x, 2, 5, 1))
+    raises(ValueError, lambda: random_poly(x, Q(5, 2), -5, 5))
 
 
 def test_interpolating_poly():
