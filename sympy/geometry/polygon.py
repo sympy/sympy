@@ -870,16 +870,17 @@ class Polygon(GeometrySet):
         Examples
         ========
 
-        >>> from sympy import Polygon, Rational
+        >>> from sympy import Polygon, S
         >>> p = Polygon((0, 0), (4, 0), (4, 2), (0, 2))
-        >>> p.as_curve()(Rational(7, 2))
-        Point2D(0, 1)
+        >>> c = p.as_curve()
+        >>> all(c(i + S.Half) == s.midpoint for i, s in enumerate(p.sides))
+        True
 
         On the normalized interval [0, 1], each side of this rectangle
         takes one quarter of the interval, regardless of its length.
 
         >>> n = p.as_curve().normalized
-        >>> n(Rational(1, 4)), n(Rational(1, 2))
+        >>> n(S(1)/4), n(S.Half)
         (Point2D(4, 0), Point2D(4, 2))
 
         See Also
