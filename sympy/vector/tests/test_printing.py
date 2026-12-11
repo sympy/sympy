@@ -137,7 +137,9 @@ def test_pretty_print_unicode_v():
 
 
 def test_latex_printing():
-    assert latex(v[0]) == '\\mathbf{\\hat{0}}'
+    assert latex(v[0]) == '\\mathbf{0}'
+    assert latex(v[0], vector_zero_symbol=r'\vec{0}') == r'\vec{0}'
+    assert latex(d[0], vector_zero_symbol=r'\vec{0}') == r'(\vec{0}|\vec{0})'
     assert latex(v[1]) == '\\mathbf{\\hat{i}_{N}}'
     assert latex(v[2]) == '- \\mathbf{\\hat{i}_{N}}'
     assert latex(v[5]) == ('\\left(a\\right)\\mathbf{\\hat{i}_{N}} + ' +
@@ -148,7 +150,7 @@ def test_latex_printing():
                            '{\\textbf{C}}^{2} - \\int f{\\left(b \\right)}\\,' +
                            ' db\\right)\\mathbf{\\hat{k}_{N}}')
     assert latex(s) == '3 \\boldsymbol{y}_{\\textbf{C}} \\boldsymbol{x}_{\\textbf{N}}^{2}'
-    assert latex(d[0]) == '(\\mathbf{\\hat{0}}|\\mathbf{\\hat{0}})'
+    assert latex(d[0]) == '(\\mathbf{0}|\\mathbf{0})'
     assert latex(d[4]) == ('\\left(a\\right)\\left(\\mathbf{\\hat{i}_{N}}\\middle|' +
                            '\\mathbf{\\hat{k}_{N}}\\right)')
     assert latex(d[9]) == ('\\left(\\mathbf{\\hat{k}_{C}}\\middle|' +

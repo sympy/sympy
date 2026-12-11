@@ -160,6 +160,7 @@ class LatexPrinter(Printer):
         "symbol_names": {},
         "root_notation": True,
         "mat_symbol_style": "plain",
+        "vector_zero_symbol": None,
         "imaginary_unit": "i",
         "gothic_re_im": False,
         "decimal_separator": "period",
@@ -783,7 +784,10 @@ class LatexPrinter(Printer):
 
         o1: list[str] = []
         if expr == expr.zero:
-            return expr.zero._latex_form
+            symbol = self._settings['vector_zero_symbol']
+            if symbol is None:
+                return expr.zero._latex_form
+            return symbol if isinstance(expr, Vector) else rf"({symbol}|{symbol})"
         if isinstance(expr, Vector):
             items = expr.separate().items()
         else:
@@ -3167,6 +3171,11 @@ def latex(expr, **settings):
     root_notation : boolean, optional
         If set to ``False``, exponents of the form ``1/n`` are printed in fractional
         form. Default is ``True``, to print exponent in root form.
+    vector_zero_symbol : string, optional
+        LaTeX notation for the zero vector, including its occurrences in the
+        zero dyadic. Defaults to a bold zero. For example, use
+        ``vector_zero_symbol=r"\vec{0}"`` for arrow notation.
+
     mat_symbol_style : string, optional
         Can be either ``'plain'`` (default) or ``'bold'``. If set to
         ``'bold'``, a :class:`~.MatrixSymbol` ``A`` will be printed as ``\mathbf{A}``,
