@@ -413,6 +413,7 @@ def test_linear_system():
         {x: t*(-n-1)/n, y: 0, z: t*(-n-1)/n}
 
     assert solve([x + y + z + t, -z - t], x, y, z, t) == {x: -y, z: -t}
+    raises(ValueError, lambda: solve_linear_system(Matrix([[1, 2, 3]]), x, y, z))
 
 
 @XFAIL
