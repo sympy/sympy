@@ -437,6 +437,8 @@ def test_reflect():
     assert q.vertices == [Point(1, 0), Point(0, -1), Point(-1, 0), Point(0, 1)]
     assert p.area == Polygon(*p.vertices).area
     assert q.area == Polygon(*q.vertices).area
+    assert q.encloses_point(Point(0, 0)) is True
+    assert q.encloses_point(Point(2, 0)) is False
     ref = p.reflect(Line((0, 0), (1, 0)))
     assert ref.vertices == [Point(1, 0), Point(0, -1), Point(-1, 0), Point(0, 1)]
 
