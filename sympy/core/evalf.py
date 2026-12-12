@@ -903,6 +903,8 @@ def evalf_pow(v: 'Pow', prec: int, options) -> TMP_RES:
     if yim and yim_acc is not None and yim_acc < 2:
         if exp.as_real_imag()[1].is_zero:
             yim = None
+    if not (yre or yim):
+        return fone, None, target_prec, None
 
     # Pure exponential function; no need to evalf the base
     if base is S.Exp1:
