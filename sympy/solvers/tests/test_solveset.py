@@ -3221,8 +3221,25 @@ def test_solve_exponential():
 
 # logarithmic tests
 def test_logarithmic():
-    assert solveset_real(log(x - 3) + log(x + 3), x) == FiniteSet(
-        -sqrt(10), sqrt(10))
+    # -sqrt(10) is not a solution: log(-sqrt(10) - 3) + log(-sqrt(10) + 3)
+    # is 2*I*pi there, since the imaginary parts of the two logarithms cancel
+    assert solveset_real(log(x - 3) + log(x + 3), x) == FiniteSet(sqrt(10))
+    assert solveset_real(log(x - 3) + log(x + 3) - 2*I*pi, x) == \
+        FiniteSet(-sqrt(10))
+    assert solveset_real(2*log(x) - log(x**2), x) == Interval.open(0, oo)
+    assert solveset_real(log(x) - log(2*x) + log(2), x) == \
+        S.Reals - FiniteSet(0)
+    assert solveset_real(log(x) - log(x + 1) - log(2), x) == FiniteSet(-2)
+    # a pole of a logarithm's argument is undefined as well
+    assert solveset_real(log(1/x) - log(2/x) + log(2), x) == \
+        S.Reals - FiniteSet(0)
+    # a Piecewise is left to its own branch handling
+    assert solveset_real(
+        Piecewise((log(x) - log(2*x) + log(2), x > 1), (0, True)), x) == S.Reals
+    # over the complex numbers the logarithm is multi-valued, so the roots
+    # of the combined equation are kept
+    assert solveset(log(x) + log(x - 1), x, S.Complexes) == FiniteSet(
+        Rational(1, 2) - sqrt(5)/2, Rational(1, 2) + sqrt(5)/2)
     assert solveset_real(log(x + 1) - log(2*x - 1), x) == FiniteSet(2)
     assert solveset_real(log(x + 3) + log(1 + 3/x) - 3, x) == FiniteSet(
         -3 + sqrt(-12 + exp(3))*exp(Rational(3, 2))/2 + exp(3)/2,

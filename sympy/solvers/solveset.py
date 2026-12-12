@@ -1284,6 +1284,16 @@ def _solveset(f, symbol, domain, _check=False):
     # for ordinary equations, expansion can settle independence immediately
     # without needing to solve further
     if expanded.is_zero:
+        if f.has(log) and not f.is_Piecewise:
+            # the expression vanishes identically but not necessarily
+            # everywhere it is written: a logarithm in ``f`` is undefined
+            # where its argument is zero or infinite, and those points can
+            # be lost in the expansion.  A Piecewise is left to the branch
+            # handling below, which knows which branch applies where.
+            result = domain
+            for l in f.atoms(log):
+                result -= _log_undefined(l.args[0], symbol, domain)
+            return result
         return domain
     elif not expanded.has(symbol):
         return S.EmptySet
@@ -1934,6 +1944,20 @@ def _is_exponential(f, symbol):
     return rv
 
 
+def _log_undefined(expr, symbol, domain):
+    """Return the points of ``domain`` at which ``log(expr)`` is undefined.
+
+    ``log(expr)`` is undefined where ``expr`` is zero and where it is
+    infinite, which for a rational ``expr`` means the zeros of its
+    denominator.
+    """
+    num, den = expr.as_numer_denom()
+    undefined = _solveset(num, symbol, domain)
+    if den != 1:
+        undefined += _solveset(den, symbol, domain)
+    return undefined
+
+
 def _solve_logarithm(lhs, rhs, symbol, domain):
     r"""
     Helper to solve logarithmic equations which are reducible
@@ -1977,50 +2001,56 @@ def _solve_logarithm(lhs, rhs, symbol, domain):
     >>> x = symbols('x')
     >>> f = log(x - 3) + log(x + 3)
     >>> solve_log(f, 0, x, S.Reals)
-    {-sqrt(10), sqrt(10)}
+    {sqrt(10)}
 
-    * Proof of correctness
+    * Method and proof of correctness
 
-    A logarithm is another way to write exponent and is defined by
+    Condensing the logarithms with ``logcombine(force=True)`` assumes that
+    every argument is positive, so it is not an equivalence transformation:
+    it can introduce roots at which the original expression is not zero.
+    For ``\log(x - 3) + \log(x + 3)`` the condensed equation has the roots
+    `\pm\sqrt{10}`, but at `-\sqrt{10}` the expression equals
+    `2i\pi`, because the imaginary parts of the two logarithms cancel.
 
-    .. math:: {\log_b x} = y \enspace if \enspace b^y = x
+    Exponentiation is not an equivalence transformation either: `e^f = 1`
+    only says that `f` is an integer multiple of `2i\pi`. Together they do
+    give an exact method, in three steps:
 
-    When one side of the equation contains a single logarithm, the
-    equation can be solved by rewriting the equation as an equivalent
-    exponential equation as defined above. But if one side contains
-    more than one logarithm, we need to use the properties of logarithm
-    to condense it into a single logarithm.
+    1. solve `e^f - 1 = 0` to generate candidates,
+    2. remove the points where a logarithm in `f` is undefined,
+    3. keep the candidates at which `f` is real. There `e^f = 1` implies
+       `f = 0`, and since `f` is a sum of logarithms of the same variable,
+       the points where it is not real are exactly the spurious ones.
 
-    Take for example
-
-    .. math:: \log(2x) - 15 = 0
-
-    contains single logarithm, therefore we can directly rewrite it to
-    exponential form as
-
-    .. math:: x = \frac{e^{15}}{2}
-
-    But if the equation has more than one logarithm as
-
-    .. math:: \log(x - 3) + \log(x + 3) = 0
-
-    we use logarithmic identities to convert it into a reduced form
-
-    Using,
-
-    .. math:: \log(a) + \log(b) = \log(ab)
-
-    the equation becomes,
-
-    .. math:: \log((x - 3)(x + 3))
-
-    This equation contains one logarithm and can be solved by rewriting
-    to exponents.
+    Where step 3 cannot be decided symbolically the solutions of the
+    condensed equation are returned, as they were before.
     """
-    new_lhs = logcombine(lhs, force=True)
-    new_f = new_lhs - rhs
+    f = lhs - rhs
 
-    return _solveset(new_f, symbol, domain)
+    # ``logcombine(force=True)`` is not an equivalence transformation: it
+    # assumes that the arguments of the logarithms are positive, so roots of
+    # the combined equation can lie outside the domain of the original
+    # expression.  Exponentiating has the same problem in the other
+    # direction, since ``exp(f) == 1`` only says that ``f`` is an integer
+    # multiple of ``2*pi*I``.  So use the exponentiated equation to generate
+    # candidates, remove the points where a logarithm is undefined, and keep
+    # the candidates at which ``f`` is real, where ``exp(f) == 1`` implies
+    # ``f == 0``.
+    g = exp(f).expand(power_exp=True) - 1
+    candidates = _solveset(g, symbol, domain)
+    for l in f.atoms(log):
+        candidates -= _log_undefined(l.args[0], symbol, domain)
+    if not domain.is_subset(S.Reals):
+        # Over the complex numbers the logarithm is multi-valued, so the
+        # candidates are the solutions for a suitable choice of branch.
+        return candidates
+    real = _solveset(im(f), symbol, candidates)
+    if isinstance(real, ConditionSet):
+        # The condition that ``f`` is real could not be resolved, so the
+        # candidates cannot be filtered; fall back to the solutions of the
+        # combined equation, as before.
+        return _solveset(logcombine(lhs, force=True) - rhs, symbol, domain)
+    return real
 
 
 def _is_logarithmic(f, symbol):
