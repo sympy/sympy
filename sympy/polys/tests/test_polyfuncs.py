@@ -11,6 +11,7 @@ from sympy.polys.polyerrors import (
 
 from sympy.core.singleton import S
 from sympy.core.symbol import symbols
+from sympy.core.numbers import Float
 from sympy.testing.pytest import raises
 
 from sympy.abc import a, b, c, d, e, x, y, z
@@ -101,8 +102,16 @@ def test_interpolate():
     assert interpolate(((2, x), (1, 3)), x) == x**2 - 4*x + 6
     assert interpolate([1, 4, 9], 2.0) == 4
     assert interpolate([1, 4, 9], 2.5) == 6.25
-    raises(ValueError, lambda: interpolate([(1, 1), (1, 2)], x))
     assert interpolate([(1, 1), (2, 4)], 2) == 4
+    assert interpolate([1, 4, 9], Float(2)) == 4
+    assert interpolate([(0.5, 3), (2, 4)], S.Half) == 3
+    raises(ValueError, lambda: interpolate([(1, 1), (1, 2)], x))
+    raises(ValueError, lambda: interpolate([(1, 1), (1, 2)], 1))
+    raises(ValueError, lambda: interpolate([(S.One, 1), (Float(1), 2)], S.One))
+    raises(ValueError, lambda: interpolate([(S.One, 1), (Float(1), 2)], Float(1)))
+    raises(ValueError, lambda: interpolate([(S.One, 1), (Float(1), 2)], x))
+    raises(ValueError, lambda: interpolate({S.One: 1, Float(1): 2}, S.One))
+    raises(ValueError, lambda: interpolate({S.One: 1, Float(1): 2}, Float(1)))
 
 
 def test_rational_interpolate():
