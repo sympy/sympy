@@ -116,6 +116,11 @@ def test_FreeGroupElm_eliminate_word():
     assert w3.eliminate_word(x, y*z) == y*z*y*z*y**3*z**-1
     assert (y**-3).eliminate_word(y, x**-1*z**-1) == z*x*z*x*z*x
     raises(ValueError, lambda: w.eliminate_word(F.identity, x))
+
+    assert (x**-1*y*x).eliminate_word(x, y) == y
+    assert (x*y*x**-1).eliminate_word(x, y, inverse=False) == y**2*x**-1
+    assert (x*y*x*y*x).eliminate_word(x*y*x, z) == z*y*x
+    assert (x*y*x**-1).eliminate_word(y, inverse=False) == F.identity
     #assert w3.eliminate_word(x, y*x) == y*x*y*x**2*y*x*y*x*y*x*z**3
     #assert w3.eliminate_word(x, x*y) == x*y*x**2*y*x*y*x*y*x*y*z**3
 
