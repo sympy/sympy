@@ -46,7 +46,15 @@ def _unique_nodes(nodes):
 
 def _iterargs_unique(expr):
     """Breadth-first traversal for existence queries on a shared DAG."""
-    args = [expr]
+    while True:
+        yield expr
+        children = expr.args
+        if len(children) != 1:
+            break
+        expr = children[0]
+    if not children:
+        return
+    args = list(children)
     seen = set()
     for node in args:
         key = id(node)
