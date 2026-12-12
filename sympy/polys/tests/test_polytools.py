@@ -31,8 +31,9 @@ from sympy.polys.polytools import (
     GroebnerBasis, is_zero_dimensional,
     _torational_factor_list,
     to_rational_coeffs,
-    gcdex_steps, _obvious_leading, _obvious_generator, _obvious_leading_query,
-    _nonzero_witness, _expensive_expansion, _structural_nonzero)
+    gcdex_steps, _obvious_leading, _obvious_generator,
+    _obvious_leading_query, _nonzero_witness,
+    _expensive_expansion, _structural_nonzero, _affine_leading)
 
 from sympy.polys.polyerrors import (
     MultivariatePolynomialError,
@@ -1369,7 +1370,9 @@ def test_Poly_degree():
     assert Poly(2*y, x, y).degree(gen=y) == 1
     assert Poly(x*y, x, y).degree(gen=y) == 1
 
+    assert degree(0) is -oo
     assert degree(0, x) is -oo
+    assert degree(1) == 0
     assert degree(1, x) == 0
     assert degree(x, x) == 1
 
@@ -1526,6 +1529,28 @@ def test_obvious_leading_queries():
     assert LC(f, x) == 2
     assert LM(f, x) == x
     assert LT(f, x) == 2*x
+
+
+def test_leading_edge_cases():
+    # Unevaluated independent zero power.
+    assert _obvious_leading(
+        Pow(0, 2, evaluate=False), x) == (-oo, 0)
+
+    # Recursive nonzero analysis of products and powers.
+    assert _structural_nonzero(2*y**2)
+
+    # A vanishing factor of the leading coefficient.
+    q = (y + 1)**2 - y**2 - 2*y - 1
+    assert _obvious_leading_query(q*z*x**2 + x, x) == (1, 1)
+
+    # Affine recovery is not applicable.
+    assert _affine_leading(y, x) is None
+    assert _affine_leading(x + 1, x) is None
+
+    # Avoid expansion of an expensive affine coefficient.
+    c = (y + 1)**65536 + 1
+    f = (x + c)**2 - x**2
+    assert _obvious_leading_query(f, x) == (1, 2*c)
 
 
 def test_nonzero_witness():
