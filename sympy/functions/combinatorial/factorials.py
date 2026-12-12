@@ -281,6 +281,42 @@ class factorial(CombinatorialFunction):
 class MultiFactorial(CombinatorialFunction):
     pass
 
+_subfactorial_leaf_size = 32 # determined heuristically; must be a power of 2
+
+def _subfactorial_range(start, stop):
+    # affine transform for the double steps start + 1, ..., stop
+    p, q = 1, 0
+    for i in range(start + 1, stop + 1):
+        k = 2*i
+        a = k*(k - 1)
+        p *= a
+        q = a*q - (k - 1)
+    return p, q
+
+
+def _subfactorial(i):
+    # returns an affine transform to perform,
+    # represented as (scale factor, offset amount)
+    size = i&-i # = 2**val_2(i)
+    return _subfactorial_fenwick(i) if size > _subfactorial_leaf_size else _subfactorial_range(i - size, i)
+
+
+@cacheit
+def _subfactorial_fenwick(i):
+    # a https://en.wikipedia.org/wiki/Fenwick_tree
+    # with addition replaced by composition
+    size = i&-i
+    start = i - size
+
+    j = i - 2*_subfactorial_leaf_size
+    p, q = _subfactorial_range(j, i)
+
+    while j > start:
+        a, b = _subfactorial(j)
+        p, q = p*a, p*b + q
+        j -= j&-j
+
+    return p, q
 
 class subfactorial(CombinatorialFunction):
     r"""The subfactorial counts the derangements of $n$ items and is
@@ -325,14 +361,19 @@ class subfactorial(CombinatorialFunction):
     """
 
     @classmethod
-    @cacheit
     def _eval(cls, n):
         n = int(n)
-        d = 1
-        for k in range(2, n + 1, 2):
-            d = k*(k - 1)*d - (k - 1)
-        return n*d - 1 if n % 2 else d
+        m = n >> 1
 
+        j = m & -2*_subfactorial_leaf_size
+        blocks = [_subfactorial_range(j, m)]
+        while j:
+            blocks.append(_subfactorial(j))
+            j -= j&-j
+        d = 1
+        for p, q in reversed(blocks):
+            d = p*d + q
+        return n*d - 1 if n&1 else d
 
     @classmethod
     def eval(cls, arg):
