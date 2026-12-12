@@ -1616,12 +1616,12 @@ def test_affine_leading():
         (sum((x + i)**1000 for i in range(1, 20)) - 19*x**1000,
             999, 190000),
     ]
-    for f, d, c in cases:
-        assert _obvious_leading_query(f, x) == (d, c)
-        assert degree(f, x) == d
-        assert LC(f, x) == c
-        assert LM(f, x) == x**d
-        assert LT(f, x) == c*x**d
+    for f, deg, lc in cases:
+        assert _obvious_leading_query(f, x) == (deg, lc)
+        assert degree(f, x) == deg
+        assert LC(f, x) == lc
+        assert LM(f, x) == x**deg
+        assert LT(f, x) == lc*x**deg
 
     # More than one leading coefficient vanishes: leave this to Poly.
     f = (x + 1)**4 + (x - 1)**4 - 2*x**4
