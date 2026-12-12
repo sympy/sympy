@@ -218,14 +218,13 @@ class Collector(DefaultPrinting):
         (-1, -1)
 
         """
-        low = -1
-        high = -1
-        for i in range(len(word)-len(w)+1):
-            if word.subword(i, i+len(w)) == w:
-                low = i
-                high = i+len(w)
-                break
-        return low, high
+        if word.group != w.group:
+            return -1, -1
+        try:
+            i = word.subword_index(w)
+        except ValueError:
+            return -1, -1
+        return i, i + len(w)
 
     def map_relation(self, w):
         """
