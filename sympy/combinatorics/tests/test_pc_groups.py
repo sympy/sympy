@@ -1,5 +1,7 @@
 from __future__ import annotations
 from sympy.combinatorics.permutations import Permutation
+from sympy.combinatorics.perm_groups import PermutationGroup
+from sympy.combinatorics.pc_groups import PolycyclicGroup
 from sympy.combinatorics.named_groups import SymmetricGroup, AlternatingGroup, DihedralGroup
 from sympy.matrices import Matrix
 
@@ -51,6 +53,43 @@ def test_pc_presentation():
                 rhs = rhs*free_to_perm[s]**e
 
             assert lhs == rhs
+
+
+def test_collected_word_power_relation():
+    pcgs = [Permutation(0, 1, 2, 3), Permutation(0, 2, 1, size=4),
+            Permutation(0, 1)(2, 3), Permutation(0, 3)(1, 2)]
+    series = [PermutationGroup(pcgs[i:]) for i in range(len(pcgs))]
+    series.append(PermutationGroup(Permutation(3)))
+    pc_group = PolycyclicGroup(pcgs, series, [2, 3, 2, 2])
+    collector = pc_group.collector
+    x0, _, x2, x3 = collector.free_group.generators
+    assert collector.pc_presentation[x0**2] == x2*x3
+    assert collector.collected_word(x0**2) == x2*x3
+    assert collector.collected_word(x0**3) == x0*x2*x3
+    assert collector.collected_word(x0**-1) == x0*x2*x3
+    assert collector.collected_word(x0**4) == collector.free_group.identity
+    for g in series[0].generate_dimino():
+        exponents = collector.exponent_vector(g)
+        reconstructed = series[0].identity
+        for gen, exp in zip(pcgs, exponents):
+            reconstructed *= gen**exp
+        assert reconstructed == g
+
+
+def test_polycyclic_group_redundant_generators():
+    G = PermutationGroup([Permutation(1, 3), Permutation(0, 2),
+                          Permutation(0, 2, 3, 1)])
+    pc_group = G.polycyclic_group()
+    pcgs = pc_group.pcgs
+    for i, H in enumerate(pc_group.pc_series[:-1]):
+        assert set(H.generators) == set(pcgs[i:])
+    assert pc_group.pc_series[0].equals(G)
+    for g in G.generate_dimino():
+        exponents = pc_group.collector.exponent_vector(g)
+        reconstructed = G.identity
+        for gen, exp in zip(pcgs, exponents):
+            reconstructed *= gen**exp
+        assert reconstructed == g
 
 
 def test_exponent_vector():

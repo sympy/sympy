@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from operator import index
 from typing import TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
@@ -702,8 +703,11 @@ class FreeGroupElement(CantSympify, DefaultPrinting, tuple):
         """
         For an associative word `self`, a subword `gen`, and an associative
         word `by` (identity by default), return the associative word obtained by
-        replacing each occurrence of `gen` in `self` by `by`. If `_all = True`,
-        the occurrences of `gen` that may appear after the first substitution will
+        replacing nonoverlapping occurrences of `gen` in `self` by `by`,
+        from left to right. If ``inverse=True`` (the default), occurrences
+        of the inverse of `gen` are also replaced by the inverse of `by`.
+        If `_all = True`, the occurrences of `gen` that may appear after
+        the first substitution will
         also be replaced and so on until no occurrences are found. This might not
         always terminate (e.g. `(x).eliminate_word(x, x**2, _all=True)`).
 
@@ -731,7 +735,7 @@ class FreeGroupElement(CantSympify, DefaultPrinting, tuple):
             by = self.group.identity
         if not gen:
             raise ValueError("gen must be a non-empty word")
-        if self.is_independent(gen) or gen == by:
+        if gen == by:
             return self
         if gen == self:
             return by
@@ -740,19 +744,24 @@ class FreeGroupElement(CantSympify, DefaultPrinting, tuple):
         word = self
         l = len(gen)
 
+        size = len(word)
+        k = 1
         try:
             i = word.subword_index(gen)
-            k = 1
         except ValueError:
-            if not inverse:
-                return word
+            i = size
+        if inverse:
             try:
-                i = word.subword_index(gen**-1)
-                k = -1
+                j = word.subword_index(gen**-1)
             except ValueError:
-                return word
+                j = size
+            if j < i:
+                i, k = j, -1
+        if i == size:
+            return word
 
-        word = word.subword(0, i)*by**k*word.subword(i+l, len(word)).eliminate_word(gen, by)
+        word = (word.subword(0, i)*by**k
+                * word.subword(i+l, size).eliminate_word(gen, by, inverse=inverse))
 
         if _all:
             return word.eliminate_word(gen, by, _all=True, inverse=inverse)
@@ -976,12 +985,20 @@ class FreeGroupElement(CantSympify, DefaultPrinting, tuple):
                     "the length of associative word")
         if to_j <= from_i:
             return group.identity
-        else:
-            letter_form = self.letter_form[from_i: to_j]
-            array_form = self._array_form_from_letter_form(letter_form)
-            return group.dtype._new(array_form)
+        from_i, to_j = index(from_i), index(to_j)
+        result = []
+        offset = 0
+        for symbol, exponent in self.array_form:
+            end = offset + abs(exponent)
+            overlap = min(end, to_j) - max(offset, from_i)
+            if overlap > 0:
+                result.append((symbol, overlap if exponent > 0 else -overlap))
+            if end >= to_j:
+                break
+            offset = end
+        return group.dtype(tuple(result))
 
-    def subword_index(self, word, start = 0):
+    def subword_index(self, word, start=0):
         '''
         Find the index of `word` in `self`.
 
@@ -995,18 +1012,49 @@ class FreeGroupElement(CantSympify, DefaultPrinting, tuple):
         1
 
         '''
-        l = len(word)
-        self_lf = self.letter_form
-        word_lf = word.letter_form
-        index = None
-        for i in range(start,len(self_lf)-l+1):
-            if self_lf[i:i+l] == word_lf:
-                index = i
-                break
-        if index is not None:
-            return index
-        else:
-            raise ValueError("The given word is not a subword of self")
+        start = index(start)
+        size, length = len(self), len(word)
+        error = "The given word is not a subword of self"
+        if start > size - length:
+            raise ValueError(error)
+        if not length:
+            return start
+        source, target = self.array_form, word.array_form
+        first, exp = target[0]
+        count = len(target)
+
+        def find(start):
+            offset = 0
+            for i, (symbol, exponent) in enumerate(source):
+                end = offset + abs(exponent)
+                if symbol == first and exponent*exp > 0:
+                    if count == 1:
+                        pos = max(start, offset)
+                        if pos + length <= end:
+                            return pos
+                    elif i + count <= len(source):
+                        pos = end - abs(exp)
+                        if pos >= max(start, offset):
+                            last, last_exp = target[-1]
+                            s, e = source[i + count - 1]
+                            if (s == last and e*last_exp > 0
+                                    and abs(e) >= abs(last_exp)
+                                    and source[i + 1:i + count - 1] == target[1:-1]):
+                                return pos
+                offset = end
+            return None
+
+        if start < 0:
+            # Negative slice indices refer to the end of the word.
+            # A stop index of zero, however, does not.
+            pos = find(max(0, size + start))
+            if pos is not None and pos + length < size:
+                return pos - size
+            start = 0
+        pos = find(start)
+        if pos is None:
+            raise ValueError(error)
+        return pos
 
     def is_dependent(self, word):
         """

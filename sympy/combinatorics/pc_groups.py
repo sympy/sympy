@@ -218,14 +218,13 @@ class Collector(DefaultPrinting):
         (-1, -1)
 
         """
-        low = -1
-        high = -1
-        for i in range(len(word)-len(w)+1):
-            if word.subword(i, i+len(w)) == w:
-                low = i
-                high = i+len(w)
-                break
-        return low, high
+        if word.group != w.group:
+            return -1, -1
+        try:
+            i = word.subword_index(w)
+        except ValueError:
+            return -1, -1
+        return i, i + len(w)
 
     def map_relation(self, w):
         """
@@ -344,23 +343,13 @@ class Collector(DefaultPrinting):
             s1, e1 = w[0]
             if len(w) == 1:
                 re = self.relative_order[self.index[s1]]
-                q = e1 // re
-                r = e1-q*re
-
-                key = ((w[0][0], re), )
-                key = free_group.dtype(key)
-                if self.pc_presentation[key]:
-                    presentation = self.pc_presentation[key].array_form
-                    sym, exp = presentation[0]
-                    word_ = ((w[0][0], r), (sym, q*exp))
-                    word_ = free_group.dtype(word_)
-                else:
-                    if r != 0:
-                        word_ = ((w[0][0], r), )
-                        word_ = free_group.dtype(word_)
-                    else:
-                        word_ = None
-                word = word.eliminate_word(free_group.dtype(w), word_)
+                q, r = divmod(e1, re)
+                key = free_group.dtype(((s1, re),))
+                word_ = free_group.dtype(((s1, r),)) if r else free_group.identity
+                relation = self.pc_presentation[key]
+                if relation:
+                    word_ *= relation**q
+                word = word.substituted_word(low, high, word_)
 
             if len(w) == 2 and w[1][1] > 0:
                 s2, e2 = w[1]
