@@ -417,6 +417,8 @@ def test_bool_map():
     assert bool_map(a & ~a, b & ~b) == (false, {})
     assert bool_map(a | ~a, b & ~b) is False
 
+    raises(ValueError, lambda: bool_map(x < 0, y < 0))
+
 
 def test_bool_map_smaller():
     expanded = (a | b) & (a | c)

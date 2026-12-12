@@ -3042,11 +3042,11 @@ def _finger(eq):
 
 def bool_map(bool1, bool2, force=False):
     """
-    Return an equivalent version of *bool1* and a mapping between the
-    essential variables of *bool1* and *bool2* that preserves logical
+    Return an equivalent version of ``bool1`` and a mapping between the
+    essential variables of ``bool1`` and ``bool2`` that preserves logical
     equivalence. Inessential variables are removed from both expressions,
     and the expression with fewer operations (as measured by ``count_ops``)
-    is returned in terms of the variables of *bool1*. In a tie, the first
+    is returned in terms of the variables of ``bool1``. In a tie, the first
     expression is preferred. If more than one mapping exists, one of them
     is returned.
 
@@ -3058,6 +3058,9 @@ def bool_map(bool1, bool2, force=False):
     may be present, an exhaustive search using algebraic normal form is used.
     For expressions with more than 8 variables this can take a long time,
     so a ``ValueError`` is raised unless ``force=True``.
+
+    The expressions must be propositional Boolean expressions.
+    Relational expressions are not supported and will raise a ``ValueError``.
 
     Examples
     ========
@@ -3158,7 +3161,7 @@ def bool_map(bool1, bool2, force=False):
     a, b = sympify(bool1), sympify(bool2)
     from sympy.core.relational import Relational
     if a.has(Relational) or b.has(Relational):
-        raise NotImplementedError('expected propositional expressions')
+        raise ValueError('expected propositional, not Relational, expressions')
     m = match(a, b)
     if (isinstance(m, dict) and a.xreplace(m) == b
             and a.count(lambda e: e.is_Symbol) == len(a.free_symbols)):
