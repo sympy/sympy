@@ -1213,3 +1213,14 @@ def test_logcombine_numeric_log_factors():
     for base in [sqrt(2), pi]:
         expr = Mul(Rational(1, 3), 1 + 2*log(base, evaluate=False), evaluate=False)
         assert logcombine(expr) == Rational(1, 3) + log(base**Rational(2, 3))
+
+
+def test_sum_add_no_variable_capture():
+    from sympy import Sum
+    from sympy.simplify.simplify import sum_simplify
+
+    x, m = symbols('x m')
+    e = x*Sum(x, (x, 1, m)) + Sum(x, (x, 1, m))
+    res = sum_simplify(e)
+    assert res.subs({x: 5, m: 2}).doit() == e.subs({x: 5, m: 2}).doit()
+    assert res == (x + 1)*Sum(x, (x, 1, m)) or res == e
