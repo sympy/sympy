@@ -703,8 +703,11 @@ class FreeGroupElement(CantSympify, DefaultPrinting, tuple):
         """
         For an associative word `self`, a subword `gen`, and an associative
         word `by` (identity by default), return the associative word obtained by
-        replacing each occurrence of `gen` in `self` by `by`. If `_all = True`,
-        the occurrences of `gen` that may appear after the first substitution will
+        replacing nonoverlapping occurrences of `gen` in `self` by `by`,
+        from left to right. If ``inverse=True`` (the default), occurrences
+        of the inverse of `gen` are also replaced by the inverse of `by`.
+        If `_all = True`, the occurrences of `gen` that may appear after
+        the first substitution will
         also be replaced and so on until no occurrences are found. This might not
         always terminate (e.g. `(x).eliminate_word(x, x**2, _all=True)`).
 
@@ -732,7 +735,7 @@ class FreeGroupElement(CantSympify, DefaultPrinting, tuple):
             by = self.group.identity
         if not gen:
             raise ValueError("gen must be a non-empty word")
-        if self.is_independent(gen) or gen == by:
+        if gen == by:
             return self
         if gen == self:
             return by
@@ -741,19 +744,24 @@ class FreeGroupElement(CantSympify, DefaultPrinting, tuple):
         word = self
         l = len(gen)
 
+        size = len(word)
+        k = 1
         try:
             i = word.subword_index(gen)
-            k = 1
         except ValueError:
-            if not inverse:
-                return word
+            i = size
+        if inverse:
             try:
-                i = word.subword_index(gen**-1)
-                k = -1
+                j = word.subword_index(gen**-1)
             except ValueError:
-                return word
+                j = size
+            if j < i:
+                i, k = j, -1
+        if i == size:
+            return word
 
-        word = word.subword(0, i)*by**k*word.subword(i+l, len(word)).eliminate_word(gen, by)
+        word = (word.subword(0, i)*by**k
+                * word.subword(i+l, size).eliminate_word(gen, by, inverse=inverse))
 
         if _all:
             return word.eliminate_word(gen, by, _all=True, inverse=inverse)
