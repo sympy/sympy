@@ -1925,3 +1925,31 @@ def test_issue_24726():
     expected_case_6 = Union(ImageSet(Lambda(n, 2*n*pi + 4*pi), Range(0, oo, 1)),
                             ImageSet(Lambda(n, 2*n*pi + 5*pi), Range(0, oo, 1)))
     assert sin_zeros.intersect(Interval(10, oo)).dummy_eq(expected_case_6)
+
+
+def test_interval_union_float_and_rational_endpoints():
+    u1 = Union(Interval.Ropen(0, S.Half), Interval.Lopen(0.5, 1))
+    assert isinstance(u1, Union)
+    assert not u1.contains(S.Half)
+
+    u2 = Union(Interval(0, 1), Interval.open(0.0, 2))
+    assert u2.contains(0) is S.true
+    assert not u2.left_open
+
+    r = Rational(1, 10)
+    f = Float(0.1)
+
+    # Distinct endpoints that Eq considers equal
+    assert Union(Interval.Lopen(r, 1),
+                 Interval(f, 2)) == Interval.Lopen(r, 2)
+
+    assert Union(Interval(0, r),
+                 Interval.Ropen(-1, f)) == Interval.Ropen(-1, f)
+
+    # Actual overlap despite both endpoints being open
+    assert Union(Interval.Ropen(0, f),
+                 Interval.Lopen(r, 1)) == Interval(0, 1)
+
+    # Actual gap despite both endpoints being closed
+    assert isinstance(Union(Interval(0, r),
+                            Interval(f, 1)), Union)

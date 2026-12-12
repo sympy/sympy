@@ -96,16 +96,16 @@ def _(a, b):
         end = Min(a.end, b.end)
         start = Max(a.start, b.start)
         if (end < start or
-           (end == start and (end not in a and end not in b))):
+           (end <= start and (end not in a and end not in b))):
             return None
         else:
             start = Min(a.start, b.start)
             end = Max(a.end, b.end)
 
-            left_open = ((a.start != start or a.left_open) and
-                         (b.start != start or b.left_open))
-            right_open = ((a.end != end or a.right_open) and
-                          (b.end != end or b.right_open))
+            left_open = ((a.start > start or a.left_open) and
+                         (b.start > start or b.left_open))
+            right_open = ((a.end < end or a.right_open) and
+                          (b.end < end or b.right_open))
             return Interval(start, end, left_open, right_open)
 
 @union_sets.register(Interval, UniversalSet)
