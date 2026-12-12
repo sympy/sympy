@@ -49,8 +49,9 @@ from sympy.matrices.exceptions import NonInvertibleMatrixError
 from sympy.matrices import Matrix, zeros
 from sympy.polys import roots, cancel, factor, Poly
 from sympy.polys.solvers import sympy_eqs_to_ring, solve_lin_sys
-from sympy.polys.polyerrors import GeneratorsNeeded, PolynomialError
-from sympy.polys.polytools import gcd
+from sympy.polys.polyerrors import (GeneratorsNeeded, PolificationFailed,
+                                    PolynomialError)
+from sympy.polys.polytools import gcd, groebner, parallel_poly_from_expr
 from sympy.utilities.lambdify import lambdify
 from sympy.utilities.misc import filldedent, debugf
 from sympy.utilities.iterables import (connected_components,
@@ -1788,6 +1789,21 @@ def _remove_duplicate_solutions(solutions: list[dict[Expr, Expr]]
     return solutions_new
 
 
+def _is_inconsistent(exprs):
+    """Return True if ``exprs`` provably have no common zero.
+
+    Every generator, including any parameter, is treated as an independent
+    unknown, so a result of True does not depend on how the equations were
+    inverted. A result of False means nothing.
+    """
+    numers = [e.as_numer_denom()[0] for e in exprs]
+    try:
+        polys, opt = parallel_poly_from_expr(numers)
+    except (PolificationFailed, GeneratorsNeeded):
+        return False
+    return list(groebner(polys, *opt.gens).exprs) == [1]
+
+
 def _solve_system(exprs, symbols, **flags):
     """return ``(linear, solution)`` where ``linear`` is True
     if the system was linear or if no symbols were provided, else False; ``solution``
@@ -1839,11 +1855,11 @@ def _solve_system(exprs, symbols, **flags):
             return linear, sols
 
     polys = []
+    poly_exprs = []
     dens = set()
     failed = []
     result = []
     solved_syms = []
-    inconsistent = False
     linear = True
     manual = flags.get('manual', False)
     checkdens = check = flags.get('check', True)
@@ -1864,6 +1880,7 @@ def _solve_system(exprs, symbols, **flags):
 
         if poly is not None:
             polys.append(poly)
+            poly_exprs.append(exprs[j])
         else:
             failed.append(g)
 
@@ -1886,7 +1903,8 @@ def _solve_system(exprs, symbols, **flags):
             else:
                 result = solve_linear_system(matrix, *symbols, **flags)
             result = [result] if result else []
-            inconsistent = not result
+            if not result and failed and _is_inconsistent(poly_exprs):
+                return False, []
             if failed:
                 if result:
                     solved_syms = list(result[0].keys())  # there is only one result dict
@@ -1929,8 +1947,8 @@ def _solve_system(exprs, symbols, **flags):
                     if result:
                         solved_syms = symbols
                         result = [dict(list(zip(solved_syms, r))) for r in set(result)]
-                    else:
-                        inconsistent = True
+                    elif failed and _is_inconsistent(poly_exprs):
+                        return False, []
                 except NotImplementedError:
                     failed.extend([g.as_expr() for g in polys])
                     solved_syms = []
@@ -2035,11 +2053,6 @@ def _solve_system(exprs, symbols, **flags):
                 for b in bad_results:
                     if b in result:
                         result.remove(b)
-
-    if inconsistent:
-        legal = set(symbols)
-        result = [r for r in result if not any(
-            p.as_expr().subs(r).free_symbols & legal for p in polys)]
 
     if not result:
         return False, []

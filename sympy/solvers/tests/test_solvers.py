@@ -2808,10 +2808,18 @@ def test_issue_25849():
 def test_issue_31730():
     x, y = symbols('x y', real=True)
     assert solve([exp(x) - 2, exp(x) - 3, y*exp(x)], (x, y), dict=True) == []
-    assert solve([exp(x)**2 - 1, exp(x)**2 - 4, y*exp(x)], (x, y),
+    assert solve([exp(x) - 2, exp(2*x) - 3, y*exp(x)], (x, y),
+                 dict=True) == []
+    assert solve([exp(x**2) - 2, exp(x**2) - 3, y*exp(x)], (x, y),
+                 dict=True) == []
+    a = symbols('a', real=True)
+    assert solve([exp(x) - 2, exp(x) - 3, (x - a)*exp(x)], x,
                  dict=True) == []
     assert solve([exp(x) - 2, y*exp(x)], (x, y), dict=True) == [
         {x: log(2), y: 0}]
-    x, a = symbols('x a')
-    assert solve([floor(x) - floor(2*x), x - exp(-a)/2,
-                  sin(x - exp(-a)/2)], x, dict=True) == [{x: exp(-a)/2}]
+    assert solve([cos(x) - cos(y), cos(2*x + 1) - cos(2*y - 1),
+                  (x + y)*exp(x)], (x, y), dict=True) == [{y: -x}]
+    a = symbols('a', positive=True)
+    p = exp(-a)/2
+    assert solve([floor(x) - floor(2*x), x - p, sin(x - p)], x,
+                 dict=True) == [{x: p}]
