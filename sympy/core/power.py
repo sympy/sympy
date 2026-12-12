@@ -11,7 +11,7 @@ from .function import (expand_complex, expand_multinomial,
     expand_mul, _mexpand, PoleError)
 from .logic import fuzzy_bool, fuzzy_not, fuzzy_and, fuzzy_or
 from .parameters import global_parameters
-from .relational import is_gt, is_lt
+from .relational import Eq, is_gt, is_lt
 from .kind import NumberKind, UndefinedKind
 from sympy.utilities.iterables import sift
 from sympy.utilities.exceptions import sympy_deprecation_warning
@@ -1223,6 +1223,16 @@ class Pow(Expr):
             return None
         dbase = self.base.diff(s)
         dexp = self.exp.diff(s)
+
+        if (dexp is S.Zero and not self.exp.is_number
+                and self.exp.is_integer and self.base.is_zero is not False):
+            if self.exp.is_zero:
+                return S.Zero
+            term = self.exp*self.base**(self.exp - 1)*dbase
+            if self.exp.is_zero is None:
+                from sympy.functions.elementary.piecewise import Piecewise
+                return Piecewise((S.Zero, Eq(self.exp, 0)), (term, True))
+            return term
 
         return self * (dexp * log(self.base) + dbase * self.exp/self.base)
 

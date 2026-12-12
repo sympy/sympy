@@ -2126,6 +2126,12 @@ def test_issue_23704():
 
 def test_exp_substitution():
     assert integrate(1/sqrt(1-exp(2*x))) == log(sqrt(1 - exp(2*x)) - 1)/2 - log(sqrt(1 - exp(2*x)) + 1)/2
+    n = Symbol('n', integer=True)
+    for k in (n, n + 1):
+        f = x**(k - 1)*exp(x**k)
+        expected = Piecewise((exp(x**k)/k, Ne(k, 0)), (E*log(x), True))
+        for flags in ({}, {'manual': True}, {'heurisch': True}):
+            assert integrate(f, x, **flags) == expected
 
 
 def test_hyperbolic():

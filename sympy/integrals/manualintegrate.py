@@ -1188,6 +1188,11 @@ def manual_diff(f, symbol):
             return arg.diff(symbol) * sec(arg) * tan(arg)
         elif isinstance(f, csc):
             return -arg.diff(symbol) * csc(arg) * cot(arg)
+        elif (f.is_Pow and f.exp.is_integer and not f.exp.is_number
+                and not f.exp.has_free(symbol) and f.base.is_zero is not False):
+            # Parameter values that make the derivative vanish are
+            # handled by substitution_rule.
+            return f.exp*f.base**(f.exp - 1)*manual_diff(f.base, symbol)
         elif isinstance(f, Add):
             return sum(manual_diff(arg, symbol) for arg in f.args)
         elif isinstance(f, Mul):

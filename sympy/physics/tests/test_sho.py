@@ -5,7 +5,8 @@ from sympy.simplify.simplify import simplify
 
 
 def test_sho_R_nl():
-    omega, r = symbols('omega r')
+    omega = symbols('omega')
+    r = symbols('r', positive=True)
     l = symbols('l', integer=True)
     u = Function('u')
 
