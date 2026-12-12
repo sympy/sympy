@@ -1720,8 +1720,21 @@ def _solve(f, *symbols, **flags):
                 eq, cov = u
                 if cov:
                     isym, ieq = cov
-                    inv = _vsolve(ieq, symbol, **flags)[0]
-                    rv = {inv.subs(xi) for xi in _solve(eq, isym, **flags)}
+                    inverses = _vsolve(ieq, symbol, **flags)
+                    if inverses:
+                        auxiliary_solutions = _solve(eq, isym, **flags)
+                        rv = {inverses[0].subs(xi)
+                              for xi in auxiliary_solutions}
+                        additional = {inv.subs(xi)
+                                      for xi in auxiliary_solutions
+                                      for inv in inverses[1:]}
+                        rv.update(
+                            candidate for candidate in additional - rv
+                            if not check or checksol(
+                                f, symbol, candidate, numerical=False,
+                                force=False) is True)
+                    else:
+                        rv = None
                 else:
                     try:
                         rv = set(_vsolve(eq, symbol, **flags))
