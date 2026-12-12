@@ -37,6 +37,13 @@ def _sympifyit(arg, retval=None):
     return deco
 
 
+def _normalize_index(index, dimension):
+    """Normalize a provably negative matrix index against its dimension."""
+    if dimension is not None and index.is_negative is True:
+        return index + dimension
+    return index
+
+
 class MatrixExpr(Expr):
     """Superclass for Matrix Expressions
 
@@ -290,7 +297,8 @@ class MatrixExpr(Expr):
         return (is_valid(i) and is_valid(j) and
                 (self.rows is None or
                 (i >= -self.rows) != False and (i < self.rows) != False) and
-                (j >= -self.cols) != False and (j < self.cols) != False)
+                (self.cols is None or
+                (j >= -self.cols) != False and (j < self.cols) != False))
 
     def __getitem__(self, key):
         if not isinstance(key, tuple) and isinstance(key, slice):
@@ -303,6 +311,8 @@ class MatrixExpr(Expr):
                 return MatrixSlice(self, i, j)
             i, j = _sympify(i), _sympify(j)
             if self.valid_index(i, j) != False:
+                i = _normalize_index(i, self.rows)
+                j = _normalize_index(j, self.cols)
                 return self._entry(i, j)
             else:
                 raise IndexError("Invalid indices (%s, %s)" % (i, j))
@@ -310,14 +320,16 @@ class MatrixExpr(Expr):
             # row-wise decomposition of matrix
             rows, cols = self.shape
             # allow single indexing if number of columns is known
-            if not isinstance(cols, Integer):
+            if not isinstance(cols, Integer) or cols <= 0:
                 raise IndexError(filldedent('''
                     Single indexing is only supported when the number
-                    of columns is known.'''))
+                    of columns is known and positive.'''))
             key = _sympify(key)
             i = key // cols
             j = key % cols
             if self.valid_index(i, j) != False:
+                i = _normalize_index(i, self.rows)
+                j = _normalize_index(j, self.cols)
                 return self._entry(i, j)
             else:
                 raise IndexError("Invalid index %s" % key)
@@ -576,6 +588,10 @@ class MatrixElement(Expr):
                     raise TypeError("First argument of MatrixElement should be a matrix")
             if not getattr(name, 'valid_index', lambda n, m: True)(n, m):
                 raise IndexError('indices out of range')
+            if hasattr(name, 'rows'):
+                n = _normalize_index(n, name.rows)
+            if hasattr(name, 'cols'):
+                m = _normalize_index(m, name.cols)
         obj = Expr.__new__(cls, name, n, m)
         return obj
 
