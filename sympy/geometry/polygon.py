@@ -2031,6 +2031,12 @@ class RegularPolygon(Polygon):
         abs_r = abs(r)
         rot = self._rot
         v = 2*S.Pi/self._n
+        if abs_r == r:
+            return [Point(c.x + r*cos(k*v + rot), c.y + r*sin(k*v + rot))
+                    for k in range(self._n)]
+        if abs_r == -r:
+            return [Point(c.x + abs_r*cos(-k*v + rot), c.y + abs_r*sin(-k*v + rot))
+                    for k in range(self._n)]
         cos_rot, sin_rot = cos(rot), sin(rot)
 
         return [
