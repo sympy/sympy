@@ -56,6 +56,21 @@ def test_array_derivative_construction():
     assert expr.shape == (4, 3, 4, 3, 3, 2)
 
 
+def test_independent_array_derivative_shape():
+    expr = Array([x, y, x*y])
+    variables = Array([z, t])
+    assert expr.diff(variables) == Array.zeros(2, 3)
+    assert expr.diff((variables, 2)) == Array.zeros(2, 2, 3)
+    assert expr.diff(z, variables) == Array.zeros(2, 3)
+    assert x.diff(z, variables) == Array.zeros(2)
+    assert x.diff(x, 2, Array([x, y])) == Array.zeros(2)
+    assert t.diff(Array([x, y]), Array([x, y, z])) == Array.zeros(3, 2)
+    assert x.diff(Function("f")(x).diff(x), Array([x, y])) == Array.zeros(2)
+    assert x.diff(Array([z, t]), Matrix([[z, t, t]])) == Array.zeros(1, 3, 2)
+    assert Matrix([[x, y]]).diff(Array([z]), Matrix([[z, t]])) == \
+        Array.zeros(1, 2, 1, 1, 2)
+
+
 def test_derivative_routing_to_array_derivative():
     # A directly constructed Derivative with matrix/array operands must be
     # routed to ArrayDerivative regardless of the construction path, so
