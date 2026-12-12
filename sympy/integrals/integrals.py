@@ -812,6 +812,28 @@ class Integral(AddWithLimits):
                     antideriv = self._eval_integral(
                         function, xab[0], **eval_kwargs)
             else:
+                if (len(xab) == 3 and
+                        not any((manual, meijerg, risch, heurisch))):
+                    res = beta_integrate(function, *xab)
+                    if res is not None:
+                        f, cond = res
+                        if conds == 'piecewise':
+                            if cond is S.true:
+                                function = f
+                            else:
+                                u = self.func(function, xab)
+                                function = Piecewise((f, cond), (u, True),
+                                    evaluate=False)
+                        elif conds == 'separate':
+                            if len(self.limits) != 1:
+                                raise ValueError(filldedent('''
+                                    conds=separate not supported in
+                                    multiple integrals'''))
+                            function = f, cond
+                        else:
+                            function = f
+                        continue
+
                 # There are a number of tradeoffs in using the
                 # Meijer G method. It can sometimes be a lot faster
                 # than other methods, and sometimes slower. And
@@ -1875,4 +1897,4 @@ def _(expr):
 # Delayed imports
 from .deltafunctions import deltaintegrate
 from .meijerint import meijerint_definite, meijerint_indefinite, _debug
-from .trigonometry import trigintegrate
+from .trigonometry import beta_integrate, trigintegrate
