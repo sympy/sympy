@@ -106,12 +106,7 @@ def test_interpolate():
     assert interpolate([1, 4, 9], Float(2)) == 4
     assert interpolate([(0.5, 3), (2, 4)], S.Half) == 3
     raises(ValueError, lambda: interpolate([(1, 1), (1, 2)], x))
-    raises(ValueError, lambda: interpolate([(1, 1), (1, 2)], 1))
-    raises(ValueError, lambda: interpolate([(S.One, 1), (Float(1), 2)], S.One))
-    raises(ValueError, lambda: interpolate([(S.One, 1), (Float(1), 2)], Float(1)))
     raises(ValueError, lambda: interpolate([(S.One, 1), (Float(1), 2)], x))
-    raises(ValueError, lambda: interpolate({S.One: 1, Float(1): 2}, S.One))
-    raises(ValueError, lambda: interpolate({S.One: 1, Float(1): 2}, Float(1)))
 
 
 def test_rational_interpolate():

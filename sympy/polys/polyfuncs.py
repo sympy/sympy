@@ -187,30 +187,22 @@ def interpolate(data, x):
     if not isinstance(data, dict) and not isinstance(data[0], tuple):
         if int_valued(x) and int(x) in range(1, n+1):
             return S(data[int(x)-1])
-        Y = list(data)
+        Y =  list(data)
         X = list(range(1, n+1))
     else:
         if isinstance(data, dict):
+            if x in data:
+                return S(data[x])
             X, Y = list(zip(*data.items()))
         else:
             X, Y = list(zip(*data))
-
-        exact_matches = [i for i, a in enumerate(X) if a == x]
-        if len(exact_matches) > 1:
-            raise ValueError("Interpolation points must be distinct")
-
+            if x in X:
+                return S(Y[X.index(x)])
         v = S(x)
         if v.is_Rational or v.is_Float:
-            numeric_matches = [i for i, a in enumerate(X)
-                if equal_valued(a, v)]
-            if len(numeric_matches) > 1:
-                raise ValueError("Interpolation points must be distinct")
-            if len(exact_matches) == 1:
-                return S(Y[exact_matches[0]])
-            if len(numeric_matches) == 1:
-                return S(Y[numeric_matches[0]])
-        elif len(exact_matches) == 1:
-            return S(Y[exact_matches[0]])
+            for a, b in zip(X, Y):
+                if equal_valued(a, v):
+                    return S(b)
 
     try:
         return interpolating_poly(n, x, X, Y).expand()
