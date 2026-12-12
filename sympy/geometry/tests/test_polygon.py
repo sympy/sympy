@@ -712,3 +712,60 @@ def test_rectangle_boundary_distance():
 def test_centroid_zero_area():
     p = Polygon((0, 2), (2, 2), (0, 0), (2, 0))
     raises(GeometryError, lambda: p.centroid)
+
+
+def test_arbitrary_point_by_side():
+    from sympy.functions.elementary.piecewise import Piecewise
+
+    # Non-uniform polygon whose third side has irrational length sqrt(5)
+    poly = Polygon((0, 0), (0, 1), (1, 1), (3, 0))
+    t_real = Symbol('t', real=True)
+    t_plain = Symbol('t')
+
+    for param, sym in [('t', t_real), (t_real, t_real), (t_plain, t_plain)]:
+        pt = poly.arbitrary_point(param, by='side')
+        assert not pt.has(sqrt(5))
+        assert [pt.subs(sym, i) for i in range(5)] == [
+            Point2D(0, 0), Point2D(0, 1), Point2D(1, 1), Point2D(3, 0), Point2D(0, 0)]
+        assert pt.subs(sym, Rational(1, 2)) == Point2D(0, Rational(1, 2))
+        assert pt.subs(sym, Rational(3, 2)) == Point2D(Rational(1, 2), 1)
+        assert pt.subs(sym, Rational(5, 2)) == Point2D(2, Rational(1, 2))
+        assert pt.subs(sym, Rational(7, 2)) == Point2D(Rational(3, 2), 0)
+        assert pt.subs(sym, 0.5) == Point2D(0, Rational(1, 2))
+        assert pt.subs(sym, -1) is S.NaN
+        assert pt.subs(sym, 5) is S.NaN
+
+    # Integrable piecewise coordinates along [0, n]
+    pt = poly.arbitrary_point(t_real, by='side')
+    px = Piecewise(*[(p.x, c) for p, c in pt.args])
+    assert integrate(px, (t_real, 0, 4)) == 4
+
+    # Symbolic vertices stay linear and avoid clashes with internal Dummy names
+    a, b = symbols('a b')
+    tri_sym = Polygon((0, 0), (a, 0), (a, b))
+    p_sym = tri_sym.arbitrary_point(t_real, by='side')
+    assert [p_sym.subs(t_real, i) for i in range(4)] == [
+        Point2D(0, 0), Point2D(a, 0), Point2D(a, b), Point2D(0, 0)]
+    assert p_sym.subs(t_real, Rational(5, 2)) == Point2D(a/2, b/2)
+
+    d = Symbol('polygon_dummy')
+    p_dummy = Polygon((0, 0), (d, 0), (d, 1))
+    assert p_dummy.arbitrary_point('t').subs({t_real: 0, d: 1}) == Point2D(0, 0)
+    assert p_dummy.arbitrary_point('t', by='side').subs(t_real, 1) == Point2D(d, 0)
+
+    # Subclasses and backward compatibility with default by='perimeter'
+    tri = Triangle((0, 0), (1, 0), (1, 1))
+    assert tri.arbitrary_point('t') == tri.arbitrary_point('t', by='perimeter')
+    assert poly.arbitrary_point(by='side') == poly.arbitrary_point('t', by='side')
+    assert tri.arbitrary_point(t_real, by='side').subs(
+        t_real, Rational(5, 2)) == Point2D(Rational(1, 2), Rational(1, 2))
+    sq = RegularPolygon((0, 0), 1, 4)
+    p_sq = sq.arbitrary_point(t_real, by='side')
+    assert [p_sq.subs(t_real, i) for i in range(4)] == list(sq.vertices)
+    assert p_sq.subs(t_real, 4) == sq.vertices[0]
+
+    # Validation errors
+    raises(ValueError, lambda: poly.arbitrary_point('t', by='invalid'))
+    raises(ValueError, lambda: poly.arbitrary_point('t', by=None))
+    raises(ValueError, lambda: tri_sym.arbitrary_point('a', by='side'))
+    raises(ValueError, lambda: poly.arbitrary_point(0.5, by='side'))

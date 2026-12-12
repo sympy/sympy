@@ -800,30 +800,41 @@ class Polygon(GeometrySet):
             p1x, p1y = p2x, p2y
         return hit_odd
 
-    def arbitrary_point(self, parameter='t'):
+    def arbitrary_point(self, parameter='t', by='perimeter'):
         """A parameterized point on the polygon.
 
-        The parameter, varying from 0 to 1, assigns points to the position on
-        the perimeter that is that fraction of the total perimeter. So the
-        point evaluated at t=1/2 would return the point from the first vertex
-        that is 1/2 way around the polygon.
+        When ``by='perimeter'`` (the default), the parameter varies from 0 to 1
+        and assigns points to the position on the perimeter that is that
+        fraction of the total perimeter. So the point evaluated at ``t=1/2``
+        returns the point from the first vertex that is halfway around the
+        polygon.
+
+        When ``by='side'``, the parameter varies from 0 to ``n`` (the number of
+        sides), mapping integers ``0, 1, ..., n`` to the vertices of the
+        polygon and linearly interpolating along each side (e.g., ``t=1/2`` is
+        the midpoint of the first side). This avoids computing side lengths and
+        produces simpler expressions without square roots.
 
         Parameters
         ==========
 
-        parameter : str, optional
-            Default value is 't'.
+        parameter : str or Symbol, optional
+            Default value is ``'t'``.
+        by : {'perimeter', 'side'}, optional
+            Parameterization mode. Default is ``'perimeter'``.
 
         Returns
         =======
 
-        arbitrary_point : Point
+        arbitrary_point : Piecewise
+            A symbolic ``Piecewise`` expression of ``Point`` objects.
 
         Raises
         ======
 
         ValueError
-            When `parameter` already appears in the Polygon's definition.
+            When ``by`` is not ``'perimeter'`` or ``'side'``, or when
+            ``parameter`` already appears in the Polygon's definition.
 
         See Also
         ========
@@ -833,7 +844,7 @@ class Polygon(GeometrySet):
         Examples
         ========
 
-        >>> from sympy import Polygon, Symbol
+        >>> from sympy import Polygon, Rational, Symbol
         >>> t = Symbol('t', real=True)
         >>> tri = Polygon((0, 0), (1, 0), (1, 1))
         >>> p = tri.arbitrary_point('t')
@@ -842,11 +853,28 @@ class Polygon(GeometrySet):
         >>> p.subs(t, (s1 + s2/2)/perimeter)
         Point2D(1, 1/2)
 
+        Parameterizing by side index avoids computing side lengths:
+
+        >>> p_side = tri.arbitrary_point('t', by='side')
+        >>> p_side.subs(t, Rational(1, 2))
+        Point2D(1/2, 0)
+        >>> p_side.subs(t, Rational(5, 2))
+        Point2D(1/2, 1/2)
+        >>> p_side.subs(t, 3)
+        Point2D(0, 0)
+
         """
         t = _symbol(parameter, real=True)
         if t.name in (f.name for f in self.free_symbols):
             raise ValueError('Symbol %s already appears in object and cannot be used as a parameter.' % t.name)
         sides = []
+        if by == 'side':
+            for i, s in enumerate(self.sides):
+                pt = s.arbitrary_point(parameter).subs(t, t - i)
+                sides.append((pt, And(i <= t, t <= i + 1)))
+            return Piecewise(*sides)
+        elif by != 'perimeter':
+            raise ValueError(f"by must be 'perimeter' or 'side', got {by!r}")
         perimeter = self.perimeter
         perim_fraction_start = 0
         for s in self.sides:
