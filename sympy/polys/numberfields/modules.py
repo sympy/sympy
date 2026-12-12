@@ -1967,8 +1967,7 @@ class EndomorphismRing:
         >>> zeta = M(1)
         >>> tau = E.inner_endomorphism(zeta)
         >>> show(tau.matrix().transpose())
-        DomainMatrix(
-            [[0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [-1, -1, -1, -1]],
+        DomainMatrix([[0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [-1, -1, -1, -1]],
             (4, 4), ZZ)
 
         The matrix representation of $\tau$ is as expected. The first column
@@ -1979,8 +1978,7 @@ class EndomorphismRing:
         into a single column:
 
         >>> show(E.represent(tau).transpose())
-        DomainMatrix(
-            [[0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1, -1, -1, -1]],
+        DomainMatrix([[0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1, -1, -1, -1]],
             (1, 16), ZZ)
 
         This is useful when we want to consider a homomorphism $\varphi$ having
@@ -1991,8 +1989,7 @@ class EndomorphismRing:
         and we want to compute the matrix of such a homomorphism:
 
         >>> show(phi.matrix().transpose())
-        DomainMatrix(
-            [[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+        DomainMatrix([[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
             [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1, -1, -1, -1],
             [0, 0, 1, 0, 0, 0, 0, 1, -1, -1, -1, -1, 1, 0, 0, 0],
             [0, 0, 0, 1, -1, -1, -1, -1, 1, 0, 0, 0, 0, 1, 0, 0]],
