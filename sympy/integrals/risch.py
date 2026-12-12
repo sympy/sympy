@@ -800,9 +800,6 @@ def gcdex_diophantine(a, b, c):
     This is the Diophantine version of ``ExtendedEuclidean`` from Section
     1.3 of Bronstein's book.
     """
-    # TODO: This should go in densetools.py.
-    # XXX: Better name?
-
     s, g = a.half_gcdex(b)
     s *= c.exquo(g)  # Inexact division means c is not in (a, b)
     if s and s.degree() >= b.degree():
