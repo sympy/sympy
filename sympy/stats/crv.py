@@ -27,6 +27,7 @@ from sympy.logic.boolalg import (And, Or)
 from sympy.polys.polyerrors import PolynomialError
 from sympy.polys.polytools import poly
 from sympy.series.series import series
+from sympy.sets.fancysets import ImageSet
 from sympy.sets.sets import (FiniteSet, Intersection, Interval, Union)
 from sympy.solvers.solveset import solveset
 from sympy.solvers.inequalities import reduce_rational_inequalities
@@ -540,6 +541,8 @@ class SingleContinuousPSpace(ContinuousPSpace, SinglePSpace):
             if len(gs.args) == 2 and gs.args[0] is S.Reals:
                 gs = gs.args[1]
         if not gs.is_FiniteSet:
+            if gs.has(ImageSet):
+                return super().compute_density(expr, **kwargs)
             raise ValueError("Can not solve %s for %s" % (expr, self.value))
         fx = self.compute_density(self.value)
         fy = sum(fx(g) * abs(g.diff(y)) for g in gs)
