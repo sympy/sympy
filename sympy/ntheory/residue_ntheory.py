@@ -1854,6 +1854,11 @@ def polynomial_congruence(expr: Expr, m: int) -> list[MPZ]:
 
     """
     coefficients = _valid_expr(expr)
+    m = as_int(m)
+    if m < 1:
+        raise ValueError("m should be a positive integer")
+    if m == 1:
+        return [ZZ(0)]
     coefficients = [num % m for num in coefficients]
     rank = len(coefficients)
     if rank == 3:

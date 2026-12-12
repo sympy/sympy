@@ -312,6 +312,11 @@ def test_residue():
     raises(ValueError, lambda: polynomial_congruence(x**x, 6125))
     raises(ValueError, lambda: polynomial_congruence(x**i, 6125))
     raises(ValueError, lambda: polynomial_congruence(0.1*x**2 + 6, 100))
+    assert polynomial_congruence(x + 1, 1) == [0]
+    assert polynomial_congruence(x**2 + 1, 1) == [0]
+    assert polynomial_congruence(x**3 + 1, 1) == [0]
+    raises(ValueError, lambda: polynomial_congruence(x**2 + 1, 0))
+    raises(ValueError, lambda: polynomial_congruence(x**3 - 8, -9))
 
     assert binomial_mod(-1, 1, 10) == 0
     assert binomial_mod(1, -1, 10) == 0
