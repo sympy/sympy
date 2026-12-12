@@ -189,8 +189,10 @@ def evaluate_pauli_product(arg):
     if isinstance(arg, Pow) and isinstance(arg.args[0], Pauli):
         if arg.args[1].is_odd:
             return arg.args[0]
-        else:
+        elif arg.args[1].is_even:
             return 1
+        else:
+            return arg
 
     if isinstance(arg, Add):
         return Add(*[evaluate_pauli_product(part) for part in arg.args])
@@ -216,6 +218,9 @@ def evaluate_pauli_product(arg):
                 if isinstance(el, Pow) and isinstance(el.args[0], Pauli):
                     if el.args[1].is_odd:
                         sigma_product *= el.args[0]
+                    elif not el.args[1].is_even:
+                        keeper = keeper*sigma_product*el
+                        sigma_product = 1
                 elif isinstance(el, TensorProduct):
                     keeper = keeper*sigma_product*\
                         TensorProduct(
