@@ -182,6 +182,8 @@ def interpolating_poly(n, x, X='x', Y='y'):
     for i in range(n):
         numer = numert/(x - X[i])
         denom = Mul(*[(X[i] - X[j]) for j in range(n) if i != j])
+        if denom.is_zero:
+            raise ValueError("Interpolation points must be distinct")
         coeffs.append(numer/denom)
 
     return Add(*[coeff*y for coeff, y in zip(coeffs, Y)])

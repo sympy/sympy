@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from sympy.core.add import Add
-from sympy.core.numbers import Rational as Q
+from sympy.core.numbers import Float, Rational as Q
+from sympy.core.singleton import S
 from sympy.core.symbol import symbols
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.ntheory.generate import prime
@@ -122,6 +123,12 @@ def test_interpolating_poly():
         interpolating_poly(2, 3, (4, 5), (6, 7)))
     raises(ValueError, lambda:
         interpolating_poly(2, 3, (4, 5), (6, 7, 8)))
+    raises(ValueError, lambda:
+        interpolating_poly(2, x, (1, 1), (3, 4)))
+    raises(ValueError, lambda:
+        interpolating_poly(2, x, (S.One, Float(1)), (3, 4)))
+    raises(ValueError, lambda:
+        interpolating_poly(2, x, (S.Half, Float(0.5)), (3, 4)))
     assert interpolating_poly(0, x, (1, 2), (3, 4)) == 0
     assert interpolating_poly(1, x, (1, 2), (3, 4)) == 3
     assert interpolating_poly(2, x, (1, 2), (3, 4)) == x + 2
