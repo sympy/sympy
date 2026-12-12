@@ -32,7 +32,9 @@ from sympy.polys.polytools import (
     GroebnerBasis, is_zero_dimensional,
     _torational_factor_list,
     to_rational_coeffs,
-    gcdex_steps)
+    gcdex_steps, _obvious_leading, _obvious_generator,
+    _obvious_leading_query, _nonzero_witness,
+    _expensive_expansion, _structural_nonzero, _affine_leading)
 
 from sympy.polys.polyerrors import (
     MultivariatePolynomialError,
@@ -1312,6 +1314,42 @@ def test_Poly__gen_to_level():
     raises(PolynomialError, lambda: Poly(1, x, y)._gen_to_level('z'))
 
 
+def test_obvious_leading():
+    y, z = symbols('y z')
+    f = Function('f')
+
+    assert [i for i in (x, 1/x, exp(x), exp(-x),
+        exp(1), exp(-1), 2*x, x**2, x + 1, pi, f(x), sin(x), -x, I*x,
+        I) if _obvious_generator(i)] == [x, exp(1), pi, f(x), sin(x)]
+    assert _obvious_leading(pi**3 + 2*pi, pi) == (3, 1)
+    assert _obvious_leading(S.Zero, x) == (-oo, 0)
+    assert _obvious_leading(x, x) == (1, 1)
+    assert _obvious_leading(3*x**4, x) == (4, 3)
+    assert _obvious_leading((2*x**3 + 1)**10, x) == (30, 2**10)
+
+    assert _obvious_leading(y + z, x) == (0, y + z)
+    assert _obvious_leading((y + z)*x**3, x) == (3, y + z)
+    assert _obvious_leading(y*x**2 + z*(1 + x)**2, x) == (2, y + z)
+
+    assert _obvious_leading(
+        (x + 1)**100 + 7*(x**2 + 1)**3, x
+    ) == (100, 1)
+
+    assert _obvious_leading(
+        (x + 1)**40 + (1 - x)**40, x
+    ) == (40, 2)
+
+    # Equal top-degree coefficients cancel, so give up.
+    assert _obvious_leading(
+        (x + 1)**40 - (x - 1)**40, x
+    ) is None
+
+    # coverage
+    assert _obvious_leading(Mul(0, y, evaluate=False), x) == (-oo, 0)
+    assert _obvious_leading(Pow(x, 0, evaluate=False), x) == (0, 1)
+    assert _obvious_leading(sin(x), x) is None
+
+
 def test_Poly_degree():
     assert Poly(0, x).degree() is -oo
     assert Poly(1, x).degree() == 0
@@ -1345,7 +1383,9 @@ def test_Poly_degree():
     assert Poly(2*y, x, y).degree(gen=y) == 1
     assert Poly(x*y, x, y).degree(gen=y) == 1
 
+    assert degree(0) is -oo
     assert degree(0, x) is -oo
+    assert degree(1) == 0
     assert degree(1, x) == 0
     assert degree(x, x) == 1
 
@@ -1358,6 +1398,9 @@ def test_Poly_degree():
     raises(TypeError, lambda: degree(y**2 + x**3))
     raises(TypeError, lambda: degree(y**2 + x**3, 1))
     raises(PolynomialError, lambda: degree(x**2/(x**3 + 1), x))
+    A = Symbol('A', commutative=False)
+    raises(PolynomialError, lambda: degree(A*x, x))
+    raises(GeneratorsError, lambda: degree(x, A))
 
     assert degree(Poly(0,x),z) is -oo
     assert degree(Poly(1,x),z) == 0
@@ -1368,7 +1411,18 @@ def test_Poly_degree():
 
 
     # optimization
-    big = 2  # make this number 1000 when full expansion can be avoided
+
+    ys = symbols('y:20')
+    coeff = Mul(*(yi + 1 for yi in ys))
+    assert degree(coeff, x) == 0
+
+    p = (((((((x + 1)**3 + 1)**3 + 1)**3 + 1)**3 + 1)**3 + 1)**3 + 1)**3
+    assert degree(p, x) == 3**7
+
+    # issue 6322
+    assert degree((x + 1)**10000) == 10000
+
+    big = 1000
 
     assert degree((x + 1)**big, x) == big  # Large power (fast-path, no expansion)
     assert degree((x + 1)**big + x**(big-1), x) == big  # Addition without cancellation
@@ -1462,6 +1516,143 @@ def test_Poly_LC():
 
     assert LC(x*y**7 + 2*x**2*y**3, order='lex') == 2
     assert LC(x*y**7 + 2*x**2*y**3, order='grlex') == 1
+
+
+
+def test_obvious_leading_queries():
+    big = 1000
+    f = y*(x + 1)**big + 1
+
+    assert LC(f, x) == y
+    assert LM(f, x) == x**big
+    assert LT(f, x) == y*x**big
+
+    assert LC(0, x) == 0
+    assert LM(0, x) == 1
+    assert LT(0, x) == 0
+
+    # NumberSymbol generator.
+    f = (pi + 1)**big
+    assert LC(f, pi) == 1
+    assert LM(f, pi) == pi**big
+    assert LT(f, pi) == pi**big
+
+    # Leading terms cancel, but the affine fallback recovers the degree.
+    f = (x + 1)**2 - x**2
+    assert LC(f, x) == 2
+    assert LM(f, x) == x
+    assert LT(f, x) == 2*x
+
+
+def test_leading_edge_cases():
+    # Unevaluated independent zero power.
+    assert _obvious_leading(
+        Pow(0, 2, evaluate=False), x) == (-oo, 0)
+
+    # Recursive nonzero analysis of products and powers.
+    assert _structural_nonzero(2*y**2)
+
+    # A vanishing factor of the leading coefficient.
+    q = (y + 1)**2 - y**2 - 2*y - 1
+    assert _obvious_leading_query(q*z*x**2 + x, x) == (1, 1)
+
+    # Affine recovery is not applicable.
+    assert _affine_leading(y, x) is None
+    assert _affine_leading(x + 1, x) is None
+
+    # Avoid expansion of an expensive affine coefficient.
+    c = (y + 1)**65536 + 1
+    f = (x + c)**2 - x**2
+    assert _obvious_leading_query(f, x) == (1, 2*c)
+
+
+def test_nonzero_witness():
+    # The first two evaluations vanish; the third proves nonzero.
+    points = [1, 65536, 2]
+    assert _nonzero_witness(y**2 - 1, seed=points) is True
+    assert _nonzero_witness(y**2 - 1, trials=2, seed=points) is None
+    z = (y + 1)**2 - y**2 - 2*y - 1
+    assert _nonzero_witness(z, seed=points) is None
+    assert _nonzero_witness(y + S.Half, trials=1, seed=[1]) is True
+
+    # Only exact polynomial arithmetic is used for the witness.
+    assert _nonzero_witness(Float(0.1)*y) is None
+    assert _nonzero_witness(sin(y)) is None
+    assert _nonzero_witness(1/y) is None
+    assert _nonzero_witness(y/65537) is None
+    assert _nonzero_witness(65537*y) is None
+    assert _nonzero_witness((y + 1)**100000000 + z,
+        trials=1, seed=[1, 1]) is True
+
+
+def test_leading_coefficient_expansion_cost():
+    assert not _expensive_expansion(y + z)
+    assert not _expensive_expansion(y**10000 + z)
+    assert not _expensive_expansion((y + 1)**2 - y**2 - 1)
+    assert not _expensive_expansion(sum(y**i for i in range(1, 100)))
+    assert _expensive_expansion((y + 1)**10000 + z)
+    assert _expensive_expansion(Mul(*(a + 1 for a in symbols('a:6'))) + z)
+    assert _structural_nonzero((y + 1)**10000 + z*y**10001)
+    assert _structural_nonzero(y**65537 - y)
+    assert not _structural_nonzero((y + 1)**2 - y**2 - 2*y - 1)
+    f = x**3*((y + 1)**100000000 + z) + x
+    assert degree(f, x) == 3
+
+
+def test_obvious_leading_coefficient_cancellation():
+    z = (y + 1)**2 - y**2 - 2*y - 1
+    grouped = z*x**2 + x
+    product = (z*x + 1)*(x + 1)
+    distributed = x**2*(y + 1)**2 - x**2*y**2 - 2*x**2*y - x**2 + x
+
+    # A literal zero coefficient can be removed without expanding in x.
+    assert _obvious_leading_query(grouped, x) == (1, 1)
+    assert _obvious_leading_query(product, x) == (1, 1)
+    assert _obvious_leading_query((z*x + 1)**1000, x) == (0, 1)
+
+    # An assembled coefficient can be handled by the affine fallback.
+    assert _obvious_leading_query(distributed, x) == (1, 1)
+    for f in (grouped, product, distributed):
+        assert degree(f, x) == 1
+        assert LC(f, x) == 1
+        assert LM(f, x) == x
+        assert LT(f, x) == x
+
+
+def test_affine_leading():
+    cases = [
+        ((x + 1)**100 - x**100, 99, 100),
+        ((x + 1)**100 - (x - 1)**100, 99, 200),
+        (((x + 1)**20 + 1)**20 - x**400, 399, 400),
+        ((x + y**2 + 1)**100 - x**100, 99, 100*y**2 + 100),
+        ((x + (y + 1)**2 - y**2)**100 - x**100, 99, 200*y + 100),
+        (sum((x + i)**1000 for i in range(1, 20)) - 19*x**1000,
+            999, 190000),
+    ]
+    for f, deg, lc in cases:
+        assert _obvious_leading_query(f, x) == (deg, lc)
+        assert degree(f, x) == deg
+        assert LC(f, x) == lc
+        assert LM(f, x) == x**deg
+        assert LT(f, x) == lc*x**deg
+
+    # More than one leading coefficient vanishes: leave this to Poly.
+    f = (x + 1)**4 + (x - 1)**4 - 2*x**4
+    assert _obvious_leading_query(f, x) is None
+    assert degree(f, x) == 2
+    assert LC(f, x) == 12
+    f = (x**5 + 1)**4 - x**20
+    assert _obvious_leading_query(f, x) is None
+    assert degree(f, x) == 15
+    assert LC(f, x) == 4
+    assert _obvious_leading_query(sin(x), x) is None
+
+
+def test_obvious_leading_wide_sum():
+    f = sum((x + i)**1000 for i in range(1, 20))
+    assert _obvious_leading_query(f, x) == (1000, 19)
+    f = (x + 1)**1000 + sum(x**i for i in range(1, 20))
+    assert _obvious_leading_query(f, x) == (1000, 1)
 
 
 def test_Poly_TC():

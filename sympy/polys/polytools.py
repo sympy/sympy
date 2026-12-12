@@ -17,7 +17,7 @@ from sympy.core.decorators import _sympifyit
 from sympy.core.exprtools import Factors, factor_nc, factor_terms
 from sympy.core.evalf import (
     pure_complex, evalf, fastlog, _evalf_with_bounded_error, quad_to_mpmath)
-from sympy.core.function import Derivative
+from sympy.core.function import Derivative, expand_mul, _mexpand
 from sympy.core.mul import Mul, _keep_coeff
 from sympy.core.intfunc import ilcm
 from sympy.core.numbers import I, Integer, equal_valued, NegativeInfinity
@@ -108,7 +108,6 @@ def _polifyit(func):
         else:
             return NotImplemented
     return wrapper
-
 
 
 @public
@@ -5027,6 +5026,281 @@ def _update_args(args, key, value):
     return args
 
 
+def _obvious_leading(expr, gen):
+    """Return (degree, LC) when structurally obvious, else None."""
+    if expr is S.Zero:
+        return S.NegativeInfinity, S.Zero
+
+    if expr == gen:
+        return S.One, S.One
+
+    if not expr.has(gen):
+        if expr.is_Mul:
+            for arg in expr.args:
+                result = _obvious_leading(arg, gen)
+                if result is not None and result[0] is S.NegativeInfinity:
+                    return S.NegativeInfinity, S.Zero
+        elif expr.is_Pow:
+            base, exp = expr.as_base_exp()
+            if exp.is_Integer and exp > 0:
+                result = _obvious_leading(base, gen)
+                if result is not None and result[0] is S.NegativeInfinity:
+                    return S.NegativeInfinity, S.Zero
+        return S.Zero, expr
+
+    if expr.is_Pow:
+        base, exp = expr.as_base_exp()
+        if exp.is_Integer and exp >= 0:
+            if exp == 0:
+                return S.Zero, S.One
+            result = _obvious_leading(base, gen)
+            if result is None and not _expensive_expansion(base):
+                expanded = expand_mul(base)
+                if expanded != base:
+                    result = _obvious_leading(expanded, gen)
+            if result is None:
+                return None
+            degree, lc = result
+            if degree is S.NegativeInfinity:
+                return degree, S.Zero
+            return exp*degree, lc**exp
+        return None
+
+    if expr.is_Mul:
+        degree = S.Zero
+        lc = S.One
+        for arg in expr.args:
+            result = _obvious_leading(arg, gen)
+            if result is None:
+                return None
+            d, c = result
+            if d is S.NegativeInfinity:
+                return d, S.Zero
+            degree += d
+            lc *= c
+        return degree, lc
+
+    if expr.is_Add:
+        best = None
+        for arg in expr.args:
+            result = _obvious_leading(arg, gen)
+            if result is None:
+                return None
+            degree, lc = result
+            if best is None or degree > best[0]:
+                best = degree, lc
+            elif degree == best[0]:
+                best = degree, lc + best[1]
+        if best[1] is S.Zero and best[0] is not S.NegativeInfinity:
+            return None
+        return best
+
+    return None
+
+
+def _nonzero_witness(expr, trials=3, *, seed=None):
+    """Prove nonzero by modular evaluation over QQ, or return None."""
+    from sympy.core.random import _randint
+
+    prime = 65537
+    syms = sorted(expr.free_symbols, key=default_sort_key)
+    randint = _randint(seed)
+
+    def evaluate(e, values):
+        if e.is_Rational:
+            if e.q % prime:
+                return int(e.p)*pow(int(e.q), -1, prime) % prime
+        elif e.is_Symbol and e.is_commutative:
+            return values[e]
+        elif e.is_Add or e.is_Mul:
+            acc = 0 if e.is_Add else 1
+            for arg in e.args:
+                v = evaluate(arg, values)
+                if v is None:
+                    return None
+                acc = (acc + v if e.is_Add else acc*v) % prime
+            return acc
+        elif e.is_Pow and e.exp.is_Integer and e.exp >= 0:
+            v = evaluate(e.base, values)
+            if v is not None:
+                return pow(v, int(e.exp), prime)
+
+    for _ in range(trials):
+        values = {s: randint(0, prime - 1) for s in syms}
+        v = evaluate(expr, values)
+        if v is None:
+            return None
+        if v:
+            return True
+    return None
+
+
+def _expensive_expansion(expr, limit=32):
+    """Estimate whether distributing products or powers would be costly."""
+    def size(e):
+        if e.is_Add or e.is_Mul:
+            n = 0 if e.is_Add else 1
+            expands = False
+            for arg in e.args:
+                k, changed = size(arg)
+                expands |= changed or (e.is_Mul and k > 1)
+                n = min(limit + 1, n + k if e.is_Add else n*k)
+            return n, expands
+        if e.is_Pow and e.exp.is_Integer and e.exp > 1:
+            k, changed = size(e.base)
+            if k > 1:
+                # Number of terms before collecting a multinomial power.
+                m = min(k - 1, int(e.exp))
+                n = 1
+                for j in range(1, m + 1):
+                    n = n*(int(e.exp) + k - j)//j
+                    if n > limit:
+                        return limit + 1, True
+                return n, True
+            return k, changed
+        return 1, False
+
+    n, expands = size(expr)
+    return expands and n > limit
+
+
+def _structural_nonzero(expr):
+    """Try proving nonzero by descending through leading coefficients."""
+    if expr.is_Rational:
+        return expr is not S.Zero
+    if expr.is_Symbol:
+        return bool(expr.is_commutative)
+    if expr.is_Mul:
+        return all(_structural_nonzero(arg) for arg in expr.args)
+    if expr.is_Pow and expr.exp.is_Integer and expr.exp > 0:
+        return _structural_nonzero(expr.base)
+    if expr.is_Add and expr.free_symbols:
+        gen = min(expr.free_symbols, key=default_sort_key)
+        result = _obvious_leading(expr, gen)
+        if result is not None:
+            d, c = result
+            if d >= 0 and not c.has(gen):
+                return _structural_nonzero(c)
+    return False
+
+
+def _zero_leading_factor(expr):
+    """Find a factor that vanishes on expansion, without expanding products."""
+    if expr is S.Zero:
+        return expr
+    if expr.is_Mul:
+        for arg in expr.args:
+            zero = _zero_leading_factor(arg)
+            if zero is not None:
+                return zero
+    elif expr.is_Pow and expr.exp.is_Integer and expr.exp > 0:
+        return _zero_leading_factor(expr.base)
+    elif expr.is_Add:
+        if _expensive_expansion(expr):
+            if _nonzero_witness(expr) or _structural_nonzero(expr):
+                return None
+        if _mexpand(expr, recursive=True) is S.Zero:
+            return expr
+
+
+def _obvious_generator(gen):
+    # Conservatively require the generator to behave atomically under
+    # exponentiation and not be an Add (since
+    # Poly(x + 1, x + 1).degree() == 0).
+    #
+    # Poly's handling of compound generators is currently inconsistent;
+    # e.g. Poly(x + 1/x, 1/x) and Poly(exp(x) + exp(-x), exp(x)) are
+    # accepted, while Poly((2*x)**2, 2*x).degree() == 0.
+    if gen.is_Add:
+        return False
+    return (gen**2).as_base_exp() == (gen, 2)
+
+
+def _reciprocal_polynomial(expr, gen, t):
+    """Return (d, t**d * expr(1/t)) without introducing negative powers."""
+    if expr == gen:
+        return S.One, S.One
+    if not expr.has(gen):
+        return S.Zero, expr
+    if expr.is_Pow:
+        base, exp = expr.as_base_exp()
+        if exp.is_Integer and exp >= 0:
+            part = _reciprocal_polynomial(base, gen, t)
+            if part is not None:
+                d, g = part
+                return d*exp, g**exp
+    elif expr.is_Add or expr.is_Mul:
+        parts = []
+        for arg in expr.args:
+            part = _reciprocal_polynomial(arg, gen, t)
+            if part is None:
+                return None
+            parts.append(part)
+        if expr.is_Add:
+            d = max(k for k, g in parts)
+            return d, Add(*(t**(d - k)*g for k, g in parts))
+        return sum(k for k, g in parts), Mul(*(g for k, g in parts))
+
+
+def _affine_leading(expr, gen):
+    """Try recovering a leading term one degree below the nominal degree."""
+    t = Dummy('t')
+    part = _reciprocal_polynomial(expr, gen, t)
+    if part is None:
+        return None
+    d, g = part
+    if d <= 0:
+        return None
+    c = g.xreplace({t: S.Zero})
+    if _zero_leading_factor(c) is None:
+        return None
+    c = g.diff(t).xreplace({t: S.Zero})
+    expensive = _expensive_expansion(c)
+    if expensive and _nonzero_witness(c):
+        return d - 1, c
+    if _structural_nonzero(c):
+        return d - 1, c
+    if not expensive:
+        c = _mexpand(c, recursive=True)
+        if _structural_nonzero(c):
+            return d - 1, c
+
+
+def _obvious_leading_query(expr, gen):
+    """Try structural leading-term analysis when it is likely to be cheap."""
+    if (
+        not isinstance(expr, Poly)
+        and gen.is_commutative
+        and expr.is_commutative
+        and _obvious_generator(gen)
+    ):
+        result = _obvious_leading(expr, gen)
+        if result is not None:
+            if result[0] is S.NegativeInfinity:
+                return result
+            zero = _zero_leading_factor(result[1])
+            if zero is None:
+                return result
+            reduced = expr.xreplace({zero: S.Zero})
+            if reduced != expr:
+                return _obvious_leading_query(reduced, gen)
+        if gen.is_Symbol:
+            return _affine_leading(expr, gen)
+
+
+def _obvious_leading_data(f, gens, args):
+    """Return (gen, (degree, LC)) for a simple univariate query."""
+    if len(gens) != 1 or args:
+        return None
+
+    expr = sympify(f)
+    gen = sympify(gens[0])
+    result = _obvious_leading_query(expr, gen)
+
+    if result is not None:
+        return gen, result
+
+
 @public
 def degree(f, gen=0):
     """
@@ -5079,31 +5353,65 @@ def degree(f, gen=0):
 
     _degree = lambda x: Integer(x) if type(x) is int else x
 
+    was_poly = isinstance(f, Poly)
     f = sympify(f, strict=True)
     if type(gen) is int:
-        if isinstance(f, Poly):
+        if was_poly:
             return _degree(f.degree(gen))
+
+        # handle non-Poly cases
         if f.is_Number:
+            # XXX Piecewise((S.NegativeInfinity, Eq(f, 0)), (S.Zero, True))
             return S.NegativeInfinity if f.is_zero else S.Zero
         try:
-            p = Poly(f, expand=False)
+            # Poly(x + 1) -> Poly(x + 1, x)
+            # Poly((1 + x)**2 + 1, expand=False) ->  Poly((1 + x)**2 + 1, 1 + x)
+            probe = Poly(f, expand=False)
         except GeneratorsNeeded:  # e.g. f = (1+I)**2/2
             gens = ()  # do not guess what the user intended
         else:
-            gens = p.gens
-        free = f.free_symbols
-        if not (gen == 0 and len(gens) == 1 and len(free) < 2 and f.is_polynomial(
-                gen := next(iter(gens))) and # <-- assigns gen
-                gen.is_Atom):  # e.g. x or pi
+            gens = probe.gens
+        if gen != 0 or not gens:
+            # if user wants gen 1 from Expr, that's ambiguous
+            # because we don't know the convention in a transparent
+            # way. And if there are not gens because f was a number
+            # then we need the user to indicate what they are looking
+            # for
+            pass
+        elif len(gens) == 1 and gens[0].is_Atom:  # e.g. x or pi
+            # unexpanded poly had only bare gen so
+            # it must be flat (or else know how to
+            # compute with it so use it.
+            return _degree(probe.degree(gens[0]))
+
+        # deal with ambiguity
+        # what free symbols are in f?
+        # We already traversed f in building the probe, so query the
+        # gens of the probe (or the empty gens because probe was not built).
+        free = set().union(*(g.free_symbols for g in gens))
+        if len(free) != 1:
             raise TypeError(filldedent('''
                 To avoid ambiguity, this expression requires either
                 a symbol (not int) generator or a Poly (which identifies
                 the generators).'''))
-        return p.degree(gen)
+        # there was only one free symbol but it appeared in different
+        # ways, e.g. Poly((1 + x)**2 - (1 - x)**2, expand=False) will have
+        # gens = (1 + x, 1 - x) -> free = {x}
+        gen = free.pop()
+        # We already know that f is polynomial in the gens; if
+        # each g in gens is polynomial in gen then f is polynomial
+        # in gen and the degree might be obvious. And if not, then
+        # we will expand with Poly and find the degree.
+    else:
+        # we were told the gen
+        gen = sympify(gen, strict=True)
 
-    gen = sympify(gen, strict=True)
-    if not isinstance(f, Poly) or gen not in f.gens:
-        f = poly_from_expr(f, gen)[0]
+    result = _obvious_leading_query(f, gen)
+    if result is not None:
+        return _degree(result[0])
+
+    # this will raise if it is not polynomial in gen
+    f = poly_from_expr(f, gen)[0]
     return _degree(f.degree(gen))
 
 
@@ -5204,6 +5512,11 @@ def LC(f, *gens, **args):
     """
     options.allowed_flags(args, ['polys'])
 
+    obvious = _obvious_leading_data(f, gens, args)
+    if obvious is not None:
+        _, (_, lc) = obvious
+        return lc
+
     try:
         F, opt = poly_from_expr(f, *gens, **args)
     except PolificationFailed as exc:
@@ -5228,6 +5541,13 @@ def LM(f, *gens, **args):
 
     """
     options.allowed_flags(args, ['polys'])
+
+    obvious = _obvious_leading_data(f, gens, args)
+    if obvious is not None:
+        gen, (degree, _) = obvious
+        if degree is S.NegativeInfinity:
+            return S.One
+        return gen**degree
 
     try:
         F, opt = poly_from_expr(f, *gens, **args)
@@ -5254,6 +5574,13 @@ def LT(f, *gens, **args):
 
     """
     options.allowed_flags(args, ['polys'])
+
+    obvious = _obvious_leading_data(f, gens, args)
+    if obvious is not None:
+        gen, (degree, lc) = obvious
+        if degree is S.NegativeInfinity:
+            return S.Zero
+        return lc*gen**degree
 
     try:
         F, opt = poly_from_expr(f, *gens, **args)
