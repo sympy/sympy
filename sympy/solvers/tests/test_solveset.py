@@ -1022,6 +1022,37 @@ def test_solve_trig():
         ImageSet(Lambda(n, 360*n + 30), S.Integers)))
 
 
+def test_solve_trig_change_of_variable_domain():
+    # issue 31699: when the equation is solved by a change of variable the
+    # auxiliary equation must not be solved over the domain of the symbol,
+    # since that domain can exclude values of the trigonometric function
+    # which are attained inside it.  The original domain is applied to the
+    # symbol by the back-substitution instead.
+    n = Dummy('n')
+    assert solveset(sin(x)**2 + sin(x), x, Interval(0, 2*pi)) == \
+        FiniteSet(0, pi, 3*pi/2, 2*pi)
+    assert dumeq(solveset(sin(x)**2 + sin(x), x, S.Reals), Union(
+        ImageSet(Lambda(n, 2*n*pi), S.Integers),
+        ImageSet(Lambda(n, 2*n*pi + pi), S.Integers),
+        ImageSet(Lambda(n, 2*n*pi + 3*pi/2), S.Integers)))
+    assert dumeq(solveset(sin(pi*x/6)**2 - sin(pi*x/6)/2, x, S.Integers), Union(
+        ImageSet(Lambda(n, 12*n), S.Integers),
+        ImageSet(Lambda(n, 12*n + 1), S.Integers),
+        ImageSet(Lambda(n, 12*n + 5), S.Integers),
+        ImageSet(Lambda(n, 12*n + 6), S.Integers)))
+
+    # values of the trigonometric function that are not attained must not
+    # produce solutions
+    assert solveset(sin(x)**2 - 4, x, Interval(0, 2*pi)) == S.EmptySet
+
+    # a nonreal value of the sine is still solved through the original
+    # domain, so the real solutions are returned
+    c = 3*I/4
+    g = sin(x + I*log(2))
+    assert dumeq(solveset(g**2 - 2*c*g + c**2, x, S.Reals),
+        ImageSet(Lambda(n, 2*n*pi), S.Integers))
+
+
 def test_solve_trig_hyp_by_inversion():
     n = Dummy('n')
     assert solveset_real(sin(2*x + 3) - S(1)/2, x).dummy_eq(Union(
