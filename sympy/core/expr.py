@@ -387,9 +387,9 @@ class Expr(Basic, EvalfMixin):
         if int_valued(r):
             # non-integer self should pass one of these tests
             if (self > i) is S.true:
-                return i
+                return i if i > 0 else i + 1
             if (self < i) is S.true:
-                return i - 1
+                return i - 1 if i > 0 else i
             ok = self.equals(i)
             if ok is None:
                 raise TypeError('cannot compute int value accurately')
