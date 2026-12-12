@@ -1284,14 +1284,15 @@ def _solveset(f, symbol, domain, _check=False):
     # for ordinary equations, expansion can settle independence immediately
     # without needing to solve further
     if expanded.is_zero:
-        if f.has(log):
+        if f.has(log) and not f.is_Piecewise:
             # the expression vanishes identically but not necessarily
             # everywhere it is written: a logarithm in ``f`` is undefined
-            # where its argument is zero, and that point can be lost in
-            # the expansion
+            # where its argument is zero or infinite, and those points can
+            # be lost in the expansion.  A Piecewise is left to the branch
+            # handling below, which knows which branch applies where.
             result = domain
             for l in f.atoms(log):
-                result -= _solveset(l.args[0], symbol, domain)
+                result -= _log_undefined(l.args[0], symbol, domain)
             return result
         return domain
     elif not expanded.has(symbol):
@@ -1943,6 +1944,20 @@ def _is_exponential(f, symbol):
     return rv
 
 
+def _log_undefined(expr, symbol, domain):
+    """Return the points of ``domain`` at which ``log(expr)`` is undefined.
+
+    ``log(expr)`` is undefined where ``expr`` is zero and where it is
+    infinite, which for a rational ``expr`` means the zeros of its
+    denominator.
+    """
+    num, den = expr.as_numer_denom()
+    undefined = _solveset(num, symbol, domain)
+    if den != 1:
+        undefined += _solveset(den, symbol, domain)
+    return undefined
+
+
 def _solve_logarithm(lhs, rhs, symbol, domain):
     r"""
     Helper to solve logarithmic equations which are reducible
@@ -2024,7 +2039,7 @@ def _solve_logarithm(lhs, rhs, symbol, domain):
     g = exp(f).expand(power_exp=True) - 1
     candidates = _solveset(g, symbol, domain)
     for l in f.atoms(log):
-        candidates -= _solveset(l.args[0], symbol, domain)
+        candidates -= _log_undefined(l.args[0], symbol, domain)
     if not domain.is_subset(S.Reals):
         # Over the complex numbers the logarithm is multi-valued, so the
         # candidates are the solutions for a suitable choice of branch.

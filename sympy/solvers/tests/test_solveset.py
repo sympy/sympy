@@ -3230,6 +3230,12 @@ def test_logarithmic():
     assert solveset_real(log(x) - log(2*x) + log(2), x) == \
         S.Reals - FiniteSet(0)
     assert solveset_real(log(x) - log(x + 1) - log(2), x) == FiniteSet(-2)
+    # a pole of a logarithm's argument is undefined as well
+    assert solveset_real(log(1/x) - log(2/x) + log(2), x) == \
+        S.Reals - FiniteSet(0)
+    # a Piecewise is left to its own branch handling
+    assert solveset_real(
+        Piecewise((log(x) - log(2*x) + log(2), x > 1), (0, True)), x) == S.Reals
     # over the complex numbers the logarithm is multi-valued, so the roots
     # of the combined equation are kept
     assert solveset(log(x) + log(x - 1), x, S.Complexes) == FiniteSet(
