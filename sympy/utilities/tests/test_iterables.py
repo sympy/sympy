@@ -399,6 +399,9 @@ def test_multiset_combinations():
     assert len(list(multiset_combinations('a', 0))) == 1
     assert list(multiset_combinations('abc', 1)) == [['a'], ['b'], ['c']]
     raises(ValueError, lambda: list(multiset_combinations({0: 3, 1: -1}, 2)))
+    raises(ValueError, lambda: list(multiset_combinations('abc', -1)))
+    raises(ValueError, lambda: list(multiset_combinations({0: 3, 1: 2}, -1)))
+    raises(ValueError, lambda: list(multiset_combinations([], -1)))
 
 
 def test_multiset_permutations():
