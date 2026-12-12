@@ -2803,3 +2803,15 @@ def test_issue_25849():
     eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
         - c**2/(48*d + 48*c) + c/48)
     assert solve([x*a - x*b, eq], x) == {x: 0}
+
+
+def test_issue_31730():
+    x, y = symbols('x y', real=True)
+    assert solve([exp(x) - 2, exp(x) - 3, y*exp(x)], (x, y), dict=True) == []
+    assert solve([exp(x)**2 - 1, exp(x)**2 - 4, y*exp(x)], (x, y),
+                 dict=True) == []
+    assert solve([exp(x) - 2, y*exp(x)], (x, y), dict=True) == [
+        {x: log(2), y: 0}]
+    x, a = symbols('x a')
+    assert solve([floor(x) - floor(2*x), x - exp(-a)/2,
+                  sin(x - exp(-a)/2)], x, dict=True) == [{x: exp(-a)/2}]

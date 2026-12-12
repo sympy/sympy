@@ -1843,6 +1843,7 @@ def _solve_system(exprs, symbols, **flags):
     failed = []
     result = []
     solved_syms = []
+    inconsistent = False
     linear = True
     manual = flags.get('manual', False)
     checkdens = check = flags.get('check', True)
@@ -1885,6 +1886,7 @@ def _solve_system(exprs, symbols, **flags):
             else:
                 result = solve_linear_system(matrix, *symbols, **flags)
             result = [result] if result else []
+            inconsistent = not result
             if failed:
                 if result:
                     solved_syms = list(result[0].keys())  # there is only one result dict
@@ -1927,6 +1929,8 @@ def _solve_system(exprs, symbols, **flags):
                     if result:
                         solved_syms = symbols
                         result = [dict(list(zip(solved_syms, r))) for r in set(result)]
+                    else:
+                        inconsistent = True
                 except NotImplementedError:
                     failed.extend([g.as_expr() for g in polys])
                     solved_syms = []
@@ -2031,6 +2035,11 @@ def _solve_system(exprs, symbols, **flags):
                 for b in bad_results:
                     if b in result:
                         result.remove(b)
+
+    if inconsistent:
+        legal = set(symbols)
+        result = [r for r in result if not any(
+            p.as_expr().subs(r).free_symbols & legal for p in polys)]
 
     if not result:
         return False, []
