@@ -2697,6 +2697,27 @@ def test_issue_25176():
     assert not any(eq.subs(x, i) for i in sol)
 
 
+def test_issue_31702():
+    # unrad may provide more than one inverse branch for the auxiliary
+    # variable; the positive branch of the nested sqrt must not be dropped
+    xr = symbols('xr', real=True)
+    u = xr**2 + 7
+    g = sqrt(u) + sqrt(sqrt(u))
+    assert set(solve(g - 6, xr)) == {-3, 3}
+    assert set(solve(g - 6, xr, check=False)) == {
+        -3, 3, -sqrt(74), sqrt(74)}
+    xp = symbols('xp', positive=True)
+    u = xp**2 + 7
+    g = sqrt(u) + sqrt(sqrt(u))
+    assert solve(g - 6, xp) == [3]
+    u = xr**2 + 7
+    g = sqrt(u) + sqrt(sqrt(u))
+    # the exact residual at x=3 is 6*(3 - 2*sqrt(2))**14 > 0 even though it is
+    # numerically tiny, so 3 must be rejected when checking is enabled
+    d = (3 - 2*sqrt(2))**14
+    assert solve(g - 6 + d*(xr + 3), xr) == [-3]
+
+
 def test_issue_10169():
     eq = S(-8*a - x**5*(a + b + c + e) - x**4*(4*a - 2**Rational(3,4)*c + 4*c +
         d + 2**Rational(3,4)*e + 4*e + k) - x**3*(-4*2**Rational(3,4)*c + sqrt(2)*c -
