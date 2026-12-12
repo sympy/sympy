@@ -1,6 +1,9 @@
 """Tests of transforms of quantum expressions for Mul and Pow."""
 from __future__ import annotations
 
+from sympy.core.numbers import Rational
+from sympy.core.power import Pow
+from sympy.core.singleton import S
 from sympy.core.symbol import symbols
 from sympy.testing.pytest import raises
 
@@ -58,6 +61,31 @@ def test_tensor_product():
         InnerProduct(b1, k1)*InnerProduct(b2, k2)*InnerProduct(b3, k3)
     assert TensorProduct(b1, b2, b3)*TensorProduct(A, B, C)*TensorProduct(k1, k2, k3) == \
         TensorProduct(b1*A*k1, b2*B*k2, b3*C*k3)
+
+
+def test_tensor_product_pow():
+    n = symbols('n')
+    nc1, nc2 = symbols('nc1 nc2', commutative=False)
+
+    tp = TensorProduct(A, B)
+    assert tp**2 == TensorProduct(A**2, B**2)
+    assert tp**3 == TensorProduct(A**3, B**3)
+    assert tp*tp == TensorProduct(A**2, B**2)
+
+    for exp in (n, S(-1), Rational(1, 2)):
+        e = tp**exp
+        assert isinstance(e, Pow)
+        assert e.base == tp
+        assert e.exp == exp
+
+    tp_nc = TensorProduct(nc1, nc2)
+    assert isinstance(tp_nc**2, Pow)
+    assert (tp_nc**2).base == tp_nc
+    assert (tp_nc**2).exp == 2
+    assert tp_nc*tp_nc == tp_nc**2
+
+    for e in (2**k1, 2**b1, 2**tp):
+        assert isinstance(e, Pow)
 
 
 def test_outer_product():
