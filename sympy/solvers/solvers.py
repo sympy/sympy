@@ -46,7 +46,7 @@ from sympy.simplify.sqrtdenest import sqrt_depth
 from sympy.simplify.fu import TR1, TR2i, TR10, TR11
 from sympy.strategies.rl import rebuild
 from sympy.matrices.exceptions import NonInvertibleMatrixError
-from sympy.matrices import Matrix, zeros
+from sympy.matrices import ImmutableDenseMatrix, Matrix, zeros
 from sympy.polys import roots, cancel, factor, Poly
 from sympy.polys.solvers import sympy_eqs_to_ring, solve_lin_sys
 from sympy.polys.polyerrors import GeneratorsNeeded, PolynomialError
@@ -893,6 +893,20 @@ def solve(f, *symbols, **flags):
     def _sympified_list(w):
         return list(map(sympify, w if iterable(w) else [w]))
     f, symbols = (_sympified_list(w) for w in [f, symbols])
+
+    # A Ne with a dense matrix operand is not supported: the entries of the
+    # matrix difference cannot be set to zero as is done for Eq and passing
+    # the matrix relation to reduce_inequalities misreads its entries as
+    # polynomial coefficients. The whole input is checked before any
+    # dispatch so that either input order raises the same exception.
+    if any(
+        isinstance(fi, Ne)
+        and any(isinstance(arg, ImmutableDenseMatrix) for arg in fi.args)
+        for fi in f
+    ):
+        raise NotImplementedError(filldedent('''
+            solve does not support Ne with dense matrix operands.
+        '''))
 
     # preprocess symbol(s)
     ###########################################################################
