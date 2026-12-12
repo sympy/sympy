@@ -740,8 +740,15 @@ def test_frechet():
     m = Symbol("m", real=True)
 
     X = Frechet("x", a, s=s, m=m)
-    assert density(X)(x) == a*((x - m)/s)**(-a - 1)*exp(-((x - m)/s)**(-a))/s
-    assert cdf(X)(x) == Piecewise((exp(-((-m + x)/s)**(-a)), m <= x), (0, True))
+    assert pspace(X).domain.set == Interval(m, S.Infinity)
+    pdf = a*((x - m)/s)**(-a - 1)*exp(-((x - m)/s)**(-a))/s
+    assert density(X)(x) == Piecewise((pdf, m < x), (0, True))
+    assert cdf(X)(x) == Piecewise((exp(-((-m + x)/s)**(-a)), m < x), (0, True))
+    assert density(X)(m) == cdf(X)(m) == 0
+    assert density(X)(m - 1) == cdf(X)(m - 1) == 0
+
+    shifted = Frechet("F", 3, 1, -2)
+    assert P(shifted < 0) == cdf(shifted)(0) == exp(-S.One/8)
 
 
 @slow
