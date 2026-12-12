@@ -315,6 +315,7 @@ def test_residue():
     assert polynomial_congruence(x + 1, 1) == [0]
     assert polynomial_congruence(x**2 + 1, 1) == [0]
     assert polynomial_congruence(x**3 + 1, 1) == [0]
+    assert polynomial_congruence(x**4 + 1, 1) == [0]
     raises(ValueError, lambda: polynomial_congruence(x**2 + 1, 0))
     raises(ValueError, lambda: polynomial_congruence(x**3 - 8, -9))
 

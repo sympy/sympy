@@ -1832,6 +1832,9 @@ def polynomial_congruence(expr: Expr, m: int) -> list[MPZ]:
     """
     Find the solutions to a polynomial congruence equation modulo m.
 
+    If ``m == 1``, ``[0]`` is returned since every integer is congruent to 0
+    modulo 1.
+
     Parameters
     ==========
 
@@ -1846,6 +1849,8 @@ def polynomial_congruence(expr: Expr, m: int) -> list[MPZ]:
     >>> expr = x**6 - 2*x**5 -35
     >>> polynomial_congruence(expr, 6125)
     [3257]
+    >>> polynomial_congruence(x**2 + 1, 1)
+    [0]
 
     See Also
     ========
@@ -1856,7 +1861,7 @@ def polynomial_congruence(expr: Expr, m: int) -> list[MPZ]:
     coefficients = _valid_expr(expr)
     m = as_int(m)
     if m < 1:
-        raise ValueError("m should be a positive integer")
+        raise ValueError(f"m should be a positive integer, got {m}")
     if m == 1:
         return [ZZ(0)]
     coefficients = [num % m for num in coefficients]
