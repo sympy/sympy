@@ -2039,13 +2039,10 @@ class RegularPolygon(Polygon):
                     for k in range(self._n)]
         cos_rot, sin_rot = cos(rot), sin(rot)
 
-        return [
-            Point(
+        return [Point(
                 c.x + abs_r*cos(k*v)*cos_rot - r*sin(k*v)*sin_rot,
                 c.y + abs_r*cos(k*v)*sin_rot + r*sin(k*v)*cos_rot,
-            )
-            for k in range(self._n)
-        ]
+            ) for k in range(self._n)]
 
     def __eq__(self, o):
         if not isinstance(o, Polygon):
