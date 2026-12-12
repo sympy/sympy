@@ -3,12 +3,13 @@ from collections import defaultdict
 
 from sympy.core.basic import Basic
 from sympy.core.containers import (Dict, Tuple)
-from sympy.core.numbers import Integer
+from sympy.core.numbers import Float, Integer, pi
 from sympy.core.kind import NumberKind
 from sympy.matrices.kind import MatrixKind
 from sympy.core.singleton import S
 from sympy.core.symbol import symbols
 from sympy.core.sympify import sympify
+from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.matrices.dense import Matrix
 from sympy.sets.sets import FiniteSet
 from sympy.core.containers import tuple_wrapper, TupleKind
@@ -217,3 +218,14 @@ def test_issue_5788():
         pair_rev = pair[::-1]
         assert sorted(pair) == sorted(pair_rev)
         assert set(o(*args))  # doesn't fail
+
+
+def test_Tuple_evalf():
+    t = Tuple(1, pi, Tuple(sqrt(2)))
+    assert t.evalf() == Tuple(Float(1), pi.evalf(), Tuple(sqrt(2).evalf()))
+    assert t.n(30)[1] == pi.evalf(30)
+    assert isinstance(t.n(), Tuple)
+    assert Tuple(S.true, pi).evalf()[0] is S.true
+    x, y, z = symbols('x y z')
+    assert Tuple(x + y - z).evalf(
+        subs={x: 1e16, y: 1, z: 1e16}) == Tuple(Float(1))
