@@ -387,7 +387,7 @@ def test_bool_map():
     assert bool_map(Not(Not(a)), a) == (a, {a: a})
     assert bool_map(SOPform([w, x, y, z], minterms),
                     POSform([w, x, y, z], minterms)) == \
-           (And(Or(Not(w), y), Or(Not(x), y), z), {x: x, w: w, z: z, y: y})
+           (SOPform([w, x, y, z], minterms), {x: x, w: w, z: z, y: y})
     assert bool_map(SOPform([x, z, y], [[1, 0, 1]]),
                     SOPform([a, b, c], [[1, 0, 1]])) != False
     function1 = SOPform([x, z, y], [[1, 0, 1], [0, 0, 1]])
@@ -395,11 +395,57 @@ def test_bool_map():
     assert bool_map(function1, function2) == \
            (function1, {y: a, z: b})
     assert bool_map(Xor(x, y), ~Xor(x, y)) == False
-    assert bool_map(And(x, y), Or(x, y)) is None
-    assert bool_map(And(x, y), And(x, y, z)) is None
+    assert bool_map(And(x, y), Or(x, y)) is False
+    assert bool_map(And(x, y), And(x, y, z)) is False
     # issue 16179
     assert bool_map(Xor(x, y, z), ~Xor(x, y, z)) == False
     assert bool_map(Xor(a, x, y, z), ~Xor(a, x, y, z)) == False
+
+    assert bool_map(~ITE(b, a, d), ~ITE(b, d, c)) == (
+        ~ITE(b, a, d), {a: d, d: c, b: b})
+    f, p, q, r, s, t, u = symbols('f p q r s t u')
+    triangles = (a | b) & (b | c) & (c | a) & (d | e) & (e | f) & (f | d)
+    hexagon = (p | q) & (q | r) & (r | s) & (s | t) & (t | u) & (u | p)
+    assert bool_map(triangles, hexagon) is False
+
+    expr = ~(~(~a ^ (a | c | e)) ^ ~((b & c) ^ ~(b ^ d)))
+    renamed = expr.xreplace({a: b, b: c, c: a})
+    simplified, mapping = bool_map(expr, renamed)
+    assert simplify_logic(Xor(simplified.xreplace(mapping), renamed)) is false
+
+    assert bool_map(a | ~a, b | ~b) == (true, {})
+    assert bool_map(a & ~a, b & ~b) == (false, {})
+    assert bool_map(a | ~a, b & ~b) is False
+
+    raises(ValueError, lambda: bool_map(x < 0, y < 0))
+
+
+def test_bool_map_smaller():
+    expanded = (a | b) & (a | c)
+    factored = x | (y & z)
+    assert bool_map(expanded, factored) == (a | (b & c), {a: x, b: y, c: z})
+    assert bool_map(factored, expanded) == (factored, {x: a, y: b, z: c})
+    assert bool_map(a | b, x | y) == (a | b, {a: x, b: y})
+    assert bool_map((a & b) | (a & ~b), (x & y) | (x & ~y)) == (a, {a: x})
+    assert bool_map(a | (a & b), x) == (a, {a: x})
+    assert bool_map(x, a | (a & b)) == (x, {x: a})
+
+
+def test_bool_map_force():
+    v = symbols('v:9')
+    w = symbols('w:9')
+    assert bool_map(And(*v), And(*w)) == (And(*v), dict(zip(v, w)))
+    assert bool_map(And(*v[:8]), Or(*v[:8])) is False
+    raises(ValueError, lambda: bool_map(And(*v), Or(*v)))
+    assert bool_map(And(*v), Or(*v), force=True) is False
+
+    nested = And(v[0] | (v[1] & v[2]), *v[3:])
+    expanded = And(v[0] | v[1], v[0] | v[2], *v[3:])
+    raises(ValueError, lambda: bool_map(nested, expanded))
+    result, mapping = bool_map(nested, expanded, force=True)
+    assert result == nested
+    assert list(truth_table(result.xreplace(mapping), v, input=False)) == list(
+        truth_table(expanded, v, input=False))
 
 
 def test_bool_symbol():

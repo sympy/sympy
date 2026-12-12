@@ -3041,18 +3041,27 @@ def _finger(eq):
     return inv
 
 
-def bool_map(bool1, bool2):
+def bool_map(bool1, bool2, force=False):
     """
-    Return the simplified version of *bool1*, and the mapping of variables
-    that makes the two expressions *bool1* and *bool2* represent the same
-    logical behaviour for some correspondence between the variables
-    of each.
-    If more than one mappings of this sort exist, one of them
+    Return an equivalent version of ``bool1`` and a mapping between the
+    essential variables of ``bool1`` and ``bool2`` that preserves logical
+    equivalence. Inessential variables are removed from both expressions,
+    and the expression with fewer operations (as measured by ``count_ops``)
+    is returned in terms of the variables of ``bool1``. In a tie, the first
+    expression is preferred. If more than one mapping exists, one of them
     is returned.
 
     For example, ``And(x, y)`` is logically equivalent to ``And(a, b)`` for
     the mapping ``{x: a, y: b}`` or ``{x: b, y: a}``.
     If no such mapping exists, return ``False``.
+
+    If a verified fingerprint match cannot be found or inessential variables
+    may be present, an exhaustive search using algebraic normal form is used.
+    For expressions with more than 8 variables this can take a long time,
+    so a ``ValueError`` is raised unless ``force=True``.
+
+    The expressions must be propositional Boolean expressions.
+    Relational expressions are not supported and will raise a ``ValueError``.
 
     Examples
     ========
@@ -3064,7 +3073,7 @@ def bool_map(bool1, bool2):
     >>> bool_map(function1, function2)
     (y & ~z, {y: a, z: b})
 
-    The results are not necessarily unique, but they are canonical. Here,
+    The mapping is not necessarily unique. Here,
     ``(w, z)`` could be ``(a, d)`` or ``(d, a)``:
 
     >>> eq =  Or(And(Not(y), w), And(Not(y), z), And(x, y))
@@ -3073,7 +3082,7 @@ def bool_map(bool1, bool2):
     ((x & y) | (w & ~y) | (z & ~y), {w: a, x: b, y: c, z: d})
     >>> eq = And(Xor(a, b), c, And(c,d))
     >>> bool_map(eq, eq.subs(c, x))
-    (c & d & (a | b) & (~a | ~b), {a: a, b: b, c: d, d: x})
+    (c & d & (a ^ b), {a: a, b: b, c: d, d: x})
 
     """
 
@@ -3099,6 +3108,10 @@ def bool_map(bool1, bool2):
         if function1.is_Symbol:
             return {function1: function2}
 
+        if not all(is_cnf(f) or is_dnf(f)
+                   for f in (function1, function2)):
+            return None
+
         # get the fingerprint dictionaries
         f1 = _finger(function1)
         f2 = _finger(function2)
@@ -3118,12 +3131,68 @@ def bool_map(bool1, bool2):
                 matchdict[x] = f2[k][i]
         return matchdict
 
-    a = simplify_logic(bool1)
-    b = simplify_logic(bool2)
+    def finish(mapping):
+        left = a.xreplace(dict.fromkeys(a.free_symbols - mapping.keys(), false))
+        inverse = {v: k for k, v in mapping.items()}
+        right = b.xreplace(dict.fromkeys(b.free_symbols - inverse.keys(), false))
+        if right.count_ops() < left.count_ops():
+            left = right.xreplace(inverse)
+        return left, mapping
+
+    def anf_data(expr):
+        variables = list(ordered(expr.free_symbols))
+        values = list(truth_table(expr, variables, input=False))
+        if len(values) != 2**len(variables) or any(
+                v not in (true, false, 0, 1) for v in values):
+            raise NotImplementedError('expected propositional expressions')
+        rows = {frozenset(v for v, bit in zip(variables, ibin(i, len(variables)))
+                          if bit)
+                for i, coeff in enumerate(anf_coeffs([int(bool(v)) for v in values]))
+                if coeff}
+        degrees = defaultdict(list)
+        for row in rows:
+            for v in row:
+                degrees[v].append(len(row))
+        groups = defaultdict(list)
+        for v in variables:
+            if v in degrees:
+                groups[tuple(sorted(degrees[v]))].append(v)
+        return rows, groups
+
+    a, b = sympify(bool1), sympify(bool2)
+    from sympy.core.relational import Relational
+    if a.has(Relational) or b.has(Relational):
+        raise ValueError('expected propositional, not Relational, expressions')
     m = match(a, b)
-    if m:
-        return a, m
-    return m
+    if (isinstance(m, dict) and a.xreplace(m) == b
+            and a.count(lambda e: e.is_Symbol) == len(a.free_symbols)):
+        return finish(m)
+
+    if not force and max(len(a.free_symbols), len(b.free_symbols)) > 8:
+        raise ValueError(filldedent('''
+            Mapping more than 8 variables may take a long time.
+            Use force=True to override this restriction.'''))
+    ra, ga = anf_data(a)
+    rb, gb = anf_data(b)
+    if sorted(map(len, ra)) != sorted(map(len, rb)) or {
+            k: len(v) for k, v in ga.items()} != {
+            k: len(v) for k, v in gb.items()}:
+        return False
+
+    keys = sorted(ga)
+
+    def mappings(i, mapping):
+        if i == len(keys):
+            yield mapping
+            return
+        k = keys[i]
+        for p in permutations(gb[k]):
+            yield from mappings(i + 1, {**mapping, **dict(zip(ga[k], p))})
+
+    for m in mappings(0, {}):
+        if {frozenset(m[v] for v in row) for row in ra} == rb:
+            return finish(m)
+    return False
 
 
 def _apply_patternbased_simplification(rv, patterns, measure,
