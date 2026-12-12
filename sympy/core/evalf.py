@@ -889,7 +889,7 @@ def evalf_pow(v: 'Pow', prec: int, options) -> TMP_RES:
     result = evalf(exp, prec, options)
     if result is S.ComplexInfinity:
         return fnan, None, prec, None
-    yre, yim, _, _ = result
+    yre, yim, _, yim_acc = result
     # Special cases: x**0
     if not (yre or yim):
         return fone, None, prec, None
@@ -899,7 +899,12 @@ def evalf_pow(v: 'Pow', prec: int, options) -> TMP_RES:
     # XXX: prec + ysize might exceed maxprec
     if ysize > 5:
         prec += ysize
-        yre, yim, _, _ = evalf(exp, prec, options)
+        yre, yim, _, yim_acc = evalf(exp, prec, options)
+    if yim and yim_acc is not None and yim_acc < 2:
+        if exp.as_real_imag()[1].is_zero:
+            yim = None
+    if not (yre or yim):
+        return fone, None, target_prec, None
 
     # Pure exponential function; no need to evalf the base
     if base is S.Exp1:
@@ -908,8 +913,11 @@ def evalf_pow(v: 'Pow', prec: int, options) -> TMP_RES:
             return finalize_complex(re, im, target_prec)
         return mpf_exp(yre, target_prec), None, target_prec, None
 
-    xre, xim, _, _ = evalf(base, prec + 5, options)
-    # 0**y
+    xre, xim, _, xim_acc = evalf(base, prec + 5, options)
+    if xim and xim_acc is not None and xim_acc < 2:
+        if base.as_real_imag()[1].is_zero:
+            xim = None
+            # 0**y
     if not (xre or xim):
         if yim:
             return fnan, None, prec, None
