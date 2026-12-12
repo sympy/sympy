@@ -1,14 +1,16 @@
 from __future__ import annotations
 from sympy.core.evalf import N
 from sympy.core.function import (Derivative, Function, PoleError, Subs)
-from sympy.core.numbers import (E, Float, Rational, oo, pi, I)
+from sympy.core.numbers import (E, Float, Rational, oo, pi, I, nan, zoo)
+from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.elementary.exponential import (LambertW, exp, log)
 from sympy.functions.elementary.miscellaneous import sqrt
-from sympy.functions.elementary.trigonometric import (atan, cos, sin)
+from sympy.functions.elementary.trigonometric import (asin, atan, cos, sin)
 from sympy.functions.special.gamma_functions import gamma
 from sympy.integrals.integrals import Integral, integrate
+from sympy.series import lagrange_inversion
 from sympy.series.order import O
 from sympy.series.series import series
 from sympy.abc import x, y, n, k
@@ -422,3 +424,113 @@ def test_issue_24266():
 
 def test_issue_26856():
     raises(ValueError, lambda: (2**x).series(x, oo, -1))
+
+
+def test_lagrange_inversion():
+    a, b, c, v = symbols('a b c v')
+
+    # Small orders n = 0..4 and large orders n >= 5 (Johansson path)
+    assert lagrange_inversion(exp(x), x, 0, 0) == O(1, (x, 1))
+    assert lagrange_inversion(exp(x), x, 1, 1, y=y) == 1 + O(y - E, (y, E))
+    assert lagrange_inversion(x, x, 0, 4) == x + O(x**4)
+    assert lagrange_inversion(2*x + 3, x, 1, 6, y=y) == (y - 5)/2 + 1 + O((y - 5)**6, (y, 5))
+
+    for order in (2, 3, 4, 5, 8, 12):
+        assert lagrange_inversion(exp(x), x, 0, order) == log(x).series(x, 1, order)
+        assert lagrange_inversion(sin(x), x, 0, order) == asin(x).series(x, 0, order)
+        assert lagrange_inversion(x*exp(x), x, 0, order, y=y) == LambertW(y).series(y, 0, order)
+
+    assert lagrange_inversion(x**2, x, 1, 4) == (
+        1 + (x - 1)/2 - (x - 1)**2/8 + (x - 1)**3/16 + O((x - 1)**4, (x, 1))
+    )
+    assert (lagrange_inversion(x**2, x, 1, 5, y=y).removeO() - sqrt(y).series(y, 1, 5).removeO()).expand() == 0
+
+    # Round-trip composition check f(g(y)) = y + O((y - f(x0))**n)
+    for expr, x0, order in (
+        (x**2*exp(x), 1, 4),
+        (x**3*exp(x), 1, 6),
+        (sin(x), 1, 5),
+        ((x + sqrt(2))**2, 1, 4),
+    ):
+        fx0 = expr.subs(x, x0)
+        inv = lagrange_inversion(expr, x, x0, order, y=y)
+        comp = expr.subs(x, inv.removeO()).series(y, fx0, order)
+        assert comp.getn() == order
+        assert (comp.removeO() - y).simplify() == 0
+
+    # Ergonomics: x=None inference, symbolic x0, transcendental/float/complex domains
+    assert lagrange_inversion(exp(x)) == log(x).series(x, 1, 6)
+    assert lagrange_inversion(exp(x), x, a, 3, y=y) == (
+        a + (y - exp(a))*exp(-a) - (y - exp(a))**2*exp(-2*a)/2 + O((y - exp(a))**3, (y, exp(a)))
+    )
+
+    f_num = Float('0.5')*x + x**2
+    inv_num = lagrange_inversion(f_num, x, 0, 5, y=y)
+    assert inv_num == 2.0*y - 8.0*y**2 + 64.0*y**3 - 640.0*y**4 + O(y**5)
+
+    f_complex = (1.0 + 2.0*I)*x + x**2
+    inv_complex = lagrange_inversion(f_complex, x, 0, 4, y=y)
+    comp_complex = (f_complex.subs(x, inv_complex.removeO()).series(y, 0, 4).removeO() - y).expand()
+    for deg in range(4):
+        assert abs(comp_complex.coeff(y, deg)) < 1e-12
+
+    # Symbolic parameters & Chernoff-bound example
+    assert lagrange_inversion(a*x + b*x**2, x, 0, 4, y=y) == (
+        y/a - b*y**2/a**3 + 2*b**2*y**3/a**5 + O(y**4)
+    )
+    mgf = 1 + v*x**2/2 + v*c*x**3/6
+    eps_x = (mgf.diff(x) / mgf).simplify()
+    inv_chernoff = lagrange_inversion(eps_x, x, 0, 4, y=y)
+    assert inv_chernoff == y/v - c*y**2/(2*v**2) + (c**2 + v)*y**3/(2*v**3) + O(y**4)
+    assert eps_x.subs(x, inv_chernoff.removeO()).series(y, 0, 4) == y + O(y**4)
+
+    # Undefined Function
+    f = Function('f')
+    df1 = Subs(Derivative(f(a), a), a, 0)
+    df2 = Subs(Derivative(f(a), (a, 2)), a, 0)
+    assert lagrange_inversion(f(x), x, 0, 3, y=y) == (
+        (y - f(0))/df1 - (y - f(0))**2*df2/(2*df1**3) + O((y - f(0))**3, (y, f(0)))
+    )
+
+    # Removable singularity
+    assert lagrange_inversion((sin(x) + x**2)/x, x, 0, 4, y=y) == (
+        y - 1 + (y - 1)**2/6 + (y - 1)**3/18 + O((y - 1)**4, (y, 1))
+    )
+
+    # High-degree polynomial truncation
+    poly = sum(x**j for j in range(1, 12))
+    for order in (3, 5, 6):
+        inv_poly = lagrange_inversion(poly, x, 0, order, y=y)
+        assert poly.subs(x, inv_poly.removeO()).series(y, 0, order) == y + O(y**order)
+
+    # Symbol with assumptions
+    xp = Symbol('x', positive=True)
+    assert lagrange_inversion(sqrt(xp), xp, 1, 4, y=y) == (
+        1 + 2*(y - 1) + (y - 1)**2 + O((y - 1)**4, (y, 1))
+    )
+
+    # Error cases
+    raises(TypeError, lambda: lagrange_inversion(Eq(y, exp(x)), x, 0, 3))
+    raises(ValueError, lambda: lagrange_inversion(2))
+    raises(ValueError, lambda: lagrange_inversion(a + x))
+    raises(ValueError, lambda: lagrange_inversion(2*y, x, 1, 2))
+    raises(ValueError, lambda: lagrange_inversion(x**2, y, 1, 2))
+    raises(TypeError, lambda: lagrange_inversion(x**2, 1, 1, 2))
+    raises(TypeError, lambda: lagrange_inversion(x**2, x, 1, 2, y=1))
+    raises(ValueError, lambda: lagrange_inversion(a*x, x, x + 1, 2))
+    raises(ValueError, lambda: lagrange_inversion(a*x, x, 0, 2, y=a))
+    raises(ValueError, lambda: lagrange_inversion(exp(x), x, oo, 2))
+    raises(ValueError, lambda: lagrange_inversion(exp(x), x, -oo, 2))
+    raises(ValueError, lambda: lagrange_inversion(exp(x), x, zoo, 2))
+    raises(ValueError, lambda: lagrange_inversion(exp(x), x, nan, 2))
+    raises(ValueError, lambda: lagrange_inversion(x**2, x, 0, 0))
+    raises(ValueError, lambda: lagrange_inversion(x**2, x, 0, 1))
+    raises(ValueError, lambda: lagrange_inversion(sin(x)**2 + cos(x)**2, x, 0, 3))
+    raises(ValueError, lambda: lagrange_inversion((sin(1)**2 + cos(1)**2 - 1)*x + x**2, x, 0, 4))
+    raises(ValueError, lambda: lagrange_inversion(sqrt(x), x, 0, 3))
+    raises(ValueError, lambda: lagrange_inversion(1/x, x, 0, 3))
+    raises(ValueError, lambda: lagrange_inversion(log(x), x, 0, 3))
+    raises(ValueError, lambda: lagrange_inversion(exp(x), x, 0, -1))
+    raises(TypeError, lambda: lagrange_inversion(exp(x), x, 0, oo))
+    raises(TypeError, lambda: lagrange_inversion(exp(x), x, 0, 1.5))
+    raises(TypeError, lambda: lagrange_inversion(exp(x), x, 0, True))

@@ -137,6 +137,27 @@ Reference
 
 .. autofunction:: sympy.series.series::series
 
+Lagrange Inversion
+------------------
+
+The :func:`~.lagrange_inversion` function computes the Taylor series expansion
+of the local inverse of an analytic function around a point with non-zero
+derivative.
+
+Examples
+^^^^^^^^
+
+    >>> from sympy import Symbol, exp
+    >>> from sympy.series import lagrange_inversion
+    >>> x, y = Symbol('x'), Symbol('y')
+    >>> lagrange_inversion(x*exp(x), x, 0, 5, y=y)
+    y - y**2 + 3*y**3/2 - 8*y**4/3 + O(y**5)
+
+Reference
+^^^^^^^^^
+
+.. autofunction:: sympy.series.series::lagrange_inversion
+
 Order Terms
 -----------
 
