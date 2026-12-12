@@ -1316,6 +1316,8 @@ def multiset_combinations(m, n, g=None):
     """
     from sympy.core.sorting import ordered
     if g is None:
+        if as_int(n) < 0:
+            raise ValueError('n cannot be negative')
         if isinstance(m, dict):
             if any(as_int(v) < 0 for v in m.values()):
                 raise ValueError('counts cannot be negative')
