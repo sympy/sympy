@@ -76,6 +76,22 @@ def test_collected_word_power_relation():
         assert reconstructed == g
 
 
+def test_polycyclic_group_redundant_generators():
+    G = PermutationGroup([Permutation(1, 3), Permutation(0, 2),
+                          Permutation(0, 2, 3, 1)])
+    pc_group = G.polycyclic_group()
+    pcgs = pc_group.pcgs
+    for i, H in enumerate(pc_group.pc_series[:-1]):
+        assert set(H.generators) == set(pcgs[i:])
+    assert pc_group.pc_series[0].equals(G)
+    for g in G.generate_dimino():
+        exponents = pc_group.collector.exponent_vector(g)
+        reconstructed = G.identity
+        for gen, exp in zip(pcgs, exponents):
+            reconstructed *= gen**exp
+        assert reconstructed == g
+
+
 def test_exponent_vector():
 
     Groups = [SymmetricGroup(3), SymmetricGroup(4), SymmetricGroup(9).sylow_subgroup(3),
