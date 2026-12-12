@@ -20,6 +20,12 @@ def test_pde_separate_add():
     res = pde_separate_add(eq, u(x, t), [X(x), T(t)])
     assert res == [D(X(x), x)*exp(-X(x)), D(T(t), t)*exp(T(t))]
 
+    eq = Eq(D(u(x, t), x), 0)
+    assert pde_separate_add(eq, u(x, t), [X(x), T(t)]) == [D(X(x), x), 0]
+    eq = Eq(D(u(x, t), t), D(u(x, t), x, 2) - D(u(x, t), x))
+    assert pde_separate_add(eq, u(x, t), [X(x), T(t)]) == [
+        D(X(x), x) - D(X(x), x, 2), -D(T(t), t)]
+
 
 def test_pde_separate():
     x, y, z, t = symbols("x,y,z,t")
@@ -57,6 +63,16 @@ def test_pde_separate_mul():
     wave = Eq(D(u(x, t), t, t), c**2*D(u(x, t), x, x))
     res = pde_separate_mul(wave, u(x, t), [X(x), T(t)])
     assert res == [D(X(x), x, x)/X(x), D(T(t), t, t)/(c**2*T(t))]
+
+    eq = Eq(D(u(x, t), x), 0)
+    assert pde_separate_mul(eq, u(x, t), [X(x), T(t)]) == [D(X(x), x)/X(x), 0]
+    eq = Eq(x*D(u(x, t), x, 2), 0)
+    assert pde_separate_mul(eq, u(x, t), [X(x), T(t)]) == [x*D(X(x), x, 2)/X(x), 0]
+    eq = Eq(D(u(x, t), x, t), 0)
+    assert pde_separate_mul(eq, u(x, t), [X(x), T(t)]) == [D(X(x), x)/X(x), 0]
+    eq = Eq(D(u(x, t), t), D(u(x, t), x, 2) - D(u(x, t), x))
+    assert pde_separate_mul(eq, u(x, t), [X(x), T(t)]) == [
+        D(X(x), x)/X(x) - D(X(x), x, 2)/X(x), -D(T(t), t)/T(t)]
 
     # Laplace equation in cylindrical coords
     eq = Eq(1/r * D(Phi(r, theta, z), r) + D(Phi(r, theta, z), r, 2) +
@@ -173,7 +189,7 @@ def test_pde_1st_linear_constant_coeff():
 
     eq = (u.diff(x)/u) + (u.diff(y)/u) + 1 - (exp(x + y)/u)
     sol = pdsolve(eq)
-    assert sol == Eq(f(x, y), F(x - y)*exp(-x/2 - y/2) + exp(x + y)/3)
+    assert sol == Eq(f(x, y), (F(x - y) + exp(3*x/2 + 3*y/2)/3)*exp(-x/2 - y/2))
     assert classify_pde(eq) == ('1st_linear_constant_coeff',
     '1st_linear_constant_coeff_Integral')
     assert checkpdesol(eq, sol)[0]

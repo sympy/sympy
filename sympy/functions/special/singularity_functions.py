@@ -146,7 +146,7 @@ class SingularityFunction(DefinedFunction):
         >>> a = Symbol('a', negative = True)
         >>> n = Symbol('n', nonnegative = True)
         >>> SingularityFunction(x, a, n)
-        (-a + x)**n
+        (x - a)**n
         >>> x = Symbol('x', negative = True)
         >>> a = Symbol('a', positive = True)
         >>> SingularityFunction(x, a, n)
@@ -222,14 +222,14 @@ class SingularityFunction(DefinedFunction):
         return S.Zero
 
     def _eval_nseries(self, x, n, logx=None, cdir=0):
-        z, a, n = self.args
+        z, a, m = self.args
         shift = (z - a).subs(x, 0)
-        if n < 0:
+        if m < 0:
             return S.Zero
-        elif n.is_zero and shift.is_zero:
+        elif m.is_zero and shift.is_zero:
             return S.Zero if cdir == -1 else S.One
         elif shift.is_positive:
-            return ((z - a)**n)._eval_nseries(x, n, logx=logx, cdir=cdir)
+            return ((z - a)**m)._eval_nseries(x, n, logx=logx, cdir=cdir)
         return S.Zero
 
     _eval_rewrite_as_DiracDelta = _eval_rewrite_as_Heaviside

@@ -12,7 +12,7 @@ from sympy.ntheory import sieve
 from sympy.ntheory.residue_ntheory import binomial_mod
 from sympy.polys.polytools import Poly
 
-from math import factorial as _factorial, prod, sqrt as _sqrt
+from math import comb, factorial as _factorial, prod, sqrt as _sqrt
 
 class CombinatorialFunction(DefinedFunction):
     """Base class for combinatorial functions. """
@@ -172,7 +172,7 @@ class factorial(CombinatorialFunction):
 
                     else:
                         bits = n.bit_count()
-                        result = cls._recursive(n)*2**(n - bits)
+                        result = cls._recursive(n) << (n - bits)
 
                     return Integer(result)
 
@@ -326,16 +326,13 @@ class subfactorial(CombinatorialFunction):
 
     @classmethod
     @cacheit
-    def _eval(self, n):
-        if not n:
-            return S.One
-        elif n == 1:
-            return S.Zero
-        else:
-            z1, z2 = 1, 0
-            for i in range(2, n + 1):
-                z1, z2 = z2, (i - 1)*(z2 + z1)
-            return z2
+    def _eval(cls, n):
+        n = int(n)
+        d = 1
+        for k in range(2, n + 1, 2):
+            d = k*(k - 1)*d - (k - 1)
+        return n*d - 1 if n % 2 else d
+
 
     @classmethod
     def eval(cls, arg):
@@ -584,7 +581,10 @@ class RisingFactorial(CombinatorialFunction):
                         else:
                             return S.Infinity
                     else:
-                        if isinstance(x, Poly):
+                        if x.is_Integer:
+                            x, k = int(x), int(k)
+                            return Integer(prod(range(x, x + k)))
+                        elif isinstance(x, Poly):
                             gens = x.gens
                             if len(gens)!= 1:
                                 raise ValueError("rf only defined for "
@@ -729,7 +729,7 @@ class FallingFactorial(CombinatorialFunction):
 
         if x is S.NaN or k is S.NaN:
             return S.NaN
-        elif k.is_integer and x == k:
+        elif x == k and k.is_integer:
             return factorial(x)
         elif k.is_Integer:
             if k.is_zero:
@@ -744,7 +744,10 @@ class FallingFactorial(CombinatorialFunction):
                         else:
                             return S.Infinity
                     else:
-                        if isinstance(x, Poly):
+                        if x.is_Integer:
+                            x, k = int(x), int(k)
+                            return Integer(prod(range(x - k + 1, x + 1)))
+                        elif isinstance(x, Poly):
                             gens = x.gens
                             if len(gens)!= 1:
                                 raise ValueError("ff only defined for "
@@ -949,11 +952,7 @@ class binomial(CombinatorialFunction):
                 if _gmpy is not None:
                     return Integer(_gmpy.bincoef(n, k))
 
-                d, result = n - k, 1
-                for i in range(1, k + 1):
-                    d += 1
-                    result = result * d // i
-                return Integer(result)
+                return Integer(comb(n, k))
             else:
                 d, result = n - k, 1
                 for i in range(1, k + 1):

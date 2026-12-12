@@ -2,7 +2,7 @@
 Integer factorization
 """
 from __future__ import annotations
-from typing import Any, Iterator, Literal, overload, SupportsIndex
+from typing import Any, Iterator, Literal, overload, SupportsIndex, TYPE_CHECKING
 from bisect import bisect_left
 from collections import defaultdict, OrderedDict
 from collections.abc import MutableMapping
@@ -17,13 +17,16 @@ from sympy.core.random import _randint
 from sympy.core.singleton import S
 from sympy.external.gmpy import (SYMPY_INTS, gcd, sqrt as isqrt,
                                  sqrtrem, iroot, bit_scan1, remove)
-from .primetest import isprime, MERSENNE_PRIME_EXPONENTS, is_mersenne_prime
+from .primetest import isprime, MERSENNE_PRIME_EXPONENTS, NUM_ORDERED_MERSENNE_PRIMES, is_mersenne_prime
 from .generate import sieve, primerange, nextprime
 from .digits import digits
 from sympy.utilities.decorator import deprecated
 from sympy.utilities.iterables import flatten
 from sympy.utilities.misc import as_int, filldedent
 from .ecm import _ecm_one_factor
+
+if TYPE_CHECKING:
+    from sympy.core.expr import Expr
 
 
 def smoothness(n: SupportsIndex) -> tuple[int, int]:
@@ -203,7 +206,7 @@ def multiplicity(p, n):
                     return -multiplicity(p.p, n.q)
                 return multiplicity(p.p, n.p) - multiplicity(p.p, n.q)
             elif p.p == 1:
-                return multiplicity(p.q, n.q)
+                return -multiplicity(p.q, n)
             else:
                 like = min(
                     multiplicity(p.p, n.p),
@@ -556,18 +559,16 @@ def perfect_power(n, candidates=None, big=True, factor=True):
             new_den = den_base ** (den_exp // exponent)
             return n.func(new_num, new_den), exponent
 
-        if candidates:
-            valid_candidates = [i for i in candidates
-                                if num_exp % i == 0 and den_exp % i == 0]
-            if not valid_candidates:
-                return False
-
-            e = max(valid_candidates) if big else min(valid_candidates)
-            return compute_tuple(e)
-
         g = math.gcd(num_exp, den_exp)
         if g == 1:
             return False
+
+        if candidates:
+            valid_candidates = [i for i in candidates if i > 1 and g % i == 0]
+            if not valid_candidates:
+                return False
+            e = max(valid_candidates) if big else min(valid_candidates)
+            return compute_tuple(e)
 
         if big:
             return compute_tuple(g)
@@ -1029,8 +1030,11 @@ def pollard_pm1(n, B=10, a=2, retries=0, seed=1234):
     for i in range(retries + 1):
         aM = a
         for p in sieve.primerange(2, B + 1):
-            e = int(math.log(B, p))
-            aM = pow(aM, pow(p, e), n)
+            # Compute the largest power of p not exceeding B.
+            power = p
+            while (_p := power*p) <= B:
+                power = _p
+            aM = pow(aM, power, n)
         g = gcd(aM - 1, n)
         if 1 < g < n:
             return int(g)
@@ -1245,7 +1249,8 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
     a large number and only is interested in finding small factors (if
     any). Note that setting a limit does not prevent larger factors
     from being found early; it simply means that the largest factor may
-    be composite. Since checking for perfect power is relatively cheap, it is
+    from being found early; it means that some of the returned factors may be composite.
+    Since checking for perfect power is relatively cheap, it is
     done regardless of the limit setting.
 
     This number, for example, has two small factors and a huge
@@ -1649,8 +1654,29 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
         num_curves *= 4
 
 
-def factorrat(rat, limit=None, use_trial=True, use_rho=True, use_pm1=True,
-              verbose=False, visual=None, multiple=False):
+@overload
+def factorrat(
+    rat: Rational, limit: int | None = None,
+    use_trial: bool = True, use_rho: bool = True,
+    use_pm1: bool = True, verbose: bool = False,
+    visual: Literal[False] | None = None,
+    multiple: Literal[False] = False,
+) -> dict[int, int]: ...
+
+@overload
+def factorrat(
+    rat: Rational, limit: int | None = None,
+    use_trial: bool = True, use_rho: bool = True,
+    use_pm1: bool = True, verbose: bool = False,
+    visual: bool | None = None, multiple: bool = False,
+) -> dict[int, int] | list[int | Rational] | Expr: ...
+
+def factorrat(
+    rat: Rational, limit: int | None = None,
+    use_trial: bool = True, use_rho: bool = True,
+    use_pm1: bool = True, verbose: bool = False,
+    visual: bool | None = None, multiple: bool = False,
+) -> dict[int, int] | list[int | Rational] | Expr:
     r"""
     Given a Rational ``r``, ``factorrat(r)`` returns a dict containing
     the prime factors of ``r`` as keys and their respective multiplicities
@@ -1677,7 +1703,8 @@ def factorrat(rat, limit=None, use_trial=True, use_rho=True, use_pm1=True,
         fac = factorrat(rat, limit=limit, use_trial=use_trial,
                   use_rho=use_rho, use_pm1=use_pm1,
                   verbose=verbose, visual=False, multiple=False)
-        factorlist = sum(([p] * fac[p] if fac[p] > 0 else [S.One/p]*(-fac[p])
+        factorlist: list[int | Rational]
+        factorlist = sum(([p] * fac[p] if fac[p] > 0 else [Rational(1, p)]*(-fac[p])
                                for p, _ in sorted(fac.items(),
                                                         key=lambda elem: elem[0]
                                                         if elem[1] > 0
@@ -1702,7 +1729,7 @@ def factorrat(rat, limit=None, use_trial=True, use_rho=True, use_pm1=True,
     else:
         if -1 in f:
             f.pop(-1)
-            args = [S.NegativeOne]
+            args: list[Expr] = [S.NegativeOne]
         else:
             args = []
         args.extend([Pow(*i, evaluate=False)
@@ -1766,12 +1793,9 @@ def primefactors(
     kwargs.update({"visual": None, "multiple": False,
                    "limit": limit, "verbose": verbose})
     factors = sorted(factorint(n=n, **kwargs).keys())
-    # We want to calculate
-    # s = [f for f in factors if isprime(f)]
-    s = [f for f in factors[:-1:] if f not in [-1, 0, 1]]
-    if factors and isprime(factors[-1]):
-        s += [factors[-1]]
-    return s
+    if limit or not kwargs.get("use_trial", True):
+        return [f for f in factors if isprime(f)]
+    return [f for f in factors if f > 1]
 
 
 def _divisors(n: int, proper: bool = False) -> Iterator[int]:
@@ -2589,8 +2613,9 @@ def mersenne_prime_exponent(nth):
     n = as_int(nth)
     if n < 1:
         raise ValueError("nth must be a positive integer; mersenne_prime_exponent(1) == 2")
-    if n > 51:
-        raise ValueError("There are only 51 perfect numbers; nth must be less than or equal to 51")
+    if n > NUM_ORDERED_MERSENNE_PRIMES:
+        raise ValueError(
+            f"Only the first {NUM_ORDERED_MERSENNE_PRIMES} Mersenne primes are known in order")
     return MERSENNE_PRIME_EXPONENTS[n - 1]
 
 

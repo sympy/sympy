@@ -28,7 +28,7 @@ from sympy.functions.special.delta_functions import (Heaviside,
     DiracDelta)
 from sympy.functions.special.error_functions import Si
 from sympy.functions.special.gamma_functions import gamma
-from sympy.functions.special.zeta_functions import lerchphi
+from sympy.functions.special.zeta_functions import lerchphi, zeta
 from sympy.integrals.integrals import integrate, Integral
 from sympy.physics.secondquant import FockState
 from sympy.polys.partfrac import apart
@@ -856,6 +856,8 @@ def test_trunc():
     assert math.trunc(exp(5)) == 148
     assert math.trunc(cos(pi)) == -1
     assert math.trunc(sin(5)) == 0
+    assert type(math.trunc(pi)) is int
+    assert type(math.trunc(sqrt(2))) is int
 
     raises(TypeError, lambda: math.trunc(x))
     raises(TypeError, lambda: math.trunc(x + y**2))
@@ -1418,8 +1420,8 @@ def test_extractions():
     assert (-x + y).could_extract_minus_sign() is True
     assert (x - 1).could_extract_minus_sign() is False
     assert (1 - x).could_extract_minus_sign() is True
-    assert (sqrt(2) - 1).could_extract_minus_sign() is True
-    assert (1 - sqrt(2)).could_extract_minus_sign() is False
+    assert (sqrt(2) - 1).could_extract_minus_sign() is False
+    assert (1 - sqrt(2)).could_extract_minus_sign() is True
     # check that result is canonical
     eq = (3*x + 15*y).extract_multiplicatively(3)
     assert eq is not None and eq.args == eq.func(*eq.args).args
@@ -1630,6 +1632,9 @@ def test_args_cnc():
     raises(ValueError, lambda: Mul(x, x, evaluate=False).args_cnc(cset=True))
     assert Mul(x, y, x, evaluate=False).args_cnc() == \
         [[x, y, x], []]
+    B = symbols('B', commutative=False)
+    assert Mul(B, y, A, x, evaluate=False).args_cnc() == [[y, x], [B, A]]
+    raises(ValueError, lambda: Mul(A, x, x, evaluate=False).args_cnc(cset=True))
     # always split -1 from leading number
     assert (-1.*x).args_cnc() == [[-1, 1.0, x], []]
 
@@ -1811,6 +1816,22 @@ def test_as_ordered_factors():
     assert (B*A).as_ordered_factors() == [B, A]
 
 
+def test_as_terms_repeated_bases():
+    # The exponent should not depend on the order of unevaluated factors.
+    for factors, exponent in (
+        ((x, x**3), 4),
+        ((x**3, x), 4),
+        ((x**2, x**3), 5),
+        ((x**3, x**2), 5),
+    ):
+        term = Mul(*factors, evaluate=False)
+        terms, gens = term.as_terms()
+        assert gens == [x]
+        assert terms[0][1][1] == (exponent,)
+        assert Add(term, x**2, evaluate=False).as_ordered_terms() == [
+            term, x**2]
+
+
 def test_as_ordered_terms():
 
     assert x.as_ordered_terms() == [x]
@@ -1834,6 +1855,19 @@ def test_as_ordered_terms():
     assert ( 4 - 3*I).as_ordered_terms() == [4, -3*I]
     assert (-4 - 3*I).as_ordered_terms() == [-4, -3*I]
 
+    # seeing I once as a factor makes terms special,
+    # else treat terms like monomials
+    for base in (pi, I):
+        p = Pow(base, 2, evaluate=False)
+        m = Mul(base, base, evaluate=False)
+        # the p and m should be on the same side of 1
+        assert (p + m + 1 + x).as_ordered_terms() == [x, p, m, 1]
+    p = Pow(I, 4, evaluate=False)
+    m = Mul(Pow(I, 2, evaluate=False), I, I, evaluate=False)
+    terms, _ = (p + m).as_terms()
+    monoms = {term: data[1] for term, data in terms}
+    assert monoms[p] == monoms[m]
+
     e = x**2*y**2 + x*y**4 + y + 2
 
     assert e.as_ordered_terms(order="lex") == [x**2*y**2, x*y**4, y, 2]
@@ -1842,7 +1876,7 @@ def test_as_ordered_terms():
     assert e.as_ordered_terms(order="rev-grlex") == [2, y, x**2*y**2, x*y**4]
 
     k = Symbol('k')
-    assert k.as_ordered_terms(data=True) == ([(k, ((1.0, 0.0), (1,), ()))], [k]) # type: ignore
+    assert k.as_ordered_terms(data=True) == ([(k, ((1, 0), (1,), ()))], [k]) # type: ignore
 
 
 def test_sort_key_atomic_expr():
@@ -1911,6 +1945,8 @@ def test_is_constant():
     assert x.is_constant() is False
     assert x.is_constant(y) is True
     assert log(x/y).is_constant() is False
+    assert ((1.0*x - y)**2.0 - (x - y)**2.0).is_constant() is True
+    assert ((1.0001*x - y)**2.0 - (x - y)**2.0).is_constant() is False
 
     assert checksol(x, x, Sum(x, (x, 1, n))) is False
     assert checksol(x, x, Sum(x, (x, 1, n))) is False
@@ -1928,6 +1964,17 @@ def test_is_constant():
     assert meter.is_constant() is True
     assert (3*meter).is_constant() is True
     assert (x*meter).is_constant() is False
+
+
+def test_equals_with_order():
+    assert (x + O(x**3)).equals(x + O(x**3))
+    assert (x**2*(1 + I) + O(x**3)).equals(
+        x**2 + I*x**2 + O(x**3))
+    assert (x + O(x**3)).equals(x + x**2 + O(x**3)) is False
+    assert (x + O(x**3)).equals(x + O(x**4)) is False
+    assert (x + O(x**3)).equals(x) is False
+    assert (x + O(x**3)).equals(x + O(x**3) + 1) is False
+    assert O(x**3).equals(S.Zero) is False
 
 
 def test_equals():
@@ -2165,6 +2212,17 @@ def test_round():
     assert a(857) == a857
 
 
+def test_round_negative_one_digit():
+    # rounding a negative number to a single significant digit must not
+    # give a zero Float (-0.e-1)
+    assert str(Float('-0.06').round(1)) == '-0.1'
+    assert str(Rational(-3, 50).round(1)) == '-0.1'
+    assert str(Rational(3, 50).round(1)) == '0.1'
+    assert str(S('-0.055').round(1)) == '-0.1'
+    assert str(Float('-0.6').round(0)) == '-1.00000000000000'
+    assert str(round(Rational(-1, 15), 1)) == '-0.1'
+    assert str(Rational(1, 10**5).round(5)) == '1.e-5'
+
 def test_held_expression_UnevaluatedExpr():
     x = symbols("x")
     he = UnevaluatedExpr(1/x)
@@ -2386,6 +2444,65 @@ def test_format():
 
 def test_issue_24045():
     assert powsimp(exp(a)/((c*a - c*b)*(Float(1.0)*c*a - Float(1.0)*c*b)))  # doesn't raise
+
+
+
+def test_two_arg_printing():
+    from sympy.printing.str import sstr
+
+    a, b, z = symbols('a b z')
+
+    # The canonical term order and the default printed order are
+    # deliberately different: display preferences belong to printers.
+    assert (z - a).as_ordered_terms() == [-a, z]
+    assert str(z - a) == 'z - a'
+    assert sstr(z - a, order='grlex') == '-a + z'
+
+    assert (2 - x).as_ordered_terms() == [-x, 2]
+    assert str(2 - x) == '2 - x'
+    assert sstr(2 - x, order='grlex') == '-x + 2'
+
+    assert (a + I*b).as_ordered_terms() == [a, I*b]
+    assert str(a + I*b) == 'a + I*b'
+    assert (-2 + 3*I).as_ordered_terms() == [-2, 3*I]
+    assert str(-2 + 3*I) == '-2 + 3*I'
+
+    # Symbol-free constants are printed last with or without Order terms.
+    assert str(x + pi/4) == 'x + pi/4'
+    assert str(x + pi) == 'x + pi'
+    assert str(x + 1) == 'x + 1'
+    assert str(x + pi/4 + x**2) == 'x**2 + x + pi/4'
+    assert str(x + pi/4 + x**2 + O(x**3)) == (
+        'pi/4 + x + x**2 + O(x**3)')
+
+    # Coefficient constants must not push lower-degree terms behind
+    # higher-degree terms in a series.
+    series = -log(x) - S.EulerGamma*x - x**3*zeta(3)/3 + pi**2*x**2/12 + O(x**4)
+    assert str(series).startswith('-log(x) - EulerGamma*x')
+    assert str(series).endswith(' + O(x**4)')
+
+    # Adding Order reverses the non-Order terms, including the
+    # numeric tail, rather than changing their relative ordering.
+    series = cos(x).series(x, n=10) + pi
+    assert str(series) == (
+        '1 + pi - x**2/2 + x**4/24 - x**6/720'
+        ' + x**8/40320 + O(x**10)')
+    assert str(series.removeO()) == (
+        'x**8/40320 - x**6/720 + x**4/24 - x**2/2 + pi + 1')
+
+    assert str(x - 2) == 'x - 2'
+    assert str(-x - 1) == '-x - 1'
+    assert str(-6 - x) == '-x - 6'
+    assert str(x - y) == 'x - y'
+    assert str(-x + y) == 'y - x'
+
+    # Core sign conventions should not change with display preferences.
+    assert (x - y).could_extract_minus_sign() is False
+    assert (-x + y).could_extract_minus_sign() is True
+
+    e = -6 - x
+    assert [t for t, _ in e.as_ordered_terms(data=True)[0]] == e.as_ordered_terms()
+
 
 
 def test__unevaluated_Mul():

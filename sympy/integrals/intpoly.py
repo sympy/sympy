@@ -21,7 +21,7 @@ from functools import cmp_to_key
 from sympy.abc import x, y, z
 from sympy.core import S, diff, Expr, Symbol
 from sympy.core.sympify import _sympify
-from sympy.geometry import Segment2D, Polygon, Point, Point2D
+from sympy.geometry import Segment2D, Polygon, Point
 from sympy.polys.polytools import LC, gcd_list, degree_list, Poly
 from sympy.simplify.simplify import nsimplify
 
@@ -1158,15 +1158,10 @@ def norm(point):
     sqrt(53)
     """
     half = S.Half
-    if isinstance(point, (list, tuple)):
-        return sum(coord ** 2 for coord in point) ** half
-    elif isinstance(point, Point):
-        if isinstance(point, Point2D):
-            return (point.x ** 2 + point.y ** 2) ** half
-        else:
-            return (point.x ** 2 + point.y ** 2 + point.z) ** half
+    if isinstance(point, (list, tuple, Point)):
+        return sum(coord**2 for coord in point)**half
     elif isinstance(point, dict):
-        return sum(i**2 for i in point.values()) ** half
+        return sum(i**2 for i in point.values())**half
 
 
 def intersection(geom_1, geom_2, intersection_type):

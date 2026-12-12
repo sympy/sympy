@@ -198,6 +198,8 @@ def refine_Pow(expr, assumptions):
                 if new_coeff != coeff or len(terms) < initial_number_of_terms:
                     terms.add(new_coeff)
                     expr = expr.base**(Add(*terms))
+                    if not expr.is_Pow:
+                        return expr
 
                 # Handle (-1)**((-1)**n/2 + m/2)
                 e2 = 2*expr.exp
@@ -271,7 +273,7 @@ def refine_atan2(expr, assumptions):
     >>> refine_atan2(atan2(y,x), Q.negative(y) & Q.negative(x))
     atan(y/x) - pi
     >>> refine_atan2(atan2(y,x), Q.positive(y) & Q.negative(x))
-    atan(y/x) + pi
+    pi + atan(y/x)
     >>> refine_atan2(atan2(y,x), Q.zero(y) & Q.negative(x))
     pi
     >>> refine_atan2(atan2(y,x), Q.positive(y) & Q.zero(x))

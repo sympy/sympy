@@ -17,10 +17,7 @@ from sympy.matrices import Matrix
 from sympy.simplify.simplify import simplify
 from sympy.solvers.solvers import solve
 from sympy.utilities.iterables import has_dups, has_variety, uniq, rotate_left, least_rotation
-from sympy.utilities.misc import as_int, func_name
-
-
-import warnings
+from sympy.utilities.misc import as_int, func_name, Undecidable
 
 
 x, y, T = [Dummy('polygon_dummy', real=True) for i in range(3)]
@@ -67,7 +64,7 @@ class Polygon(GeometrySet):
     =====
 
     Polygons are treated as closed paths rather than 2D areas so
-    some calculations can be be negative or positive (e.g., area)
+    some calculations can be negative or positive (e.g., area)
     based on the orientation of the points.
 
     Any consecutive identical points are reduced to a single point
@@ -858,7 +855,7 @@ class Polygon(GeometrySet):
             pt = s.arbitrary_point(parameter).subs(
                 t, (t - perim_fraction_start)/side_perim_fraction)
             sides.append(
-                (pt, (And(perim_fraction_start <= t, t < perim_fraction_end))))
+                (pt, (And(perim_fraction_start <= t, t <= perim_fraction_end))))
             perim_fraction_start = perim_fraction_end
         return Piecewise(*sides)
 
@@ -1075,7 +1072,8 @@ class Polygon(GeometrySet):
 
     def distance(self, o):
         """
-        Returns the shortest distance between self and o.
+        Returns the shortest distance between the polygon boundary and o.
+        For two polygons, the distance is measured between their boundaries.
 
         If o is a point, then self does not need to be convex.
         If o is another polygon self and o must be convex.
@@ -1108,13 +1106,6 @@ class Polygon(GeometrySet):
         convex polygons e1 and e2. Does not check for the convexity
         of the polygons as this is checked by Polygon.distance.
 
-        Notes
-        =====
-
-            - Prints a warning if the two polygons possibly intersect as the return
-              value will not be valid in such a case. For a more through test of
-              intersection use intersection().
-
         See Also
         ========
 
@@ -1141,23 +1132,15 @@ class Polygon(GeometrySet):
         """
         e1 = self
 
-        '''Tests for a possible intersection between the polygons and outputs a warning'''
-        e1_center = e1.centroid
-        e2_center = e2.centroid
-        e1_max_radius = S.Zero
-        e2_max_radius = S.Zero
-        for vertex in e1.vertices:
-            r = Point.distance(e1_center, vertex)
-            if e1_max_radius < r:
-                e1_max_radius = r
-        for vertex in e2.vertices:
-            r = Point.distance(e2_center, vertex)
-            if e2_max_radius < r:
-                e2_max_radius = r
-        center_dist = Point.distance(e1_center, e2_center)
-        if center_dist <= e1_max_radius + e2_max_radius:
-            warnings.warn("Polygons may intersect producing erroneous output",
-                          stacklevel=3)
+        xmin1, ymin1, xmax1, ymax1 = e1.bounds
+        xmin2, ymin2, xmax2, ymax2 = e2.bounds
+        if xmin1 <= xmax2 and xmin2 <= xmax1 and ymin1 <= ymax2 and ymin2 <= ymax1:
+            sides1, sides2 = e1.sides, e2.sides
+            if any(a.intersection(b) for a in sides1 for b in sides2):
+                return S.Zero
+            # For disjoint edges, a closest pair includes a vertex.
+            return min(min(e1.distance(v) for v in e2.vertices),
+                       min(e2.distance(v) for v in e1.vertices))
 
         '''
         Find the upper rightmost vertex of e1 and the lowest leftmost vertex of e2
@@ -1344,7 +1327,7 @@ class Polygon(GeometrySet):
 
     def __contains__(self, o):
         """
-        Return True if o is contained within the boundary lines of self.altitudes
+        Return True if o is contained within the boundary lines of self
 
         Parameters
         ==========
@@ -2143,17 +2126,22 @@ class Triangle(Polygon):
             nodup.pop()  # last point was same as first
 
         # remove collinear points
-        i = -3
-        while i < len(nodup) - 3 and len(nodup) > 2:
-            a, b, c = sorted(
-                [nodup[i], nodup[i + 1], nodup[i + 2]], key=default_sort_key)
-            if Point.is_collinear(a, b, c):
-                nodup[i] = a
-                nodup[i + 1] = None
-                nodup.pop(i + 1)
-            i += 1
+        if len(nodup) == 3 and Point.is_collinear(*nodup):
+            for i in range(3):
+                b = nodup[i]
+                a, c = nodup[(i + 1) % 3], nodup[(i + 2) % 3]
+                dot = (a - b).dot(c - b)
+                if dot.is_nonpositive:  # b is between a and c
+                    nodup = sorted([a, c], key=default_sort_key)
+                    break
+                try:
+                    if b in Segment(a, c):
+                        nodup = sorted([a, c], key=default_sort_key)
+                        break
+                except (Undecidable, ValueError):
+                    continue
 
-        vertices = list(filter(lambda x: x is not None, nodup))
+        vertices = nodup
 
         if len(vertices) == 3:
             return GeometryEntity.__new__(cls, *vertices, **kwargs)
@@ -2595,7 +2583,7 @@ class Triangle(Polygon):
         1
 
         """
-        return simplify(2 * self.area / self.perimeter)
+        return simplify(2 * abs(self.area) / self.perimeter)
 
     @property
     def incircle(self):
@@ -2654,7 +2642,7 @@ class Triangle(Polygon):
         >>> p1, p2, p3 = Point(0, 0), Point(6, 0), Point(0, 2)
         >>> t = Triangle(p1, p2, p3)
         >>> t.exradii[t.sides[2]]
-        -2 + sqrt(10)
+        sqrt(10) - 2
 
         References
         ==========
@@ -2669,7 +2657,7 @@ class Triangle(Polygon):
         b = side[1].length
         c = side[2].length
         s = (a+b+c)/2
-        area = self.area
+        area = abs(self.area)
         exradii = {self.sides[0]: simplify(area/(s-a)),
                    self.sides[1]: simplify(area/(s-b)),
                    self.sides[2]: simplify(area/(s-c))}
@@ -2700,7 +2688,7 @@ class Triangle(Polygon):
         >>> p1, p2, p3 = Point(0, 0), Point(6, 0), Point(0, 2)
         >>> t = Triangle(p1, p2, p3)
         >>> t.excenters[t.sides[0]]
-        Point2D(sqrt(10) + 4, sqrt(10) + 4)
+        Point2D(sqrt(10) + 2, -sqrt(10) - 2)
 
         See Also
         ========
@@ -2733,9 +2721,9 @@ class Triangle(Polygon):
         }
 
         excenters = {
-            s[0]: Point(exc_coords["x1"], exc_coords["y1"]),
-            s[1]: Point(exc_coords["x2"], exc_coords["y2"]),
-            s[2]: Point(exc_coords["x3"], exc_coords["y3"])
+            s[1]: Point(exc_coords["x1"], exc_coords["y1"]),
+            s[2]: Point(exc_coords["x2"], exc_coords["y2"]),
+            s[0]: Point(exc_coords["x3"], exc_coords["y3"])
         }
 
         return excenters
