@@ -707,8 +707,9 @@ class Basic(Printable):
                     result.add(node)
             elif not node.args:
                 result.add(node)
+                continue
             if isinstance(node, Basic):
-                nodes.extend(node.args)
+                nodes.extend(getattr(node, '_argset', node.args))
             elif iterable(node):
                 nodes.extend(node)
         return result

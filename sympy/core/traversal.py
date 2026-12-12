@@ -34,12 +34,18 @@ def iterargs(expr):
         args.extend(i.args)
 
 
-def _iterargs_unique(expr, free=False):
-    """Breadth-first traversal for existence queries on a shared DAG.
+def _unique_nodes(nodes):
+    """Yield distinct nodes by identity from the growing traversal list."""
+    seen = set()
+    for node in nodes:
+        key = id(node)
+        if key not in seen:
+            seen.add(key)
+            yield node
 
-    A separate traversal of each canonicalized binder is needed because
-    the same expression can occur in different binding contexts.
-    """
+
+def _iterargs_unique(expr):
+    """Breadth-first traversal for existence queries on a shared DAG."""
     args = [expr]
     seen = set()
     for node in args:
@@ -48,20 +54,15 @@ def _iterargs_unique(expr, free=False):
             continue
         seen.add(key)
         yield node
-        if free and hasattr(node, 'bound_symbols'):
-            void = node.canonical_variables.values()
-            for sub in _iterargs_unique(node.as_dummy()):
-                if not sub.has(*void):
-                    yield sub
-        else:
-            args.extend(node.args)
+        args.extend(node.args)
 
 
 def _iterfreeargs_unique(expr):
-    return _iterargs_unique(expr, free=True)
+    """Deduplicate free arguments by identity within each binding context."""
+    return iterfreeargs(expr, _unique=True)
 
 
-def iterfreeargs(expr, _first=True):
+def iterfreeargs(expr, _first=True, *, _unique=False):
     """Yield the args of a Basic object in a breadth-first traversal.
     Depth-traversal stops if `arg.args` is either empty or is not
     an iterable. Subexpressions involving bound variables are excluded.
@@ -81,12 +82,12 @@ def iterfreeargs(expr, _first=True):
     iterargs, preorder_traversal
     """
     args = [expr]
-    for i in args:
+    for i in _unique_nodes(args) if _unique else args:
         yield i
         if _first and hasattr(i, 'bound_symbols'):
             fresh, bindings = i._freshen_bound_symbols(for_traversal=True)
             void = tuple(bindings)
-            for a in iterfreeargs(fresh, _first=False):
+            for a in iterfreeargs(fresh, _first=False, _unique=_unique):
                 if not a.has(*void):
                     yield a
         else:

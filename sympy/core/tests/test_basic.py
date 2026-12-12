@@ -164,6 +164,10 @@ def test_has_dag():
     assert Basic(bound, shared).has_free(x)
     assert Basic(bound, shared).has_xfree({x})
 
+    nested = Integral(sin(bound), (y, 0, 1))
+    assert not nested.has_free(Symbol('_1'))
+    assert not nested.has_xfree({Symbol('_1')})
+
 
 def test_subs():
     assert b21.subs(b2, b1) == Basic(b1, b1)

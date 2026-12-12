@@ -542,8 +542,8 @@ class Expr(Basic, EvalfMixin):
         sympy.core.basic.Basic.is_comparable
         """
         args = self.args
-        if len(args) < 2:
-            return not args or args[0].is_number is True
+        if not args:
+            return True
         return _is_number_args(args)
 
     def _eval_is_comparable(self):

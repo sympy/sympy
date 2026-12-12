@@ -1279,6 +1279,17 @@ def test_is_number():
     assert a.is_number is False
 
 
+def test_is_number_truthiness():
+    class TruthyNumber(Expr):
+        @property
+        def is_number(self):
+            return 1
+
+    obj = TruthyNumber()
+    assert Expr(obj).is_number is True
+    assert Expr(obj, obj).is_number is True
+
+
 def test_is_number_dag():
     expr = Expr(S.One, S(2))  # keep the expression unevaluated
     for _ in range(16):
