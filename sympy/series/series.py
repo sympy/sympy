@@ -1,11 +1,19 @@
 from __future__ import annotations
+
+import operator
+
+from sympy.core.add import Add
+from sympy.core.expr import Expr
+from sympy.core.function import PoleError
+from sympy.core.singleton import S
+from sympy.core.symbol import Dummy, Symbol
 from sympy.core.sympify import sympify
+from sympy.polys.densetools import dup_series_reversion
+from sympy.polys.domains import EX
+from sympy.polys.polyerrors import DomainError, PolynomialError
+from sympy.polys.polytools import Poly
+from sympy.series.order import Order
 
-from sympy.series.limits import limit
-from sympy.functions.combinatorial.factorials import factorial
-from sympy.core.function import diff
-
-from sympy import Dummy, Add
 
 def series(expr, x=None, x0=0, n=6, dir="+"):
     """Series expansion of expr around point `x = x0`.
@@ -65,138 +73,201 @@ def series(expr, x=None, x0=0, n=6, dir="+"):
     return expr.series(x, x0, n, dir)
 
 
-def lagrange_inversion(expr, x, x0=0, n=3, dir="+"):
-    r"""
-    The Lagrange inversion theorem (or Lagrange inversion formula, which we abbreviate
-    as LIT), also known as the Lagrange--Burmann formula, gives the Taylor series
-    expansion of the inverse function of an analytic function.
+def lagrange_inversion(expr, x=None, x0=0, n=6, y=None):
+    r"""Compute the Taylor series of the inverse of an analytic function.
 
-    The theorem was proved by Lagrange (1736--1813) and generalized by the German
-    mathematician and teacher Hans Heinrich Burmann ( --1817), both in the late 18th
-    century.
-
-    The Lagrange inversion formula is one of the fundamental formulas of combinatorics.
-    In its simplest form it gives a formula for the power series coefficients of the
-    solution f(x) of the function equation f(x) = xG(f(x)) in terms of coefficients of
-    powers of G.
-
-    Theorem: Suppose z is defined as a function of w by an equation of the form
-
-    f(w) = z
-
-    where f is analytic at a point a and f'(a) is not equal to 0.
-    Then it is possible to invert or solve the equation for w in the form of a series:
+    Given an equation :math:`y = f(x)` where :math:`f` is analytic at
+    ``x = x0`` and :math:`f'(x_0) \neq 0`, returns the local inverse series
+    :math:`x = f^{-1}(y)` expanded around :math:`y = f(x_0)` up to
+    :math:`O((y - f(x_0))^n)`:
 
     .. math::
-        g(z) = a + \sum_{n = 1}^{oo} \frac{g_n (z - f(a))^n}{n!}
+        f^{-1}(y) = x_0 + \sum_{k=1}^{n-1} \frac{g_k}{k!} (y - f(x_0))^k + O\left((y - f(x_0))^n\right)
 
     where
 
     .. math::
-        g_n = \lim_{w \to a} \left[ \frac{d^{n-1}}{dw^{n-1}}
-        \left( \frac{w-a}{f(w)-f(a)} \right) ^n \right]
-
-    The theorem further states that this series has a non-zero radius of convergence,
-    i.e., w represents an analytic function of z in a neighbourhood of z = f(a).
-    This is also called reversion of series.
+        g_k = \lim_{w \to x_0} \frac{d^{k-1}}{dw^{k-1}}
+        \left( \frac{w - x_0}{f(w) - f(x_0)} \right)^k.
 
     Parameters
     ==========
 
-    expr : expression, the expansion of whose inverse is to be found.
+    expr : Expr
+        Expression :math:`f(x)` to invert.
+    x : Symbol, optional
+        Independent variable of ``expr``. If omitted and ``expr`` has a single
+        free symbol, that symbol is used.
+    x0 : Expr, optional
+        Finite point around which ``expr`` is inverted (default ``0``). The
+        returned inverse series is centered at :math:`y = f(x_0)`.
+    n : int, optional
+        Order of the returned series expansion (default ``6``). Terms of degree
+        ``>= n`` in :math:`y - f(x_0)` are absorbed into ``O((y - f(x_0))**n)``.
+    y : Symbol, optional
+        Variable of the returned inverse series. Defaults to ``x``.
 
-    x : variable, in terms of which equation is given, and in terms of which, the
-    expansion will be provided.
+    Returns
+    =======
 
-    x0 : point on x-axis in the neighbourhood of which, the inverse expansion is to be found.
+    Expr
+        Truncated Taylor series of :math:`f^{-1}(y)` around :math:`y = f(x_0)`
+        with an ``Order`` term.
 
-    n : no of terms required in the expansion; default value is 3 terms.
+    Raises
+    ======
 
-    dir : direction to approach the point from.
+    ValueError
+        If ``expr`` does not depend on ``x``, ``x0`` is non-finite or depends
+        on ``x``, ``y`` collides with another symbol, ``n < 0``, ``expr`` is
+        not analytic at ``x0``, or :math:`f'(x_0) = 0`.
+    TypeError
+        If ``x`` or ``y`` is not a ``Symbol``, or ``n`` cannot be interpreted
+        as an integer.
 
     Examples
     ========
 
-    >>> from sympy.series.series import lagrange_inversion
-    >>> from sympy import exp
-    >>> from sympy.abc import x
+    >>> from sympy import Function, exp, symbols
+    >>> from sympy.series import lagrange_inversion
+    >>> x, y, a, b = symbols('x y a b')
 
-    Let the equation whose inverse's expansion is to be found be y = f(x)
-    then the first argument to be supplied must be f(x).
-    Like here, the equation whose inverse's expansion to be found is y = (x**2)*exp(x)
+    Invert ``exp(x)`` around ``x = 0`` (returns ``log(x)`` around ``x = 1``):
 
-    >>> eq = (x**2)*exp(x)
+    >>> lagrange_inversion(exp(x))
+    -1 - (x - 1)**2/2 + (x - 1)**3/3 - (x - 1)**4/4 + (x - 1)**5/5 + x + O((x - 1)**6, (x, 1))
 
-    Here the number of terms required in the expansion is provided.
+    Solve ``y = x*exp(x)`` for ``x`` in terms of ``y`` (Lambert W series):
 
-    >>> lagrange_inversion(eq, x, 1, 4)
-    2*(x**2*exp(x) - E)**3*exp(-3)/27 - 7*(x**2*exp(x) - E)**2*exp(-2)/54 + (x**2*exp(x) - E)*exp(-1)/3 + 1
+    >>> lagrange_inversion(x*exp(x), x, 0, 5, y=y)
+    y - y**2 + 3*y**3/2 - 8*y**4/3 + O(y**5)
 
-    Here the number of terms required is, by default, 3.
+    Expand around a non-zero point ``x0 = 1`` and strip the order term:
 
-    >>> lagrange_inversion(eq, x, 1)
-    -7*(x**2*exp(x) - E)**2*exp(-2)/54 + (x**2*exp(x) - E)*exp(-1)/3 + 1
+    >>> lagrange_inversion(x**2*exp(x), x, 1, 4, y=y).removeO()
+    1 + (y - E)*exp(-1)/3 - 7*(y - E)**2*exp(-2)/54 + 2*(y - E)**3*exp(-3)/27
 
-    Here the point with respect to which the expansion is found is changed from x=1 to x=2.
+    Invert expressions with symbolic parameters or an undefined function:
 
-    >>> lagrange_inversion(eq, x, 2)
-    -7*(x**2*exp(x) - 4*exp(2))**2*exp(-4)/512 + (x**2*exp(x) - 4*exp(2))*exp(-2)/8 + 2
+    >>> lagrange_inversion(a*x + b*x**2, x, 0, 4, y=y)
+    2*b**2*y**3/a**5 - b*y**2/a**3 + y/a + O(y**4)
 
-    >>> eq = exp(x)
-    >>> lagrange_inversion(eq, x, 2)
-    -(exp(x) - exp(2))**2*exp(-4)/2 + (exp(x) - exp(2))*exp(-2) + 2
+    >>> f = Function('f')
+    >>> lagrange_inversion(f(x), x, 0, 3, y=y)
+    (y - f(0))/Subs(Derivative(f(xi), xi), xi, 0) - (y - f(0))**2*Subs(Derivative(f(xi), (xi, 2)), xi, 0)/(2*Subs(Derivative(f(xi), xi), xi, 0)**3) + O((y - f(0))**3, (y, f(0)))
 
-    Here the number of terms and the point with respect to which the inverse expansion will be calculated are both
-    not provided explicitly.
+    See Also
+    ========
 
-    >>> lagrange_inversion(eq, x)
-    -(exp(x) - 1)**2/2 + exp(x) - 1
-
-    Note
-    ====
-
-    There is a straightforward derivation using complex analysis and contour integration;
-    the complex formal power series version is a consequence of knowing the formula for polynomials,
-    so the theory of analytic functions may be applied. Actually, the machinery from analytic
-    function theory enters only in a formal way in this proof, in that what is really needed is
-    some property of the formal residue, and a more direct formal proof is available.
+    series : Direct series expansion of an expression.
+    sympy.series.formal.fps : Formal power series expansion.
 
     References
     ==========
 
-    .. [1] https://en.wikipedia.org/wiki/lagrange_inversion
-    .. [2] http://mathworld.wolfram.com/LagrangeInversionTheorem.html
-    .. [3] http://www.cfm.brown.edu/people/dobrush/am33/Mathematica/lit.html
+    .. [1] https://en.wikipedia.org/wiki/Lagrange_inversion_theorem
+    .. [2] Johansson, F., "A fast algorithm for reversion of power series",
+           Math. Comp. 84 (2015), https://arxiv.org/abs/1403.4676
     """
-
-    w = sympify(expr)
-
-    if not w.free_symbols:
-        raise ValueError(f"{w} has no free symbols.")
-
-    x = sympify(x)
-
-    if x not in w.free_symbols:
-        raise ValueError(f"Variable {x} not found in {w}.")
-
+    expr = sympify(expr)
+    if not isinstance(expr, Expr):
+        raise TypeError(f"Expected an Expr for expr, got {type(expr).__name__}.")
     x0 = sympify(x0)
 
-    if diff(w, x).subs(x, x0) == 0:
+    if x is None:
+        syms = expr.free_symbols
+        if not syms:
+            raise ValueError(f"{expr} has no free symbols.")
+        if len(syms) > 1:
+            raise ValueError("x must be given for multivariate functions.")
+        x = syms.pop()
+    else:
+        x = sympify(x)
+        if not isinstance(x, Symbol):
+            raise TypeError(f"Expected a Symbol for x, got {type(x).__name__}.")
+        if x not in expr.free_symbols:
+            raise ValueError(f"Variable {x} not found in {expr}.")
+
+    if x0.is_finite is False or x0.has(S.Infinity, S.NegativeInfinity, S.ComplexInfinity, S.NaN):
+        raise ValueError(f"Expansion point x0 must be finite, got {x0}.")
+    if x in x0.free_symbols:
+        raise ValueError(f"Expansion point x0 cannot depend on {x}.")
+
+    if y is None:
+        y = x
+    else:
+        y = sympify(y)
+        if not isinstance(y, Symbol):
+            raise TypeError(f"Expected a Symbol for y, got {type(y).__name__}.")
+        if y != x and y in (expr.free_symbols - {x}) | x0.free_symbols:
+            raise ValueError(f"Output symbol {y} collides with a symbol in the expression or x0.")
+
+    if isinstance(n, bool):
+        raise TypeError("n must be an integer, not bool.")
+    n = operator.index(n)
+    if n < 0:
+        raise ValueError(f"Order n must be non-negative, got {n}.")
+
+    # Expand at least up to O(u**2) so analyticity and f'(x0) != 0 are always verified.
+    u = Dummy('u')
+    try:
+        s = expr.subs(x, x0 + u).series(u, 0, max(n, 2)).removeO()
+    except (PoleError, NotImplementedError) as exc:
         raise ValueError(
-            f"Lagrange's inversion theorem requires that the derivative be non-zero at point the chosen 'x0', but f'({x0}) = 0."
+            f"Cannot compute Lagrange inversion of {expr} around {x} = {x0}: "
+            f"expression is not analytic at {x0}."
+        ) from exc
+
+    try:
+        p = Poly(s, u, field=True)
+    except PolynomialError as exc:
+        raise ValueError(
+            f"Cannot compute Lagrange inversion of {expr} around {x} = {x0}: "
+            f"expression is not analytic at {x0}."
+        ) from exc
+
+    K = p.domain
+    if not K.is_Field:
+        try:
+            K = K.get_field()
+            p = p.set_domain(K)
+        except DomainError:
+            p = Poly(s, u, domain=EX)
+            K = EX
+
+    fx0 = p.nth(0)
+    if fx0.has(S.Infinity, S.NegativeInfinity, S.ComplexInfinity, S.NaN):
+        raise ValueError(f"Expression evaluates to non-finite value {fx0} at {x} = {x0}.")
+    if fx0.is_zero:
+        fx0 = S.Zero
+
+    c1 = p.rep.nth(1)
+    c1_expr = p.nth(1)
+    if c1_expr.has(S.Infinity, S.NegativeInfinity, S.ComplexInfinity, S.NaN):
+        raise ValueError(f"Derivative evaluates to non-finite value {c1_expr} at {x} = {x0}.")
+
+    is_zero = (c1 == K.zero) or (c1_expr.is_zero is True)
+    if not is_zero and c1_expr.is_zero is None and not c1_expr.is_Symbol and not c1_expr.is_Number:
+        is_zero = c1_expr.equals(0) is True
+    if is_zero:
+        raise ValueError(
+            f"Lagrange inversion requires a non-zero derivative at {x} = {x0}, but f'({x0}) = 0."
         )
 
-    if n <= 0:
-        return x0
+    dy = y - fx0
+    order = Order(dy**n, (y, fx0))
+    if n == 0:
+        return order
+    if n == 1:
+        return x0 + order
 
-    # Precomputing
-    fx0 = w.subs(x, x0)
-    t = Dummy('t')
-    w_t = w.subs(x, t)
+    coeffs = list(p.rep.to_list())
+    coeffs[-1] = K.zero
+    rev = dup_series_reversion(coeffs, n, K)
 
-    # Construct the series using a single generator expression
-    # Each term k corresponds to (1/k!) * [ d^(k-1)/dt^(k-1) ((t-x0)/(f(t)-f(x0)))^k ]_{t=x0} * (f(x)-f(x0))^k
-    return Add(x0, *(
-        (limit(diff(((t - x0) / (w_t - fx0))**k, t, k - 1), t, x0, dir=dir) / factorial(k)) * (w - fx0)**k
-        for k in range(1, n)
-    ), evaluate=True)
+    terms = [x0]
+    for k, c in enumerate(reversed(rev)):
+        if c:
+            terms.append(K.to_sympy(c) * dy**k)
+    terms.append(order)
+    return Add(*terms)
