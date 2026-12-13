@@ -217,6 +217,21 @@ def test_subs_dict1():
             - c2*q1p*s3*(1 - s1**2) + c3*q2p*s1**2*s2**2 - c2*q1p*s3*s1**2)
 
 
+def test_mul_pow_of_pow():
+    # https://github.com/sympy/sympy/issues/31761
+    x, y, z = symbols('x y z')
+
+    # substituting an unrelated product must not rewrite sqrt(z**2) as z,
+    # which is only equal for nonnegative z
+    assert (x*y*sqrt(z**2)).subs(x*y, 1) == sqrt(z**2)
+    assert (2*x*y*sqrt(z**2)).subs(x*y, 1) == 2*sqrt(z**2)
+    assert (x*y*sqrt(z**2)).subs(x*y, 1).subs(z, -2) == 2
+
+    # a power of a power is still matched and extracted as a factor
+    assert (x*sqrt(z**2)).subs(sqrt(z**2), 5) == 5*x
+    assert (x**2*sqrt(z**2)).subs(x*sqrt(z**2), y) == x*y
+
+
 def test_mul():
     x, y, z, a, b, c = symbols('x y z a b c')
     A, B, C = symbols('A B C', commutative=0)

@@ -1759,6 +1759,12 @@ class Mul(Expr, AssocOp):
             it back.
             """
 
+            if isinstance(b, Pow) and (b.exp*co).is_Integer:
+                # the factor was a power of a power, like sqrt(z**2), and the
+                # exponent cancels with ``co``; splitting it again would fold
+                # the fraction into the base, turning z**(2*1/2) into z, which
+                # is not (z**2)**(1/2) for negative z
+                return Pow(b, co)
             (b, e) = base_exp(b)
             return Pow(b, e*co)
 
