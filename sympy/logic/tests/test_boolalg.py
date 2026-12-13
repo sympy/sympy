@@ -1485,3 +1485,25 @@ def test_simplify_univariate_endpoints():
     res = simplify(expr)
     for v in range(9):
         assert res.subs(x, v) == expr.subs(x, v)
+
+
+def test_to_dnf_not_xor():
+    a, b, c, d = symbols('a b c d')
+
+    assert to_dnf(Not(Xor(a, b, c))) == (
+        (a & b & ~c) |
+        (a & ~b & c) |
+        (~a & b & c) |
+        (~a & ~b & ~c)
+    )
+
+    assert to_dnf(Not(Xor(a, b, c, d))) == (
+        (a & b & c & d) |
+        (a & b & ~c & ~d) |
+        (a & ~b & c & ~d) |
+        (a & ~b & ~c & d) |
+        (~a & b & c & ~d) |
+        (~a & b & ~c & d) |
+        (~a & ~b & c & d) |
+        (~a & ~b & ~c & ~d)
+    )

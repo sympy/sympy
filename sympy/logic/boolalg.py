@@ -982,18 +982,28 @@ class Not(BooleanFunction):
                                simplify=simplify, form=form)
 
         if func == Xor:
-            result = []
-            for i in range(1, len(args)+1, 2):
-                for neg in combinations(args, i):
-                    clause = [Not(s) if s in neg else s for s in args]
-                    result.append(Or(*clause))
-            return And._to_nnf(*result, simplify=simplify, form=form)
+            if form == 'dnf':
+                result = []
+                for i in range(len(args) % 2, len(args)+1, 2):
+                    for neg in combinations(args, i):
+                        clause = [Not(s) if s in neg else s for s in args]
+                        result.append(And(*clause))
+                return Or._to_nnf(*result, simplify=simplify, form=form)
+
+            else:
+                result = []
+                for i in range(1, len(args)+1, 2):
+                    for neg in combinations(args, i):
+                        clause = [Not(s) if s in neg else s for s in args]
+                        result.append(Or(*clause))
+                return And._to_nnf(*result, simplify=simplify, form=form)
 
         if func == ITE:
             a, b, c = args
             return And._to_nnf(Or(a, Not(c)), Or(Not(a), Not(b)), simplify=simplify, form=form)
 
         raise ValueError("Illegal operator %s in expression" % func)
+
 
     def to_anf(self, deep=True):
         return Xor._to_anf(true, self.args[0], deep=deep)
@@ -1810,11 +1820,11 @@ def to_dnf(expr, simplify=False, force=False):
             the use of `force=True`.'''))
         return simplify_logic(expr, 'dnf', True, force=force)
 
-    # Don't convert unless we have to
+    expr = eliminate_implications(expr, form='dnf')
+
     if is_dnf(expr):
         return expr
 
-    expr = eliminate_implications(expr, form='dnf')
     return distribute_or_over_and(expr)
 
 
