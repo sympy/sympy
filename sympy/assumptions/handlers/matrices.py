@@ -368,10 +368,14 @@ def _(expr, assumptions):
             for arg in mmul.args) and factor > 0):
         return True
     if (len(mmul.args) >= 2
-            and mmul.args[0] == mmul.args[-1].T
-            and _ask_recursive(Q.fullrank(mmul.args[0]), assumptions)):
-        return _ask_recursive(Q.positive_definite(
-            MatMul(*mmul.args[1:-1])), assumptions)
+            and mmul.args[0] == mmul.args[-1].T):
+        outer = mmul.args[-1]
+        if _ask_recursive(Q.lt(outer.shape[0], outer.shape[1]), assumptions):
+            return False
+        if (_ask_recursive(Q.ge(outer.shape[0], outer.shape[1]), assumptions)
+                and _ask_recursive(Q.fullrank(mmul.args[0]), assumptions)):
+            return _ask_recursive(Q.positive_definite(
+                MatMul(*mmul.args[1:-1])), assumptions)
 
 @PositiveDefinitePredicate.register(MatPow)
 def _(expr, assumptions):

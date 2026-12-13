@@ -154,8 +154,24 @@ def test_positive_definite():
             Q.positive_definite(X) & Q.positive_definite(Z)) is True
     assert _ask_recursive(Q.positive_definite(X), Q.orthogonal(X)) is None
     assert _ask_recursive(Q.positive_definite(Y.T*X*Y),
-            Q.positive_definite(X) & Q.fullrank(Y)) is True
-    assert _ask_recursive(Q.positive_definite(Y.T*X*Y), Q.positive_definite(X)) is None
+            Q.positive_definite(X) & Q.fullrank(Y)) is False
+    assert _ask_recursive(Q.positive_definite(Y.T*X*Y), Q.positive_definite(X)) is False
+    assert _ask_recursive(Q.positive_definite(Y.T*Y), Q.fullrank(Y)) is False
+    W = MatrixSymbol('W', 3, 2)
+    M3 = MatrixSymbol('M3', 3, 3)
+    assert _ask_recursive(Q.positive_definite(W.T*M3*W),
+            Q.positive_definite(M3) & Q.fullrank(W)) is True
+    assert _ask_recursive(Q.positive_definite(W.T*W), Q.fullrank(W)) is True
+    m = Symbol('m', integer=True, positive=True)
+    n = Symbol('n', integer=True, positive=True)
+    S = MatrixSymbol('S', m, n)
+    T = MatrixSymbol('T', m, m)
+    assert _ask_recursive(Q.positive_definite(S.T*T*S),
+            Q.positive_definite(T) & Q.fullrank(S)) is None
+    assert _ask_recursive(Q.positive_definite(S.T*T*S),
+            Q.positive_definite(T) & Q.fullrank(S) & Q.lt(m, n)) is False
+    assert _ask_recursive(Q.positive_definite(S.T*T*S),
+            Q.positive_definite(T) & Q.fullrank(S) & Q.ge(m, n)) is True
     assert _ask_recursive(Q.positive_definite(Identity(3))) is True
     assert _ask_recursive(Q.positive_definite(ZeroMatrix(3, 3))) is False
     assert _ask_recursive(Q.positive_definite(OneMatrix(1, 1))) is True
