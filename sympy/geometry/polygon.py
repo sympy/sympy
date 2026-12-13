@@ -1895,9 +1895,9 @@ class RegularPolygon(Polygon):
 
         c = self.center
         d = Segment(c, p).length
-        if d >= self.radius:
+        if d >= abs(self.radius):
             return False
-        elif d < self.inradius:
+        elif d < abs(self.inradius):
             return True
         else:
             # now enumerate the RegularPolygon like a general polygon.
@@ -2027,12 +2027,22 @@ class RegularPolygon(Polygon):
 
         """
         c = self._center
-        r = abs(self._radius)
+        r = self._radius
+        abs_r = abs(r)
         rot = self._rot
         v = 2*S.Pi/self._n
+        if abs_r == r:
+            return [Point(c.x + r*cos(k*v + rot), c.y + r*sin(k*v + rot))
+                    for k in range(self._n)]
+        if abs_r == -r:
+            return [Point(c.x + abs_r*cos(-k*v + rot), c.y + abs_r*sin(-k*v + rot))
+                    for k in range(self._n)]
+        cos_rot, sin_rot = cos(rot), sin(rot)
 
-        return [Point(c.x + r*cos(k*v + rot), c.y + r*sin(k*v + rot))
-                for k in range(self._n)]
+        return [Point(
+                c.x + abs_r*cos(k*v)*cos_rot - r*sin(k*v)*sin_rot,
+                c.y + abs_r*cos(k*v)*sin_rot + r*sin(k*v)*cos_rot,
+            ) for k in range(self._n)]
 
     def __eq__(self, o):
         if not isinstance(o, Polygon):

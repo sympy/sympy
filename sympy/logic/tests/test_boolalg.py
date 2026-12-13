@@ -525,6 +525,10 @@ def test_to_anf():
            Xor(True, And(Or(x, y), Implies(x, y)), remove_true=False)
     assert to_anf(Nor(x ^ y, x & y), deep=False) == \
            Xor(True, Or(Xor(x, y), And(x, y)), remove_true=False)
+    assert to_anf(ITE(x, y, z)) == z ^ (x & y) ^ (x & z)
+    q = ITE(x | y, y, z)
+    assert to_anf(q, deep=False) == z ^ (y & (x | y)) ^ (z & (x | y))
+    assert to_anf(q) == y ^ z ^ (x & z) ^ (y & z) ^ (x & y & z)
     # issue 25218
     assert to_anf(x ^ ~(x ^ y ^ ~y)) == False
 
