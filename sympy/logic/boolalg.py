@@ -3069,9 +3069,9 @@ def bool_map(bool1, bool2, force=False):
                         return None
                     repeated = True
                 mapping[x] = y
-            elif x.func is not y.func or len(x.args) != len(y.args):
+            elif type(x) != type(y) or len(x.args) != len(y.args):
                 return None
-            elif x.func is Not or (len(x.args) > 1 and x.func in (
+            elif isinstance(x, Not) or (len(x.args) > 1 and x.func in (
                     And, Or, Xor, Implies, Equivalent, ITE)):
                 todo.extend(zip(x.args, y.args))
             else:
@@ -3083,10 +3083,10 @@ def bool_map(bool1, bool2, force=False):
     def fingerprint(expr):
         # For each occurrence record the sign, clause size and number
         # of negative literals. A standalone literal is a unit clause.
-        inner = Or if expr.func is And else And
+        inner = Or if isinstance(expr, And) else And
         occurrences = defaultdict(list)
         for term in expr.args:
-            group = term.args if term.func is inner else (term,)
+            group = term.args if isinstance(term, inner) else (term,)
             neg = sum(x.is_Not for x in group)
             for x in group:
                 if x.is_Symbol:
@@ -3104,7 +3104,7 @@ def bool_map(bool1, bool2, force=False):
         return buckets
 
     def match_repeated():
-        if (a.func is not b.func or a.func not in (And, Or)
+        if (type(a) != type(b) or not isinstance(a, (And, Or))
                 or len(a.args) != len(b.args)):
             return None
         left = fingerprint(a)
