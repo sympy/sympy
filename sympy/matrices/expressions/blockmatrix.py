@@ -217,15 +217,22 @@ class BlockMatrix(MatrixExpr):
         if self.blockshape == (2, 2):
             [[A, B],
              [C, D]] = self.blocks.tolist()
-            if A.shape[0] != A.shape[1] or D.shape[0] != D.shape[1]:
+            if not (A.is_square and D.is_square):
                 return Inverse(self)
-            if not (ask(Q.invertible(A)) and ask(Q.invertible(D))):
-                return Inverse(self)
-            if C.is_ZeroMatrix:
-                # Block upper triangular
-                return BlockMatrix([[A.I, -A.I*B*D.I],
-                                    [ZeroMatrix(D.shape[0], A.shape[1]), D.I]])
-            if B.is_ZeroMatrix:
+            if C.is_ZeroMatrix or B.is_ZeroMatrix:
+                # Block triangular: the inverse exists exactly when both
+                # diagonal blocks are invertible, so a diagonal block that is
+                # known to be singular makes the whole matrix singular.
+                if (ask(Q.invertible(A)) is False or
+                        ask(Q.invertible(D)) is False):
+                    raise NonInvertibleMatrixError(
+                        'Matrix det == 0; not invertible.')
+                if not (ask(Q.invertible(A)) and ask(Q.invertible(D))):
+                    return Inverse(self)
+                if C.is_ZeroMatrix:
+                    # Block upper triangular
+                    return BlockMatrix([[A.I, -A.I*B*D.I],
+                                        [ZeroMatrix(D.shape[0], A.shape[1]), D.I]])
                 # Block lower triangular
                 return BlockMatrix([[A.I, ZeroMatrix(A.shape[0], D.shape[1])],
                                     [-D.I*C*A.I, D.I]])

@@ -254,7 +254,6 @@ def test_BlockMatrix_block_triangular_inverse():
     from sympy.assumptions.assume import assuming
     from sympy.assumptions.ask import Q
     from sympy.simplify import simplify
-    from sympy.assumptions.refine import refine
     n, m = symbols('n m')
     X = MatrixSymbol('X', n, n)
     Y = MatrixSymbol('Y', m, m)
@@ -268,12 +267,40 @@ def test_BlockMatrix_block_triangular_inverse():
     assert isinstance(B_lo.inverse(), Inverse)
 
     with assuming(Q.invertible(X), Q.invertible(Y)):
-        assert refine(B_up.inverse()) == BlockMatrix([
+        assert B_up.inverse() == BlockMatrix([
             [X.I, -X.I * Z * Y.I],
             [ZeroMatrix(m, n), Y.I]])
-        assert refine(B_lo.inverse()) == BlockMatrix([
+        assert B_lo.inverse() == BlockMatrix([
             [X.I, ZeroMatrix(n, m)],
             [-Y.I * Z.T * X.I, Y.I]])
+
+    # only one diagonal block known to be invertible: stays unevaluated
+    with assuming(Q.invertible(X)):
+        assert isinstance(B_up.inverse(), Inverse)
+        assert isinstance(B_lo.inverse(), Inverse)
+
+    # block diagonal: both off-diagonal blocks are zero
+    B_diag = BlockMatrix([[X, ZeroMatrix(n, m)],
+                          [ZeroMatrix(m, n), Y]])
+    with assuming(Q.invertible(X), Q.invertible(Y)):
+        assert B_diag.inverse() == BlockMatrix([
+            [X.I, ZeroMatrix(n, m)],
+            [ZeroMatrix(m, n), Y.I]])
+
+    # non-triangular: stays unevaluated even when both diagonal blocks are
+    # known to be invertible
+    B_full = BlockMatrix([[X, Z], [Z.T, Y]])
+    with assuming(Q.invertible(X), Q.invertible(Y)):
+        assert isinstance(B_full.inverse(), Inverse)
+
+    # a diagonal block that is known to be singular makes the matrix singular
+    S = Matrix([[1, 0], [0, 0]])
+    M = Matrix([[1, 0], [0, 1]])
+    for blocks in ([[S, M], [ZeroMatrix(2, 2), M]],
+                   [[M, M], [ZeroMatrix(2, 2), S]],
+                   [[S, ZeroMatrix(2, 2)], [M, M]],
+                   [[M, ZeroMatrix(2, 2)], [M, S]]):
+        raises(NonInvertibleMatrixError, lambda: BlockMatrix(blocks).inverse())
 
     # non-square diagonal blocks: stays unevaluated
     A = MatrixSymbol('A', n, m)
