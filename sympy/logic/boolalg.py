@@ -3196,6 +3196,9 @@ def bool_map(bool1, bool2, force=False):
         return False
     if not va:
         return finish({})
+    mapping = dict(zip(va, vb))
+    if {frozenset(mapping[v] for v in row) for row in ra} == rb:
+        return finish(mapping)
     ra.discard(frozenset())
     rb.discard(frozenset())
     ma = sorted(tuple(int(v in row) for v in va) for row in ra)
