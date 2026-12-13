@@ -63,6 +63,12 @@ def test_TR2i():
     assert TR2i(((cos(5) + 1)**i*sin(5)**(-i)), half=True) == tan(5*S.Half)**(-i)
     assert TR2i(1/((cos(5) + 1)**i*sin(5)**(-i)), half=True) == tan(5*S.Half)**i
 
+    # issue 31283 (F2): factorize must preserve the exponent of a factored base
+    assert TR2i(sin(x)/(2*cos(x) + 2)**2, half=True) == sin(x)/(2*cos(x) + 2)**2
+    assert TR2i(sin(x)**2/(2*cos(x) + 2)**2, half=True) == tan(x/2)**2/4
+    assert TR2i(sin(x)/((2*cos(x) + 2)**2*cos(x)), half=True) == \
+        tan(x)/(4*(cos(x) + 1)**2)
+
 
 def test_TR3():
     assert TR3(cos(y - x*(y - x))) == cos(x*(x - y) + y)
