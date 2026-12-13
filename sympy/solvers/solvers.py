@@ -49,8 +49,9 @@ from sympy.matrices.exceptions import NonInvertibleMatrixError
 from sympy.matrices import Matrix, zeros
 from sympy.polys import roots, cancel, factor, Poly
 from sympy.polys.solvers import sympy_eqs_to_ring, solve_lin_sys
-from sympy.polys.polyerrors import GeneratorsNeeded, PolynomialError
+from sympy.polys.polyerrors import BasePolynomialError, GeneratorsNeeded, PolynomialError
 from sympy.polys.polytools import gcd
+from sympy.polys.rootoftools import ComplexRootOf
 from sympy.utilities.lambdify import lambdify
 from sympy.utilities.misc import filldedent, debugf
 from sympy.utilities.iterables import (connected_components,
@@ -274,6 +275,17 @@ def checksol(f, symbol, sol=None, **flags):
     illegal = set(_illegal)
     if any(sympify(v).atoms() & illegal for k, v in sol.items()):
         return False
+
+    if len(sol) == 1:
+        (sym, val), = sol.items()
+        if (isinstance(val, ComplexRootOf) and not f.is_Relational and
+                f.is_polynomial(sym) and f.free_symbols <= {sym}):
+            try:
+                p_f = Poly(f, sym, domain='QQ')
+                p_min = Poly(val.poly.all_coeffs(), sym, domain='QQ')
+                return p_f.rem(p_min).is_zero
+            except BasePolynomialError:
+                pass
 
     attempt = -1
     numerical = flags.get('numerical', True)
