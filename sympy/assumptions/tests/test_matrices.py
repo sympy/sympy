@@ -153,9 +153,17 @@ def test_positive_definite():
     assert _ask_recursive(Q.positive_definite(X*Z*X),
             Q.positive_definite(X) & Q.positive_definite(Z)) is True
     assert _ask_recursive(Q.positive_definite(X), Q.orthogonal(X)) is True
+    # Y is wide, so Y.T*X*Y has more rows than X and is singular
     assert _ask_recursive(Q.positive_definite(Y.T*X*Y),
-            Q.positive_definite(X) & Q.fullrank(Y)) is True
-    assert _ask_recursive(Q.positive_definite(Y.T*X*Y), Q.positive_definite(X)) is None
+            Q.positive_definite(X) & Q.fullrank(Y)) is False
+    assert _ask_recursive(Q.positive_definite(Y.T*Y), Q.fullrank(Y)) is False
+    # a tall matrix keeps the congruence: T.T*X*T is 2x2 and full rank
+    T = MatrixSymbol('T', 3, 2)
+    N = MatrixSymbol('N', 3, 3)
+    assert _ask_recursive(Q.positive_definite(T.T*N*T),
+            Q.positive_definite(N) & Q.fullrank(T)) is True
+    # singular for a wide Y whatever X is
+    assert _ask_recursive(Q.positive_definite(Y.T*X*Y), Q.positive_definite(X)) is False
     assert _ask_recursive(Q.positive_definite(Identity(3))) is True
     assert _ask_recursive(Q.positive_definite(ZeroMatrix(3, 3))) is False
     assert _ask_recursive(Q.positive_definite(OneMatrix(1, 1))) is True

@@ -368,10 +368,16 @@ def _(expr, assumptions):
             for arg in mmul.args) and factor > 0):
         return True
     if (len(mmul.args) >= 2
-            and mmul.args[0] == mmul.args[-1].T
-            and _ask_recursive(Q.fullrank(mmul.args[0]), assumptions)):
-        return _ask_recursive(Q.positive_definite(
-            MatMul(*mmul.args[1:-1])), assumptions)
+            and mmul.args[0] == mmul.args[-1].T):
+        arg = mmul.args[-1]
+        rows, cols = arg.shape
+        # ``arg.T * M * arg`` is square with rank at most ``rows``, so a wide
+        # ``arg`` makes it singular whatever ``M`` is
+        if rows.is_number and cols.is_number and cols > rows:
+            return False
+        if _ask_recursive(Q.fullrank(arg), assumptions):
+            return _ask_recursive(Q.positive_definite(
+                MatMul(*mmul.args[1:-1])), assumptions)
 
 @PositiveDefinitePredicate.register(MatPow)
 def _(expr, assumptions):
