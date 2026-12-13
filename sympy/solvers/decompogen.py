@@ -1,7 +1,6 @@
 from __future__ import annotations
 from sympy.core import (Function, Pow, sympify, Expr)
 from sympy.core.relational import Relational
-from sympy.core.singleton import S
 from sympy.polys import Poly, decompose
 from sympy.utilities.misc import func_name
 from sympy.functions.elementary.miscellaneous import Min, Max
@@ -41,37 +40,29 @@ def decompogen(f, symbol):
         return [f]
 
 
-    # ===== Simple Functions ===== #
-    if isinstance(f, (Function, Pow)):
-        if f.is_Pow and f.base == S.Exp1:
-            arg = f.exp
-        else:
-            arg = f.args[0]
-        if arg == symbol:
-            return [f]
-        return [f.subs(arg, symbol)] + decompogen(arg, symbol)
-
-    # ===== Min/Max Functions ===== #
-    if isinstance(f, (Min, Max)):
+    # ===== Functions, Powers, and Min/Max ===== #
+    if isinstance(f, (Function, Pow, Min, Max)):
         args = list(f.args)
-        d0 = None
-        for i, a in enumerate(args):
-            if not a.has_free(symbol):
-                continue
-            d = decompogen(a, symbol)
-            if len(d) == 1:
-                d = [symbol] + d
-            if d0 is None:
-                d0 = d[1:]
-            elif d[1:] != d0:
-                # decomposition is not the same for each arg:
-                # mark as having no decomposition
-                d = [symbol]
-                break
-            args[i] = d[0]
-        if d[0] == symbol:
+        sym_indices = [i for i, a in enumerate(args) if a.has_free(symbol)]
+        if not sym_indices:
             return [f]
-        return [f.func(*args)] + d0
+        decomps = [decompogen(args[i], symbol) for i in sym_indices]
+        min_len = min(len(d) for d in decomps)
+        suffix = []
+        for k in range(1, min_len + 1):
+            tail_elem = decomps[0][-k]
+            if any(d[-k] != tail_elem for d in decomps[1:]):
+                break
+            suffix.append(tail_elem)
+        if not suffix:
+            return [f]
+        suffix.reverse()
+        if suffix == [symbol]:
+            return [f]
+        k = len(suffix)
+        for i, d in zip(sym_indices, decomps):
+            args[i] = compogen(d[:-k], symbol) if k < len(d) else symbol
+        return [f.func(*args)] + suffix
 
     # ===== Convert to Polynomial ===== #
     fp = Poly(f)
