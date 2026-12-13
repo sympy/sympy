@@ -261,6 +261,25 @@ class Order(Expr):
                                 b = expr.base
                                 expr = exp(e * log(b))
 
+                    # Simplify any Add factors/bases in Mul/Pow that survived
+                    # as_leading_term (e.g. log(x) + 1 from factor(x*log(x) + x)).
+                    if expr.has(*args):
+                        def _leading_add_factor(node):
+                            if node.is_Add and node.has(*args):
+                                lst = node.extract_leading_order(args)
+                                return Add(*[f.expr for (_, f) in lst])
+                            return node
+
+                        if expr.is_Mul:
+                            expr = Mul(*[
+                                _leading_add_factor(m.base)**m.exp
+                                if m.is_Pow and m.base.is_Add and m.base.has(*args)
+                                else _leading_add_factor(m)
+                                for m in expr.args
+                            ])
+                        elif expr.is_Pow and expr.base.is_Add and expr.base.has(*args):
+                            expr = _leading_add_factor(expr.base)**expr.exp
+
                     # It would probably be better to handle this somewhere
                     # else. This is needed for a testcase in which there is a
                     # symbol with the assumptions zero=True.
