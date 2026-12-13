@@ -2739,8 +2739,7 @@ class Expr(Basic, EvalfMixin):
         if not self.has_free(*syms):
             # constant polynomial
             return True
-        # subclasses should return True or False
-        return None
+        return False
 
     def is_rational_function(self, *syms):
         """
