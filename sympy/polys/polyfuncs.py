@@ -147,6 +147,7 @@ def interpolate(data, x):
     Construct an interpolating polynomial for the data points
     evaluated at point x (which can be symbolic or numeric).
     The interpolation coordinates must be distinct.
+
     Examples
     ========
 
@@ -187,8 +188,8 @@ def interpolate(data, x):
     if not isinstance(data, dict) and not isinstance(data[0], tuple):
         if int_valued(x) and int(x) in range(1, n+1):
             return S(data[int(x)-1])
-        Y =  list(data)
-        X = list(range(1, n+1))
+        Y = list(data)
+        X = list(range(1, n + 1))
     else:
         if isinstance(data, dict):
             if x in data:
