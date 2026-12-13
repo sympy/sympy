@@ -20,6 +20,7 @@ from sympy.core.parameters import global_parameters
 from sympy.core.singleton import Singleton, S
 from sympy.core.sorting import ordered
 from sympy.core.sympify import _sympy_converter, _sympify, sympify
+from sympy.logic._matrix_match import _matrix_match
 from sympy.utilities.iterables import sift, ibin
 from sympy.utilities.misc import filldedent
 
@@ -3060,7 +3061,8 @@ def bool_map(bool1, bool2, force=False):
     If no such mapping exists, return ``False``.
 
     If a verified fingerprint match cannot be found or inessential variables
-    may be present, an exhaustive search using algebraic normal form is used.
+    may be present, the incidence matrices of the algebraic normal forms
+    are matched under row and column permutations.
     For expressions with more than 8 variables this can take a long time,
     so a ``ValueError`` is raised unless ``force=True``.
 
@@ -3171,15 +3173,8 @@ def bool_map(bool1, bool2, force=False):
                               if bit)
                     for i, coeff in enumerate(anf_coeffs([int(bool(v)) for v in values]))
                     if coeff}
-        degrees = defaultdict(list)
-        for row in rows:
-            for v in row:
-                degrees[v].append(len(row))
-        groups = defaultdict(list)
-        for v in variables:
-            if v in degrees:
-                groups[tuple(sorted(degrees[v]))].append(v)
-        return rows, groups
+        essential = set().union(*rows)
+        return rows, [v for v in variables if v in essential]
 
     a, b = sympify(bool1), sympify(bool2)
     from sympy.core.relational import Relational
@@ -3194,27 +3189,21 @@ def bool_map(bool1, bool2, force=False):
         raise ValueError(filldedent('''
             Mapping more than 8 variables may take a long time.
             Use force=True to override this restriction.'''))
-    ra, ga = anf_data(a)
-    rb, gb = anf_data(b)
-    if sorted(map(len, ra)) != sorted(map(len, rb)) or {
-            k: len(v) for k, v in ga.items()} != {
-            k: len(v) for k, v in gb.items()}:
+    ra, va = anf_data(a)
+    rb, vb = anf_data(b)
+    if (len(va) != len(vb) or len(ra) != len(rb)
+            or (frozenset() in ra) != (frozenset() in rb)):
         return False
-
-    keys = sorted(ga)
-
-    def mappings(i, mapping):
-        if i == len(keys):
-            yield mapping
-            return
-        k = keys[i]
-        for p in permutations(gb[k]):
-            yield from mappings(i + 1, {**mapping, **dict(zip(ga[k], p))})
-
-    for m in mappings(0, {}):
-        if {frozenset(m[v] for v in row) for row in ra} == rb:
-            return finish(m)
-    return False
+    if not va:
+        return finish({})
+    ra.discard(frozenset())
+    rb.discard(frozenset())
+    ma = sorted(tuple(int(v in row) for v in va) for row in ra)
+    mb = sorted(tuple(int(v in row) for v in vb) for row in rb)
+    result = _matrix_match(ma, mb)
+    if result is None:
+        return False
+    return finish(dict(zip(va, (vb[j] for j in result[1]))))
 
 
 def _apply_patternbased_simplification(rv, patterns, measure,

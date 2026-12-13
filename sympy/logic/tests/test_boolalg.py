@@ -440,6 +440,18 @@ def test_bool_map_anf():
     assert bool_map(a ^ (a & b), x ^ (x & y))[1] == {a: x, b: y}
 
 
+def test_bool_map_matrix():
+    v = symbols('v:6')
+    w = symbols('w:6')
+    cycle = Xor(*(v[i] & v[(i + 1) % 6] for i in range(6)))
+    triangles = Xor(*(v[i] & v[3*(i//3) + (i + 1) % 3]
+                      for i in range(6)))
+    assert bool_map(cycle, triangles) is False
+    renamed = cycle.xreplace(dict(zip(v, (w[0], w[2], w[4], w[1], w[3], w[5]))))
+    expr, mapping = bool_map(cycle, renamed)
+    assert expr.xreplace(mapping) == renamed
+
+
 def test_bool_map_force():
     v = symbols('v:9')
     w = symbols('w:9')
