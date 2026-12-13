@@ -123,6 +123,27 @@ def _matrix_match(a, b):
             cells[other] = new
         return cells
 
+    def component_sizes(cols, side, key):
+        # Join unresolved columns containing key in the same row.
+        remaining = sum(pair[side] for pair in cols if pair[side].bit_count() > 1)
+        sizes = []
+        while remaining:
+            todo = remaining & -remaining
+            size = 0
+            while todo:
+                bit = todo & -todo
+                todo ^= bit
+                remaining ^= bit
+                size += 1
+                rows = entries[1][side][bit.bit_length()-1].get(key, 0)
+                while rows:
+                    row = rows & -rows
+                    rows ^= row
+                    todo |= entries[0][side][row.bit_length()-1][key] & remaining
+            sizes.append(size)
+        return sorted(sizes)
+
+
     def search(rows, cols, work):
         state = refine(rows, cols, work)
         if state is None:
@@ -154,6 +175,15 @@ def _matrix_match(a, b):
             result = search(rows, new, [(1, bit, target)])
             if result is not None:
                 return result
+            # After the first failed guess, omit the forced columns on both
+            # sides. Any remaining match must preserve component sizes.
+            if rest and len(seen) == 1 and binary and len(unresolved) < n:
+                # The less frequent entry is more likely to give a sparse graph.
+                def frequency(key):
+                    return sum(r.get(key, 0).bit_count() for r in entries[0][0])
+                key = min(values, key=frequency)
+                if component_sizes(cols, 0, key) != component_sizes(cols, 1, key):
+                    return None
         return None
 
     def pairing(cells, size):

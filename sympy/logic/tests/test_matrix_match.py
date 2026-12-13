@@ -28,3 +28,23 @@ def test_matrix_match_cycles():
               for i in (2, 4, 6, 0, 3, 5, 7, 1))
     r, c = _matrix_match(a, b)
     assert tuple(tuple(b[i][j] for j in c) for i in r) == a
+
+
+def test_matrix_match_hub():
+    # A common hub connects all the cycles. Its degree fixes its image.
+    def matrix(lengths):
+        n = sum(lengths)
+        edges = [(i, n) for i in range(n)]
+        start = 0
+        for k in lengths:
+            edges.extend((start+i, start+(i+1) % k) for i in range(k))
+            start += k
+        return [tuple('x' if j in edge else '.' for j in range(n+1))
+                for edge in edges]
+
+    a = matrix([3, 3, 3, 3])
+    assert _matrix_match(a, matrix([3, 3, 6])) is None
+    # A failed first guess must still allow a different pairing.
+    a, b = matrix([3, 6]), matrix([6, 3])
+    r, c = _matrix_match(a, b)
+    assert [tuple(b[i][j] for j in c) for i in r] == a
