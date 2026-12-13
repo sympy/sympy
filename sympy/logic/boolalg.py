@@ -3143,16 +3143,34 @@ def bool_map(bool1, bool2, force=False):
             left = right.xreplace(inverse)
         return left, mapping
 
+    def direct_rows(expr):
+        rows = set()
+        for term in expr.args if isinstance(expr, Xor) else (expr,):
+            if term is false:
+                continue
+            if term is true:
+                row = frozenset()
+            elif term.is_Symbol:
+                row = frozenset((term,))
+            elif isinstance(term, And) and all(v.is_Symbol for v in term.args):
+                row = frozenset(term.args)
+            else:
+                return None
+            rows.symmetric_difference_update((row,))
+        return rows
+
     def anf_data(expr):
         variables = list(ordered(expr.free_symbols))
-        values = list(truth_table(expr, variables, input=False))
-        if len(values) != 2**len(variables) or any(
-                v not in (true, false, 0, 1) for v in values):
-            raise NotImplementedError('expected propositional expressions')
-        rows = {frozenset(v for v, bit in zip(variables, ibin(i, len(variables)))
-                          if bit)
-                for i, coeff in enumerate(anf_coeffs([int(bool(v)) for v in values]))
-                if coeff}
+        rows = direct_rows(expr)
+        if rows is None:
+            values = list(truth_table(expr, variables, input=False))
+            if len(values) != 2**len(variables) or any(
+                    v not in (true, false, 0, 1) for v in values):
+                raise NotImplementedError('expected propositional expressions')
+            rows = {frozenset(v for v, bit in zip(variables, ibin(i, len(variables)))
+                              if bit)
+                    for i, coeff in enumerate(anf_coeffs([int(bool(v)) for v in values]))
+                    if coeff}
         degrees = defaultdict(list)
         for row in rows:
             for v in row:

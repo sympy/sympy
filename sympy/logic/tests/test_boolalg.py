@@ -431,6 +431,15 @@ def test_bool_map_smaller():
     assert bool_map(x, a | (a & b)) == (x, {x: a})
 
 
+def test_bool_map_anf():
+    f = Xor(a, a & b, true, remove_true=False)
+    g = Xor(x, x & y, true, remove_true=False)
+    assert bool_map(f, g)[1] == {a: x, b: y}
+    assert bool_map(f, ~(x ^ (x & y)))[1] == {a: x, b: y}
+    assert bool_map(f, x ^ (x & y)) is False
+    assert bool_map(a ^ (a & b), x ^ (x & y))[1] == {a: x, b: y}
+
+
 def test_bool_map_force():
     v = symbols('v:9')
     w = symbols('w:9')
