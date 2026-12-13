@@ -2854,6 +2854,12 @@ def test_issue_31730_retry():
     expected = [{x: 0, z: 2*pi*I}]
     assert solve(eqs + [x*exp(z)], (x, z), dict=True) == expected
     assert solve(eqs + [x*exp(z), x], (x, z), dict=True) == expected
+    assert solve(eqs + [x*exp(z), z - 2*pi*I], (x, z), dict=True) == expected
+    assert solve(eqs + [x*exp(z), x, z - 2*pi*I], (x, z), dict=True) == expected
+    assert solve([exp(x) - a, exp(2*x) - a**2 - 1, (x - a)*exp(x)],
+                 x, dict=True) == []
+    assert solve([exp(z) + 1, exp(2*z) - 1, (z - pi*I)*exp(z)],
+                 z, dict=True) == [{z: pi*I}]
     assert solve([exp(x) - a, exp(x) - a - 1, (x - a)*exp(x)],
                  x, dict=True) == []
     assert solve([exp(x) - a, 2*exp(x) - 2*a - 1, (x - a)*exp(x)],

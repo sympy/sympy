@@ -1937,6 +1937,7 @@ def _solve_system(exprs, symbols, **flags):
         from sympy.solvers.solveset import solveset
         failed = list(exprs)
         periodic = defaultdict(list)
+        periodic_eqs = set()
         for eq in ordered(poly_exprs):
             if len(eq.free_symbols) != 1:
                 continue
@@ -1953,6 +1954,7 @@ def _solve_system(exprs, symbols, **flags):
                 failed.remove(eq)
             elif isinstance(values, ImageSet):
                 periodic[x].append(values)
+                periodic_eqs.add(eq)
 
         # Intersect periodic constraints before selecting any single branch.
         families = {}
@@ -1979,6 +1981,12 @@ def _solve_system(exprs, symbols, **flags):
                 failed[i] = c/coeff - constants[term]
             else:
                 constants[term] = c/coeff
+
+        # If u + c = 0 and u**2 + d = 0, then c**2 + d = 0.
+        for term, c in constants.items():
+            square = term**2
+            if square in constants:
+                failed.append(c**2 + constants[square])
 
     result = result or [{}]
 
@@ -2052,8 +2060,8 @@ def _solve_system(exprs, symbols, **flags):
                     break  # skip as it's independent of desired symbols
                 for s in ok_syms:
                     try:
-                        if (retry and s in families and eq in poly_exprs
-                                and eq.free_symbols == {s}):
+                        if (retry and s in families and eq in periodic_eqs
+                                and eq2 == eq):
                             soln = [families[s]]
                         else:
                             soln = _vsolve(eq2, s, **flags)
