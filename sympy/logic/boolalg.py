@@ -3063,8 +3063,9 @@ def bool_map(bool1, bool2, force=False):
     If a verified fingerprint match cannot be found or inessential variables
     may be present, the incidence matrices of the algebraic normal forms
     are matched under row and column permutations.
-    For expressions with more than 8 variables this can take a long time,
-    so a ``ValueError`` is raised unless ``force=True``.
+    When constructing an algebraic normal form from a truth table would
+    require more than 8 variables, a ``ValueError`` is raised unless
+    ``force=True``. Matching algebraic normal forms can also be expensive.
 
     The expressions must be propositional Boolean expressions.
     Relational expressions are not supported and will raise a ``ValueError``.
@@ -3165,6 +3166,11 @@ def bool_map(bool1, bool2, force=False):
         variables = list(ordered(expr.free_symbols))
         rows = direct_rows(expr)
         if rows is None:
+            if not force and len(variables) > 8:
+                raise ValueError(filldedent('''
+                    Constructing a truth table for more than 8 variables
+                    may take a long time. Use force=True to override
+                    this restriction.'''))
             values = list(truth_table(expr, variables, input=False))
             if len(values) != 2**len(variables) or any(
                     v not in (true, false, 0, 1) for v in values):
@@ -3213,10 +3219,6 @@ def bool_map(bool1, bool2, force=False):
             and a.count(lambda e: e.is_Symbol) == len(a.free_symbols)):
         return finish(m)
 
-    if not force and max(len(a.free_symbols), len(b.free_symbols)) > 8:
-        raise ValueError(filldedent('''
-            Mapping more than 8 variables may take a long time.
-            Use force=True to override this restriction.'''))
     ra, va = anf_data(a)
     rb, vb = anf_data(b)
     if (len(va) != len(vb) or len(ra) != len(rb)

@@ -473,7 +473,16 @@ def test_bool_map_force():
     assert bool_map(And(*v), And(*w)) == (And(*v), dict(zip(v, w)))
     assert bool_map(And(*v[:8]), Or(*v[:8])) is False
     raises(ValueError, lambda: bool_map(And(*v), Or(*v)))
+    raises(ValueError, lambda: bool_map(Or(*v), And(*v)))
     assert bool_map(And(*v), Or(*v), force=True) is False
+    assert bool_map(Xor(*v), Xor(*w)) == (Xor(*v), dict(zip(v, w)))
+    assert bool_map(And(*v), Xor(*w)) is False
+    assert bool_map(Xor(*v), Or(*w[:2])) is False
+
+    cycle = Xor(*(v[i] & v[(i + 1) % 9] for i in range(9)))
+    renamed = cycle.xreplace(dict(zip(v, w[::2] + w[1::2])))
+    result, mapping = bool_map(cycle, renamed)
+    assert result.xreplace(mapping) == renamed
 
     nested = And(v[0] | (v[1] & v[2]), *v[3:])
     expanded = And(v[0] | v[1], v[0] | v[2], *v[3:])
