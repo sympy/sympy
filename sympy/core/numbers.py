@@ -4481,8 +4481,10 @@ def all_close(expr1, expr2, rtol=1e-5, atol=1e-8):
             common = s1 & s2
             s1 -= common
             s2 -= common
-            if not s1:
+            if not s1 and not s2:
                 return True
+            if len(s1) != len(s2):
+                return False
             if not any(i.has(Float) for j in (s1, s2) for i in j):
                 return False
             # factors might not be matching, e.g.
