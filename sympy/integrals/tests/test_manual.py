@@ -1471,3 +1471,26 @@ def test_manualintegrate_trig_log_hang():
     expr = log((cos(x)/2 + 1) / (1 - cos(x)/2)) / cos(x)
     res = manualintegrate(expr, x)
     assert res is not None
+
+
+def test_issue_30599():
+    expr = 1 / (1 + exp(n * x))
+    expected = Piecewise(
+        ((log(exp(n * x)) - log(exp(n * x) + 1)) / n, Ne(n, 0)),
+        (x / 2, True),
+    )
+    res = manualintegrate(expr, x)
+    assert res == expected
+    assert integrate(expr, x, manual=True) == expected
+    assert res.subs(n, 0) == x / 2
+    assert (res.args[0][0].diff(x) - expr).simplify() == 0
+
+    n_nz = Symbol('n', nonzero=True)
+    res_nz = manualintegrate(1 / (1 + exp(n_nz * x)), x)
+    assert res_nz == (log(exp(n_nz * x)) - log(exp(n_nz * x) + 1)) / n_nz
+
+    res_sym = manualintegrate(1 / (exp(-n * x) + exp(n * x)), x)
+    assert res_sym.subs(n, 0) == x / 2
+    assert find_substitutions(expr, x, u) == [
+        (exp(n * x), 1 / n, 1 / (u**2 + u))
+    ]

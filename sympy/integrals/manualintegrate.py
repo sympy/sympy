@@ -1264,7 +1264,17 @@ def find_substitutions(integrand, symbol, u_var):
             deg_after = max(degree(t, u_var) for t in substituted.as_numer_denom())
             if deg_after > deg_before:
                 return False
-        return substituted.as_independent(u_var, as_Add=False)
+        c, rest = substituted.as_independent(u_var, as_Add=False)
+        num, den = rest.as_numer_denom()
+        sym_num = Mul(*(f for f in Mul.make_args(factor_terms(num))
+                        if not f.has(u_var) and f.free_symbols))
+        sym_den = Mul(*(f for f in Mul.make_args(factor_terms(den))
+                        if not f.has(u_var) and f.free_symbols))
+        sym_c = sym_num / sym_den
+        if sym_c != 1:
+            c *= sym_c
+            rest = (rest / sym_c).cancel()
+        return c, rest
 
     def exp_subterms(term: Expr):
         linear_coeffs = []
