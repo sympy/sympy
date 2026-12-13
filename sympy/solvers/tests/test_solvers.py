@@ -2815,6 +2815,8 @@ def test_issue_31730():
     a = symbols('a', real=True)
     assert solve([exp(x) - 2, exp(x) - 3, (x - a)*exp(x)], x,
                  dict=True) == []
+    assert solve([x - log(2), x - log(3), (x - a)*exp(x)], x,
+                 dict=True) == []
     assert solve([exp(x) - 2, y*exp(x)], (x, y), dict=True) == [
         {x: log(2), y: 0}]
     assert solve([cos(x) - cos(y), cos(2*x + 1) - cos(2*y - 1),
@@ -2823,3 +2825,23 @@ def test_issue_31730():
     p = exp(-a)/2
     assert solve([floor(x) - floor(2*x), x - p, sin(x - p)], x,
                  dict=True) == [{x: p}]
+
+    assert solve([x - y, 2*x - 2*y + 2, (x + y)*exp(x)],
+                 (x, y), dict=True) == []
+    assert solve([x - log(2), x - log(3), y + exp(x)],
+                 (x, y), dict=True) == []
+    assert solve([exp(x/2) - 2, exp(x) - 5, y*exp(x)],
+                 (x, y), dict=True) == []
+    assert solve([exp(x) - 2, exp(x) - 3, y*exp(x)], (x, y),
+                 dict=True, check=False) == []
+    assert solve([exp(x) - 2, exp(2*x) - 4, y*exp(x)],
+                 (x, y), dict=True) == [{x: log(2), y: 0}]
+    assert solve([x - 1, x - sin(1)**2 - cos(1)**2, (x - 1)*exp(x)],
+                 x, dict=True) == [{x: 1}]
+    z = Symbol('z')
+    assert solve([exp(z) - 1, exp(z/2) + 1, (z - 2*pi*I)*exp(z)],
+                 z, dict=True) == [{z: 2*pi*I}]
+    k = Symbol('k', integer=True)
+    q = 2*pi*I*(2*k + 1)
+    assert solve([exp(z) - 1, exp(z/2) + 1, (z - q)*exp(z)],
+                 z, dict=True) == [{z: q}]

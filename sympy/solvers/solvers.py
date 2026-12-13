@@ -49,9 +49,8 @@ from sympy.matrices.exceptions import NonInvertibleMatrixError
 from sympy.matrices import Matrix, zeros
 from sympy.polys import roots, cancel, factor, Poly
 from sympy.polys.solvers import sympy_eqs_to_ring, solve_lin_sys
-from sympy.polys.polyerrors import (GeneratorsNeeded, PolificationFailed,
-                                    PolynomialError)
-from sympy.polys.polytools import gcd, groebner, parallel_poly_from_expr
+from sympy.polys.polyerrors import GeneratorsNeeded, PolynomialError
+from sympy.polys.polytools import gcd
 from sympy.utilities.lambdify import lambdify
 from sympy.utilities.misc import filldedent, debugf
 from sympy.utilities.iterables import (connected_components,
@@ -1789,21 +1788,6 @@ def _remove_duplicate_solutions(solutions: list[dict[Expr, Expr]]
     return solutions_new
 
 
-def _is_inconsistent(exprs):
-    """Return True if ``exprs`` provably have no common zero.
-
-    Every generator, including any parameter, is treated as an independent
-    unknown, so a result of True does not depend on how the equations were
-    inverted. A result of False means nothing.
-    """
-    numers = [e.as_numer_denom()[0] for e in exprs]
-    try:
-        polys, opt = parallel_poly_from_expr(numers)
-    except (PolificationFailed, GeneratorsNeeded):
-        return False
-    return list(groebner(polys, *opt.gens).exprs) == [1]
-
-
 def _solve_system(exprs, symbols, **flags):
     """return ``(linear, solution)`` where ``linear`` is True
     if the system was linear or if no symbols were provided, else False; ``solution``
@@ -1855,7 +1839,7 @@ def _solve_system(exprs, symbols, **flags):
             return linear, sols
 
     polys = []
-    poly_exprs = []
+    poly_exprs = set()
     dens = set()
     failed = []
     result = []
@@ -1880,7 +1864,7 @@ def _solve_system(exprs, symbols, **flags):
 
         if poly is not None:
             polys.append(poly)
-            poly_exprs.append(exprs[j])
+            poly_exprs.add(exprs[j])
         else:
             failed.append(g)
 
@@ -1902,15 +1886,8 @@ def _solve_system(exprs, symbols, **flags):
                 result = minsolve_linear_system(matrix, *symbols, **flags)
             else:
                 result = solve_linear_system(matrix, *symbols, **flags)
-            result = [result] if result else []
-            if not result and failed and _is_inconsistent(poly_exprs):
-                return False, []
-            if failed:
-                if result:
-                    solved_syms = list(result[0].keys())  # there is only one result dict
-                else:
-                    solved_syms = []
-            # linear doesn't change
+            if result is not None:
+                result = [result]
         else:
             linear = False
             if len(symbols) > len(polys):
@@ -1947,13 +1924,32 @@ def _solve_system(exprs, symbols, **flags):
                     if result:
                         solved_syms = symbols
                         result = [dict(list(zip(solved_syms, r))) for r in set(result)]
-                    elif failed and _is_inconsistent(poly_exprs):
-                        return False, []
                 except NotImplementedError:
                     failed.extend([g.as_expr() for g in polys])
                     solved_syms = []
 
-    # convert None or [] to [{}]
+    # _invert can lose branches. Start with a complete finite solution
+    # of one original equation when available.
+    retry = result is None and bool(failed)
+    if retry:
+        from sympy.solvers.solveset import solveset
+        failed = exprs
+        for eq in ordered(poly_exprs):
+            if len(eq.free_symbols) != 1:
+                continue
+            x, = eq.free_symbols
+            if x not in symbols:
+                continue
+            domain = S.Reals if x.is_real else S.Complexes
+            values = solveset(eq, x, domain)
+            if values is S.EmptySet:
+                return False, []
+            if values.is_FiniteSet:
+                result = [{x: v} for v in values]
+                failed = [e for e in exprs if e != eq]
+                break
+
+    defer_inversions = retry and result is None
     result = result or [{}]
 
     if failed:
@@ -1984,9 +1980,14 @@ def _solve_system(exprs, symbols, **flags):
             return rv
 
         legal = set(symbols)  # what we are interested in
-        # sort so equation with the fewest potential symbols is first
+
+        def priority(eq):
+            defer = (defer_inversions and eq in poly_exprs
+                     and not eq.is_polynomial(*symbols))
+            return (defer, len(_ok_syms(eq)))
+
         u = Dummy()  # used in solution checking
-        for eq in ordered(failed, lambda _: len(_ok_syms(_))):
+        for eq in ordered(failed, priority):
             newresult = []
             bad_results = []
             hit = False
@@ -1994,6 +1995,8 @@ def _solve_system(exprs, symbols, **flags):
                 got_s = set()
                 # update eq with everything that is known so far
                 eq2 = eq.subs(r)
+                if retry and eq2.is_number and eq2.is_zero is False:
+                    continue
                 # if check is True then we see if it satisfies this
                 # equation, otherwise we just accept it
                 if check and r:
