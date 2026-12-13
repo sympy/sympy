@@ -2845,3 +2845,38 @@ def test_issue_31730():
     q = 2*pi*I*(2*k + 1)
     assert solve([exp(z) - 1, exp(z/2) + 1, (z - q)*exp(z)],
                  z, dict=True) == [{z: q}]
+
+
+def test_issue_31730_retry():
+    x, y, a = symbols('x y a', real=True)
+    z = Symbol('z')
+    eqs = [exp(z) - 1, exp(z/2) + 1, (z - 2*pi*I)*exp(z)]
+    expected = [{x: 0, z: 2*pi*I}]
+    assert solve(eqs + [x*exp(z)], (x, z), dict=True) == expected
+    assert solve(eqs + [x*exp(z), x], (x, z), dict=True) == expected
+    assert solve([exp(x) - a, exp(x) - a - 1, (x - a)*exp(x)],
+                 x, dict=True) == []
+    assert solve([exp(x) - a, 2*exp(x) - 2*a - 1, (x - a)*exp(x)],
+                 x, dict=True) == []
+    assert solve([exp(x/2) - 2, exp(x) - 5, x + y + sin(y)],
+                 (x, y), dict=True) == []
+
+    branches = eqs + [(x**2 - 1)*exp(z), (x + 1)*sin(y)*exp(z)]
+    solutions = solve(branches, (x, y, z), dict=True)
+    assert {x: -1, z: 2*pi*I} in solutions
+    for r in solve(sin(y), y):
+        assert {x: 1, y: r, z: 2*pi*I} in solutions
+    assert all(eq.subs(s) == 0 for s in solutions for eq in branches)
+
+
+def test_issue_31730_periodic():
+    z, w = symbols('z w')
+    eqs = [exp(z) - 1, exp(z/2) + 1, w*exp(z)]
+    sol, = solve(eqs, (z, w), dict=True)
+    n, = sol[z].free_symbols
+    assert n.is_integer
+    assert sol == {z: 2*pi*I*(2*n + 1), w: 0}
+    assert all(eq.subs(sol) == 0 for eq in eqs)
+    assert solve(eqs + [exp(z/4) - 1], (z, w), dict=True) == []
+    assert solve(eqs + [(z - 6*pi*I)*exp(z)], (z, w), dict=True) == [
+        {z: 6*pi*I, w: 0}]

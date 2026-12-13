@@ -39,6 +39,8 @@ from sympy.functions.elementary.piecewise import piecewise_fold, Piecewise
 from sympy.functions.elementary.trigonometric import TrigonometricFunction
 from sympy.integrals.integrals import Integral
 from sympy.ntheory.factor_ import divisors
+from sympy.sets.fancysets import ImageSet
+from sympy.sets.sets import Intersection
 from sympy.simplify import (simplify, collect, powsimp, posify,  # type: ignore
     powdenest, nsimplify, denom, logcombine, sqrtdenest, fraction,
     separatevars)
@@ -1933,7 +1935,8 @@ def _solve_system(exprs, symbols, **flags):
     retry = result is None and bool(failed)
     if retry:
         from sympy.solvers.solveset import solveset
-        failed = exprs
+        failed = list(exprs)
+        periodic = defaultdict(list)
         for eq in ordered(poly_exprs):
             if len(eq.free_symbols) != 1:
                 continue
@@ -1944,12 +1947,39 @@ def _solve_system(exprs, symbols, **flags):
             values = solveset(eq, x, domain)
             if values is S.EmptySet:
                 return False, []
-            if values.is_FiniteSet:
+            if values.is_FiniteSet and result is None:
                 result = [{x: v} for v in values]
-                failed = [e for e in exprs if e != eq]
-                break
+                solved_syms = [x]
+                failed.remove(eq)
+            elif isinstance(values, ImageSet):
+                periodic[x].append(values)
 
-    defer_inversions = retry and result is None
+        # Intersect periodic constraints before selecting any single branch.
+        families = {}
+        for x, sets in periodic.items():
+            if len(sets) < 2 or x in solved_syms:
+                continue
+            common = Intersection(*sets)
+            if common is S.EmptySet:
+                return False, []
+            if isinstance(common, ImageSet) and common.base_set is S.Integers:
+                families[x] = common.lamda(Dummy('n', integer=True))
+
+        # Keep the first equation for each dependent term and eliminate
+        # that term from subsequent equations by subtraction.
+        constants = {}
+        for i, eq in enumerate(failed):
+            if eq not in poly_exprs:
+                continue
+            c, dep = eq.as_independent(*symbols, as_Add=True)
+            coeff, term = dep.as_coeff_Mul(rational=True)
+            if not coeff:
+                continue
+            if term in constants:
+                failed[i] = c/coeff - constants[term]
+            else:
+                constants[term] = c/coeff
+
     result = result or [{}]
 
     if failed:
@@ -1982,9 +2012,12 @@ def _solve_system(exprs, symbols, **flags):
         legal = set(symbols)  # what we are interested in
 
         def priority(eq):
-            defer = (defer_inversions and eq in poly_exprs
+            remaining = _ok_syms(eq)
+            if retry:
+                remaining.difference_update(solved_syms)
+            defer = (retry and bool(remaining) and eq in poly_exprs
                      and not eq.is_polynomial(*symbols))
-            return (defer, len(_ok_syms(eq)))
+            return (defer, len(remaining))
 
         u = Dummy()  # used in solution checking
         for eq in ordered(failed, priority):
@@ -2019,7 +2052,11 @@ def _solve_system(exprs, symbols, **flags):
                     break  # skip as it's independent of desired symbols
                 for s in ok_syms:
                     try:
-                        soln = _vsolve(eq2, s, **flags)
+                        if (retry and s in families and eq in poly_exprs
+                                and eq.free_symbols == {s}):
+                            soln = [families[s]]
+                        else:
+                            soln = _vsolve(eq2, s, **flags)
                     except NotImplementedError:
                         continue
                     # put each solution in r and append the now-expanded
