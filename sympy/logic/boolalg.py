@@ -2976,54 +2976,75 @@ def _get_truthtable(variables, expr, const):
 
 
 def bool_map(bool1, bool2, force=False):
-    """
-    Return an equivalent version of ``bool1`` and a mapping between the
-    essential variables of ``bool1`` and ``bool2`` that preserves logical
-    equivalence. Inessential variables are removed from both expressions,
-    and the expression with fewer operations (as measured by ``count_ops``)
-    is returned in terms of the variables of ``bool1``. In a tie, the first
-    expression is preferred. If more than one mapping exists, one of them
-    is returned.
+    """For two Boolean expressions, ``bool1`` and ``bool2``
+    (denoted below by ``A`` and ``B``), return an equivalent version of
+    A and a mapping between the essential variables of ``A`` and ``B``
+    that preserves logical equivalence.
 
-    For example, ``And(x, y)`` is logically equivalent to ``And(a, b)`` for
-    the mapping ``{x: a, y: b}`` or ``{x: b, y: a}``.
-    If no such mapping exists, return ``False``.
+    For example, ``And(x, y)`` is logically equivalent to
+    ``And(a, b)`` for the mapping ``{x: a, y: b}`` or
+    ``{x: b, y: a}``. If no such mapping exists, return ``False``.
 
-    First try to match the expressions structurally. If symbols repeat,
-    a verified renaming lets us identify the essential variables of both
-    expressions from the algebraic normal form of ``bool1`` alone.
-    If structural matching fails, compare the algebraic
-    normal forms under permutations of their variables.
+    There can be a significant cost in computing the mapping.
+    This routine first attempts a structural match. If that
+    succeeds and symbols repeat, the algebraic normal form (ANF)
+    of ``A`` alone suffices to identify the essential variables
+    of both expressions. Otherwise, if structural matching fails,
+    the ANFs are compared under permutations of their variables.
 
-    When constructing an algebraic normal form from a truth table would
-    require more than 8 variables, a ``ValueError`` is raised unless
-    ``force=True``. Matching algebraic normal forms can also be expensive.
+    If construction of a truth table for more than 8 variables
+    is required, a ``ValueError`` is raised unless ``force=True``.
+    The flag does not limit the cost of matching ANFs, however.
 
-    The expressions must be propositional Boolean expressions.
-    Relational expressions are not supported and will raise a ``ValueError``.
+    Only propositional Boolean expressions are supported.
+    Expressions containing Relationals raise ``ValueError``.
+    Callers wishing to treat Relationals as independent Boolean
+    variables should replace them with Dummies before calling
+    ``bool_map``.
 
     Examples
     ========
 
-    >>> from sympy import SOPform, bool_map, Or, And, Not, Xor
-    >>> from sympy.abc import w, x, y, z, a, b, c, d
-    >>> function1 = SOPform([x, z, y],[[1, 0, 1], [0, 0, 1]])
-    >>> function2 = SOPform([a, b, c],[[1, 0, 1], [1, 0, 0]])
-    >>> bool_map(function1, function2)
+    >>> from sympy import bool_map
+    >>> from sympy.abc import a, b, c, d, e, x, y, z
+
+    >>> bool_map(y & ~z, a & ~b)
     (y & ~z, {y: a, z: b})
 
-    The mapping is not necessarily unique. Here,
-    ``(w, z)`` could be ``(a, d)`` or ``(d, a)``:
+    The mapping is not necessarily unique. In the following,
+    either c or d could be identified as x:
 
-    >>> eq =  Or(And(Not(y), w), And(Not(y), z), And(x, y))
-    >>> eq2 = Or(And(Not(c), a), And(Not(c), d), And(b, c))
-    >>> bool_map(eq, eq2)
-    ((x & y) | (w & ~y) | (z & ~y), {w: a, x: b, y: c, z: d})
-    >>> eq = And(Xor(a, b), c, And(c,d))
+    >>> eq = c & d & (a ^ b)
     >>> bool_map(eq, eq.subs(c, x))
     (c & d & (a ^ b), {a: a, b: b, c: d, d: x})
 
+    The expressions need not have the same structure.
+    For example, a CNF and a DNF may represent the same
+    Boolean function under a renaming of variables:
+
+    >>> cnf = (a | b) & (a | c)
+    >>> dnf = x | (y & z)
+    >>> expr, mapping = bool_map(cnf, dnf)
+    >>> expr, mapping
+    (a | (b & c), {a: x, b: y, c: z})
+    >>> remap = cnf.xreplace(mapping); remap
+    (x | y) & (x | z)
+    >>> remap.simplify() == dnf
+    True
+    >>> expr.xreplace(mapping) == dnf
+    True
+
+    Although Relationals have boolean values, the
+    variables (which this routine is matching) are boolean
+    themselves, not continuous real values. Such expressions
+    raise a ValueError when encountered.
+
+    >>> bool_map(a & (x < 1), b & (x > 0))
+    Traceback (most recent call last):
+    ...
+    ValueError: expected propositional, not Relational, expressions
     """
+    from sympy.core.relational import Relational
 
     def walk():
         # Each of these operators depends on every input. With disjoint
@@ -3163,7 +3184,6 @@ def bool_map(bool1, bool2, force=False):
         return None
 
     a, b = sympify(bool1), sympify(bool2)
-    from sympy.core.relational import Relational
     if a.has(Relational) or b.has(Relational):
         raise ValueError('expected propositional, not Relational, expressions')
     match = walk()
