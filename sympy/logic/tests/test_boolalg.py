@@ -1518,3 +1518,24 @@ def test_Xor_relational_pairing():
     assert Xor(Eq(x, 1), Eq(1, x), Ne(x, 1)).canonical == Ne(x, 1)
     assert Xor(x > 1, x <= 1, Ge(1, x)).canonical == (x > 1)
     assert _canonical(Xor(x > 1, Lt(1, x), -x < -1, a)) == Xor(x > 1, a)
+
+def test_to_dnf_not_xor():
+    a, b, c, d = symbols('a b c d')
+
+    assert to_dnf(Not(Xor(a, b, c))) == (
+        (a & b & ~c) |
+        (a & ~b & c) |
+        (~a & b & c) |
+        (~a & ~b & ~c)
+    )
+
+    assert to_dnf(Not(Xor(a, b, c, d))) == (
+        (a & b & c & d) |
+        (a & b & ~c & ~d) |
+        (a & ~b & c & ~d) |
+        (a & ~b & ~c & d) |
+        (~a & b & c & ~d) |
+        (~a & b & ~c & d) |
+        (~a & ~b & c & d) |
+        (~a & ~b & ~c & ~d)
+    )
