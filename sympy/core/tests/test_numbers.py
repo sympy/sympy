@@ -2347,6 +2347,9 @@ def test_all_close():
     assert not all_close(x + exp(2.*x)*y, 1.*x + 2*exp(2*x)*y)
     assert not all_close(x + exp(2.*x)*y, 1.*x + exp(3*x)*y)
     assert not all_close(x + 2.*y, 1.*x + 3*y)
+    assert not all_close(x, x*y)
+    assert not all_close(2*x, 2*x*sin(x))
+    assert not all_close(2*x*sin(x), 2*x)
 
 
 def test_issue_28222():
