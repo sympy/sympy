@@ -5,6 +5,7 @@ from sympy.functions.combinatorial.factorials import (FallingFactorial, RisingFa
 from sympy.functions.special.gamma_functions import gamma
 from sympy.simplify.combsimp import combsimp
 from sympy.abc import x
+from sympy.simplify.simplify import simplify
 
 
 def test_combsimp():
@@ -74,3 +75,12 @@ def test_issue_14528():
     p = symbols("p", integer=True, positive=True)
     assert combsimp(binomial(1,p)) == 1/(factorial(p)*factorial(1-p))
     assert combsimp(factorial(2-p)) == factorial(2-p)
+
+
+def test_combsimp_noncommutative_order():
+    a, b = symbols('a b', commutative=False)
+    n, k = symbols('n k', integer=True, positive=True)
+    expr = binomial(n, k)*a*b*a
+    assert combsimp(expr) == expr
+    assert simplify(expr) == expr
+    assert combsimp(factorial(n)*a*b*a/(factorial(k)*factorial(n - k))) == expr
