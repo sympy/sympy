@@ -452,6 +452,21 @@ def test_bool_map_matrix():
     assert expr.xreplace(mapping) == renamed
 
 
+def test_bool_map_components():
+    v = symbols('v:8')
+    w = symbols('w:8')
+    a, b, c, d, e, f, g, h = v
+    star = (a & b) ^ (a & c) ^ (a & d)
+    path = (e & f) ^ (f & g) ^ (g & h)
+    expr = star ^ path
+    renamed = expr.xreplace(dict(zip(v, (w[5], w[1], w[7], w[3],
+                                           w[0], w[4], w[2], w[6]))))
+    result, mapping = bool_map(expr, renamed)
+    assert result.xreplace(mapping) == renamed
+    assert bool_map(expr, star ^ (e & f) ^ (e & g) ^ (e & h)) is False
+    assert bool_map(expr, (a & b) ^ (b & c) ^ (c & d) ^ path) is False
+
+
 def test_bool_map_force():
     v = symbols('v:9')
     w = symbols('w:9')

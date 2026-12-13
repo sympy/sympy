@@ -21,7 +21,7 @@ from sympy.core.singleton import Singleton, S
 from sympy.core.sorting import ordered
 from sympy.core.sympify import _sympy_converter, _sympify, sympify
 from sympy.logic._matrix_match import _matrix_match
-from sympy.utilities.iterables import sift, ibin
+from sympy.utilities.iterables import sift, ibin, connected_components
 from sympy.utilities.misc import filldedent
 
 if TYPE_CHECKING:
@@ -3176,6 +3176,34 @@ def bool_map(bool1, bool2, force=False):
         essential = set().union(*rows)
         return rows, [v for v in variables if v in essential]
 
+    def components(rows, variables):
+        indices = {v: i for i, v in enumerate(variables)}
+        edges = []
+        for row in rows:
+            it = iter(row)
+            i = indices[next(it)]
+            edges.extend((i, indices[v]) for v in it)
+        parts = connected_components((list(range(len(variables))), edges))
+        if len(parts) == 1:
+            return {(len(variables), len(rows)): [(rows, variables)]}
+        parts = sorted(map(sorted, parts))
+        owner = {variables[i]: k for k, part in enumerate(parts) for i in part}
+        terms = [set() for _ in parts]
+        for row in rows:
+            terms[owner[next(iter(row))]].add(row)
+        groups = defaultdict(list)
+        for part, rs in zip(parts, terms):
+            groups[len(part), len(rs)].append((rs, [variables[i] for i in part]))
+        return groups
+
+    def matrix_mapping(ra, va, rb, vb):
+        ma = sorted(tuple(int(v in row) for v in va) for row in ra)
+        mb = sorted(tuple(int(v in row) for v in vb) for row in rb)
+        result = _matrix_match(ma, mb)
+        if result is not None:
+            return dict(zip(va, (vb[j] for j in result[1])))
+        return None
+
     a, b = sympify(bool1), sympify(bool2)
     from sympy.core.relational import Relational
     if a.has(Relational) or b.has(Relational):
@@ -3201,12 +3229,28 @@ def bool_map(bool1, bool2, force=False):
         return finish(mapping)
     ra.discard(frozenset())
     rb.discard(frozenset())
-    ma = sorted(tuple(int(v in row) for v in va) for row in ra)
-    mb = sorted(tuple(int(v in row) for v in vb) for row in rb)
-    result = _matrix_match(ma, mb)
-    if result is None:
+    ga, gb = components(ra, va), components(rb, vb)
+    if ga.keys() != gb.keys() or any(len(ga[k]) != len(gb[k]) for k in ga):
         return False
-    return finish(dict(zip(va, (vb[j] for j in result[1]))))
+    if len(ga) == 1 and len(next(iter(ga.values()))) == 1:
+        m = matrix_mapping(ra, va, rb, vb)
+        return False if m is None else finish(m)
+    mapping = {}
+    for key, left in ga.items():
+        right = gb[key]
+        for rs, vs in left:
+            for i, (ts, ws) in enumerate(right):
+                m = dict(zip(vs, ws))
+                if {frozenset(m[v] for v in row) for row in rs} != ts:
+                    m = matrix_mapping(rs, vs, ts, ws)
+                if m is not None:
+                    mapping.update(m)
+                    # Equivalence is transitive: a matched pair can be removed.
+                    right.pop(i)
+                    break
+            else:
+                return False
+    return finish(mapping)
 
 
 def _apply_patternbased_simplification(rv, patterns, measure,
