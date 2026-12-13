@@ -1,4 +1,5 @@
 """Matching matrices under independent row and column permutations."""
+from __future__ import annotations
 from collections import Counter, defaultdict
 
 

@@ -1,3 +1,4 @@
+from __future__ import annotations
 from sympy.logic._matrix_match import _matrix_match
 from sympy.testing.pytest import raises
 

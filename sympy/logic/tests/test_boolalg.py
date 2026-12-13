@@ -420,6 +420,37 @@ def test_bool_map():
     raises(ValueError, lambda: bool_map(x < 0, y < 0))
 
 
+def test_bool_map_structural():
+    # A read-once tree can match without constructing a truth table.
+    v = symbols('v:10')
+    u = symbols('u:10')
+    f = Implies(And(*v[:5]), Or(*v[5:]))
+    g = Implies(And(*u[::2]), Or(*u[1::2]))
+    result, mapping = bool_map(f, g)
+    assert result.xreplace(mapping) == g
+
+    # Unary Equivalent is constant even though its symbol occurs once.
+    unary = Equivalent(x, evaluate=False)
+    assert bool_map(unary, unary) == (true, {})
+
+    # Equal tree shapes do not guarantee a consistent bijection.
+    f = (a & b) | (a & c)
+    g = (w & x) | (y & z)
+    assert bool_map(f, g) is False
+    assert bool_map(g, f) is False
+
+    # Repeated variables need not occupy corresponding argument positions.
+    f = (b & ~a) | (b & d & ~c)
+    g = (y & ~z) | (w & y & ~x)
+    result, mapping = bool_map(f, g)
+    assert result.xreplace(mapping) == g
+
+    # A nested negation is outside the fingerprint's literal grammar.
+    nested = b & Not(Not(a, evaluate=False), evaluate=False)
+    result, mapping = bool_map(nested, x & y)
+    assert result.xreplace(mapping) == x & y
+
+
 def test_bool_map_smaller():
     expanded = (a | b) & (a | c)
     factored = x | (y & z)
