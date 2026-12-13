@@ -1,5 +1,14 @@
 """
 Boolean algebra module for SymPy
+
+Note: the relational operators ``Eq`` and ``Ne`` express equality
+and inequality of mathematical expressions. Their Boolean
+counterparts, ``Equivalent`` and ``Xor`` (with two arguments),
+express equality and inequality of truth values. Although
+Relationals are Boolean-valued, their arguments are not
+necessarily Boolean variables. Consequently, ``Eq(a, b)``
+and ``Equivalent(a, b)`` are interchangeable only when
+``a`` and ``b`` are interpreted as Boolean values.
 """
 
 from __future__ import annotations
