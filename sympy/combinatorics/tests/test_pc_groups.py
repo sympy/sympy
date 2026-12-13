@@ -86,6 +86,7 @@ def test_collected_word_power_relation():
     check(x0**2, x2*x3)
     check(x0**3, x0*x2*x3)
     check(x0**-1, x0*x2*x3)
+    check(x0**-2, x2*x3)  # issue 28637
     check(x0**4, collector.free_group.identity)
     # Preserve the unconsumed letter of x1**2, and reduce the boundaries.
     assert collector.minimal_uncollected_subword(x2*x1**2) == (x2*x1).array_form
