@@ -43,7 +43,9 @@ def polytope_integrate(poly, expr=None, *, clockwise=False, max_degree=None):
 
     expr : The input polynomial.
 
-    clockwise : Binary value to sort input points of 2-Polytope clockwise.(Optional)
+    clockwise : bool, optional
+        Reverse the vertex order of a 2D Polygon if its signed area is
+        positive, preserving the boundary. Otherwise leave it unchanged.
 
     max_degree : The maximum degree of any monomial of the input polynomial.(Optional)
 
@@ -63,7 +65,8 @@ def polytope_integrate(poly, expr=None, *, clockwise=False, max_degree=None):
     """
     if clockwise:
         if isinstance(poly, Polygon):
-            poly = Polygon(*point_sort(poly.vertices), evaluate=False)
+            if poly.area.is_positive:
+                poly = Polygon(*reversed(poly.vertices), evaluate=False)
         else:
             raise TypeError("clockwise=True works for only 2-Polytope"
                             "V-representation input")
@@ -79,7 +82,7 @@ def polytope_integrate(poly, expr=None, *, clockwise=False, max_degree=None):
             intersections = [intersection(poly[(i - 1) % plen], poly[i],
                                           "plane2D")
                              for i in range(0, plen)]
-            hp_params = poly
+            hp_params = [(a, S(b)) for a, b in poly]
             lints = len(intersections)
             facets = [Segment2D(intersections[i],
                                 intersections[(i + 1) % lints])
@@ -798,6 +801,13 @@ def hyperplane_parameters(poly, vertices=None):
         for i, polygon in enumerate(poly):
             v1, v2, v3 = [vertices[vertex] for vertex in polygon[:3]]
             normal = cross_product(v1, v2, v3)
+            if not any(normal):
+                # The first three vertices may be collinear.
+                for vertex in polygon[3:]:
+                    v2, v3 = v3, vertices[vertex]
+                    normal = cross_product(v1, v2, v3)
+                    if any(normal):
+                        break
             b = sum(normal[j] * v1[j] for j in range(0, 3))
             fac = gcd_list(normal)
             if fac.is_zero:
