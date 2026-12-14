@@ -5587,7 +5587,7 @@ def exquo(f, g, *gens, **args):
     ===========
 
     Returns the quotient ``q`` from polynomial division ``div(f, g, *gens, **args)``
-    if the remainder is zero, and raises :exc:`ExactQuotientFailed` otherwise.
+    if the remainder is zero, and raises ``ExactQuotientFailed`` otherwise.
     For multivariate expressions, pass ``*gens`` explicitly to control the
     generator ordering (see :func:`div`).
 
