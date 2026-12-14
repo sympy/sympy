@@ -359,19 +359,12 @@ def polygon_integrate(facet, hp_param, index, facets, vertices, expr, degree):
     if expr.is_zero:
         return S.Zero
     x0 = vertices[facet[0]]
-    sides = []
-    for i in range(1, len(facet) - 1):
-        side = (vertices[facet[i]], vertices[facet[i + 1]])
-        d = distance_to_side(x0, side, hp_param[0])
-        if not d.is_zero:
-            sides.append((i, side, d))
+    sides = _weighted_edges(facet, vertices, hp_param[0])
 
     def integrate_face(expr, degree):
         if expr.is_zero:
             return S.Zero
-        result = S.Zero
-        for i, side, d in sides:
-            result += d * lineseg_integrate(facet, i, side, expr, degree)
+        result = _integrate_weighted_edges(sides, expr, degree)
         if not expr.is_number:
             expr = (diff(expr, x)*x0[0] + diff(expr, y)*x0[1] +
                     diff(expr, z)*x0[2])
@@ -379,6 +372,37 @@ def polygon_integrate(facet, hp_param, index, facets, vertices, expr, degree):
         return result/(degree + 2)
 
     return integrate_face(expr, degree)
+
+
+def _weighted_edges(facet, vertices, A):
+    """Return edges with nonzero signed distance times edge length."""
+    x0 = vertices[facet[0]]
+    a_norm = norm(A)
+    sides = []
+    for i in range(1, len(facet) - 1):
+        p, q = vertices[facet[i]], vertices[facet[i + 1]]
+        # Signed distance times edge length, cancelling the edge norm.
+        d = sum(a*b for a, b in zip(A, cross_product(x0, p, q)))/a_norm
+        if not d.is_zero:
+            sides.append(((p, q), d))
+    return sides
+
+
+def _integrate_weighted_edges(sides, expr, degree):
+    return sum((d * _lineseg_integrate(side, expr, degree)
+                for side, d in sides), S.Zero)
+
+
+def _lineseg_integrate(line_seg, expr, degree):
+    """Integrate a homogeneous polynomial on the unit parameter interval."""
+    if expr.is_zero:
+        return S.Zero
+    x0, x1 = line_seg
+    result = expr.subs(dict(zip((x, y, z), x1)))
+    expr = (diff(expr, x)*x0[0] + diff(expr, y)*x0[1] +
+            diff(expr, z)*x0[2])
+    result += _lineseg_integrate(line_seg, expr, degree - 1)
+    return result/(degree + 1)
 
 
 def distance_to_side(point, line_seg, A):
@@ -704,15 +728,11 @@ def left_integral3D(facets, index, expr, vertices, hp_param, degree):
     >>> left_integral3D(facets, 3, 1, vertices, ([0, -1, 0], -5), 0)
     -50
     """
-    value = S.Zero
-    facet = facets[index]
-    x0 = vertices[facet[0]]
-    facet_len = len(facet)
-    for i, fac in enumerate(facet):
-        side = (vertices[fac], vertices[facet[(i + 1) % facet_len]])
-        value += distance_to_side(x0, side, hp_param[0]) * \
-            lineseg_integrate(facet, i, side, expr, degree)
-    return value
+    expr = _sympify(expr)
+    if expr.is_zero:
+        return S.Zero
+    sides = _weighted_edges(facets[index], vertices, hp_param[0])
+    return _integrate_weighted_edges(sides, expr, degree)
 
 
 def gradient_terms(binomial_power=0, no_of_gens=2):
