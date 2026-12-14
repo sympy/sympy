@@ -2610,6 +2610,27 @@ class Subs(Expr):
             # x is the variable being substituted into
             apos = self.point.index(x)
             other = self.variables[apos]
+        elif any(x in p.free_symbols for p in self.point):
+            from sympy.functions.combinatorial.factorials import factorial
+            from sympy.series.order import Order
+
+            if n <= 0:
+                return Order(x**n, x)
+            n_int = int(n) if n == int(n) else int(n) + 1
+            terms = []
+            cur = self
+            for k in range(n_int):
+                val = cur.subs(x, 0)
+                if val.has(S.NaN, S.ComplexInfinity, S.Infinity, S.NegativeInfinity):
+                    doit_self = self.doit()
+                    if doit_self != self:
+                        return doit_self._eval_nseries(x, n, logx, cdir=cdir)
+                    return super()._eval_nseries(x, n, logx, cdir)
+                if val:
+                    terms.append(val * x**k / factorial(k))
+                if k + 1 < n_int:
+                    cur = cur.diff(x)
+            return Add(*terms) + Order(x**n, x)
         else:
             other = x
         arg = self.expr.nseries(other, n=n, logx=logx)

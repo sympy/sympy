@@ -140,6 +140,19 @@ def test_series_of_Subs():
     raises(ValueError, lambda: Subs(x + 2*y, y, z).series())
     assert Subs(x + y, y, z).series(x).doit() == x + z
 
+    # issue 21394: x appears in point expression (not literally x)
+    f, g = Function('f'), Function('g')
+    expr = f(x, y, z).diff(x).subs(y, g(x, z))
+    assert expr.series(x, 0, 2) == (
+        Subs(Derivative(f(x, y, z), x), (x, y), (0, g(0, z)))
+        + x*(
+            Subs(Derivative(f(x, y, z), (x, 2)), (x, y), (0, g(0, z)))
+            + Subs(Derivative(g(x, z), x), x, 0)*Subs(Derivative(f(x, y, z), x, y), (x, y), (0, g(0, z)))
+        )
+        + O(x**2)
+    )
+    assert Subs(sin(y), y, x**2 + 1).series(x, 0, 3).doit() == sin(1) + x**2*cos(1) + O(x**3)
+
 
 def test_issue_3978():
     f = Function('f')
