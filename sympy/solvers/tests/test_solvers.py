@@ -412,6 +412,7 @@ def test_linear_system():
         {x: t*(-n-1)/n, y: 0, z: t*(-n-1)/n}
 
     assert solve([x + y + z + t, -z - t], x, y, z, t) == {x: -y, z: -t}
+    raises(ValueError, lambda: solve_linear_system(Matrix([[1, 2, 3]]), x, y, z))
 
 
 @XFAIL
@@ -2802,3 +2803,9 @@ def test_issue_26504_solve_empty_symbols():
     assert solve([log(2) + log(3) - log(6)]) == {}
     assert solve([x - 1, cos(1)**2 + sin(1)**2 - 1], x) == {x: 1}
     assert solve([x - 1, cos(1)**2 + sin(1)**2 - 2], x) == []
+
+
+def test_issue_25849():
+    eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
+        - c**2/(48*d + 48*c) + c/48)
+    assert solve([x*a - x*b, eq], x) == {x: 0}

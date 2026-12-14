@@ -2,7 +2,7 @@ from __future__ import annotations
 from sympy.assumptions.ask import Q
 from sympy.assumptions.refine import refine
 from sympy.core.numbers import oo
-from sympy.core.relational import Equality, Eq, Ne
+from sympy.core.relational import Equality, Eq, Ne, Lt, Ge,  _canonical
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions import Piecewise
@@ -525,6 +525,10 @@ def test_to_anf():
            Xor(True, And(Or(x, y), Implies(x, y)), remove_true=False)
     assert to_anf(Nor(x ^ y, x & y), deep=False) == \
            Xor(True, Or(Xor(x, y), And(x, y)), remove_true=False)
+    assert to_anf(ITE(x, y, z)) == z ^ (x & y) ^ (x & z)
+    q = ITE(x | y, y, z)
+    assert to_anf(q, deep=False) == z ^ (y & (x | y)) ^ (z & (x | y))
+    assert to_anf(q) == y ^ z ^ (x & z) ^ (y & z) ^ (x & y & z)
     # issue 25218
     assert to_anf(x ^ ~(x ^ y ^ ~y)) == False
 
@@ -1509,3 +1513,8 @@ def test_simplify_univariate_endpoints():
     res = simplify(expr)
     for v in range(9):
         assert res.subs(x, v) == expr.subs(x, v)
+
+def test_Xor_relational_pairing():
+    assert Xor(Eq(x, 1), Eq(1, x), Ne(x, 1)).canonical == Ne(x, 1)
+    assert Xor(x > 1, x <= 1, Ge(1, x)).canonical == (x > 1)
+    assert _canonical(Xor(x > 1, Lt(1, x), -x < -1, a)) == Xor(x > 1, a)

@@ -18,11 +18,12 @@ from sympy.matrices.expressions.matexpr import MatrixSymbol
 from sympy.polys.polytools import gcd
 from sympy.series.order import O
 from sympy.simplify.simplify import simplify
+from sympy.tensor.indexed import IndexedBase
 from sympy.core.parameters import global_parameters
 from sympy.functions.elementary.exponential import match_real_imag
 from sympy.abc import x, y, z
 from sympy.core.expr import unchanged
-from sympy.core.function import ArgumentIndexError
+from sympy.core.function import ArgumentIndexError, Derivative, Subs
 from sympy.testing.pytest import raises, XFAIL, _both_exp_pow
 
 
@@ -230,6 +231,60 @@ def test_exp_MatrixSymbol():
 def test_exp_fdiff():
     x = Symbol('x')
     raises(ArgumentIndexError, lambda: exp(x).fdiff(2))
+
+
+def test_exp_derivative_n_times():
+    n = Symbol('n', integer=True, nonnegative=True)
+    a, b = symbols('a b')
+    a_nz = Symbol('a_nz', nonzero=True)
+
+    X = IndexedBase('X')
+    A = Symbol('A', commutative=False)
+
+    assert exp(x).diff((x, n)) == exp(x)
+    assert exp(x).diff((x, 10**8)) == exp(x)
+    assert exp(X[0]).diff((X[0], n)) == exp(X[0])
+    assert exp(A).diff((A, n)) == exp(A)
+    assert exp(2*x + 3).diff((x, n)) == 2**n*exp(2*x + 3)
+    assert exp(a_nz*x + b).diff((x, n)) == a_nz**n*exp(a_nz*x + b)
+    assert exp(Float('0.3')*x).diff((x, n)) == (
+        Float('0.3')**n*exp(Float('0.3')*x))
+
+    assert exp(a*x + b).diff((x, n)) == Derivative(exp(a*x + b), (x, n))
+    assert exp(b).diff((x, n)) == Derivative(exp(b), (x, n))
+    assert exp(x**2).diff((x, n)) == Derivative(exp(x**2), (x, n))
+    assert exp(2*x + n).diff((x, n)) == Derivative(
+        exp(2*x + n), (x, n))
+
+    assert exp(2*x + 3).diff((x, 5)) == 2**5*exp(2*x + 3)
+    assert exp(a*x + b).diff((x, 0)) == exp(a*x + b)
+    assert exp(a*x + b).diff((x, 2)) == a**2*exp(a*x + b)
+    assert exp(a*x + b).diff((x, n)).subs(n, 2).doit() == (
+        a**2*exp(a*x + b))
+
+    z = Symbol('z')
+    expr = exp(x*z).diff((x, n)).diff(z)
+    assert expr == Derivative(exp(x*z), (x, n), z)
+    assert expr.subs(z, 0).subs(n, 2).doit() == 0
+
+    for value in (oo, -oo, zoo):
+        expr = exp(value*x)
+        assert expr.diff((x, n)) == Derivative(expr, (x, n))
+
+    s_inf = Symbol('s_inf', infinite=True)
+    expr = exp(2*s_inf + 1)
+    assert expr.diff((s_inf, n)) == Derivative(expr, (s_inf, n))
+
+    expr = exp(A*x)
+    assert expr.diff((x, n)) == Derivative(expr, (x, n))
+
+    k = Symbol('k', integer=True)
+    assert exp(2*I*pi*k, evaluate=False).diff(k, 2) == 0
+
+
+def test_exp_derivative_n_times_subs():
+    f = exp(x + Subs(x**2, x, 2*x))
+    assert f.diff(x, 2).doit().subs(x, 0) == 9
 
 
 def test_log_values():
