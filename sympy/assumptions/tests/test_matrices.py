@@ -162,6 +162,11 @@ def test_positive_definite():
     assert _ask_recursive(Q.positive_definite(W.T*M3*W),
             Q.positive_definite(M3) & Q.fullrank(W)) is True
     assert _ask_recursive(Q.positive_definite(W.T*W), Q.fullrank(W)) is True
+    assert _ask_recursive(Q.positive_definite(W.T*Y.T*Y*W),
+            Q.fullrank(W)) is None
+    X3 = MatrixSymbol('X3', 3, 3)
+    assert _ask_recursive(Q.positive_definite(X3.T*Y.T*Y*X3),
+            Q.fullrank(X3)) is False
     m = Symbol('m', integer=True, positive=True)
     n = Symbol('n', integer=True, positive=True)
     S = MatrixSymbol('S', m, n)
