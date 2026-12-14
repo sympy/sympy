@@ -4,6 +4,7 @@ from sympy.matrices.exceptions import ShapeError
 from sympy.matrices.expressions.matadd import MatAdd
 from sympy.matrices.expressions.special import Identity, OneMatrix, ZeroMatrix
 from sympy.core import symbols
+from sympy.simplify.simplify import simplify
 from sympy.testing.pytest import raises, warns_deprecated_sympy
 
 from sympy.matrices import MatrixSymbol
@@ -133,6 +134,39 @@ def test_hadamard_power_explicit():
             [A[0, 0]**B[0, 0], A[0, 1]**B[0, 1]],
             [A[1, 0]**B[1, 0], A[1, 1]**B[1, 1]]])
     assert HadamardPower(A, B).T.as_explicit() == (HadamardPower(A, B).as_explicit()).T
+
+
+def test_hadamard_power_derivative():
+    # Issue #30900 (E2-2)
+    x = symbols('x', positive=True)
+
+    A = x * Matrix([[2, 3], [4, 5]])
+    B = Matrix([[1, 2], [3, 4]])
+
+    expr = HadamardPower(A, B)
+    expected = Matrix([[2, 18*x], [192*x**2, 2500*x**3]])
+
+    assert expr.diff(x).as_explicit() == expected
+
+    C = Matrix([[2, 3], [4, 5]])
+
+    cases = (
+        HadamardPower(
+            x*Matrix([[2, 3, 4], [5, 6, 7]]),
+            Matrix([[1, 2, 3], [4, 5, 6]])
+        ),
+        HadamardPower(C, x*B),
+        HadamardPower(x*C, x*B),
+        HadamardPower(x*C, x),
+    )
+
+    for expr in cases:
+        actual = expr.diff(x).as_explicit()
+        expected = expr.as_explicit().diff(x)
+        difference = (actual - expected).applyfunc(simplify)
+
+        assert difference == Matrix.zeros(*expected.shape)
+
 
 def test_shape_error():
     A = MatrixSymbol('A', 2, 3)
