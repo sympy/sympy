@@ -2828,4 +2828,5 @@ def test_issue_6383():
     assert checksol(x, x, r0) is False
     assert checksol(p5, x, r0) is True
     assert checksol(x - sqrt(2), x, r0) is False
-    assert solve((p5*(x - 2))/p5, x) == [2]
+    assert solve((p5*(x - 2)).expand()/p5, x) == [2]
+    assert checksol(0.1*x**5 - 0.1*x - 102.4, x, CRootOf(x**5 - x - 1024, 0)) is True

@@ -278,12 +278,14 @@ def checksol(f, symbol, sol=None, **flags):
 
     if len(sol) == 1:
         (sym, val), = sol.items()
-        if (isinstance(val, ComplexRootOf) and not f.is_Relational and
-                f.is_polynomial(sym) and f.free_symbols <= {sym}):
+        if (isinstance(sym, Symbol) and isinstance(val, ComplexRootOf) and
+                isinstance(f, Expr) and f.is_polynomial(sym) and
+                f.free_symbols <= {sym}):
             try:
-                p_f = Poly(f, sym, domain='QQ')
-                p_min = Poly(val.poly.all_coeffs(), sym, domain='QQ')
-                return p_f.rem(p_min).is_zero
+                p_f = Poly(f, sym)
+                if p_f.domain.is_ZZ or p_f.domain.is_QQ:
+                    p_min = Poly(val.poly.all_coeffs(), sym, domain='QQ')
+                    return p_f.set_domain('QQ').rem(p_min).is_zero
             except BasePolynomialError:
                 pass
 
