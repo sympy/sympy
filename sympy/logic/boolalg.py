@@ -984,18 +984,16 @@ class Not(BooleanFunction):
         if func == Xor:
             if form == 'dnf':
                 result = []
-                for i in range(len(args) % 2, len(args)+1, 2):
-                    for neg in combinations(args, i):
-                        clause = [Not(s) if s in neg else s for s in args]
-                        result.append(And(*clause))
+                for mask in _get_even_parity_terms(len(args)):
+                    clause = [s if m else Not(s) for s, m in zip(args, mask)]
+                    result.append(And(*clause))
                 return Or._to_nnf(*result, simplify=simplify, form=form)
 
             else:
                 result = []
-                for i in range(1, len(args)+1, 2):
-                    for neg in combinations(args, i):
-                        clause = [Not(s) if s in neg else s for s in args]
-                        result.append(Or(*clause))
+                for mask in _get_odd_parity_terms(len(args)):
+                    clause = [Not(s) if m else s for s, m in zip(args, mask)]
+                    result.append(Or(*clause))
                 return And._to_nnf(*result, simplify=simplify, form=form)
 
         if func == ITE:
@@ -1003,7 +1001,6 @@ class Not(BooleanFunction):
             return And._to_nnf(Or(a, Not(c)), Or(Not(a), Not(b)), simplify=simplify, form=form)
 
         raise ValueError("Illegal operator %s in expression" % func)
-
 
     def to_anf(self, deep=True):
         return Xor._to_anf(true, self.args[0], deep=deep)
@@ -1100,20 +1097,19 @@ class Xor(BooleanFunction):
         return super().__new__(cls, *ordered(argset))
 
     def to_nnf(self, simplify=True, form=None):
+        args = self.args
         if form == 'dnf':
             terms = []
-            for mask in _get_odd_parity_terms(len(self.args)):
-                conj = [self.args[i] if mask[i] == 1 else Not(self.args[i])
-                        for i in range(len(self.args))]
+            for mask in _get_odd_parity_terms(len(args)):
+                conj = [s if m else Not(s) for s, m in zip(args, mask)]
                 terms.append(And(*conj, evaluate=False))
-            return Or._to_nnf(*terms, simplify=simplify)
+            return Or._to_nnf(*terms, simplify=simplify, form=form)
         else:
-            args = []
-            for i in range(0, len(self.args)+1, 2):
-                for neg in combinations(self.args, i):
-                    clause = [Not(s) if s in neg else s for s in self.args]
-                    args.append(Or(*clause, evaluate=False))
-            return And._to_nnf(*args, simplify=simplify)
+            terms = []
+            for mask in _get_even_parity_terms(len(args)):
+                disj = [Not(s) if m else s for s, m in zip(args, mask)]
+                terms.append(Or(*disj, evaluate=False))
+            return And._to_nnf(*terms, simplify=simplify, form=form)
 
     def _eval_rewrite_as_Or(self, *args, **kwargs):
         a = self.args
@@ -1822,13 +1818,15 @@ def to_dnf(expr, simplify=False, force=False):
             the use of `force=True`.'''))
         return simplify_logic(expr, 'dnf', True, force=force)
 
-    expr = eliminate_implications(expr, form='dnf')
-
+    # Don't convert unless we have to
     if is_dnf(expr):
         return expr
-
+    expr = eliminate_implications(expr, form='dnf')
+    
+    if is_dnf(expr):
+        return expr
+    
     return distribute_or_over_and(expr)
-
 
 def is_anf(expr):
     r"""
