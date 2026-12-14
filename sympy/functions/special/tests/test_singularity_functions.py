@@ -99,6 +99,10 @@ def test_series():
     assert (SingularityFunction(x + l, 0, 1)/2\
         - SingularityFunction(x + l, l/2, 1)\
         + SingularityFunction(x + l, l, 1)/2).nseries(x) == -x/2 + O(x**6)
+    # issue 31581: the requested series order was shadowed by the
+    # exponent of the singularity function
+    h = Symbol('h', positive=True)
+    assert (SingularityFunction(1 - h, 0, 1) - 1).nseries(h, n=4) == -h
 
 
 def test_rewrite():

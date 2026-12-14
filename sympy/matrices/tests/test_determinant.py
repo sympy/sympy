@@ -1,7 +1,8 @@
 from __future__ import annotations
 import random
 import pytest
-from sympy.core.numbers import I
+from sympy.core.mul import Mul
+from sympy.core.numbers import Float, I
 from sympy.core.numbers import Rational
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.elementary.miscellaneous import sqrt
@@ -84,6 +85,15 @@ def test_eval_determinant(method, M, sol):
 ])
 def test_determinant(method, M, sol):
     assert M.det(method=method) == sol
+
+
+@pytest.mark.parametrize("zero", [0, Float(0, 50)])
+def test_laplace_sparse(zero):
+    n = 15
+    a = symbols('a:15')
+    M = Matrix(n, n, lambda i, j:
+               a[i] if i == j else 1 if j == (i + 1) % n else zero)
+    assert M.det(method='laplace') == Mul(*a) + 1
 
 
 def test_issue_13835():

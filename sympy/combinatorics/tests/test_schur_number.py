@@ -1,6 +1,7 @@
 from __future__ import annotations
 from sympy.core import S, Rational
-from sympy.combinatorics.schur_number import schur_partition, SchurNumber
+from sympy.combinatorics.schur_number import (schur_partition, SchurNumber,
+    _schur_subsets_number)
 from sympy.core.random import _randint
 from sympy.testing.pytest import raises
 from sympy.core.symbol import symbols
@@ -41,6 +42,12 @@ def test_schur_partition():
 
     x = symbols("x")
     raises(ValueError, lambda: schur_partition(x))
+
+def test_schur_subsets_number():
+    n = (3**32 - 1)//2
+    assert _schur_subsets_number(n) == 32
+    assert _schur_subsets_number(n + 1) == 33
+
 
 def test_schur_number():
     first_known_schur_numbers = {1: 1, 2: 4, 3: 13, 4: 44, 5: 160}

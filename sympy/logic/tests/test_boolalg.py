@@ -2,7 +2,7 @@ from __future__ import annotations
 from sympy.assumptions.ask import Q
 from sympy.assumptions.refine import refine
 from sympy.core.numbers import oo
-from sympy.core.relational import Equality, Eq, Ne
+from sympy.core.relational import Equality, Eq, Ne, Lt, Ge,  _canonical
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions import Piecewise
@@ -224,7 +224,26 @@ def test_Equivalent():
     assert Equivalent(A < 1, A >= 1, 1) is false
     assert Equivalent(A < 1, S.One > A) == Equivalent(1, 1) == Equivalent(0, 0)
     assert Equivalent(Equality(A, B), Equality(B, A)) is true
-
+    x, y, a = symbols('x y a')
+    # Test duplicate relational pairs
+    result = Equivalent(Eq(x, y), Eq(y, x), a)
+    assert result.subs({x: 0, y: 1, a: True}) == false
+    assert result.subs({x: 0, y: 1, a: False}) == true
+    # Test duplicate equivalent inequalities
+    result = Equivalent(x > 1, -x < -1, a)
+    assert result.subs({x: 0, a: True}) == false
+    assert result.subs({x: 0, a: False}) == true
+    # Test multiple duplicate relational pairs
+    result = Equivalent(
+        Eq(x, y),
+        Eq(y, x),
+        Eq(-x, -y),
+        a
+    )
+    assert result.subs({x: 0, y: 1, a: True}) == false
+    assert result.subs({x: 0, y: 1, a: False}) == true
+    # Test contradictory equality and inequality
+    assert Equivalent(Eq(x, y), Eq(y, x), Ne(x, y)) is false
 
 def test_Exclusive():
     assert Exclusive(False, False, False) is true
@@ -506,6 +525,10 @@ def test_to_anf():
            Xor(True, And(Or(x, y), Implies(x, y)), remove_true=False)
     assert to_anf(Nor(x ^ y, x & y), deep=False) == \
            Xor(True, Or(Xor(x, y), And(x, y)), remove_true=False)
+    assert to_anf(ITE(x, y, z)) == z ^ (x & y) ^ (x & z)
+    q = ITE(x | y, y, z)
+    assert to_anf(q, deep=False) == z ^ (y & (x | y)) ^ (z & (x | y))
+    assert to_anf(q) == y ^ z ^ (x & z) ^ (y & z) ^ (x & y & z)
     # issue 25218
     assert to_anf(x ^ ~(x ^ y ^ ~y)) == False
 
@@ -1116,6 +1139,11 @@ def test_relational_simplification():
            (Eq(x, y) & Eq(d, e) & (d >= e))
     assert And(Eq(x, y), Eq(x, -y)).simplify() == And(Eq(x, 0), Eq(y, 0))
     assert Xor(x >= y, x <= y).simplify() == Ne(x, y)
+    assert Xor(And(A, Or(B, ~B)), A).simplify() is false
+    assert (A ^ ~(A | ~A)).simplify() == A
+    assert Xor(Or(A, ~A), And(A, ~A)).simplify() is true
+    assert Xor(A, B, A & B, A | B).simplify() is false
+    assert Xor(A & (B | ~B), A, C | D).simplify() == (C | D)
     assert And(x > 1, x < -1, Eq(x, y)).simplify() == S.false
     # From #16690
     assert And(x >= y, Eq(y, 0)).simplify() == And(x >= 0, Eq(y, 0))
@@ -1485,3 +1513,8 @@ def test_simplify_univariate_endpoints():
     res = simplify(expr)
     for v in range(9):
         assert res.subs(x, v) == expr.subs(x, v)
+
+def test_Xor_relational_pairing():
+    assert Xor(Eq(x, 1), Eq(1, x), Ne(x, 1)).canonical == Ne(x, 1)
+    assert Xor(x > 1, x <= 1, Ge(1, x)).canonical == (x > 1)
+    assert _canonical(Xor(x > 1, Lt(1, x), -x < -1, a)) == Xor(x > 1, a)

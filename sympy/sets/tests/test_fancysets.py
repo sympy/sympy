@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from sympy.assumptions import Q, assuming
 from sympy.core.expr import unchanged
 from sympy.sets.contains import Contains
 from sympy.sets.fancysets import (ImageSet, Range, normalize_theta_set,
@@ -277,6 +278,11 @@ def test_Range_set():
     raises(ValueError, lambda: Range(-oo, 1)[2])
     raises(IndexError, lambda: Range(10)[-20])
     raises(IndexError, lambda: Range(10)[20])
+    assert Range(10)[9] == 9
+    raises(IndexError, lambda: Range(10)[10])
+    raises(IndexError, lambda: Range(10)[-11])
+    assert Range(3, oo, 2)[2] == 7
+    assert Range(3, -oo, -2)[2] == -1
     raises(ValueError, lambda: Range(2, -oo, -2)[2:2:0])
     assert Range(2, -oo, -2)[2:2:2] == empty
     assert Range(2, -oo, -2)[:2:2] == Range(2, -2, -4)
@@ -444,6 +450,7 @@ def test_Range_symbolic():
     assert ir[0] == i
     assert ir[-2] == i + 16
     assert ir[-1] == i + 18
+    raises(IndexError, lambda: ir[10])
     assert ir2[:2] == Range(i, 7*i, 3*i)
     assert ir2[0] == i
     assert ir2[-2] == 4*i
@@ -559,6 +566,17 @@ def test_range_is_finite_set():
     assert Range(-oo, n).is_finite_set is False
     assert Range(n, -oo).is_finite_set is True
     assert Range(oo, n).is_finite_set is True
+
+
+def test_Range_global_assumptions():
+    i, j = symbols('i j', integer=True)
+    r = Range(i, j)
+    raises(ValueError, lambda: bool(r))
+    with assuming(Q.zero(i - j)):
+        assert not r
+    with assuming(Q.nonzero(i - j)):
+        assert r
+    raises(ValueError, lambda: bool(r))
 
 
 def test_Range_is_iterable():

@@ -3,7 +3,7 @@ Boolean algebra module for SymPy
 """
 
 from __future__ import annotations
-from typing import TYPE_CHECKING, overload, Any
+from typing import TYPE_CHECKING, overload, Any, Literal
 
 from collections import defaultdict
 from itertools import chain, combinations, product, permutations
@@ -84,12 +84,15 @@ class Boolean(Basic):
         def __new__(cls, *args: Basic | complex) -> Boolean:
             ...
 
+        def __bool__(self) -> bool:
+            ...
+
         @overload # type: ignore
         def subs(self, arg1: _SupportsItems[Basic | complex, Boolean | complex]
                  | Iterable[tuple[Basic | complex, Boolean | complex]],
                  arg2: None=None, **kwargs: Any) -> Boolean: ...
         @overload
-        def subs(self, arg1: Boolean | complex, arg2: Boolean | complex) -> Boolean: ...
+        def subs(self, arg1: Basic | complex, arg2: Boolean | complex, **kwargs: Any) -> Boolean: ...
         @overload
         def subs(self, arg1: _SupportsItems[Basic | complex, Basic | complex]
                  | Iterable[tuple[Basic | complex, Basic | complex]],
@@ -380,7 +383,7 @@ class BooleanTrue(BooleanAtom, metaclass=Singleton):
     sympy.logic.boolalg.BooleanFalse
 
     """
-    def __bool__(self):
+    def __bool__(self) -> Literal[True]:
         return True
 
     def __hash__(self):
@@ -455,7 +458,7 @@ class BooleanFalse(BooleanAtom, metaclass=Singleton):
     sympy.logic.boolalg.BooleanTrue
 
     """
-    def __bool__(self):
+    def __bool__(self) -> Literal[False]:
         return False
 
     def __hash__(self):
@@ -1036,6 +1039,7 @@ class Xor(BooleanFunction):
     x
 
     """
+
     def __new__(cls, *args, remove_true=True, evaluate=None, **kwargs):
         if evaluate is None:
             evaluate = global_parameters.evaluate
@@ -1056,26 +1060,26 @@ class Xor(BooleanFunction):
                 argset.remove(arg)
             else:
                 argset.add(arg)
+
         rel = [(r, r.canonical, r.negated.canonical)
-               for r in argset if r.is_Relational]
-        odd = False  # is number of complimentary pairs odd? start 0 -> False
-        remove = []
-        for i, (r, c, nc) in enumerate(rel):
-            for j in range(i + 1, len(rel)):
-                rj, cj = rel[j][:2]
-                if cj == nc:
-                    odd = not odd
-                    break
-                elif cj == c:
-                    break
+            for r in argset if r.is_Relational]
+
+        odd = False
+        pending = {}
+        for r, c, nc in rel:
+            if c in pending:
+                match = pending.pop(c)
+            elif nc in pending:
+                match = pending.pop(nc)
+                odd = not odd
             else:
+                pending[c] = r
                 continue
-            remove.append((r, rj))
+            argset.remove(match)
+            argset.remove(r)
+
         if odd:
             argset.remove(true) if true in argset else argset.add(true)
-        for a, b in remove:
-            argset.remove(a)
-            argset.remove(b)
         if len(argset) == 0:
             return false
         elif len(argset) == 1:
@@ -1116,8 +1120,10 @@ class Xor(BooleanFunction):
         # And and Or, we only simplify the partial expressions before using
         # patterns
         rv = self.func(*[a.simplify(**kwargs) for a in self.args])
+        if not isinstance(rv, Xor):
+            return rv
         rv = rv.to_anf()
-        if not isinstance(rv, Xor):  # This shouldn't really happen here
+        if not isinstance(rv, Xor):
             return rv
         patterns = _simplify_patterns_xor()
         return _apply_patternbased_simplification(rv, patterns,
@@ -1350,23 +1356,18 @@ class Equivalent(BooleanFunction):
             if isinstance(x, Number) or x in [True, False]:  # Includes 0, 1
                 argset.discard(x)
                 argset.add(bool(x))
-        rel = []
+        rel = set()
+        remove = []
         for r in argset:
             if isinstance(r, Relational):
-                rel.append((r, r.canonical, r.negated.canonical))
-        remove = []
-        for i, (r, c, nc) in enumerate(rel):
-            for j in range(i + 1, len(rel)):
-                rj, cj = rel[j][:2]
-                if cj == nc:
+                c = r.canonical
+                if c in rel:
+                    remove.append(r)
+                elif r.negated.canonical in rel:
                     return false
-                elif cj == c:
-                    remove.append((r, rj))
-                    break
-        for a, b in remove:
-            argset.remove(a)
-            argset.remove(b)
-            argset.add(True)
+                else:
+                    rel.add(c)
+        argset.difference_update(remove)
         if len(argset) <= 1:
             return true
         if True in argset:
@@ -1495,6 +1496,10 @@ class ITE(BooleanFunction):
                 return Not(a)
         if [a, b, c] != args:
             return cls(a, b, c, evaluate=False)
+
+    def to_anf(self, deep=True):
+        a, b, c = self.args
+        return Xor._to_anf(c, And(a, b), And(a, c), deep=deep)
 
     def to_nnf(self, simplify=True, form=None):
         a, b, c = self.args
