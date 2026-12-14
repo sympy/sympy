@@ -5399,16 +5399,70 @@ def div(f, g, *gens, **args):
     """
     Compute polynomial division of ``f`` and ``g``.
 
+    Explanation
+    ===========
+
+    Returns a tuple ``(q, r)`` of quotient and remainder such that
+    ``f = q*g + r``.
+
+    For multivariate expressions, polynomial division depends on the choice and
+    lexicographic ordering of the polynomial generators ``gens``. When ``gens``
+    is not specified, SymPy collects all free symbols from ``f`` and ``g`` and
+    orders them using a default heuristic (``x, y, z`` before ``p..w`` before
+    ``a..o``). Because division proceeds with respect to the leading generator
+    in that order, omitting ``gens`` on multivariate expressions can yield
+    unintuitive results (for example, returning ``(0, f)`` when another symbol
+    precedes the divisor's variable). Specify ``gens`` explicitly to control
+    which symbols are treated as generators and in what order (passing a single
+    generator treats the remaining symbols as coefficients).
+
+    Parameters
+    ==========
+
+    f, g : Expr or Poly
+        Dividend and divisor polynomials.
+    *gens : Symbol, optional
+        Polynomial generators specifying the variables and their ordering.
+    **args : dict, optional
+        Additional polynomial options such as ``domain``, ``auto`` (default
+        ``True``, automatically converts ring domains to their fraction field
+        for division), and ``polys`` (if ``True``, return ``Poly`` objects
+        instead of expressions).
+
     Examples
     ========
 
     >>> from sympy import div, ZZ, QQ
-    >>> from sympy.abc import x
+    >>> from sympy.abc import a, b, p, v, x
 
     >>> div(x**2 + 1, 2*x - 4, domain=ZZ)
     (0, x**2 + 1)
     >>> div(x**2 + 1, 2*x - 4, domain=QQ)
     (x/2 + 1, 5)
+
+    For multivariate expressions, the result depends on generator ordering.
+    Under the default ordering (``x > p > v > a > b``), ``a*x`` is the leading
+    term of ``a*x + b + p``, whereas ``p`` is the leading term of
+    ``a*v + b + p``:
+
+    >>> div(a*x + b + p, a)
+    (x, b + p)
+    >>> div(a*v + b + p, a)
+    (0, a*v + b + p)
+
+    Specify ``gens`` explicitly to divide with respect to ``a`` (either as the
+    sole generator, treating other symbols as coefficients, or as the leading
+    generator in a multivariate ring):
+
+    >>> div(a*v + b + p, a, a)
+    (v, b + p)
+    >>> div(a*v + b + p, a, [a, b, p, v])
+    (v, b + p)
+
+    See Also
+    ========
+
+    rem, quo, exquo, pdiv, reduced, Poly.div
 
     """
     options.allowed_flags(args, ['auto', 'polys'])
@@ -5431,16 +5485,33 @@ def rem(f, g, *gens, **args):
     """
     Compute polynomial remainder of ``f`` and ``g``.
 
+    Explanation
+    ===========
+
+    Returns the remainder ``r`` from polynomial division ``div(f, g, *gens, **args)``.
+    For multivariate expressions, the remainder depends on the generator choice
+    and ordering; pass ``*gens`` explicitly to avoid relying on the default
+    symbol ordering (see :func:`div`).
+
     Examples
     ========
 
     >>> from sympy import rem, ZZ, QQ
-    >>> from sympy.abc import x
+    >>> from sympy.abc import a, b, p, v, x
 
     >>> rem(x**2 + 1, 2*x - 4, domain=ZZ)
     x**2 + 1
     >>> rem(x**2 + 1, 2*x - 4, domain=QQ)
     5
+    >>> rem(a*v + b + p, a)
+    a*v + b + p
+    >>> rem(a*v + b + p, a, a)
+    b + p
+
+    See Also
+    ========
+
+    div, quo, exquo, prem, Poly.rem
 
     """
     options.allowed_flags(args, ['auto', 'polys'])
@@ -5463,16 +5534,33 @@ def quo(f, g, *gens, **args):
     """
     Compute polynomial quotient of ``f`` and ``g``.
 
+    Explanation
+    ===========
+
+    Returns the quotient ``q`` from polynomial division ``div(f, g, *gens, **args)``.
+    For multivariate expressions, the quotient depends on the generator choice
+    and ordering; pass ``*gens`` explicitly to avoid relying on the default
+    symbol ordering (see :func:`div`).
+
     Examples
     ========
 
     >>> from sympy import quo
-    >>> from sympy.abc import x
+    >>> from sympy.abc import a, b, p, v, x
 
     >>> quo(x**2 + 1, 2*x - 4)
     x/2 + 1
     >>> quo(x**2 - 1, x - 1)
     x + 1
+    >>> quo(a*v + b + p, a)
+    0
+    >>> quo(a*v + b + p, a, a)
+    v
+
+    See Also
+    ========
+
+    div, rem, exquo, pquo, Poly.quo
 
     """
     options.allowed_flags(args, ['auto', 'polys'])
@@ -5495,6 +5583,14 @@ def exquo(f, g, *gens, **args):
     """
     Compute polynomial exact quotient of ``f`` and ``g``.
 
+    Explanation
+    ===========
+
+    Returns the quotient ``q`` from polynomial division ``div(f, g, *gens, **args)``
+    if the remainder is zero, and raises :exc:`ExactQuotientFailed` otherwise.
+    For multivariate expressions, pass ``*gens`` explicitly to control the
+    generator ordering (see :func:`div`).
+
     Examples
     ========
 
@@ -5508,6 +5604,11 @@ def exquo(f, g, *gens, **args):
     Traceback (most recent call last):
     ...
     ExactQuotientFailed: 2*x - 4 does not divide x**2 + 1
+
+    See Also
+    ========
+
+    div, rem, quo, pexquo, Poly.exquo
 
     """
     options.allowed_flags(args, ['auto', 'polys'])
