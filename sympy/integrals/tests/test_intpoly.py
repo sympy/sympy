@@ -547,12 +547,12 @@ def test_polytope_integrate_polynomial_coefficients():
         expr: 0, z*x: z/2}
     assert polytope_integrate(square, [0, x, x], max_degree=1) == {
         0: 0, x: S.Half}
-    assert polytope_integrate(tetrahedron, max_degree=0) == {
-        1: S.One/6}
 
     tetrahedron = [[(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)],
                    [0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]
     assert polytope_integrate(tetrahedron, sqrt(3)*(z + 1)) == 5*sqrt(3)/24
+    assert polytope_integrate(tetrahedron, max_degree=0) == {
+        1: S.One/6}
 
 
 def test_max_degree():
