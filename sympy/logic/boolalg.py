@@ -3145,8 +3145,12 @@ def bool_map(bool1, bool2, force=False):
         return rows
 
     def anf_data(expr):
-        variables = list(ordered(expr.free_symbols))
         rows = direct_rows(expr)
+        if rows is None:
+            # Substitution need not evaluate unchanged subexpressions.
+            expr = expr.doit()
+            rows = direct_rows(expr)
+        variables = list(ordered(expr.free_symbols))
         if rows is None:
             if not force and len(variables) > 8:
                 raise ValueError(filldedent('''
