@@ -85,4 +85,4 @@ def test_combsimp_noncommutative_order():
     assert combsimp(a*binomial(n, k)*b) == a*binomial(n, k)*b
     assert combsimp(a*b*a).args == (a, b, a)
     assert combsimp(factorial(n)*a*b*a/(factorial(k)*factorial(n - k))) == expr
-    assert combsimp(gamma(n + 1)*a*b/(gamma(k + 1)*gamma(n - k + 1))) == binomial(n, k)*a*b
+    assert combsimp(gamma(n + 1)*a*b*a/(gamma(k + 1)*gamma(n - k + 1))) == expr
