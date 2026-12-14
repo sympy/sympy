@@ -1822,10 +1822,10 @@ def to_dnf(expr, simplify=False, force=False):
     if is_dnf(expr):
         return expr
     expr = eliminate_implications(expr, form='dnf')
-    
+
     if is_dnf(expr):
         return expr
-    
+
     return distribute_or_over_and(expr)
 
 def is_anf(expr):
