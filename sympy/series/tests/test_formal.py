@@ -617,3 +617,13 @@ def test_fps__inverse():
 
     assert f3.inverse(x).truncate() == 1 + x**2/2 + 5*x**4/24 + O(x**6)
     assert f3.inverse(x).truncate(8) == 1 + x**2/2 + 5*x**4/24 + 61*x**6/720 + O(x**8)
+
+
+def test_issue_31767():
+    # differentiation with respect to a parameter differentiates the
+    # coefficients at fixed k, not the expansion variable
+    a = symbols('a')
+    f = fps(a*exp(x), x)
+    assert f.truncate(4) == a + a*x + a*x**2/2 + a*x**3/6 + O(x**4)
+    assert f.diff(a).truncate(4) == 1 + x + x**2/2 + x**3/6 + O(x**4)
+    assert f.diff(x).truncate(4) == a + a*x + a*x**2/2 + a*x**3/6 + O(x**4)

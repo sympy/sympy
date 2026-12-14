@@ -1144,6 +1144,22 @@ class FormalPowerSeries(SeriesBase):
         f = self.function.diff(x)
         ind = self.ind.diff(x)
 
+        if x != self.x:
+            # differentiating with respect to a parameter: the coefficients
+            # and the x-powers are differentiated at fixed k, and the
+            # coefficient-shifting rule for the expansion variable does not
+            # apply
+            ak, xk = self.ak, self.xk
+            k = ak.variables[0]
+            xk_k = xk.variables[0]
+            if xk.formula.has(x):
+                if ak.formula.has(x):
+                    return None
+                xk = sequence(xk.formula.diff(x), (xk_k, xk.start, xk.stop))
+            elif ak.formula.has(x):
+                ak = sequence(ak.formula.diff(x), (k, ak.start, ak.stop))
+            return self.func(f, self.x, self.x0, self.dir, (ak, xk, ind))
+
         pow_xk = self._get_pow_x(self.xk.formula)
         ak = self.ak
         k = ak.variables[0]
