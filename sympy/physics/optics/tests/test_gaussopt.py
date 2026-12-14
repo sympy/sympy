@@ -1,6 +1,6 @@
 from __future__ import annotations
 from sympy.core.evalf import N
-from sympy.core.numbers import (Float, I, oo, pi)
+from sympy.core.numbers import (Float, I, Rational, oo, pi)
 from sympy.core.symbol import symbols
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import atan2
@@ -101,3 +101,19 @@ def test_gauss_opt():
     assert streq(p.q, 1 + 3.77358490566038*I*pi)
     assert streq(N(p.z_r), Float(11.8550666173200))
     assert streq(N(p.w_0), Float(0.00100000000000000))
+
+
+def test_beam_parameter_multiple_thin_lenses():
+    p = BeamParameter(530e-9, 1, w=0.001)
+    sequential = ThinLens(3) * (ThinLens(2) * (ThinLens(0.5) * p))
+    combined = (ThinLens(3) * ThinLens(2) * ThinLens(0.5)) * p
+    assert abs(float(sequential.z) - float(combined.z)) < 1e-12
+    assert abs(float(sequential.z_r) - float(combined.z_r)) < 1e-12
+    assert len(str(sequential.z)) < 500
+    assert len(str(sequential.z_r)) < 500
+
+    p_exact = BeamParameter(Rational(530, 10**9), 1, w=Rational(1, 1000))
+    seq_exact = ThinLens(3) * (ThinLens(2) * (ThinLens(Rational(1, 2)) * p_exact))
+    comb_exact = (ThinLens(3) * ThinLens(2) * ThinLens(Rational(1, 2))) * p_exact
+    assert seq_exact.z == comb_exact.z
+    assert seq_exact.z_r == comb_exact.z_r

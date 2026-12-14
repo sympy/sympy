@@ -49,6 +49,7 @@ from sympy.functions.elementary.complexes import (im, re)
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import atan2
 from sympy.matrices.dense import Matrix, MutableDenseMatrix
+from sympy.polys.polytools import cancel
 from sympy.polys.rationaltools import together
 from sympy.utilities.misc import filldedent
 
@@ -134,10 +135,10 @@ class RayTransferMatrix(MutableDenseMatrix):
             return GeometricRay(Matrix(self)*Matrix(other))
         elif isinstance(other, BeamParameter):
             temp = Matrix(self)*Matrix(((other.q,), (1,)))
-            q = (temp[0]/temp[1]).expand(complex=True)
+            q = cancel(together(temp[0])/together(temp[1])).expand(complex=True)
             return BeamParameter(other.wavelen,
-                                 together(re(q)),
-                                 z_r=together(im(q)))
+                                 cancel(re(q)),
+                                 z_r=cancel(im(q)))
         else:
             return Matrix.__mul__(self, other)
 
