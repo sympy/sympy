@@ -1904,6 +1904,29 @@ def test_eval_interval_zoo():
     assert Si(1/x)._eval_interval(x, S.Zero, S.One) == -pi/2 + Si(1)
 
 
+def test_eval_interval_jump_singularities():
+    from sympy.functions.elementary.hyperbolic import tanh
+    from sympy.functions.elementary.trigonometric import atan
+    from sympy.functions.special.error_functions import erf, erfc
+    from sympy.integrals.integrals import integrate
+
+    r, p = symbols('r p', real=True)
+    u = symbols('u')
+
+    assert atan(1/r)._eval_interval(r, -S.One, S.One) == -pi/2
+    assert atan(1/r)._eval_interval(r, S.One, -S.One) == pi/2
+    assert erfc(1/r)._eval_interval(r, -S.One, S.One) == 2*erfc(1)
+    assert Si(1/r)._eval_interval(r, -S.One, S.One) == 2*Si(1) - pi
+
+    f = exp(-1/r**2)/r**2
+    assert simplify(integrate(f, (r, -1, 1)).rewrite(erf) - sqrt(pi)*(1 - erf(1))) == 0
+    assert simplify(integrate(f.subs(r, r - p), (r, -1, 1)).subs(p, 0).rewrite(erf) - sqrt(pi)*(1 - erf(1))) == 0
+    assert integrate(f.subs(r, r - u), (r, -1, 1)).subs(u, 0) == -sqrt(pi)*erf(1)
+
+    F = erf(1/(r - p)) + tanh(1/(r - p))
+    assert integrate(F.diff(r), (r, -1, 1)).subs(p, 0) == 2*erf(1) + 2*tanh(1) - 4
+
+
 def test_primitive():
     assert (3*(x + 1)**2).primitive() == (3, (x + 1)**2)
     assert (6*x + 2).primitive() == (2, 3*x + 1)

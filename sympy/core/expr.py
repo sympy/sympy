@@ -1035,6 +1035,49 @@ class Expr(Basic, EvalfMixin):
         if (a and b) is None:
             return B - A
 
+        from sympy.core.add import Add
+        from sympy.core.relational import Eq
+        from sympy.core.symbol import Dummy
+        from sympy.functions.elementary.complexes import sign
+        from sympy.functions.elementary.hyperbolic import tanh
+        from sympy.functions.elementary.piecewise import Piecewise
+        from sympy.functions.elementary.trigonometric import atan
+        from sympy.functions.special.error_functions import erf, erfc, Si
+
+        jump_table = {
+            erf: (S.Zero, S.One),
+            erfc: (S.One, S.NegativeOne),
+            Si: (S.Zero, S.Pi/2),
+            tanh: (S.Zero, S.One),
+            atan: (S.Zero, S.Pi/2),
+        }
+
+        cont_terms = []
+        other_terms = []
+        if (a is not None and b is not None and
+                a.is_finite and b.is_finite and a.is_real and b.is_real):
+            x_real = Dummy('x', real=True)
+            for term in Add.make_args(self):
+                coeff, rest = term.as_independent(x, as_Add=False)
+                if rest.func in jump_table and rest.args[0].has(x):
+                    p = (S.One / rest.args[0]).cancel()
+                    if (p.has(x) and p.is_polynomial(x) and
+                            p.subs(x, x_real).is_real is True):
+                        m, h = jump_table[rest.func]
+                        cont = Piecewise((m, Eq(p, 0)), (rest - h*sign(p), True))
+                        cont_terms.append(coeff * cont)
+                        continue
+                other_terms.append(term)
+        else:
+            other_terms = list(Add.make_args(self))
+
+        if cont_terms:
+            cont_expr = Add(*cont_terms)
+            value = cont_expr.subs(x, b) - cont_expr.subs(x, a)
+            if other_terms:
+                value += Add(*other_terms)._eval_interval(x, a, b)
+            return value
+
         value = B - A
 
         if a.is_comparable and b.is_comparable:
@@ -1049,6 +1092,13 @@ class Expr(Basic, EvalfMixin):
             for logterm in self.atoms(log):
                 singularities = singularities | solveset(logterm.args[0], x,
                     domain=domain)
+            for func in self.atoms(erf, erfc, Si, tanh, atan):
+                arg = func.args[0]
+                if arg.has(x) and arg.is_rational_function(x):
+                    _, den = arg.cancel().as_numer_denom()
+                    if den.has(x):
+                        singularities = singularities | solveset(den, x,
+                            domain=domain)
             try:
                 for s in singularities:
                     if value is S.NaN:
