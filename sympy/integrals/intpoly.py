@@ -361,10 +361,12 @@ def polygon_integrate(facet, hp_param, index, facets, vertices, expr, degree):
     result = S.Zero
     x0 = vertices[facet[0]]
     facet_len = len(facet)
-    for i, fac in enumerate(facet):
-        side = (vertices[fac], vertices[facet[(i + 1) % facet_len]])
-        result += distance_to_side(x0, side, hp_param[0]) *\
-            lineseg_integrate(facet, i, side, expr, degree)
+    for i in range(1, facet_len - 1):
+        side = (vertices[facet[i]], vertices[facet[i + 1]])
+        d = distance_to_side(x0, side, hp_param[0])
+        if d.is_zero:
+            continue
+        result += d * lineseg_integrate(facet, i, side, expr, degree)
     if not expr.is_number:
         expr = diff(expr, x) * x0[0] + diff(expr, y) * x0[1] +\
             diff(expr, z) * x0[2]
