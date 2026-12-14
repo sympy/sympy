@@ -311,3 +311,9 @@ def test_product_spaces():
         'Sum(Piecewise(((1/2)**(-X2 + n + 2)*(2/3)**(X2 - 1)/6, '
         'X2 - n <= 2), (0, True)), (X2, 1, oo), (n, 1, oo))')
     assert P(Eq(X1 + X2, 3)) == Rational(1, 12)
+
+def test_zero_probability_conditioning():
+    X = Poisson('X', 2)
+    raises(ValueError, lambda: P(X > 0, X < 0))
+    raises(ValueError, lambda: E(X, X < 0))
+    raises(ValueError, lambda: E(X + 10, X < 0))

@@ -270,8 +270,11 @@ class DiscretePSpace(PSpace):
             return rv
 
     def conditional_space(self, condition):
+        prob = self.probability(condition)
+        if prob.is_zero:
+            raise ValueError("Condition has zero probability.")
         # XXX: Converting from set to tuple. The order matters to Lambda
-        # though so we should be starting with a set...
+                # though so we should be starting with a set...
         density = Lambda(tuple(self.symbols), self.pdf/self.probability(condition))
         condition = condition.xreplace({rv: rv.symbol for rv in self.values})
         domain = ConditionalDiscreteDomain(self.domain, condition)

@@ -439,3 +439,13 @@ def test_issue_20286():
     k = Dummy('k', integer = True)
     eq = Sum(Piecewise((-p**k*(1 - p)**(-k + n)*log(p**k*(1 - p)**(-k + n)*binomial(n, k))*binomial(n, k), (k >= 0) & (k <= n)), (nan, True)), (k, 0, n))
     assert eq.dummy_eq(H(B))
+
+def test_zero_probability_conditioning():
+    from sympy.stats import Probability, Expectation
+    N1, N2 = Normal('N1', 0, 1), Normal('N2', 0, 1)
+    raises(ValueError, lambda: P(N1 > 0, N1 > oo))
+    raises(ValueError, lambda: E(N1 + N2, N2 > oo))
+
+    D = Die('D', 6)
+    raises(ValueError, lambda: Probability(D > 3, D > 6).doit())
+    raises(ValueError, lambda: Expectation(D, D > 6).doit())

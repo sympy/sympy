@@ -533,6 +533,8 @@ class IndependentProductPSpace(ProductPSpace):
         if normalize:
             replacement  = {rv: Dummy(str(rv)) for rv in self.symbols}
             norm = domain.compute_expectation(self.pdf, **kwargs)
+            if norm.is_zero:
+                raise ValueError("Condition has zero probability.")
             pdf = self.pdf / norm.xreplace(replacement)
             # XXX: Converting symbols from set to tuple. The order matters to
             # Lambda though so we shouldn't be starting with a set here...
@@ -721,7 +723,8 @@ def given(expr, condition=None, **kwargs):
             ____
         2*\/ pi
     """
-
+    if condition == False or condition is S.false:
+        raise ValueError("Condition has zero probability.")
     if not is_random(condition) or pspace_independent(expr, condition):
         return expr
 

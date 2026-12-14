@@ -1607,3 +1607,11 @@ def test_issue_16318():
 def test_compute_density():
     X = Normal('X', 0, Symbol("sigma")**2)
     raises(ValueError, lambda: density(X**5 + X))
+
+def test_zero_probability_conditioning():
+    N = Normal('N', 0, 1)
+    raises(ValueError, lambda: P(N > 0, N > oo))
+    raises(ValueError, lambda: E(N, N > oo))
+    raises(ValueError, lambda: E(N + 10, N > oo))
+    raises(ValueError, lambda: variance(N, N > oo))
+    raises(ValueError, lambda: P(N > 0, (N > 1) & (N < 0)))
