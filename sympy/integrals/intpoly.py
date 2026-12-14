@@ -549,7 +549,7 @@ def left_integral2D(m, index, facets, x0, expr, gens):
     m :
         No. of hyperplanes.
     index :
-        Index of facet to find intersections with.
+        Index of facet.
     facets :
         List of facets(Line Segments in 2D case).
     x0 :

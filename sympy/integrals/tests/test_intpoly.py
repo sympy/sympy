@@ -4,6 +4,7 @@ from sympy.functions.elementary.miscellaneous import sqrt
 
 from sympy.core import S, Rational
 
+from sympy.integrals.integrals import Integral
 from sympy.integrals.intpoly import (decompose, best_origin, distance_to_side,
                                      norm,
                                      polytope_integrate, point_sort,
@@ -586,6 +587,9 @@ def test_polytope_integrate_polynomial_coefficients():
     expr = sqrt(3)*(2*x - 1)
     assert polytope_integrate(square, expr) == 0
     assert polytope_integrate(square, z*x) == z/2
+    # Substitution at a vertex must not replace bound variables.
+    c = Integral(x, (x, 0, 1))
+    assert polytope_integrate(square, c*y) == c/2
     assert polytope_integrate(square, [z, x], max_degree=0) == {z: z}
     assert polytope_integrate(square, [expr, z*x, x**2], max_degree=1) == {
         expr: 0, z*x: z/2}
@@ -595,6 +599,7 @@ def test_polytope_integrate_polynomial_coefficients():
     tetrahedron = [[(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)],
                    [0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]
     assert polytope_integrate(tetrahedron, sqrt(3)*(z + 1)) == 5*sqrt(3)/24
+    assert polytope_integrate(tetrahedron, c*y) == c/24
     assert polytope_integrate(tetrahedron, max_degree=0) == {
         1: S.One/6}
 
