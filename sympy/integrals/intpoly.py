@@ -393,9 +393,11 @@ def distance_to_side(point, line_seg, A):
     -sqrt(2)/2
     """
     x1, x2 = line_seg
-    rev_normal = [-1 * S(i)/norm(A) for i in A]
-    vector = [x2[i] - x1[i] for i in range(0, 3)]
-    vector = [vector[i]/norm(vector) for i in range(0, 3)]
+    a_norm = norm(A)
+    rev_normal = [-S(i)/a_norm for i in A]
+    vector = [x2[i] - x1[i] for i in range(3)]
+    v_norm = norm(vector)
+    vector = [i/v_norm for i in vector]
 
     n_side = cross_product((0, 0, 0), rev_normal, vector)
     vectorx0 = [line_seg[0][i] - point[i] for i in range(0, 3)]
