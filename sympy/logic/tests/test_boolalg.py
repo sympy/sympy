@@ -451,6 +451,25 @@ def test_bool_map_structural():
     assert result.xreplace(mapping) == x & y
 
 
+def test_bool_map_unevaluated():
+    f = Not(true, evaluate=False)
+    t = Not(false, evaluate=False)
+    assert bool_map(f, false) == (false, {})
+    assert bool_map(a & f, false) == (false, {})
+    assert bool_map(a | t, true) == (true, {})
+    assert bool_map(ITE(a, f, false), false) == (false, {})
+    assert bool_map(a & f, true) is False
+    assert bool_map(a & t, x) == (a, {a: x})
+    assert bool_map(x, a | f) == (x, {x: a})
+    assert bool_map(a | (b & t), x | y) == (a | b, {a: x, b: y})
+
+    # Evaluation can expose an ANF without a truth table.
+    v = symbols('v:9')
+    w = symbols('w:9')
+    expr = Not(Not(And(*v), evaluate=False), evaluate=False)
+    assert bool_map(expr, And(*w)) == (And(*v), dict(zip(v, w)))
+
+
 def test_bool_map_smaller():
     expanded = (a | b) & (a | c)
     factored = x | (y & z)
