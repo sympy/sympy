@@ -447,3 +447,14 @@ def test_product_polynomial_unsolved_roots():
     r = product(2*(k + 3)*p, (k, 1, n))
     assert r == 2**n*rf(4, n)*Product(p, (k, 1, n))
     assert r.subs(n, 3).doit() == Mul(*[2*(i + 3)*p.subs(k, i) for i in range(1, 4)])
+
+
+def test_product_polynomial_constant():
+    assert product((k + 1)**2 - k*(k + 2) + 1, (k, 1, n)) == 2**n
+
+
+def test_product_unsolved_reversed_limits():
+    j = Symbol('j', integer=True, positive=True)
+    p = k**5 - k + 1
+    r = product(p, (k, j + 2, 1))
+    assert r.subs(j, 2).doit() == 1/(p.subs(k, 2)*p.subs(k, 3))

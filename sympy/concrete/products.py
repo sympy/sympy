@@ -279,10 +279,10 @@ class Product(ExprWithIntLimits):
             i, a, b = limit
             dif = b - a
             if dif.is_integer and dif.is_negative:
-                a, b = b + 1, a - 1
-                f = 1 / f
+                g = self._eval_product(1 / f, (i, b + 1, a - 1))
+            else:
+                g = self._eval_product(f, (i, a, b))
 
-            g = self._eval_product(f, (i, a, b))
             if g in (None, S.NaN):
                 return self.func(powsimp(f), *self.limits[index:])
             else:
@@ -330,10 +330,9 @@ class Product(ExprWithIntLimits):
                 A *= RisingFactorial(a - r, n - a + 1)**m
                 Q *= (k - r)**m
 
-            if not M:
-                return None
-
             if M < poly.degree():
+                if not M:
+                    return None
                 arg = quo(poly.monic(), Q.as_poly(k)).as_expr()
                 B = self.func(arg, (k, a, n)).doit()
 
