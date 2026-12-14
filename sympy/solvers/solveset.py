@@ -957,7 +957,6 @@ def _solve_trig1(f, symbol, domain):
 def _solve_trig2(f, symbol, domain):
     """Secondary helper to solve trigonometric equations,
     called when first helper fails """
-    f = trigsimp(f)
     f_original = f
     f = trigsimp(f)
     trig_functions = f.atoms(sin, cos, tan, sec, cot, csc)
