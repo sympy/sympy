@@ -569,6 +569,18 @@ def test_polytopes_intersecting_sides():
         S(88161333955921)/(3*10**12)
 
 
+def test_self_intersecting_polygon():
+    p = Polygon((0, 0), (1, 0), (0, 1), (1, 1))
+    assert p.area == 0
+    expected = {1: 0, x: 0, y: S.One/6, x*y: S.One/12}
+    for expr, value in expected.items():
+        assert polytope_integrate(p, expr) == value
+    assert polytope_integrate(p, list(expected), max_degree=2) == expected
+    p = Polygon((0, 0), (1, 0), (0, 1), (2, 1))
+    assert polytope_integrate(p, 1) == S.Half
+    assert polytope_integrate(p, x*y) == S(11)/24
+
+
 def test_polytope_integrate_polynomial_coefficients():
     square = Polygon((0, 0), (0, 1), (1, 1), (1, 0))
     expr = sqrt(3)*(2*x - 1)
