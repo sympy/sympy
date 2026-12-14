@@ -213,6 +213,7 @@ def main_integrate3d(expr, facets, vertices, hp_params, max_degree=None):
 
         for facet_count, hp in enumerate(hp_params):
             a, b = hp[0], hp[1]
+            _b = b/norm(a)
             x0 = vertices[facets[facet_count][0]]
 
             for i, monom in enumerate(flat_list):
@@ -230,8 +231,7 @@ def main_integrate3d(expr, facets, vertices, hp_params, max_degree=None):
                                                       z_index, x0, grad_terms,
                                                       i, vertices, hp)
                 monom[7] = value_over_face
-                result[expr] += value_over_face * \
-                    (b / norm(a)) / (dim_length + x_d + y_d + z_d)
+                result[expr] += monom[7]*_b/(dim_length + degree)
         return result
     else:
         integral_value = S.Zero
@@ -288,6 +288,7 @@ def main_integrate(expr, facets, hp_params, max_degree=None):
 
         for facet_count, hp in enumerate(hp_params):
             a, b = hp[0], hp[1]
+            _b = b/norm(a)
             x0 = facets[facet_count].points[0]
 
             for i, monom in enumerate(grad_terms):
@@ -307,11 +308,9 @@ def main_integrate(expr, facets, hp_params, max_degree=None):
                                                       grad_terms, i)
                 monom[3] = value_over_boundary
                 if value is not None:
-                    result[m] += value_over_boundary * \
-                                        (b / norm(a)) / (dim_length + degree)
+                    result[m] += monom[3]*_b/(dim_length + degree)
                 else:
-                    result[m] = value_over_boundary * \
-                                (b / norm(a)) / (dim_length + degree)
+                    result[m] = monom[3]*_b/(dim_length + degree)
         return result
     else:
         if not isinstance(expr, list):
@@ -398,7 +397,7 @@ def _lineseg_integrate(line_seg, expr, degree):
     if not degree or expr.is_zero:
         return expr
     x0, x1 = line_seg
-    result = expr.xreplace(dict(zip((x, y, z), x1)))
+    result = expr.subs(dict(zip((x, y, z), x1)))
     expr = sum((diff(expr, g)*v
             for g, v in zip((x, y, z), x0) if v), S.Zero)
     result += _lineseg_integrate(line_seg, expr, degree - 1)
@@ -406,8 +405,8 @@ def _lineseg_integrate(line_seg, expr, degree):
 
 
 def distance_to_side(point, line_seg, A):
-    """Helper function to compute the signed distance between given 3D point
-    and a line segment.
+    """Helper function to compute the signed distance to the
+    supporting line of an oriented facet edge.
 
     Parameters
     ==========
@@ -574,7 +573,7 @@ def left_integral2D(m, index, facets, x0, expr, gens):
     side = facets[index]
     p = side.p2
     if isinstance(expr, Expr):
-        expr = expr.xreplace(dict(zip(gens, p)))
+        expr = expr.subs(dict(zip(gens, p)))
     return side.length * expr
 
 
