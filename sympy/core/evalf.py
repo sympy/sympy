@@ -917,7 +917,7 @@ def evalf_pow(v: 'Pow', prec: int, options) -> TMP_RES:
     if xim and xim_acc is not None and xim_acc < 2:
         if base.as_real_imag()[1].is_zero:
             xim = None
-            # 0**y
+    # 0**y
     if not (xre or xim):
         if yim:
             return fnan, None, prec, None
