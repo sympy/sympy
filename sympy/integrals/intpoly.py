@@ -395,12 +395,12 @@ def _integrate_weighted_edges(sides, expr, degree):
 
 def _lineseg_integrate(line_seg, expr, degree):
     """Integrate a homogeneous polynomial on the unit parameter interval."""
-    if expr.is_zero:
-        return S.Zero
+    if not degree or expr.is_zero:
+        return expr
     x0, x1 = line_seg
-    result = expr.subs(dict(zip((x, y, z), x1)))
-    expr = (diff(expr, x)*x0[0] + diff(expr, y)*x0[1] +
-            diff(expr, z)*x0[2])
+    result = expr.xreplace(dict(zip((x, y, z), x1)))
+    expr = sum((diff(expr, g)*v
+            for g, v in zip((x, y, z), x0) if v), S.Zero)
     result += _lineseg_integrate(line_seg, expr, degree - 1)
     return result/(degree + 1)
 
