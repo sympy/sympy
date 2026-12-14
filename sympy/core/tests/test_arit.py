@@ -2579,6 +2579,25 @@ def test_Add_is_zero():
     assert e.is_zero is None
 
 
+def test_sparse_surd_zero():
+    t = sqrt(2) - sqrt(3)
+    k = 256
+    e = 1 - 10*t**2 + t**4 - 2*t**k + 20*t**(k+2) - 2*t**(k+4)
+    assert e.is_zero is True
+    assert e.equals(0) is True
+    assert (e + t**k).is_zero is False
+    assert (e + t**k).equals(0) is False
+
+    t = 2*sqrt(3) + sqrt(5)
+    assert (t**11 - 34*t**9 + 49*t**7).is_zero is True
+    assert (t**8 - 34*t**6 + 49*t**4 + t**2 + 1).is_zero is False
+    assert (t**4 - 34*(2*sqrt(3) - sqrt(5))**2 + 49)._sparse_surd_zero() is None
+
+    t = sqrt(2) - 1
+    assert (t**k + 2*t**(k-1) - t**(k-2)).is_zero is True
+    assert (t**k + 2*t**(k-1) - 1).is_zero is False
+
+
 def test_issue_14392():
     assert (sin(zoo)**2).as_real_imag() == (nan, nan)
 

@@ -829,7 +829,12 @@ class Expr(Basic, EvalfMixin):
         # don't worry about doing simplification steps one at a time
         # because if the expression ever goes to 0 then the subsequent
         # simplification steps that are done will be very fast.
-        diff = factor_terms(simplify(self - other), radical=True)
+        diff = self - other
+        if isinstance(diff, Add) and diff.is_number:
+            zero = diff._sparse_surd_zero()
+            if zero is not None:
+                return zero
+        diff = factor_terms(simplify(diff), radical=True)
 
         if not diff:
             return True
