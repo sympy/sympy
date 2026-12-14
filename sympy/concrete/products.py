@@ -328,10 +328,13 @@ class Product(ExprWithIntLimits):
             for r, m in all_roots.items():
                 M += m
                 A *= RisingFactorial(a - r, n - a + 1)**m
-                Q *= (n - r)**m
+                Q *= (k - r)**m
+
+            if not M:
+                return None
 
             if M < poly.degree():
-                arg = quo(poly, Q.as_poly(k))
+                arg = quo(poly.monic(), Q.as_poly(k)).as_expr()
                 B = self.func(arg, (k, a, n)).doit()
 
             return poly.LC()**(n - a + 1) * A * B

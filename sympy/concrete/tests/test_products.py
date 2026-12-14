@@ -437,3 +437,13 @@ def test_issue_20848():
     assert diff(Product(x, (y, x, z)), x) == Derivative(Product(x, (y, x, z)), x)
     assert diff(Product(t, (x, 1, z)), x) == S(0)
     assert Product(sin(n*x), (n, -1, 1)).diff(x).doit() == S(0)
+
+
+def test_product_polynomial_unsolved_roots():
+    p = k**5 - k + 1
+    assert product(p, (k, 1, n)) == Product(p, (k, 1, n))
+    assert product(3*p, (k, 1, n)) == Product(3*p, (k, 1, n))
+    assert product((k - 1)*p, (k, 2, n)) == factorial(n - 1)*Product(p, (k, 2, n))
+    r = product(2*(k + 3)*p, (k, 1, n))
+    assert r == 2**n*rf(4, n)*Product(p, (k, 1, n))
+    assert r.subs(n, 3).doit() == Mul(*[2*(i + 3)*p.subs(k, i) for i in range(1, 4)])
