@@ -884,8 +884,8 @@ def _solve_trig1(f, symbol, domain):
         cov = exp(I*x)
         inverter = invert_complex
 
-    f = trigsimp(f)
     f_original = f
+    f = trigsimp(f)
     trig_functions = f.atoms(TrigonometricFunction, HyperbolicFunction)
     trig_arguments = [e.args[0] for e in trig_functions]
     # trigsimp may have reduced the equation to an expression
