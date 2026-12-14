@@ -3833,7 +3833,6 @@ def test_issue_30401():
 def test_issue_30386():
     from sympy.solvers.solveset import _solve_trig2
     x = Symbol('x')
-    _n = Symbol('_n')
     # Preserve the public interface of invert_real
     # trigonometric functions are not defined at their asymptotes
     assert(invert_real(tan(x), oo, x)[1] == S.EmptySet)
@@ -3853,3 +3852,6 @@ def test_issue_30386():
     # The tangent poles must not be introduced as zeros.
     assert solveset(1/(tan(x) + 1), x, S.Reals) is S.EmptySet
     assert pi not in _solve_trig2(1/(cot(x) + 1), x, S.Reals)
+    # capture original expression before simplification
+    f = (1 + cos(x))*sin(2*x)/sin(x)
+    assert pi not in _solve_trig2(f, x, S.Reals)

@@ -959,6 +959,7 @@ def _solve_trig2(f, symbol, domain):
     called when first helper fails """
     f = trigsimp(f)
     f_original = f
+    f = trigsimp(f)
     trig_functions = f.atoms(sin, cos, tan, sec, cot, csc)
     trig_arguments = [e.args[0] for e in trig_functions]
     denominators = []
