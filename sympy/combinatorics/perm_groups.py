@@ -5097,7 +5097,7 @@ class PermutationGroup(Basic):
         der.reverse()
 
         for i in range(len(der)-1):
-            H = der[i]
+            H = pc_series[0]
             for g in der[i+1].generators:
                 if g not in H:
                     H = PermutationGroup([g] + H.generators)
