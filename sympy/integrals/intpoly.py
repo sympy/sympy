@@ -358,22 +358,27 @@ def polygon_integrate(facet, hp_param, index, facets, vertices, expr, degree):
     expr = S(expr)
     if expr.is_zero:
         return S.Zero
-    result = S.Zero
     x0 = vertices[facet[0]]
-    facet_len = len(facet)
-    for i in range(1, facet_len - 1):
+    sides = []
+    for i in range(1, len(facet) - 1):
         side = (vertices[facet[i]], vertices[facet[i + 1]])
         d = distance_to_side(x0, side, hp_param[0])
-        if d.is_zero:
-            continue
-        result += d * lineseg_integrate(facet, i, side, expr, degree)
-    if not expr.is_number:
-        expr = diff(expr, x) * x0[0] + diff(expr, y) * x0[1] +\
-            diff(expr, z) * x0[2]
-        result += polygon_integrate(facet, hp_param, index, facets, vertices,
-                                    expr, degree - 1)
-    result /= (degree + 2)
-    return result
+        if not d.is_zero:
+            sides.append((i, side, d))
+
+    def integrate_face(expr, degree):
+        if expr.is_zero:
+            return S.Zero
+        result = S.Zero
+        for i, side, d in sides:
+            result += d * lineseg_integrate(facet, i, side, expr, degree)
+        if not expr.is_number:
+            expr = (diff(expr, x)*x0[0] + diff(expr, y)*x0[1] +
+                    diff(expr, z)*x0[2])
+            result += integrate_face(expr, degree - 1)
+        return result/(degree + 2)
+
+    return integrate_face(expr, degree)
 
 
 def distance_to_side(point, line_seg, A):
