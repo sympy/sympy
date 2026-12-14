@@ -582,6 +582,23 @@ def test_self_intersecting_polygon():
     assert polytope_integrate(p, x*y) == S(11)/24
 
 
+def test_collinear_polygon_sides():
+    # **if** main_integrate were reached with collinear points
+    # on former master, it would have produced the wrong result.
+    p = Polygon((0, 1), (2, 1), (2, 0), (0, 0))
+    facets = p.sides
+    hp = hyperplane_parameters(p)
+    # Polygon removes collinear vertices, even with evaluate=False
+    # so force a pair in here.
+    facets[:1] = [Segment2D((0, 1), (1, 1)), Segment2D((1, 1), (2, 1))]
+    hp[:1] = [hp[0], hp[0]]
+    assert main_integrate(S.One, facets, hp) == 2
+    assert main_integrate(x*y, facets, hp) == 1
+    result = main_integrate(0, facets, hp, max_degree=2)
+    assert result[1] == 2
+    assert result[x*y] == 1
+
+
 def test_polytope_integrate_polynomial_coefficients():
     square = Polygon((0, 0), (0, 1), (1, 1), (1, 0))
     expr = sqrt(3)*(2*x - 1)
