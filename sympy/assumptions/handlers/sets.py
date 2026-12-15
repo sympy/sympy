@@ -806,7 +806,7 @@ def _(expr, assumptions):
 
     exp_integer = _ask_recursive(Q.integer(expr.exp), assumptions)
     if base_algebraic is False and exp_integer:
-        if expr.exp > 0:
+        if _ask_recursive(Q.positive(expr.exp), assumptions):
             return False
 
 @AlgebraicPredicate.register(Rational) # type:ignore
