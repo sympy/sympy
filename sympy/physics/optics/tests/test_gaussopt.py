@@ -1,11 +1,12 @@
 from __future__ import annotations
 from sympy.core.evalf import N
-from sympy.core.numbers import (Float, I, oo, pi)
+from sympy.core.numbers import (Float, I, Rational, oo, pi)
 from sympy.core.symbol import symbols
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import atan2
 from sympy.matrices.dense import Matrix
-from sympy.polys.polytools import factor
+from sympy.polys.polytools import cancel, factor
+from sympy.testing.pytest import raises
 
 from sympy.physics.optics import (BeamParameter, CurvedMirror,
   CurvedRefraction, FlatMirror, FlatRefraction, FreeSpace, GeometricRay,
@@ -101,3 +102,40 @@ def test_gauss_opt():
     assert streq(p.q, 1 + 3.77358490566038*I*pi)
     assert streq(N(p.z_r), Float(11.8550666173200))
     assert streq(N(p.w_0), Float(0.00100000000000000))
+
+
+def test_beam_transformation_precision():
+    p = BeamParameter(Rational(530, 10**9), 1, w=Rational(1, 1000))
+    lenses = [ThinLens(Rational(1, 2)), ThinLens(2), ThinLens(3)]
+    combined = lenses[2]*lenses[1]*lenses[0]
+    exact = p
+    for lens in lenses:
+        exact = lens.apply_beam(exact, ndig=None)
+    assert exact == combined.apply_beam(p, ndig=None)
+    assert exact.z == (-1020000*pi**2 - 185394)/(2890000*pi**2 + 339889)
+    assert exact.z_r == 190800*pi/(2890000*pi**2 + 339889)
+
+    p = BeamParameter(530e-9, 1, w=0.001)
+    for ndig in (15, 30):
+        seq = p
+        for lens in lenses:
+            seq = lens.apply_beam(seq, ndig=ndig)
+        assert isinstance(seq.z, Float)
+        assert isinstance(seq.z_r, Float)
+        assert seq.z._prec == Float(1, ndig)._prec
+        expected = combined.apply_beam(p, ndig=ndig)
+        assert abs(seq.z - expected.z) < Rational(10)**(2 - ndig)
+        assert abs(seq.z_r - expected.z_r) < Rational(10)**(2 - ndig)
+    assert lenses[0]*p == lenses[0].apply_beam(p)
+    raises(ValueError, lambda: combined.apply_beam(p, ndig=None))
+    raises(ValueError, lambda: combined.apply_beam(p, ndig=0))
+
+    p = BeamParameter(1, 1, z_r=2, n=2)
+    assert ThinLens(2).apply_beam(p, ndig=None).n == 2
+    m = RayTransferMatrix(1, I, 1, 2)
+    q = (m.A*p.q + m.B)/(m.C*p.q + m.D)
+    assert cancel(m.apply_beam(p, ndig=None).q - q) == 0
+    x = symbols('x')
+    m = ThinLens(x)
+    q = p.q/(1 - p.q/x)
+    assert cancel((m.apply_beam(p, ndig=None).q - q).expand(complex=True)) == 0
