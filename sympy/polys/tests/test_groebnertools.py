@@ -19,6 +19,24 @@ from sympy.polys.domains import ZZ, QQ
 from sympy.testing.pytest import slow
 from sympy.polys import polyconfig as config
 
+def test_groebner_ignores_zero_generators():
+    # A zero polynomial generates the zero ideal, so it adds nothing to the
+    # basis and must not be reduced against.  It used to raise
+    # ZeroDivisionError when it was the first generator, while the same list
+    # with the zero at the end worked, so the result depended on input order.
+    R, x, y = ring("x,y", QQ)
+
+    for method in ("buchberger", "f5b"):
+        assert groebner([R.zero, x], R, method=method) == [x]
+        assert groebner([x, R.zero], R, method=method) == [x]
+        assert groebner([R.zero], R, method=method) == []
+        assert groebner([R.zero, R.zero], R, method=method) == []
+
+    # the same holds when the ground domain has to be extended to a field
+    R, x, y = ring("x,y", ZZ)
+    assert groebner([R.zero, 2*x], R) == [x]
+
+
 def _do_test_groebner():
     R, x,y = ring("x,y", QQ, lex)
     f = x**2 + 2*x*y**2
