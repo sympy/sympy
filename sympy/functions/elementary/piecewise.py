@@ -6,7 +6,7 @@ from sympy.core.basic import Basic, as_Basic
 from sympy.core.function import DefinedFunction
 from sympy.core.numbers import Rational, NumberSymbol, _illegal
 from sympy.core.parameters import global_parameters
-from sympy.core.relational import (Lt, Gt, Eq, Ne, Relational,
+from sympy.core.relational import (Lt, Le, Gt, Ge, Eq, Ne, Relational,
     _canonical, _canonical_coeff)
 from sympy.core.sorting import ordered
 from sympy.functions.elementary.miscellaneous import Max, Min
@@ -1290,9 +1290,22 @@ def piecewise_simplify_arguments(expr, **kwargs):
     if args is None:
         args = list(expr.args)
         for i in range(len(args)):
-            e, c  = args[i]
+            e, c = args[i]
             if isinstance(c, Basic):
                 c = simplify(c, **kwargs)
+                if isinstance(c, Boolean) and c not in (S.true, S.false):
+                    free = c.free_symbols
+                    if len(free) == 1:
+                        sym = next(iter(free))
+                        if c.has(Lt, Le, Gt, Ge) or sym.is_extended_real:
+                            from sympy.solvers.inequalities import reduce_inequalities
+                            try:
+                                reduced = reduce_inequalities(c, sym)
+                            except (ValueError, NotImplementedError, TypeError):
+                                pass
+                            else:
+                                if reduced in (S.true, S.false):
+                                    c = reduced
             args[i] = (e, c)
 
     # simplify expressions
