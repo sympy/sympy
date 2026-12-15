@@ -1791,7 +1791,9 @@ class Mul(Expr, AssocOp):
         rv = None
         n, d = fraction(self)
         self2 = self
-        if d is not S.One:
+        # Integer denominators are handled by coefficient extraction below.
+        # Retain the fraction path if reconstruction changes an unevaluated Mul.
+        if d is not S.One and (not d.is_Integer or n/d != self):
             self2 = n._subs(old, new)/d._subs(old, new)
             if not self2.is_Mul:
                 return self2._subs(old, new)
