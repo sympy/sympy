@@ -684,9 +684,9 @@ class LatexPrinter(Printer):
                 if expr.base.is_Symbol:
                     base = self.parenthesize_super(base)
                 if expr.base.is_Function:
-                    tex = self._try_print_with_exp(expr.base, "%s/%s" % (p, q))
-                    if tex is not None:
-                        return tex
+                    func_tex = self._try_print_with_exp(expr.base, "%s/%s" % (p, q))
+                    if func_tex is not None:
+                        return func_tex
                 return r"%s^{%s/%s}" % (base, p, q)
             elif expr.exp.is_negative and expr.base.is_commutative:
                 # special case for 1^(-x), issue 9216
@@ -716,9 +716,9 @@ class LatexPrinter(Printer):
                 return r"\frac{1}{%s}" % tex
 
         if expr.base.is_Function:
-            tex = self._try_print_with_exp(expr.base, self._print(expr.exp))
-            if tex is not None:
-                return tex
+            func_tex = self._try_print_with_exp(expr.base, self._print(expr.exp))
+            if func_tex is not None:
+                return func_tex
         tex = r"%s^{%s}"
         return self._helper_print_standard_power(expr, tex)
 
