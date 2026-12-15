@@ -1786,27 +1786,21 @@ class Mul(Expr, AssocOp):
                 return int(a/b)
             return 0
 
-        # give Muls in the denominator a chance to be changed (see issue 5651)
-        # rv will be the default return value
-        rv = None
-        n, d = fraction(self)
-        self2 = self
-        # Integer denominators are handled by coefficient extraction below.
-        # Retain the fraction path if reconstruction changes an unevaluated Mul.
-        if d is not S.One and (not d.is_Integer or n/d != self):
-            self2 = n._subs(old, new)/d._subs(old, new)
-            if not self2.is_Mul:
-                return self2._subs(old, new)
-            if self2 != self:
-                rv = self2
-
-        # Now continue with regular substitution.
+        def subs_fraction():
+            # Give products in the denominator a chance to match (issue 5651).
+            # Do not match again on factors introduced by substitution.
+            n, d = fraction(self)
+            if d is not S.One and not d.is_Integer:
+                n1, d1 = n._subs(old, new), d._subs(old, new)
+                if n1 != n or d1 != d:
+                    return n1/d1
+            return None
 
         # handle the leading coefficient and use it to decide if anything
         # should even be started; we always know where to find the Rational
         # so it's a quick test
 
-        co_self = self2.args[0]
+        co_self = self.args[0]
         co_old = old.args[0]
         co_xmul = None
         if co_old.is_Rational and co_self.is_Rational:
@@ -1815,11 +1809,11 @@ class Mul(Expr, AssocOp):
             if co_old != co_self:
                 co_xmul = co_self.extract_multiplicatively(co_old)
         elif co_old.is_Rational:
-            return rv
+            return subs_fraction()
 
         # break self and old into factors
 
-        (c, nc) = breakup(self2)
+        (c, nc) = breakup(self)
         (old_c, old_nc) = breakup(old)
 
         # update the coefficients if we had an extraction
@@ -1858,7 +1852,7 @@ class Mul(Expr, AssocOp):
             # differences in sign
             ok = False
         if not ok:
-            return rv
+            return subs_fraction()
 
         if not old_c:
             cdid = None
@@ -1868,7 +1862,7 @@ class Mul(Expr, AssocOp):
                 c_e = c[b]
                 rat.append(ndiv(c_e, old_e))
                 if not rat[-1]:
-                    return rv
+                    return subs_fraction()
             cdid = min(rat)
 
         if not old_nc:
@@ -1947,7 +1941,7 @@ class Mul(Expr, AssocOp):
             else:
 
                 if not ncdid:
-                    return rv
+                    return subs_fraction()
 
                 # although we didn't fail, certain nc terms may have
                 # failed so we rebuild them after attempting a partial
@@ -1983,7 +1977,7 @@ class Mul(Expr, AssocOp):
             # rest of this routine
 
             margs = [Pow(new, cdid)] + margs
-        return co_residual*self2.func(*margs)*self2.func(*nc)
+        return co_residual*self.func(*margs)*self.func(*nc)
 
     def _eval_nseries(self, x, n, logx, cdir=0):
         from .function import PoleError
