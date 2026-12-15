@@ -940,3 +940,11 @@ def test_guard_against_indeterminate_evaluation():
     assert eq.subs([(y, oo), (x, 1)]) is S.NaN
     assert eq.subs({x: 1, y: oo}) is S.NaN
     assert eq.subs([(x, 1), (y, oo)], simultaneous=True) is S.NaN
+
+
+def test_issue_31761():
+    assert (x*y*sqrt(z**2)).subs(x*y, 1) == sqrt(z**2)
+    assert (x*y*sqrt((x*y + z)**2)).subs(x*y, 1) == sqrt((1 + z)**2)
+    assert (x*y*z**(a/2)).subs(x*y, 1) == z**(a/2)
+    assert (x*y*(z**2)**Rational(5, 3)).subs(
+        x*(z**2)**Rational(1, 3), 1) == y*(z**2)**Rational(4, 3)
