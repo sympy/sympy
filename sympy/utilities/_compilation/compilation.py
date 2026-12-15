@@ -105,7 +105,7 @@ def get_mixed_fort_c_linker(vendor=None, cplus=False, cwd=None):
         else:
             return (FortranCompilerRunner,
                     {'flags': ['-nofor_main']}, vendor)
-    elif vendor.lower() == 'gnu' or 'llvm':
+    elif vendor.lower() in ('gnu', 'llvm'):
         if cplus:
             return (CppCompilerRunner,
                     {'lib_options': ['fortran']}, vendor)

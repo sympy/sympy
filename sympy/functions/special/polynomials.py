@@ -1177,7 +1177,7 @@ class hermite_prob(OrthogonalPolynomial):
                 return S.Infinity
         else:
             if n.is_negative:
-                ValueError("n must be a nonnegative integer, not %r" % n)
+                raise ValueError("n must be a nonnegative integer, not %r" % n)
             else:
                 return cls._eval_at_order(n, x)
 
