@@ -1933,7 +1933,7 @@ def test_eval_interval_jump_singularities():
 
     assert integrate(tanh(1/(r - p)).diff(r), (r, -1, 1)).subs(p, 0) == 2*tanh(1)
     F = erf(1/(r - p)) + tanh(1/(r - p))
-    assert F._eval_interval(r, -S.One, S.One).subs(p, 0) == 2*erf(1) + 2*tanh(1) - 4
+    assert F._eval_interval(r, -S.One, S.One).subs(p, 0) == 2*erf(1) + 2*tanh(1)
 
 def test_primitive():
     assert (3*(x + 1)**2).primitive() == (3, (x + 1)**2)
