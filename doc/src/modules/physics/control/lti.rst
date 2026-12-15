@@ -30,9 +30,6 @@ lti
 .. autoclass:: TransferFunctionMatrix
    :members:
 
-.. autoclass:: PIDController
-   :members:
-
 .. autoclass:: MIMOSeries
    :members:
 
@@ -60,3 +57,14 @@ lti
 .. autofunction:: forward_diff
 
 .. autofunction:: backward_diff
+
+
+controllers
+===========
+
+.. module:: sympy.physics.control.controllers
+
+.. autoclass:: PIDController
+   :members:
+
+.. autofunction:: get_pid_asymptotic_stability_conditions

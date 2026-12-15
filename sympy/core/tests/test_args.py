@@ -4396,19 +4396,10 @@ def test_sympy__physics__control__lti__DiscreteTransferFunction():
     assert _test_args(DiscreteTransferFunction(2, 3, x, 0.1))
 
 
-def _test_args_PIDController(obj):
-    from sympy.physics.control.lti import PIDController
-    if isinstance(obj, PIDController):
-        kp, ki, kd, tf = obj.kp, obj.ki, obj.kd, obj.tf
-        recreated_pid = PIDController(kp, ki, kd, tf, s)
-        return recreated_pid == obj
-    return False
-
-
-def test_sympy__physics__control__lti__PIDController():
-    from sympy.physics.control.lti import PIDController
+def test_sympy__physics__control__controllers__PIDController():
+    from sympy.physics.control.controllers import PIDController
     kp, ki, kd, tf = 1, 0.1, 0.01, 0
-    assert _test_args_PIDController(PIDController(kp, ki, kd, tf, s))
+    assert _test_args(PIDController(kp, ki, kd, tf, s))
 
 
 def test_sympy__physics__control__lti__Series():
