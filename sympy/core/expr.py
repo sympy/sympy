@@ -1122,9 +1122,13 @@ class Expr(Basic, EvalfMixin):
                     if not s.is_comparable:
                         continue
                     if (a < s) == (s < b) == True:
-                        value += -limit(self, x, s, "+") + limit(self, x, s, "-")
+                        for term in Add.make_args(self):
+                            if term.has(x):
+                                value += -limit(term, x, s, "+") + limit(term, x, s, "-")
                     elif (b < s) == (s < a) == True:
-                        value += limit(self, x, s, "+") - limit(self, x, s, "-")
+                        for term in Add.make_args(self):
+                            if term.has(x):
+                                value += limit(term, x, s, "+") - limit(term, x, s, "-")
             except TypeError:
                 pass
 
