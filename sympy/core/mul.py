@@ -1748,9 +1748,9 @@ class Mul(Expr, AssocOp):
 
         def breakup(eq):
             """break up powers of eq when treated as a Mul:
-                   b**(Rational*e) -> b**e, Rational
-                commutatives come back as a dictionary {b**e: Rational}
-                noncommutatives come back as a list [(b**e, Rational)]
+                   b**(Rational*e) -> (b, e), Rational
+                commutatives come back as a dictionary {(b, e): Rational}
+                noncommutatives come back as a list [((b, e), Rational)]
             """
 
             (c, nc) = (defaultdict(int), [])
@@ -1759,8 +1759,10 @@ class Mul(Expr, AssocOp):
                 (b, e) = base_exp(a)
                 if e is not S.One:
                     (co, _) = e.as_coeff_mul()
-                    b = Pow(b, e/co)
+                    b = (b, e/co)
                     e = co
+                else:
+                    b = (b, S.One)
                 if a.is_commutative:
                     c[b] += e
                 else:
@@ -1769,12 +1771,10 @@ class Mul(Expr, AssocOp):
 
         def rejoin(b, co):
             """
-            Put rational back with exponent; in general this is not ok, but
-            since we took it from the exponent for analysis, it's ok to put
-            it back.
+            Restore the rational coefficient of the original exponent.
             """
 
-            (b, e) = base_exp(b)
+            (b, e) = b
             return Pow(b, e*co)
 
         def ndiv(a, b):
@@ -1827,11 +1827,12 @@ class Mul(Expr, AssocOp):
 
         if co_xmul and co_xmul.is_Rational and abs(co_old) != 1:
             mult = S(multiplicity(abs(co_old), co_self))
-            c.pop(co_self)
-            if co_old in c:
-                c[co_old] += mult
+            c.pop((co_self, S.One))
+            key = (co_old, S.One)
+            if key in c:
+                c[key] += mult
             else:
-                c[co_old] = mult
+                c[key] = mult
             co_residual = co_self/co_old**mult
         else:
             co_residual = 1
@@ -1972,7 +1973,7 @@ class Mul(Expr, AssocOp):
                 e = c[b] - old_c[b]*do
                 margs.append(rejoin(b, e))
             else:
-                margs.append(rejoin(b.subs(old, new), c[b]))
+                margs.append(rejoin(b, c[b]).subs(old, new))
         if cdid and not ncdid:
 
             # in case we are replacing commutative with non-commutative,
