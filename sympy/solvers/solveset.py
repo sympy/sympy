@@ -3415,32 +3415,39 @@ def substitution(system, symbols, result=[{}], known_symbols=[],
             next_branches = []
             for res, pending in branches:
                 newresult = []
-                imgset_yes = False
-                original_imageset = {}
                 got_symbol = set()  # symbols solved in one iteration
-                # find the imageset and use its expr.
+                # ImageSet parameters are local to each coordinate, even
+                # when two lambdas use the same bound symbol.
+                values = {}
+                images = {}
+                parameters = {}
                 for k, v in res.items():
-                    if isinstance(v, ImageSet):
-                        res[k] = v.lamda.expr
-                        original_imageset[k] = v
-                        (n,) = v.lamda.variables
-                        (base,) = v.base_sets
-                        imgset_yes = (n, base)
                     assert not isinstance(v, FiniteSet)  # if so, internal error
-                # update eq with everything that is known so far
-                eq2 = eq.subs(res).expand()
-                if imgset_yes and not eq2.has(imgset_yes[0]):
-                    # The substituted equation simplified in such a way that
-                    # it's no longer necessary to encapsulate a potential new
-                    # solution in an ImageSet. (E.g. at the previous step some
-                    # {n*2*pi} was found as partial solution for one of the
-                    # unknowns, but its main solution expression n*2*pi has now
-                    # been substituted in a trigonometric function.)
-                    imgset_yes = False
+                    if isinstance(v, ImageSet):
+                        bound, = v.lamda.variables
+                        n = Dummy(bound.name, **bound.assumptions0)
+                        parameters[n], = v.base_sets
+                        images[k] = v.lamda(n)
+                    else:
+                        values[k] = v
+                eq2 = eq.subs(values)
+                if images:
+                    eq2 = eq2.subs(images)
+                    if res.keys() & eq2.free_symbols:
+                        # An image depends on an assigned coordinate. Keep its
+                        # defining constraint rather than solving it again.
+                        next_branches.append((res, pending + (eq,)))
+                        continue
+                eq2 = eq2.expand()
+                active = parameters.keys() & eq2.free_symbols if parameters else set()
+                if len(active) > 1:
+                    # A single-parameter image cannot represent this coupling.
+                    next_branches.append((res, pending + (eq,)))
+                    continue
 
                 unsolved_syms = _unsolved_syms(eq2, sort=True)
                 if not unsolved_syms:
-                    if any(eq2.has(*v.lamda.variables) for v in original_imageset.values()):
+                    if active:
                         # One value of the ImageSet parameter cannot decide
                         # whether the whole family satisfies the equation.
                         satisfies = eq2.is_zero
@@ -3450,7 +3457,6 @@ def substitution(system, symbols, result=[{}], known_symbols=[],
                     if satisfies is not False:
                         if satisfies is None:
                             pending += (eq,)
-                        res.update(original_imageset)
                         next_branches.append((res, pending))
                     continue
                 depen1, depen2 = eq2.as_independent(*unsolved_syms)
@@ -3496,6 +3502,14 @@ def substitution(system, symbols, result=[{}], known_symbols=[],
                         # time we may get soln using next equation `eq2`
                         continue
 
+                    if active and active & soln.free_symbols:
+                        if soln.has(ImageSet):
+                            # The solver introduced another independent parameter.
+                            continue
+                        if any(isinstance(v, Expr) and v.has(sym) for v in res.values()):
+                            # Substituting the image expression into an earlier
+                            # assignment would leave its bound parameter free.
+                            continue
                     if soln is not S.EmptySet:
                         soln, soln_imageset = _extract_main_soln(
                             sym, soln, soln_imageset)
@@ -3514,28 +3528,24 @@ def substitution(system, symbols, result=[{}], known_symbols=[],
                             # then continue
                             continue
                         rnew = res.copy()
-                        # put each solution in res and append the new  result
-                        # in the new result list (solution for symbol `s`)
-                        # along with old results.
-                        for k, v in res.items():
-                            if isinstance(v, Expr) and isinstance(sol, Expr):
-                                # if any unsolved symbol is present
-                                # Then subs known value
-                                rnew[k] = v.subs(sym, sol)
-                        if imgset_yes and sol:
-                            n, base = imgset_yes
-                            lam = Lambda(n, sol.xreplace(dict.fromkeys(sol.atoms(Dummy), n)))
-                            rnew[sym] = ImageSet(lam, base)
+                        # Keep assignments like t = z intact when z ranges
+                        # over an ImageSet. Its parameter is bound only inside
+                        # that set, not in a condition on t.
+                        if sol not in soln_imageset and isinstance(sol, Expr):
+                            for k, v in res.items():
+                                if isinstance(v, Expr):
+                                    rnew[k] = v.subs(sym, sol)
+                        if active & free:
+                            n, = active
+                            rnew[sym] = ImageSet(Lambda(n, sol), parameters[n])
                         else:
                             rnew[sym] = soln_imageset.get(sol, sol)
-                        rnew.update(original_imageset)
                         if rnew not in newresult:
                             newresult.append(rnew)
                     if full:
                         got_symbol.add(sym)
                 next_branches.extend((r, pending) for r in newresult)
                 if not got_symbol:
-                    res.update(original_imageset)
                     next_branches.append((res, pending + (eq,)))
             branches = next_branches
         return branches
@@ -3572,9 +3582,29 @@ def substitution(system, symbols, result=[{}], known_symbols=[],
         return _branch_as_conditionset(rebind(res), coords, rebind(intersections),
             rebind(complements), [c.xreplace(rename) for c in conditions])
 
+    def assignment_key(value):
+        # as_dummy drops assumptions that may be required by the expression
+        # (e.g. integer indices). Only rename unambiguous, plain symbols.
+        has_bound = False
+        for node in preorder_traversal(value):
+            for bound in getattr(node, 'bound_symbols', ()):
+                if (not isinstance(bound, Symbol) or len(bound.assumptions0) > 1
+                        or bound in node.free_symbols):
+                    return value
+                has_bound = True
+        return value.as_dummy() if has_bound else value
+
     conditional = []
-    explicit = []
+    result_all_variables = []
+    result_infinite = []
+    seen = set()
     for res, pending in branches:
+        # Compare assignments before constructing point sets.
+        values = frozenset((s, assignment_key(v)) for s, v in res.items())
+        key = (values, pending)
+        if key in seen:
+            continue
+        seen.add(key)
         if pending:
             assignments = scalar_assignments(res)
             conditions = [Eq(at_branch(eq, assignments), 0) for eq in pending]
@@ -3589,51 +3619,47 @@ def substitution(system, symbols, result=[{}], known_symbols=[],
                 conditions.extend(Ne(at_branch(d, assignments), 0) for d in exclude)
                 if S.false not in conditions:
                     points = as_points(res, {}, {}, conditions)
-                    if points is not S.EmptySet and not any(
-                        points.free_symbols == other.free_symbols and points.dummy_eq(other)
-                        for other in conditional
-                    ):
+                    if points is not S.EmptySet:
                         conditional.append(points)
                 continue
-        explicit.append(res)
-
-    # don't keep duplicate solutions
-    result = []
-    for i in explicit:
-        for j in result:
-            if i.keys() != j.keys():
-                continue
-            if all(i[s] == j[s] or (isinstance(i[s], (Expr, Set)) and
-                    i[s].has(Dummy) and i[s].dummy_eq(j[s])) for s in i):
-                break
-        else:
-            result.append(i)
-
-    result_all_variables = []
-    result_infinite = []
-    for res in result:
         if not res:
-            # means {None : None}
             continue
-        # If length < len(all_symbols) means infinite soln.
-        # Some or all the soln is dependent on 1 symbol.
-        # eg. {x: y+2} then final soln {x: y+2, y: y}
         if len(res) < len(all_symbols):
-            solved_symbols = res.keys()
-            unsolved = list(filter(
-                lambda x: x not in solved_symbols, all_symbols))
-            for unsolved_sym in unsolved:
-                res[unsolved_sym] = unsolved_sym
+            # A missing coordinate is free, e.g. {x: y + 2, y: y}.
+            for s in all_symbols:
+                res.setdefault(s, s)
             result_infinite.append(res)
         if res not in result_all_variables:
             result_all_variables.append(res)
 
+    def needs_point_set(res):
+        images = {s: v for s, v in res.items() if isinstance(v, ImageSet)}
+        if not images:
+            return False
+        # Exposing a lambda parameter in a dependent coordinate must not
+        # identify it with another parameter or capture it under a binder.
+        scalars = Tuple(*(v for v in res.values() if isinstance(v, Expr)))
+        if not scalars.free_symbols.intersection(images):
+            return False
+        return len(images) > 1 or any(scalars.has(*v.lamda.variables) for v in images.values())
+
+    neutral = bool(conditional) or any(map(needs_point_set, result_all_variables))
     processed_branches = []
     for res in result_all_variables:
-        processed = _process_exclusions_for_branch(res, exclude, all_symbols)
-        if processed is None:
-            continue
-        branch_complements, conditions = processed
+        if neutral and rename and exclude:
+            # Assumptions on the original symbols cannot rule out zeros of
+            # a denominator on the complex domain of the point set.
+            assignments = scalar_assignments(res)
+            conditions = [Ne(at_branch(d, assignments), 0) for d in exclude]
+            if S.false in conditions:
+                continue
+            conditions = [c for c in conditions if c is not S.true]
+            branch_complements = {}
+        else:
+            processed = _process_exclusions_for_branch(res, exclude, all_symbols)
+            if processed is None:
+                continue
+            branch_complements, conditions = processed
         for symbol, forbidden in complements.items():
             branch_complements[symbol] = Union(
                 branch_complements.get(symbol, S.EmptySet), forbidden)
@@ -3673,13 +3699,20 @@ def substitution(system, symbols, result=[{}], known_symbols=[],
         processed_branches = [item for item in processed_branches
                               if not covered(item[0], item[3])]
 
-    # Symbolic-family tuples cannot be mixed with actual point sets in a Union.
-    if conditional or any(conditions for _, _, conditions, _ in processed_branches):
-        return Union(*conditional, *(as_points(res, intersections, bc, conditions,
-                     neutral=bool(conditional))
+    # Only surviving branches determine whether we need a union of point sets.
+    if conditional or any(conditions or (neutral and needs_point_set(res))
+                          for res, _, conditions, _ in processed_branches):
+        return Union(*conditional, *(as_points(res, intersections, bc, conditions, neutral)
             for res, bc, conditions, _ in processed_branches))
-    return FiniteSet(*(tuple(branch[s] for s in all_symbols)
-                       for _, _, _, branch in processed_branches))
+
+    def solution_tuple(branch):
+        # Only the explicit tuple format uses the image's parameter in
+        # dependent coordinates. Point sets retain the defining equality.
+        images = {s: v.lamda.expr for s, v in branch.items() if isinstance(v, ImageSet)}
+        return tuple(v.subs(images) if images and isinstance(v, Expr) else v
+                     for v in (branch[s] for s in all_symbols))
+
+    return FiniteSet(*(solution_tuple(branch) for _, _, _, branch in processed_branches))
 
 
 def _solveset_work(system, symbols):

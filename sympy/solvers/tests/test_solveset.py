@@ -2,8 +2,9 @@ from __future__ import annotations
 from math import isclose
 
 from sympy.calculus.util import stationary_points
+from sympy.concrete.summations import Sum
 from sympy.core.containers import Tuple
-from sympy.core.function import (Function, Lambda, nfloat, diff)
+from sympy.core.function import (Function, Lambda, Subs, nfloat, diff)
 from sympy.core.mod import Mod
 from sympy.core.numbers import (E, I, Rational, oo, pi, Integer, all_close)
 from sympy.core.relational import (Eq, Gt, Ne, Ge)
@@ -28,12 +29,13 @@ from sympy.matrices.immutable import ImmutableDenseMatrix
 from sympy.polys.polytools import Poly
 from sympy.polys.rootoftools import CRootOf
 from sympy.sets.contains import Contains
+from sympy.series.limits import Limit
 from sympy.sets.conditionset import ConditionSet
 from sympy.sets.fancysets import ImageSet, Range
 from sympy.sets.sets import (Complement, FiniteSet,
     Intersection, Interval, Union, imageset, ProductSet)
 from sympy.simplify import simplify, trigsimp
-from sympy.tensor.indexed import Indexed
+from sympy.tensor.indexed import Idx, Indexed
 from sympy.utilities.iterables import numbered_symbols
 
 from sympy.testing.pytest import (XFAIL, raises, skip, slow, SKIP, _both_exp_pow)
@@ -2205,10 +2207,125 @@ def test_substitution_conditional_coupled_imagesets():
     assert sol.contains((0, 1, 0)) is S.false
 
 
+def test_nonlinsolve_independent_periods():
+    w = 2*pi*I
+    sol = nonlinsolve([exp(x) - 1, exp(y) - 1, z - x - y,
+                       z - w + sin(z - w)], [x, y, z])
+    assert sol.contains((2*w, -w, w)) is S.true
+    assert sol.contains((-w, 2*w, w)) is S.true
+    assert sol.contains((w, w, w)) is S.false
+    assert sol.contains((w, w, 2*w)) is S.false
+
+    n = Symbol('n', integer=True)
+    periodic = ImageSet(Lambda(n, n*w), S.Integers)
+    sol = substitution([x + y - z], [x, y, z], result=[{x: periodic, y: periodic}])
+    assert sol.contains((w, 0, w)) is S.true
+    assert sol.contains((w, 0, 0)) is S.false
+
+    sol = substitution([x - y], [x, y, z], result=[{x: periodic, z: y}])
+    assert not sol.free_symbols
+    assert sol.contains((w, w, w)) is S.true
+    assert sol.contains((w, w, 0)) is S.false
+
+
+def test_substitution_dependent_periodic_assignment():
+    w = 2*pi*I
+    periodic = ImageSet(Lambda(n, n*w), S.Integers)
+    for system in ([z*(1 + x - y), exp(t + z) - 1],
+                   [exp(z) - 1, t*(1 + x - y)]):
+        sol = substitution(system, [z, t], result=[{x: periodic, y: periodic, t: z}],
+                           known_symbols=[x, y], all_symbols=[x, y, z, t])
+        assert not sol.free_symbols
+        assert sol.contains((w, 0, 0, 0)) is S.true
+        assert sol.contains((w, 0, 0, w)) is S.false
+        assert sol.contains((w, 0, w, w)) is S.false
+
+
+def test_substitution_coupled_image_coordinates():
+    w = 2*pi*I
+    periodic = ImageSet(Lambda(n, n*w), S.Integers)
+    sol = substitution([t - 1], [z, t], result=[{x: periodic, y: periodic, z: x - y}],
+                       known_symbols=[x, y], all_symbols=[x, y, z, t])
+    assert sol.contains((w, 0, w, 1)) is S.true
+    assert sol.contains((w, 0, 0, 1)) is S.false
+
+    sol = substitution([t - 1], [z, t], result=[{x: periodic, z: x - n*w}],
+                       known_symbols=[x], all_symbols=[x, z, t])
+    assert sol.free_symbols == {n}
+    assert sol.subs(n, 0).contains((w, w, 1)) is S.true
+
+    sol = substitution([t - 1], [z, t], result=[{x: periodic, z: Sum(x - n*w, (n, 1, 2))}],
+                       known_symbols=[x], all_symbols=[x, z, t])
+    assert sol.contains((w, -w, 1)).doit() is S.true
+    assert sol.contains((w, 0, 1)).doit() is S.false
+
+    shifted = ImageSet(Lambda(n, y + 2*n), S.Integers)
+    sol = substitution([y - 1, x - y], [x, y], result=[{x: shifted}])
+    assert not sol.free_symbols
+    assert sol.contains((1, 1)) is S.true
+    assert sol.contains((1, 3)) is S.false
+
+
+def test_substitution_coupled_image_and_complex_point():
+    rt = Symbol('t', real=True)
+    periodic = ImageSet(Lambda(n, 2*n*pi*I), S.Integers)
+    seeds = [{x: periodic, y: periodic, z: x - y}, {x: S.One, y: S.Zero, z: S.One}]
+    sol = substitution([rt - I], [z, rt], result=seeds, known_symbols=[x, y],
+                       all_symbols=[x, y, z, rt])
+    assert sol.contains((1, 0, 1, I)) is S.true
+    assert sol.contains((0, 0, 0, I)) is S.true
+    assert sol.contains((1, 0, 1, -I)) is S.false
+
+    sol = substitution([S.Zero], [z, rt], result=seeds, known_symbols=[x, y],
+                       all_symbols=[x, y, z, rt], exclude=[rt**2 + 1])
+    assert sol.contains((1, 0, 1, I)) is S.false
+    assert sol.contains((1, 0, 1, 2*I)) is S.true
+    assert sol.contains((0, 0, 0, -I)) is S.false
+
+    seeds = [{x: periodic, y: periodic, z: y - x}, {x: S.One, y: S.Zero, z: S.One}]
+    for coord in (t, rt):
+        sol = substitution([S.Zero], [z, coord], result=seeds, known_symbols=[x, y],
+                           all_symbols=[x, y, z, coord], exclude=[z + x - y])
+        assert sol == FiniteSet((1, 0, 1, coord))
+
+
 def test_substitution_pending_exclusion_prunes_branch():
     f = Function('f')
     sol = substitution([f(x) - f(0), y - 1], [x, y], exclude=[y - 1])
     assert sol is S.EmptySet
+
+
+def test_nonlinsolve_distinct_free_parameters():
+    a, b = Dummy('a'), Dummy('b')
+    sol = nonlinsolve([(x - a)*(x - b), log(y)], [x, y])
+    assert sol == FiniteSet((a, 1), (b, 1))
+
+
+def test_substitution_assignment_binders():
+    def solve_with(*values):
+        return substitution([y - cos(y) + 1], [y], result=[{x: v} for v in values],
+                            known_symbols=[x], all_symbols=[x, y])
+
+    a, b = Dummy('a'), Dummy('b')
+    sol = solve_with(Subs(a, a, a + 1), Subs(b, b, b + 1)).subs({a: 1, b: 2})
+    assert sol.contains((2, 0)).doit() is S.true
+    assert sol.contains((3, 0)).doit() is S.true
+
+    f = Function('f')
+    for value in (Subs(f(z**2), z**2, 0), Limit(f(z**2), z**2, 0)):
+        assert solve_with(value) == ConditionSet(Tuple(x, y),
+            Eq(x, value) & Eq(y - cos(y) + 1, 0), S.Complexes**2)
+
+    index = Symbol('i', integer=True)
+    value = Sum(index*Indexed('A', Idx(index + 1, 4)), (index, 0, 2))
+    sol = substitution([y - 1], [y], result=[{x: value}],
+                       known_symbols=[x], all_symbols=[x, y])
+    assert sol == FiniteSet((value, 1))
+    assert solve_with(value).has(value)
+
+    sol = solve_with(Sum(i, (i, 1, z)), Sum(j, (j, 1, z)))
+    assert isinstance(sol, ConditionSet)
+    assert sol.free_symbols == {z}
 
 
 def test_nonlinsolve_duplicate_conditional_branches():
@@ -2247,12 +2364,12 @@ def test_nonlinsolve_complex():
         (ImageSet(Lambda(n, 2*n*I*pi + log(sin(Rational(1, 3)))), S.Integers), Rational(1, 3))})
 
     system = [exp(x) - sin(y), 1/exp(y) - 3]
-    assert dumeq(nonlinsolve(system, [x, y]), {
-        (ImageSet(Lambda(n, I*(2*n*pi + pi)
-                         + log(sin(log(3)))), S.Integers), -log(3)),
-        (ImageSet(Lambda(n, I*(2*n*pi + arg(sin(2*n*I*pi - log(3))))
-                         + log(Abs(sin(2*n*I*pi - log(3))))), S.Integers),
-        ImageSet(Lambda(n, 2*n*I*pi - log(3)), S.Integers))})
+    sol = nonlinsolve(system, [x, y])
+    for value in (-log(3), -log(3) + 2*pi*I):
+        root = log(sin(value))
+        assert sol.contains((root, value)) is S.true
+        assert sol.contains((root + 2*pi*I, value)) is S.true
+    assert sol.contains((0, -log(3))) is S.false
 
     system = [exp(x) - sin(y), y**2 - 4]
     assert dumeq(nonlinsolve(system, [x, y]), {
