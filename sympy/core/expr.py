@@ -1036,11 +1036,8 @@ class Expr(Basic, EvalfMixin):
             return B - A
 
         from sympy.core.add import Add
-        from sympy.core.relational import Eq
-        from sympy.core.symbol import Dummy
         from sympy.functions.elementary.complexes import sign
         from sympy.functions.elementary.hyperbolic import tanh
-        from sympy.functions.elementary.piecewise import Piecewise
         from sympy.functions.elementary.trigonometric import atan
         from sympy.functions.special.error_functions import erf, erfc, Si
 
@@ -1052,31 +1049,49 @@ class Expr(Basic, EvalfMixin):
             atan: (S.Zero, S.Pi/2),
         }
 
-        cont_terms = []
-        other_terms = []
+        def _is_jump_term(rest):
+            if rest.func not in jump_table or not rest.args[0].has(x):
+                return False, None
+            p = (S.One / rest.args[0]).cancel()
+            if p.has(x) and p.is_polynomial(x):
+                return True, p
+            return False, None
+
+        def _eval_term_endpoint(term, c, is_left):
+            coeff, rest = term.as_independent(x, as_Add=False)
+            ok, p = _is_jump_term(rest)
+            if ok:
+                t = p.subs(x, c)
+                m, h = jump_table[rest.func]
+                if t is S.Zero:
+                    return coeff * m
+                if t.is_nonzero:
+                    return coeff * (rest.func(S.One / t) - h * sign(t))
+            val = term.subs(x, c)
+            if val.has(S.NaN, S.Infinity, S.NegativeInfinity,
+                       S.ComplexInfinity, AccumBounds):
+                if (a < b) != False:
+                    val = limit(term, x, c, "+" if is_left else "-")
+                else:
+                    val = limit(term, x, c, "-" if is_left else "+")
+                if isinstance(val, Limit):
+                    raise NotImplementedError("Could not compute limit")
+            return val
+
+        terms = Add.make_args(self)
+        has_jump_term = False
         if (a is not None and b is not None and
                 a.is_finite and b.is_finite and a.is_real and b.is_real):
-            x_real = Dummy('x', real=True)
-            for term in Add.make_args(self):
-                coeff, rest = term.as_independent(x, as_Add=False)
-                if rest.func in jump_table and rest.args[0].has(x):
-                    p = (S.One / rest.args[0]).cancel()
-                    if (p.has(x) and p.is_polynomial(x) and
-                            p.subs(x, x_real).is_real is True):
-                        m, h = jump_table[rest.func]
-                        cont = Piecewise((m, Eq(p, 0)), (rest - h*sign(p), True))
-                        cont_terms.append(coeff * cont)
-                        continue
-                other_terms.append(term)
-        else:
-            other_terms = list(Add.make_args(self))
+            for term in terms:
+                _, rest = term.as_independent(x, as_Add=False)
+                if _is_jump_term(rest)[0]:
+                    has_jump_term = True
+                    break
 
-        if cont_terms:
-            cont_expr = Add(*cont_terms)
-            value = cont_expr.subs(x, b) - cont_expr.subs(x, a)
-            if other_terms:
-                value += Add(*other_terms)._eval_interval(x, a, b)
-            return value
+        if has_jump_term and not (a.is_comparable and b.is_comparable):
+            A = Add(*[_eval_term_endpoint(t, a, True) for t in terms])
+            B = Add(*[_eval_term_endpoint(t, b, False) for t in terms])
+            return B - A
 
         value = B - A
 
