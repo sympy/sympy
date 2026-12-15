@@ -36,6 +36,8 @@ class OmegaPower(Basic):
         if not isinstance(other, OmegaPower):
             if not isinstance(other, (Integer, int)):
                 return NotImplemented
+            if other == 0:
+                return False
             other = OmegaPower(0, other)
         return self.args == other.args
 
@@ -44,6 +46,8 @@ class OmegaPower(Basic):
 
     def __lt__(self, other: OmegaPower | Integer | int) -> bool:
         if not isinstance(other, OmegaPower):
+            if isinstance(other, (Integer, int)) and other == 0:
+                return False
             try:
                 other = OmegaPower(0, other)
             except TypeError:
