@@ -2375,8 +2375,8 @@ def solve_linear_system(system, *symbols, **flags):
     {}
 
     """
-    assert system.shape[1] == len(symbols) + 1
-
+    if system.shape[1] != len(symbols) + 1:
+        raise ValueError("system must have one more column than the number of symbols")
     # This is just a wrapper for solve_lin_sys
     eqs = list(system * Matrix(symbols + (-1,)))
     eqs, ring = sympy_eqs_to_ring(eqs, symbols)
@@ -2578,6 +2578,8 @@ def det_perm(M):
     args = []
     s = True
     n = M.rows
+    if n == 0:
+        return S.One
     list_ = M.flat()
     for perm in generate_bell(n):
         fac = []
@@ -2604,7 +2606,11 @@ def det_minor(M):
 
     """
     n = M.rows
-    if n == 2:
+    if n == 0:
+        return S.One
+    elif n == 1:
+        return M[0, 0]
+    elif n == 2:
         return M[0, 0]*M[1, 1] - M[1, 0]*M[0, 1]
     else:
         return sum((1, -1)[i % 2]*Add(*[M[0, i]*d for d in

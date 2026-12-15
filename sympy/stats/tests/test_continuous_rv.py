@@ -1562,6 +1562,8 @@ def test_prob_neq():
     assert P(Ne(X, 4)) == 1
     assert P(Ne(X, 5)) == 1
     assert P(Ne(E, x)) == 1
+    assert P(Ne(E, E, evaluate=False)) is S.Zero
+    assert P(Ne(E, E + 1, evaluate=False)) is S.One
 
 def test_union():
     N = Normal('N', 3, 2)

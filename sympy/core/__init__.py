@@ -84,8 +84,6 @@ __all__ = [
 
     'PrecisionExhausted', 'N',
 
-    'evalf', # The module?
-
     'Tuple', 'Dict',
 
     'gcd_terms', 'factor_terms', 'factor_nc',
