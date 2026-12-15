@@ -1996,6 +1996,63 @@ def test_nonlinsolve_denominator_restrictions_periodic():
     assert solution.contains((2*I*pi, 1)) is S.false
 
 
+def test_nonlinsolve_periodic_complex_exclusions():
+    xr = Symbol('x', real=True)
+    sol = nonlinsolve([z/((xr**2 + 1)*(xr + y)), exp(y) - 1], [xr, y, z])
+    # The image branch is represented over the complexes, where xr**2 + 1
+    # can vanish even though the input symbol is real.
+    assert sol.contains((I, 0, 0)) is S.false
+    assert sol.contains((-I, 2*pi*I, 0)) is S.false
+    assert sol.contains((-2*pi*I, 2*pi*I, 0)) is S.false
+    assert sol.contains((2*I, 0, 0)) is S.true
+
+
+def test_substitution_complex_exclusion_after_assignment():
+    xr = Symbol('x', real=True)
+    periodic = ImageSet(Lambda(n, 2*pi*I*n), S.Integers)
+    # Setting a = 0 before removing the real assumption would turn the
+    # square root into Abs(xr), even on the complex branch.
+    for root, allowed in ((I, S.false), (1, S.true)):
+        sol = substitution([S.Zero], [xr], result=[{a: S.Zero, y: periodic}],
+                           known_symbols=[a, y], all_symbols=[a, xr, y],
+                           exclude=[sqrt(a + xr**2) + y - root])
+        assert sol.contains((0, I, 0)) is allowed
+
+
+def test_substitution_incompatible_coordinate_assumptions():
+    # The exclusion must not depend on whether a or xr sorts first.
+    for xr in (Symbol('x', real=True), Symbol('A', real=True)):
+        sol = substitution([y - cos(y) + 1], [y], result=[{a: S.Zero, xr: I}],
+                           known_symbols=[a, xr], all_symbols=[a, xr, y],
+                           exclude=[sqrt(a + xr**2) + y - I])
+        assert sol.contains((0, I, 0)) is S.false
+
+
+def test_substitution_noncore_assumptions():
+    index = Symbol('i', integer=True, below_fermi=True)
+    sol = substitution([y - cos(y) + 1], [y], result=[{index: S.One}],
+                       known_symbols=[index], all_symbols=[index, y])
+    assert sol.contains((1, 0)) is S.true
+    assert sol.contains((2, 0)) is S.false
+
+
+def test_substitution_assigned_index_exclusion():
+    index = Symbol('i', integer=True)
+    denominator = y + index + Idx(index + 1, 4) - 3
+    sol = substitution([exp(y) - 1], [y], result=[{index: S.One}],
+                       known_symbols=[index], all_symbols=[index, y], exclude=[denominator])
+    assert sol.contains((1, 0)) is S.false
+    assert sol.contains((1, 2*pi*I)) is S.true
+
+    index = Symbol('i', integer=True, positive=True)
+    k = Symbol('k', integer=True)
+    denominator = y + index + Idx(index + 1, 4) - 3
+    sol = substitution([exp(y) - 1], [y], result=[{index: k}],
+                       known_symbols=[index], all_symbols=[index, y], exclude=[denominator])
+    assert sol.subs(k, 1).contains((1, 0)) is S.false
+    assert sol.subs(k, 0).contains((0, 0)) is S.true
+
+
 def test_nonlinsolve_coupled_denominator_restrictions():
     for denominator in (x + y, x*y - 1):
         expected = ConditionSet(
@@ -2326,6 +2383,20 @@ def test_substitution_assignment_binders():
     sol = solve_with(Sum(i, (i, 1, z)), Sum(j, (j, 1, z)))
     assert isinstance(sol, ConditionSet)
     assert sol.free_symbols == {z}
+
+
+def test_substitution_bound_coordinate():
+    index = Symbol('i', integer=True)
+    value = Sum(index*Indexed('A', Idx(index + 1, 4)), (index, 0, 2))
+    for expr, expected in ((value, 5), (value + index, 6)):
+        sol = substitution([y - cos(y) + 1], [y], result=[{x: expr, index: 1}],
+                           known_symbols=[x, index], all_symbols=[x, index, y])
+        assert sol.has(value)
+        assert index not in sol.free_symbols
+        # Give the sum a concrete value so that complex membership is decidable.
+        sol = sol.subs(value, 5)
+        assert sol.contains((expected, 1, 0)) is S.true
+        assert sol.contains((expected, 0, 0)) is S.false
 
 
 def test_nonlinsolve_duplicate_conditional_branches():

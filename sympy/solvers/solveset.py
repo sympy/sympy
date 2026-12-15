@@ -13,6 +13,7 @@ This module contains functions to:
 from __future__ import annotations
 from sympy.core.sympify import sympify
 from sympy.core import (S, Pow, Dummy, pi, Expr, Wild, Mul, Add)
+from sympy.core.assumptions import all_assumptions, common_assumptions
 from sympy.core.containers import Tuple
 from sympy.core.function import (Lambda, expand_complex, AppliedUndef,
                                 expand_log, _mexpand, expand_trig,
@@ -3172,6 +3173,13 @@ def _neutral_coordinates(symbols):
     return Tuple(*(rename.get(s, s) for s in symbols)), rename
 
 
+def _rebind_coordinates(expr, rename):
+    """Rename free solution coordinates, not local variables such as sum indices."""
+    if not rename:
+        return expr
+    return expr.subs({s: rename[s] for s in rename.keys() & expr.free_symbols})
+
+
 def _branch_as_conditionset(branch, symbols, intersections, complements, conditions):
     """Represent branch assignments and restrictions as a set of points."""
     relations = list(conditions)
@@ -3561,26 +3569,42 @@ def substitution(system, symbols, result=[{}], known_symbols=[],
     coords, rename = _neutral_coordinates(all_symbols)
 
     def rebind(mapping):
-        return {rename.get(s, s): _sympify(v).xreplace(rename)
+        return {rename.get(s, s): _rebind_coordinates(_sympify(v), rename)
                 for s, v in mapping.items()}
 
-    def scalar_assignments(res):
-        return rebind({s: v for s, v in res.items() if not isinstance(v, Set)})
+    def branch_evaluator(res):
+        values = {s: _rebind_coordinates(_sympify(v), rename) for s, v in res.items()
+                  if not isinstance(v, Set) and v != s}
+        # Before substituting, keep only assumptions justified by the
+        # assigned value. An index may still need to be an integer even
+        # when its sign is unknown.
+        neutralize = rename.copy()
+        for s in rename.keys() & values.keys():
+            facts = s.assumptions0
+            shared = common_assumptions([s, values[s]], check=facts.keys() & all_assumptions)
+            if shared == facts:
+                del neutralize[s]
+            else:
+                neutralize[s] = Dummy(s.name, **shared)
+                values[neutralize[s]] = values.pop(s)
 
-    def at_branch(eq, assignments):
-        return eq.xreplace(rename).subs(assignments)
+        def evaluate(expr):
+            return _rebind_coordinates(expr, neutralize).subs(values)
+
+        return evaluate
 
     def as_points(res, intersections, complements, conditions, neutral=True):
         if any(isinstance(v, Set) for v in res.values()):
-            # Membership in each coordinate's set does not encode coupling.
-            assignments = scalar_assignments(res)
-            conditions = [*conditions, *(Eq(at_branch(eq, assignments), 0)
-                                         for eq in system)]
+            # Rebuild coupling and exclusions from the original system:
+            # conditions simplified over the reals need not hold over C.
+            evaluate = branch_evaluator(res)
+            conditions = [Eq(evaluate(eq), 0) for eq in system]
+            conditions.extend(Ne(evaluate(d), 0) for d in exclude)
         elif not neutral:
             return _branch_as_conditionset(res, all_symbols, intersections,
                                           complements, conditions)
         return _branch_as_conditionset(rebind(res), coords, rebind(intersections),
-            rebind(complements), [c.xreplace(rename) for c in conditions])
+            rebind(complements), [_rebind_coordinates(c, rename) for c in conditions])
 
     def assignment_key(value):
         # as_dummy drops assumptions that may be required by the expression
@@ -3606,17 +3630,16 @@ def substitution(system, symbols, result=[{}], known_symbols=[],
             continue
         seen.add(key)
         if pending:
-            assignments = scalar_assignments(res)
-            conditions = [Eq(at_branch(eq, assignments), 0) for eq in pending]
+            evaluate = branch_evaluator(res)
+            conditions = [Eq(evaluate(eq), 0) for eq in pending]
             if S.false in conditions:
                 continue
             if any(c is not S.true for c in conditions):
                 # Use the system itself rather than restrictions extracted
                 # while solving for other branches or other symbols.
                 if not any(isinstance(v, Set) for v in res.values()):
-                    conditions.extend(Eq(at_branch(eq, assignments), 0) for eq in system
-                                      if eq not in pending)
-                conditions.extend(Ne(at_branch(d, assignments), 0) for d in exclude)
+                    conditions.extend(Eq(evaluate(eq), 0) for eq in system if eq not in pending)
+                conditions.extend(Ne(evaluate(d), 0) for d in exclude)
                 if S.false not in conditions:
                     points = as_points(res, {}, {}, conditions)
                     if points is not S.EmptySet:
@@ -3649,8 +3672,8 @@ def substitution(system, symbols, result=[{}], known_symbols=[],
         if neutral and rename and exclude:
             # Assumptions on the original symbols cannot rule out zeros of
             # a denominator on the complex domain of the point set.
-            assignments = scalar_assignments(res)
-            conditions = [Ne(at_branch(d, assignments), 0) for d in exclude]
+            evaluate = branch_evaluator(res)
+            conditions = [Ne(evaluate(d), 0) for d in exclude]
             if S.false in conditions:
                 continue
             conditions = [c for c in conditions if c is not S.true]
@@ -4106,7 +4129,7 @@ def nonlinsolve(system, *symbols):
             if unrad_changed:
                 coords, rename = _neutral_coordinates(symbols)
                 original = ConditionSet(coords,
-                    And(*(Eq(eq.xreplace(rename), 0) for eq in unrad_changed)),
+                    And(*(Eq(_rebind_coordinates(eq, rename), 0) for eq in unrad_changed)),
                     S.Complexes**len(coords))
                 return Intersection(subs_res, original)
             return subs_res
