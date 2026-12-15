@@ -839,6 +839,16 @@ def test_latex_functions():
             return "F"
 
     assert latex(CustomFunc(x)**2) == r"F^{2}"
+    assert latex(CustomFunc(x)**Rational(2, 3), fold_frac_powers=True) == r"F^{2/3}"
+
+    class BuggyFunc(Function):
+        def _latex(self, printer, exp=None):
+            if exp is not None:
+                raise TypeError("internal printer bug")
+            return "F"
+
+    raises(TypeError, lambda: latex(BuggyFunc(x)**2))
+    raises(TypeError, lambda: latex(BuggyFunc(x)**Rational(2, 3), fold_frac_powers=True))
 
 
 # test that notation passes to subclasses of the same name only

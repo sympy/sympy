@@ -684,10 +684,9 @@ class LatexPrinter(Printer):
                 if expr.base.is_Symbol:
                     base = self.parenthesize_super(base)
                 if expr.base.is_Function:
-                    try:
-                        return self._print(expr.base, exp="%s/%s" % (p, q))
-                    except TypeError:
-                        pass
+                    tex = self._try_print_with_exp(expr.base, "%s/%s" % (p, q))
+                    if tex is not None:
+                        return tex
                 return r"%s^{%s/%s}" % (base, p, q)
             elif expr.exp.is_negative and expr.base.is_commutative:
                 # special case for 1^(-x), issue 9216
@@ -717,12 +716,26 @@ class LatexPrinter(Printer):
                 return r"\frac{1}{%s}" % tex
 
         if expr.base.is_Function:
-            try:
-                return self._print(expr.base, exp=self._print(expr.exp))
-            except TypeError:
-                pass
+            tex = self._try_print_with_exp(expr.base, self._print(expr.exp))
+            if tex is not None:
+                return tex
         tex = r"%s^{%s}"
         return self._helper_print_standard_power(expr, tex)
+
+    def _try_print_with_exp(self, expr, exp: str) -> str | None:
+        try:
+            return self._print(expr, exp=exp)
+        except TypeError as exc:
+            tb = exc.__traceback__
+            while tb is not None and tb.tb_next is not None:
+                tb = tb.tb_next
+            if (
+                tb is not None
+                and tb.tb_frame.f_code is Printer._print.__code__
+                and "unexpected keyword argument 'exp'" in str(exc)
+            ):
+                return None
+            raise
 
     def _helper_print_standard_power(self, expr, template: str) -> str:
         exp = self._print(expr.exp)
