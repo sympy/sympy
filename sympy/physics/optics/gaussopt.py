@@ -43,14 +43,13 @@ __all__ = [
 
 
 from sympy.core.expr import Expr
-from sympy.core.numbers import (I, pi)
+from sympy.core.numbers import (Float, I, Rational, pi)
 from sympy.core.sympify import sympify
-from sympy.functions.elementary.complexes import (im, re)
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import atan2
 from sympy.matrices.dense import Matrix, MutableDenseMatrix
-from sympy.polys.rationaltools import together
-from sympy.utilities.misc import filldedent
+from sympy.polys.polytools import cancel
+from sympy.utilities.misc import as_int, filldedent
 
 ###
 # A, B, C, D matrices
@@ -133,13 +132,71 @@ class RayTransferMatrix(MutableDenseMatrix):
         elif isinstance(other, GeometricRay):
             return GeometricRay(Matrix(self)*Matrix(other))
         elif isinstance(other, BeamParameter):
-            temp = Matrix(self)*Matrix(((other.q,), (1,)))
-            q = (temp[0]/temp[1]).expand(complex=True)
-            return BeamParameter(other.wavelen,
-                                 together(re(q)),
-                                 z_r=together(im(q)))
+            return self.apply_beam(other)
         else:
             return Matrix.__mul__(self, other)
+
+    def apply_beam(self, beam, *, ndig=15):
+        """Transform a Gaussian beam with exact intermediate arithmetic.
+
+        Parameters
+        ==========
+
+        beam : BeamParameter
+            Incident beam.
+        ndig : int or None, optional
+            Number of decimal digits used to round Float inputs before
+            rationalization and to evaluate the resulting beam coordinates.
+            The default is 15, also used when multiplying by a beam.
+            None retains exact results and requires inputs without Floats.
+            Wavelength and refractive index are retained unchanged.
+            Requested precision does not recover accuracy lost in the inputs.
+
+        Examples
+        ========
+
+        >>> from sympy import S
+        >>> from sympy.physics.optics import BeamParameter, ThinLens
+        >>> p = BeamParameter(1, 1, z_r=2)
+        >>> ThinLens(2).apply_beam(p, ndig=None).q
+        -6/5 + 8*I/5
+        """
+        if ndig is not None:
+            ndig = as_int(ndig)
+            if ndig < 1:
+                raise ValueError('ndig must be positive')
+        vals = [*self, beam.z, beam.z_r]
+        floats = set().union(*(v.atoms(Float) for v in (*self, *beam.args)))
+        if floats:
+            if ndig is None:
+                raise ValueError('Exact computation requires exact inputs')
+            reps = {f: Rational(f.evalf(ndig)) for f in floats}
+            vals = [v.xreplace(reps) for v in vals]
+        A, B, C, D, z, r = vals
+        den = None
+        if all(v.is_real for v in vals):
+            # Use a common denominator for the real and imaginary parts of q.
+            a, dz = z.as_numer_denom()
+            b, dr = r.as_numer_denom()
+            if dz == dr:
+                d = dz
+            else:
+                a, b, d = a*dr, b*dz, dz*dr
+            v = C*a + D*d
+            t = C*b
+            den = v**2 + t**2
+        if den is None or den.is_zero is True:
+            q = z + I*r
+            rp, ip = ((A*q + B)/(C*q + D)).expand(complex=True).as_real_imag()
+        else:
+            # Real and imaginary parts of (A*q + B)/(C*q + D).
+            u = A*a + B*d
+            rp = (u*v + (A*b)*t)/den
+            ip = b*d*(A*D - B*C)/den
+        rp, ip = cancel(rp), cancel(ip)
+        if ndig is not None:
+            rp, ip = rp.evalf(ndig), ip.evalf(ndig)
+        return BeamParameter(beam.wavelen, rp, z_r=ip, n=beam.n)
 
     @property
     def A(self):
