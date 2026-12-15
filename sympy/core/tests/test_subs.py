@@ -948,3 +948,19 @@ def test_issue_31761():
     assert (x*y*z**(a/2)).subs(x*y, 1) == z**(a/2)
     assert (x*y*(z**2)**Rational(5, 3)).subs(
         x*(z**2)**Rational(1, 3), 1) == y*(z**2)**Rational(4, 3)
+
+
+def test_mul_subs_fractional_exponent_once():
+    u = x*y
+    f = u*2**(u/2)
+    assert f.subs(u, 2*u) == 2*u*2**u
+    assert f.subs(u, u + 1) == (u + 1)*2**((u + 1)/2)
+    assert (2*x*z**(2*x)).subs(2*x, y) == y*z**y
+    assert (x*z**(x/4)/2).subs(x/2, x) == x*z**(x/2)
+    assert (x*z**(x/3)/3).subs(x/3, 2*x/3) == 2*x*z**(2*x/3)/3
+
+
+def test_mul_subs_unevaluated_product():
+    # Rebuilding the quotient exposes x/2 in the sum x/2 + 1/2.
+    held = Mul(S.Half, x + 1, evaluate=False)
+    assert held.subs(x/2, y) == y + S.Half
