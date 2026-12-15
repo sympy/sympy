@@ -982,12 +982,19 @@ class Not(BooleanFunction):
                                simplify=simplify, form=form)
 
         if func == Xor:
-            result = []
-            for i in range(1, len(args)+1, 2):
-                for neg in combinations(args, i):
-                    clause = [Not(s) if s in neg else s for s in args]
+            if form == 'dnf':
+                result = []
+                for mask in _get_even_parity_terms(len(args)):
+                    clause = [s if m else Not(s) for s, m in zip(args, mask)]
+                    result.append(And(*clause))
+                return Or._to_nnf(*result, simplify=simplify, form=form)
+
+            else:
+                result = []
+                for mask in _get_odd_parity_terms(len(args)):
+                    clause = [Not(s) if m else s for s, m in zip(args, mask)]
                     result.append(Or(*clause))
-            return And._to_nnf(*result, simplify=simplify, form=form)
+                return And._to_nnf(*result, simplify=simplify, form=form)
 
         if func == ITE:
             a, b, c = args
@@ -1039,6 +1046,7 @@ class Xor(BooleanFunction):
     x
 
     """
+
     def __new__(cls, *args, remove_true=True, evaluate=None, **kwargs):
         if evaluate is None:
             evaluate = global_parameters.evaluate
@@ -1059,26 +1067,26 @@ class Xor(BooleanFunction):
                 argset.remove(arg)
             else:
                 argset.add(arg)
+
         rel = [(r, r.canonical, r.negated.canonical)
-               for r in argset if r.is_Relational]
-        odd = False  # is number of complimentary pairs odd? start 0 -> False
-        remove = []
-        for i, (r, c, nc) in enumerate(rel):
-            for j in range(i + 1, len(rel)):
-                rj, cj = rel[j][:2]
-                if cj == nc:
-                    odd = not odd
-                    break
-                elif cj == c:
-                    break
+            for r in argset if r.is_Relational]
+
+        odd = False
+        pending = {}
+        for r, c, nc in rel:
+            if c in pending:
+                match = pending.pop(c)
+            elif nc in pending:
+                match = pending.pop(nc)
+                odd = not odd
             else:
+                pending[c] = r
                 continue
-            remove.append((r, rj))
+            argset.remove(match)
+            argset.remove(r)
+
         if odd:
             argset.remove(true) if true in argset else argset.add(true)
-        for a, b in remove:
-            argset.remove(a)
-            argset.remove(b)
         if len(argset) == 0:
             return false
         elif len(argset) == 1:
@@ -1089,20 +1097,19 @@ class Xor(BooleanFunction):
         return super().__new__(cls, *ordered(argset))
 
     def to_nnf(self, simplify=True, form=None):
+        args = self.args
         if form == 'dnf':
             terms = []
-            for mask in _get_odd_parity_terms(len(self.args)):
-                conj = [self.args[i] if mask[i] == 1 else Not(self.args[i])
-                        for i in range(len(self.args))]
+            for mask in _get_odd_parity_terms(len(args)):
+                conj = [s if m else Not(s) for s, m in zip(args, mask)]
                 terms.append(And(*conj, evaluate=False))
-            return Or._to_nnf(*terms, simplify=simplify)
+            return Or._to_nnf(*terms, simplify=simplify, form=form)
         else:
-            args = []
-            for i in range(0, len(self.args)+1, 2):
-                for neg in combinations(self.args, i):
-                    clause = [Not(s) if s in neg else s for s in self.args]
-                    args.append(Or(*clause, evaluate=False))
-            return And._to_nnf(*args, simplify=simplify)
+            terms = []
+            for mask in _get_even_parity_terms(len(args)):
+                disj = [Not(s) if m else s for s, m in zip(args, mask)]
+                terms.append(Or(*disj, evaluate=False))
+            return And._to_nnf(*terms, simplify=simplify, form=form)
 
     def _eval_rewrite_as_Or(self, *args, **kwargs):
         a = self.args
@@ -1119,8 +1126,10 @@ class Xor(BooleanFunction):
         # And and Or, we only simplify the partial expressions before using
         # patterns
         rv = self.func(*[a.simplify(**kwargs) for a in self.args])
+        if not isinstance(rv, Xor):
+            return rv
         rv = rv.to_anf()
-        if not isinstance(rv, Xor):  # This shouldn't really happen here
+        if not isinstance(rv, Xor):
             return rv
         patterns = _simplify_patterns_xor()
         return _apply_patternbased_simplification(rv, patterns,
@@ -1353,23 +1362,18 @@ class Equivalent(BooleanFunction):
             if isinstance(x, Number) or x in [True, False]:  # Includes 0, 1
                 argset.discard(x)
                 argset.add(bool(x))
-        rel = []
+        rel = set()
+        remove = []
         for r in argset:
             if isinstance(r, Relational):
-                rel.append((r, r.canonical, r.negated.canonical))
-        remove = []
-        for i, (r, c, nc) in enumerate(rel):
-            for j in range(i + 1, len(rel)):
-                rj, cj = rel[j][:2]
-                if cj == nc:
+                c = r.canonical
+                if c in rel:
+                    remove.append(r)
+                elif r.negated.canonical in rel:
                     return false
-                elif cj == c:
-                    remove.append((r, rj))
-                    break
-        for a, b in remove:
-            argset.remove(a)
-            argset.remove(b)
-            argset.add(True)
+                else:
+                    rel.add(c)
+        argset.difference_update(remove)
         if len(argset) <= 1:
             return true
         if True in argset:
@@ -1498,6 +1502,10 @@ class ITE(BooleanFunction):
                 return Not(a)
         if [a, b, c] != args:
             return cls(a, b, c, evaluate=False)
+
+    def to_anf(self, deep=True):
+        a, b, c = self.args
+        return Xor._to_anf(c, And(a, b), And(a, c), deep=deep)
 
     def to_nnf(self, simplify=True, form=None):
         a, b, c = self.args
@@ -1813,10 +1821,12 @@ def to_dnf(expr, simplify=False, force=False):
     # Don't convert unless we have to
     if is_dnf(expr):
         return expr
-
     expr = eliminate_implications(expr, form='dnf')
-    return distribute_or_over_and(expr)
 
+    if is_dnf(expr):
+        return expr
+
+    return distribute_or_over_and(expr)
 
 def is_anf(expr):
     r"""

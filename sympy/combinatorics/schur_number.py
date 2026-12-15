@@ -3,10 +3,10 @@ The Schur number S(k) is the largest integer n for which the interval [1,n]
 can be partitioned into k sum-free sets.(https://mathworld.wolfram.com/SchurNumber.html)
 """
 from __future__ import annotations
-import math
 from sympy.core import S
 from sympy.core.basic import Basic
 from sympy.core.function import DefinedFunction
+from sympy.core.intfunc import integer_log
 from sympy.core.numbers import Integer
 
 
@@ -72,7 +72,7 @@ def _schur_subsets_number(n):
     elif n <= 3:
         min_k = 1
     else:
-        min_k = math.ceil(math.log(2*n + 1, 3))
+        min_k = integer_log(2*n, 3)[0] + 1
 
     return Integer(min_k)
 

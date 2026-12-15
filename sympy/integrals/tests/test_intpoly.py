@@ -5,6 +5,7 @@ from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.core import S, Rational
 
 from sympy.integrals.intpoly import (decompose, best_origin, distance_to_side,
+                                     norm,
                                      polytope_integrate, point_sort,
                                      hyperplane_parameters, main_integrate3d,
                                      main_integrate, polygon_integrate,
@@ -17,6 +18,10 @@ from sympy.geometry.point import Point, Point2D
 from sympy.abc import x, y, z
 
 from sympy.testing.pytest import slow
+
+
+def test_norm_point():
+    assert norm(Point(1, 2, 2, 4)) == 5
 
 
 def test_decompose():
@@ -530,6 +535,24 @@ def test_polytopes_intersecting_sides():
                    Point(4.203, 0.478))
     assert polytope_integrate(fig6, x**2 + x*y + y**2) ==\
         S(88161333955921)/(3*10**12)
+
+
+def test_polytope_integrate_polynomial_coefficients():
+    square = Polygon((0, 0), (0, 1), (1, 1), (1, 0))
+    expr = sqrt(3)*(2*x - 1)
+    assert polytope_integrate(square, expr) == 0
+    assert polytope_integrate(square, z*x) == z/2
+    assert polytope_integrate(square, [z, x], max_degree=0) == {z: z}
+    assert polytope_integrate(square, [expr, z*x, x**2], max_degree=1) == {
+        expr: 0, z*x: z/2}
+    assert polytope_integrate(square, [0, x, x], max_degree=1) == {
+        0: 0, x: S.Half}
+
+    tetrahedron = [[(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)],
+                   [0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]
+    assert polytope_integrate(tetrahedron, sqrt(3)*(z + 1)) == 5*sqrt(3)/24
+    assert polytope_integrate(tetrahedron, max_degree=0) == {
+        1: S.One/6}
 
 
 def test_max_degree():

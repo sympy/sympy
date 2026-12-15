@@ -1789,6 +1789,13 @@ def test_inverse():
     assert all(type(m.inv(s)) is cls for s in 'GE ADJ LU CH LDL QR'.split())
 
 
+def test_inverse_DMNC():
+    M = diag(x + 1, y + 1)
+    d = x*y + x + y + 1
+    assert M.inv(method='DMNC') == diag((y + 1)/d, (x + 1)/d)
+    assert M.inv(method='DM') == M.inv() == diag(1/(x + 1), 1/(y + 1))
+
+
 def test_inverse_symbolic_float_issue_26821():
     Tau, Tau_syn_in, Tau_syn_ex, C_m, Tau_syn_gap = symbols("Tau Tau_syn_in Tau_syn_ex C_m Tau_syn_gap")
     __h = symbols("__h")

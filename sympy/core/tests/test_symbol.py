@@ -362,6 +362,7 @@ def test_uniquely_named_symbol_and_Symbol():
     assert F('x') == x
     assert str(F('x', x)) == 'x0'
     assert str(F('x', (x + 1, 1/x))) == 'x0'
+    assert F('x', Function('x')(Symbol('x0'))).name == 'x1'
     _x = Symbol('x', real=True)
     assert F(('x', _x)) == _x
     assert F((x, _x)) == _x
