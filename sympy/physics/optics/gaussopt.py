@@ -43,7 +43,8 @@ __all__ = [
 
 
 from sympy.core.expr import Expr
-from sympy.core.numbers import (I, pi)
+from sympy.core.numbers import (Float, I, Rational, pi)
+from sympy.core.power import Pow
 from sympy.core.sympify import sympify
 from sympy.functions.elementary.complexes import (im, re)
 from sympy.functions.elementary.miscellaneous import sqrt
@@ -56,6 +57,19 @@ from sympy.utilities.misc import filldedent
 ###
 # A, B, C, D matrices
 ###
+
+
+def _rationals_to_floats(expr):
+    """Convert Rational values back to Floats while preserving Rational Pow exponents."""
+    if expr.is_Rational:
+        return expr.evalf()
+    if expr.is_Atom:
+        return expr
+    if isinstance(expr, Pow):
+        base = _rationals_to_floats(expr.base)
+        exp = expr.exp if expr.exp.is_Rational else _rationals_to_floats(expr.exp)
+        return Pow(base, exp)
+    return expr.func(*(_rationals_to_floats(a) for a in expr.args))
 
 
 class RayTransferMatrix(MutableDenseMatrix):
@@ -135,10 +149,20 @@ class RayTransferMatrix(MutableDenseMatrix):
             return GeometricRay(Matrix(self)*Matrix(other))
         elif isinstance(other, BeamParameter):
             temp = Matrix(self)*Matrix(((other.q,), (1,)))
-            q = cancel(together(temp[0])/together(temp[1])).expand(complex=True)
-            return BeamParameter(other.wavelen,
-                                 cancel(re(q)),
-                                 z_r=cancel(im(q)))
+            t0, t1 = temp[0], temp[1]
+            has_float = t0.has(Float) or t1.has(Float)
+            if has_float:
+                t0 = t0.replace(lambda e: isinstance(e, Float) and e.is_finite,
+                                lambda e: Rational(e))
+                t1 = t1.replace(lambda e: isinstance(e, Float) and e.is_finite,
+                                lambda e: Rational(e))
+            q = cancel(together(t0)/together(t1)).expand(complex=True)
+            z_new = cancel(re(q))
+            zr_new = cancel(im(q))
+            if has_float:
+                z_new = _rationals_to_floats(z_new)
+                zr_new = _rationals_to_floats(zr_new)
+            return BeamParameter(other.wavelen, z_new, z_r=zr_new)
         else:
             return Matrix.__mul__(self, other)
 
