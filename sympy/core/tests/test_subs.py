@@ -961,6 +961,29 @@ def test_mul_subs_fractional_exponent_once():
 
 
 def test_mul_subs_unevaluated_product():
-    # Rebuilding the quotient exposes x/2 in the sum x/2 + 1/2.
+    # Do not distribute a held product to discover another match.
     held = Mul(S.Half, x + 1, evaluate=False)
-    assert held.subs(x/2, y) == y + S.Half
+    assert held.subs(x/2, y) == held
+    held = Mul(S.Half, x + cos(x/2), evaluate=False)
+    assert held.subs(x/2, t) == x/2 + cos(t)/2
+    assert held.subs(x/2, 0) == x/2 + S.Half
+    assert held.subs(x/2, x/2 + 1) == x/2 + cos(x/2 + 1)/2
+    assert Mul(x**2, y**2, 1/x, evaluate=False).subs(x*y, t) == t*y
+
+
+def test_mul_subs_fraction_once():
+    u = x*y
+    assert (u/z).subs(u, 2*u) == 2*u/z
+    assert (u/z).subs(u, -u) == -u/z
+    assert (u*y/z).subs(u, x) == u/z
+    assert (1/u).subs(u, 1/u) == u
+    assert (1/(2*u)).subs(2*x, t) == 1/(t*y)
+    v = x/y
+    assert (v/(1 + v)).subs(v, 2*v) == 2*v/(1 + 2*v)
+    assert (v*sin(v)).subs(v, v + 1) == (v + 1)*sin(v + 1)
+    assert (2*v*exp(2*v)).subs(2*v, t) == t*exp(t)
+    assert (x*sin(x/2)/2).subs(x/2, -x/2) == x*sin(x/2)/2
+    d = Derivative(u*z, z)
+    assert (t/d).subs(u, z) == t/Subs(d, u, z)
+    A, B = symbols('A B', commutative=False)
+    assert (A**2*B**2/z).subs(A*B, t) == t*A*B/z
