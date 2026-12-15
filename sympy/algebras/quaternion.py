@@ -1262,6 +1262,9 @@ class Quaternion(Expr):
 
         # Since quaternion is normalised, q.a is less than 1.
         s = sqrt(1 - q.a*q.a)
+        
+        if s.is_zero:
+            return ((s.One, S.zero, S.zero), angle)
 
         x = trigsimp(q.b / s)
         y = trigsimp(q.c / s)
