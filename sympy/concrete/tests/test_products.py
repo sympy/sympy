@@ -437,3 +437,15 @@ def test_issue_20848():
     assert diff(Product(x, (y, x, z)), x) == Derivative(Product(x, (y, x, z)), x)
     assert diff(Product(t, (x, 1, z)), x) == S(0)
     assert Product(sin(n*x), (n, -1, 1)).diff(x).doit() == S(0)
+
+
+def test_product_polynomial_with_unsolvable_factor():
+    # roots() can return nothing for a factor of the polynomial, and then
+    # quo() handed a Poly to the Product constructor (AttributeError) while
+    # recursing on the same polynomial never made progress (sympy/sympy#31017)
+    assert product(k**5 - k + 1, (k, 1, n)) == Product(k**5 - k + 1, (k, 1, n))
+    assert product(k**5 - k + 1, (k, 1, 3)) == 7471
+
+    # the factors whose roots are known are still divided out
+    assert (product((k - 1)*(k**5 - k + 1), (k, 1, n)) ==
+            rf(0, n)*Product(k**5 - k + 1, (k, 1, n)))

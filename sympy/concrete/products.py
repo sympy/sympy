@@ -328,10 +328,19 @@ class Product(ExprWithIntLimits):
             for r, m in all_roots.items():
                 M += m
                 A *= RisingFactorial(a - r, n - a + 1)**m
-                Q *= (n - r)**m
+                Q *= (k - r)**m
+
+            if M == 0:
+                # roots() found nothing to divide out, so the recursion below
+                # would hand the same polynomial back to itself
+                return None
 
             if M < poly.degree():
-                arg = quo(poly, Q.as_poly(k))
+                # Some roots are unknown: the factors they belong to stay in
+                # the term handed to the recursive call.  Q has to be a
+                # polynomial in k for that division to make sense, and quo()
+                # returns a Poly, which the Product constructor cannot take.
+                arg = quo(poly, Q.as_poly(k)).as_expr()
                 B = self.func(arg, (k, a, n)).doit()
 
             return poly.LC()**(n - a + 1) * A * B
