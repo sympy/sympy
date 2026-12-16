@@ -169,16 +169,23 @@ def _(expr, assumptions):
     if expr.is_number:
         return _EvenPredicate_number(expr, assumptions)
     even, odd, irrational, acc = False, 0, False, 1
+    zero, nonzero = False, True
     for arg in expr.args:
         # check for all integers and at least one even
         if _ask_recursive(Q.integer(arg), assumptions):
-            if _ask_recursive(Q.even(arg), assumptions):
-                even = True
-            elif _ask_recursive(Q.odd(arg), assumptions):
+            if _ask_recursive(Q.odd(arg), assumptions):
                 odd += 1
-            elif not even and acc != 1:
-                if _ask_recursive(Q.odd(acc + arg), assumptions):
+            else:
+                is_zero = _ask_recursive(Q.zero(arg), assumptions)
+                if is_zero:
+                    zero = True
+                elif is_zero is not False:
+                    nonzero = False
+                if _ask_recursive(Q.even(arg), assumptions):
                     even = True
+                elif not even and acc != 1:
+                    if _ask_recursive(Q.odd(acc + arg), assumptions):
+                        even = True
         elif _ask_recursive(Q.irrational(arg), assumptions):
             # one irrational makes the result False
             # two makes it undefined
@@ -189,8 +196,10 @@ def _(expr, assumptions):
             break
         acc = arg
     else:
+        if zero:
+            return True
         if irrational:
-            return False
+            return False if nonzero else None
         if even:
             return True
         if odd == len(expr.args):
