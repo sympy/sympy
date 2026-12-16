@@ -972,35 +972,55 @@ class Add(Expr, AssocOp):
             terms_old), self.func.make_args(terms_self)
         if len(args_old) > len(args_self):
             return None
-        self_set = set(args_self)
 
-        def remaining(args):
-            old_set = set(args)
-            if old_set <= self_set:
-                if (len(old_set) == len(args) and
-                        len(self_set) == len(args_self)):
-                    return self_set - old_set
-                # Unevaluated sums can contain repeated terms.
-                self_count = Counter(args_self)
-                old_count = Counter(args)
-                if old_count <= self_count:
-                    return (self_count - old_count).elements()
+        def coefficients(args):
+            d = {}
+            for a in args:
+                c, b = a.as_coeff_Mul(rational=True)
+                if b.could_extract_minus_sign():
+                    c, b = -c, -b
+                if b in d or not c:
+                    return None
+                d[b] = c, a
+            return d
 
-        ret = remaining(args_old)
-        if ret is not None:
-            return rebuild(new, coeff_self - coeff_old, ret)
+        p, c = coefficients(args_old), coefficients(args_self)
+        if p is None or c is None:
+            # Repeated terms in held sums must not be combined merely
+            # to discover a match. Preserve their literal multiplicities.
+            counts = Counter(args_self)
+            for sign in (S.One, S.NegativeOne):
+                target = Counter(args_old if sign is S.One else
+                                 (-a for a in args_old))
+                if target <= counts:
+                    return rebuild(new if sign is S.One else -new,
+                                   coeff_self - sign*coeff_old,
+                                   (counts - target).elements())
+            return None
+        if not p.keys() <= c.keys():
+            return None
 
-        # Negate terms individually to preserve their multiplicities.
-        negated = []
-        for a in args_old:
-            a = -a
-            if a not in self_set:
-                break
-            negated.append(a)
-        else:
-            ret = remaining(negated)
-            if ret is not None:
-                return rebuild(-new, coeff_self + coeff_old, ret)
+        ratio = None
+        for b, (pc, _) in p.items():
+            sc = c[b][0]
+            if sc == pc:
+                r = S.One
+            elif sc == -pc:
+                r = S.NegativeOne
+            else:
+                r = abs(sc).extract_multiplicatively(abs(pc))
+                if r is None:
+                    return None
+                if (sc < 0) != (pc < 0):
+                    r = -r
+            if ratio is None:
+                ratio = r
+            elif ratio != r:
+                return None
+
+        return rebuild(new if ratio is S.One else ratio*new,
+                       coeff_self - ratio*coeff_old,
+                       (a for b, (_, a) in c.items() if b not in p))
 
     def removeO(self):
         args = [a for a in self.args if not a.is_Order]
