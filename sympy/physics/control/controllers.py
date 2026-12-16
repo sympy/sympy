@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from itertools import product
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, TypeAlias
 
-from sympy.core.numbers import Float, I
+from sympy.core.expr import Expr
+from sympy.core.numbers import Float, I, Integer, Rational
 from sympy.core.singleton import S
 from sympy.core.symbol import Dummy, Symbol
 from sympy.core.sympify import _sympify
@@ -16,6 +17,10 @@ from sympy.utilities.misc import as_int
 
 if TYPE_CHECKING:
     from sympy.logic.boolalg import Boolean
+
+# (a, b, c, exact) stands for the inequality a + b*ki + c*kd > 0. ``exact`` is
+# False when the coefficients come from an approximated frequency.
+_Ineq: TypeAlias = tuple[Expr, Expr, Expr, bool]
 
 __all__ = [
     "PIDController",
@@ -155,31 +160,31 @@ class PIDController(TransferFunction):
     _is_continuous = True
 
 
-def _to_rational_number(c, name, precision):
+def _to_rational_number(c: Expr, name: str, precision: int) -> Rational:
     if c.free_symbols:
         raise ValueError(f"{name} must be a number, got {c}.")
     if c.is_real is not True:
         raise ValueError(f"{name} must be real, got {c}.")
-    if c.is_Rational:
+    if isinstance(c, Rational):
         return c
     if not c.is_Float:
         c = c.evalf(precision)
     return nsimplify(c, rational=True)
 
 
-def _to_rational_poly(expr, var, precision):
+def _to_rational_poly(expr: Expr, var: Symbol, precision: int) -> Poly:
     coeffs = [_to_rational_number(c, "Each coefficient of plant", precision)
               for c in Poly(expr, var).all_coeffs()]
     return Poly(coeffs, var, domain=QQ)
 
 
-def _spaced(coeffs, zero):
+def _spaced(coeffs: list[Any], zero: Any) -> list[Any]:
     spaced = [zero]*(2*len(coeffs) - 1) if coeffs else []
     spaced[::2] = coeffs
     return spaced
 
 
-def _even_odd_parts(P):
+def _even_odd_parts(P: Poly) -> tuple[Poly, Poly]:
     coeffs = P.rep.to_list()
     n = len(coeffs) - 1
     zero = P.domain.zero
@@ -189,20 +194,21 @@ def _even_odd_parts(P):
                            domain=P.domain))
 
 
-def _even_at_jw(P, u):
+def _even_at_jw(P: Poly, u: Symbol) -> Poly:
     coeffs = P.rep.to_list()[::2]
     d = len(coeffs) - 1
     return Poly.from_list([c if (d - i) % 2 == 0 else -c
                            for i, c in enumerate(coeffs)], u, domain=P.domain)
 
 
-def _count_closed_rhp_roots(P):
+def _count_closed_rhp_roots(P: Poly) -> Integer:
     lc = P.LC()
     R = 1 + max(abs(c/lc) for c in P.all_coeffs()[1:])
     return P.count_roots(-R*I, R + R*I)
 
 
-def _sign_at_root(P, sqf, a, b, root):
+def _sign_at_root(P: Poly, sqf: Poly, a: Rational, b: Rational,
+                  root: Rational | None) -> int:
     if sqf.gcd(P).count_roots(a, b) > 0:
         raise RuntimeError(
             "p1 and p2 vanish at the same root of q, which should have "
@@ -214,7 +220,9 @@ def _sign_at_root(P, sqf, a, b, root):
     return int(sign(P.eval((a + b)/2)))
 
 
-def _q_roots(r, p1, p2, precision):
+def _q_roots(
+    r: Poly, p1: Poly, p2: Poly, precision: int
+) -> tuple[list[_Ineq | None], list[int | None], list[_Ineq]]:
     _, rs = r.terms_gcd()
     sqf = rs.sqf_part()
     rational_roots = [-f.TC()/f.LC() for f, _ in sqf.factor_list()[1]
@@ -226,15 +234,15 @@ def _q_roots(r, p1, p2, precision):
         intervals.append((a, b, mult % 2 == 1))
     intervals.sort()
 
-    triples = [(S.Zero, p2.eval(0), S.Zero, True)]
-    predefined = [None]
-    excluded = []
+    ineqs: list[_Ineq | None] = [(S.Zero, p2.eval(0), S.Zero, True)]
+    predefined: list[int | None] = [None]
+    excluded: list[_Ineq] = []
     p2_common = sqf.gcd(p2)
     for a, b, odd in intervals:
         root = next((x for x in rational_roots if a <= x <= b), None)
         if p2_common.count_roots(a, b) > 0:
             if odd:
-                triples.append(None)
+                ineqs.append(None)
                 predefined.append(_sign_at_root(p1, sqf, a, b, root))
             continue
         if root is None:
@@ -245,16 +253,19 @@ def _q_roots(r, p1, p2, precision):
         else:
             u_t = root
         p2_t = p2.eval(u_t)
-        triple = (p1.eval(u_t), p2_t, -u_t*p2_t, root is not None)
+        ineq = (p1.eval(u_t), p2_t, -u_t*p2_t, root is not None)
         if odd:
-            triples.append(triple)
+            ineqs.append(ineq)
             predefined.append(None)
         else:
-            excluded.append(triple)
-    return triples, predefined, excluded
+            excluded.append(ineq)
+    return ineqs, predefined, excluded
 
 
-def _sign_strings(l, lp, deg_sum, target, predefined):
+def _sign_strings(
+    l: int, lp: int, deg_sum: int, target: Integer,
+    predefined: list[int | None]
+) -> list[tuple[int, ...]]:
     coeffs = [lp] + [(-1)**j*2*lp for j in range(1, l)]
     if deg_sum % 2 == 0:
         coeffs.append((-1)**l*lp)
@@ -264,7 +275,7 @@ def _sign_strings(l, lp, deg_sum, target, predefined):
             if sum(c*i for c, i in zip(coeffs, combo)) == target]
 
 
-def _inf_triple(p1, p2):
+def _inf_ineq(p1: Poly, p2: Poly) -> _Ineq:
     d1, d2 = p1.degree(), p2.degree() + 1
     if d1 > d2:
         return (p1.LC(), S.Zero, S.Zero, True)
@@ -273,26 +284,27 @@ def _inf_triple(p1, p2):
     return (p1.LC(), S.Zero, -p2.LC(), True)
 
 
-def _scaled(triple, i):
-    a, b, c, exact = triple
+def _scaled(ineq: _Ineq, i: int) -> _Ineq:
+    a, b, c, exact = ineq
     return (i*a, i*b, i*c, exact)
 
 
-def _condition(triple, ki, kd, precision):
-    a, b, c, exact = triple
+def _condition(ineq: _Ineq, ki: Symbol, kd: Symbol,
+               precision: int) -> Boolean:
+    a, b, c, exact = ineq
     if not exact:
         a, b, c = (Float(x, precision) for x in (a, b, c))
     return a + b*ki + c*kd > 0
 
 
 def get_pid_asymptotic_stability_conditions(
-    plant,
-    kp,
+    plant: TransferFunction,
+    kp: Expr | float,
     *,
-    ki=Symbol("ki"),
-    kd=Symbol("kd"),
-    cancel_poles_zeros=False,
-    precision=15,
+    ki: Symbol = Symbol("ki"),
+    kd: Symbol = Symbol("kd"),
+    cancel_poles_zeros: bool = False,
+    precision: int = 15,
 ) -> list[list[Boolean]]:
     r"""
     Return the asymptotic stability conditions on the integral and derivative
@@ -448,10 +460,10 @@ def get_pid_asymptotic_stability_conditions(
     if r.is_zero:
         return []
 
-    triples, predefined, excluded = _q_roots(r, p1, p2, precision)
-    l = len(triples)
+    ineqs, predefined, excluded = _q_roots(r, p1, p2, precision)
+    l = len(ineqs)
     # This could be done better with the RouthHurwitz class
-    sigma = m_ - 2*_count_closed_rhp_roots(N_) if m_ > 0 else 0
+    sigma = m_ - 2*_count_closed_rhp_roots(N_) if m_ > 0 else S.Zero
 
     deg_sum = m_ + n
     lp = (-1)**((l - 1) % 2)*int(sign(r.LC()))
@@ -461,18 +473,18 @@ def get_pid_asymptotic_stability_conditions(
         predefined.append(None)
     strings = _sign_strings(l, lp, deg_sum, n - sigma, predefined)
 
-    triples.append(_inf_triple(p1, p2))
-    regions = [[_scaled(triple, i) for i, triple in zip(string, triples)
-                if triple is not None] for string in strings]
-    for triple in excluded:
-        regions = [region + [_scaled(triple, i)]
+    ineqs.append(_inf_ineq(p1, p2))
+    regions = [[_scaled(ineq, i) for i, ineq in zip(string, ineqs)
+                if ineq is not None] for string in strings]
+    for ineq in excluded:
+        regions = [region + [_scaled(ineq, i)]
                    for region in regions for i in (1, -1)]
 
     result = []
     for region in regions:
         conditions = []
-        for triple in region:
-            condition = _condition(triple, ki, kd, precision)
+        for ineq in region:
+            condition = _condition(ineq, ki, kd, precision)
             if condition is S.true:
                 continue
             if condition is S.false:
