@@ -117,3 +117,7 @@ def test_beam_parameter_multiple_thin_lenses():
     comb_exact = (ThinLens(3) * ThinLens(2) * ThinLens(Rational(1, 2))) * p_exact
     assert seq_exact.z == comb_exact.z
     assert seq_exact.z_r == comb_exact.z_r
+
+    p_hp = BeamParameter(Float('530e-9', 30), 1, z_r=Float('5.9', 30))
+    res_hp = ThinLens(Float('0.5', 30)) * p_hp
+    assert res_hp.z._prec >= Float('0.5', 30)._prec

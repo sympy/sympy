@@ -42,9 +42,10 @@ __all__ = [
 ]
 
 
+from mpmath.libmp import prec_to_dps
+
 from sympy.core.expr import Expr
 from sympy.core.numbers import (Float, I, Rational, pi)
-from sympy.core.power import Pow
 from sympy.core.sympify import sympify
 from sympy.functions.elementary.complexes import (im, re)
 from sympy.functions.elementary.miscellaneous import sqrt
@@ -57,19 +58,6 @@ from sympy.utilities.misc import filldedent
 ###
 # A, B, C, D matrices
 ###
-
-
-def _rationals_to_floats(expr):
-    """Convert Rational values back to Floats while preserving Rational Pow exponents."""
-    if expr.is_Rational:
-        return expr.evalf()
-    if expr.is_Atom:
-        return expr
-    if isinstance(expr, Pow):
-        base = _rationals_to_floats(expr.base)
-        exp = expr.exp if expr.exp.is_Rational else _rationals_to_floats(expr.exp)
-        return Pow(base, exp)
-    return expr.func(*(_rationals_to_floats(a) for a in expr.args))
 
 
 class RayTransferMatrix(MutableDenseMatrix):
@@ -150,8 +138,9 @@ class RayTransferMatrix(MutableDenseMatrix):
         elif isinstance(other, BeamParameter):
             temp = Matrix(self)*Matrix(((other.q,), (1,)))
             t0, t1 = temp[0], temp[1]
-            has_float = t0.has(Float) or t1.has(Float)
-            if has_float:
+            floats = t0.atoms(Float) | t1.atoms(Float)
+            if floats:
+                dps = prec_to_dps(max(f._prec for f in floats))
                 t0 = t0.replace(lambda e: isinstance(e, Float) and e.is_finite,
                                 lambda e: Rational(e))
                 t1 = t1.replace(lambda e: isinstance(e, Float) and e.is_finite,
@@ -159,9 +148,9 @@ class RayTransferMatrix(MutableDenseMatrix):
             q = cancel(together(t0)/together(t1)).expand(complex=True)
             z_new = cancel(re(q))
             zr_new = cancel(im(q))
-            if has_float:
-                z_new = _rationals_to_floats(z_new)
-                zr_new = _rationals_to_floats(zr_new)
+            if floats:
+                z_new = z_new.evalf(dps)
+                zr_new = zr_new.evalf(dps)
             return BeamParameter(other.wavelen, z_new, z_r=zr_new)
         else:
             return Matrix.__mul__(self, other)
