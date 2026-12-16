@@ -302,10 +302,15 @@ def test_get_pid_asymptotic_stability_conditions_inexact_input():
                                  0.8)
     N = s/2 + Rational(5, 4)
     D = s**3 + Rational(5, 2)*s**2 + 3*s + Rational(3, 4)
-    assert conditions == _pid_conditions(N, D, Rational(4, 5))
-    _check_points(conditions, N, D, Rational(4, 5),
+    assert conditions == _pid_conditions(N, D, Rational(0.8))
+    _check_points(conditions, N, D, Rational(0.8),
                   [(Rational(1, 10), 0), (1, 1)],
                   [(Rational(-1, 10), 0), (10, 0)])
+
+    kp = -Rational('0.333333331')
+    conditions = _pid_conditions(1, s + 0.33333333, kp)
+    assert not _in_region(conditions, 1, 0)
+    assert not _is_stable(1, s + Rational(0.33333333), kp, 1, 0)
 
     conditions = _pid_conditions(s + sqrt(2), (s + 1)**3, sqrt(2))
     assert conditions != []

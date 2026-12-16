@@ -12,7 +12,6 @@ from sympy.functions.elementary.complexes import sign
 from sympy.physics.control.lti import TransferFunction, TransferFunctionBase
 from sympy.polys.domains import QQ
 from sympy.polys.polytools import Poly
-from sympy.simplify.simplify import nsimplify
 from sympy.utilities.misc import as_int
 
 if TYPE_CHECKING:
@@ -169,7 +168,7 @@ def _to_rational_number(c: Expr, name: str, precision: int) -> Rational:
         return c
     if not c.is_Float:
         c = c.evalf(precision)
-    return nsimplify(c, rational=True)
+    return Rational(c)
 
 
 def _to_rational_poly(expr: Expr, var: Symbol, precision: int) -> Poly:
