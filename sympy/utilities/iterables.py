@@ -1705,7 +1705,7 @@ def partitions(n, m=None, k=None, size=False):
     The numbers appearing in the partition (the key of the returned dict)
     are limited with k:
 
-    >>> for p in partitions(6, k=2): 
+    >>> for p in partitions(6, k=2):
     ...     print(p)
     {2: 3}
     {2: 2, 1: 2}
@@ -1716,7 +1716,7 @@ def partitions(n, m=None, k=None, size=False):
     the returned dict) are limited with m (default value, None, gives
     partitions from 1 through n):
 
-    >>> for p in partitions(6, m=2): 
+    >>> for p in partitions(6, m=2):
     ...     print(p)
     ...
     {6: 1}
