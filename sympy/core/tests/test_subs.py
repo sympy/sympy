@@ -681,7 +681,7 @@ def test_issue_4680():
 def test_issue_6158():
     assert (x - 1).subs(1, y) == x - y
     assert (x - 1).subs(-1, y) == x + y
-    assert (x - oo).subs(oo, y) == x - y
+    assert (x - oo).subs(oo, y) == x - oo
     assert (x - oo).subs(-oo, y) == x + y
 
 
@@ -959,8 +959,23 @@ def test_add_subs_multiplicity():
         Add(-x, -x, evaluate=False), t) == -t
 
 
-def test_add_subs_surviving_terms():
+def test_add_subs_infinities():
     f = Function('f')
-    # oo can appear in more than one term
-    assert (-oo + f(oo)).subs(oo, t) == -t + f(t)
-    assert (-oo + f(-oo)).subs(oo, t) == -t + f(-oo)
+    for i in (oo, -oo):
+        assert (x + i).subs(i, t) == x + t
+        assert (x - i).subs(i, t) == x - i
+        assert (i + f(i)).subs(i, t) == t + f(t)
+        assert (i + f(-i)).subs(i, t) == t + f(-i)
+        assert (-i + f(i)).subs(i, t) == -i + f(t)
+        assert (-i + f(-i)).subs(i, t) == -i + f(-i)
+
+
+def test_add_subs_nonrational_coefficients():
+    for c in (oo, -oo, Float(3), Float(-3)):
+        e = x + y + c
+        assert e.subs(x + c, t) == y + t
+        assert e.subs(-x - c, t) == y - t
+        assert e.subs(-x + c, t) == e
+        assert e.subs(x - c, t) == e
+        assert e.subs(x + y, t) == c + t
+    assert (x + 3.0).subs(x + 2, t) == x + 3.0
