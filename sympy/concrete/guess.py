@@ -54,32 +54,32 @@ def find_simple_recurrence_vector(l):
     sympy.concrete.guess.find_simple_recurrence: a more user-friendly version.
 
     """
-    q1 = [0]
-    q2 = [1]
-    b, z = 0, len(l) >> 1
-    while len(q2) <= z:
-        while l[b]==0:
-            b += 1
-            if b == len(l):
-                c = 1
-                for x in q2:
-                    c = lcm(c, denom(x))
-                if q2[0]*c < 0: c = -c
-                for k in range(len(q2)):
-                    q2[k] = int(q2[k]*c)
-                return q2
-        a = S.One/l[b]
-        m = [a]
-        for k in range(b+1, len(l)):
-            m.append(-sum(l[j+1]*m[b-j-1] for j in range(b, k))*a)
-        l, m = m, [0] * max(len(q2), b+len(q1))
-        for k, q in enumerate(q2):
-            m[k] = a*q
-        for k, q in enumerate(q1):
-            m[k+b] += q
-        while m[-1]==0: m.pop() # because trailing zeros can occur
-        q1, q2, b = q2, m, 1
-    return [0]
+    n = len(l)
+    z = n>>1
+    q1, q2 = [], []
+    b = next((i for i, value in enumerate(l) if value), n)
+    if b == n: return [0]
+    len_q, prev_diff = b+1, -l[b]
+
+    for i in range(b+1, n):
+        diff = sum(c*l[i-j-1] for j, c in enumerate(q2)) - l[i]
+        if diff:
+            a = Rational(diff, prev_diff)
+            m = q2 + [S.Zero]*max(0, i-b+len(q1)-len(q2))
+            m[i-b-1] += a
+            for j, c in enumerate(q1, 1):
+                m[i-b-1+j] -= a*c
+            while m and not m[-1]: m.pop()
+            if i-b+len(q1) >= len_q:
+                q1, b, prev_diff = q2, i, diff
+                len_q += 1
+            q2 = m
+
+    q = [S.One] + [-c for c in q2]
+    if len(q) > z or any(sum(q[j]*l[i-j] for j in range(len(q))) for i in range(z, n)):
+        return [0]
+    c = lcm([denom(x) for x in q])
+    return [int(x*c) for x in q]
 
 @public
 def find_simple_recurrence(v, A=Function('a'), N=Symbol('n')):
@@ -455,7 +455,7 @@ def guess(l, all=False, evaluate=True, niter=2, variables=None):
     if variables is None:
         symb = symbols('i:'+str(niter))
     else:
-        symb = variables
+        symb = variables[:niter]
     for k, s in enumerate(symb):
         g.append(l)
         n, r = len(l), []

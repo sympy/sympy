@@ -1657,7 +1657,10 @@ def test_sincos_rewrite_sqrt():
 
 @slow
 def test_sincos_rewrite_sqrt_257():
-    assert cos(pi/257).rewrite(sqrt).evalf(64) == cos(pi/257).evalf(64)
+    c = cos(pi/257)
+    e = c.rewrite(sqrt)
+    assert e.evalf(64) == c.evalf(64)
+    assert ((e + 1)**2).expand().evalf(64) == ((c + 1)**2).evalf(64)
 
 
 @slow

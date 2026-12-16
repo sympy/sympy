@@ -313,6 +313,32 @@ class Ellipse(GeometrySet):
         return self.args[0]
 
     @property
+    def centroid(self):
+        """The centroid of the ellipse, which is its center.
+
+        Returns
+        =======
+
+        centroid : Point
+
+        See Also
+        ========
+
+        sympy.geometry.point.Point, sympy.geometry.ellipse.Ellipse.center
+
+        Examples
+        ========
+
+        >>> from sympy import Point, Ellipse
+        >>> p1 = Point(0, 0)
+        >>> e1 = Ellipse(p1, 3, 1)
+        >>> e1.centroid
+        Point2D(0, 0)
+
+        """
+        return self.center
+
+    @property
     def circumference(self):
         """The circumference of the ellipse.
 

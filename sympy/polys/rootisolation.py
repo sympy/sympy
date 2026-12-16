@@ -88,14 +88,15 @@ def dup_root_upper_bound(f, K):
         if f[i] >= 0:
             continue
 
-        a, QL = K.log(-f[i], 2), []
+        # The difference of floor log2 values equals the difference of bit lengths.
+        a, QL = (-f[i]).bit_length(), []
 
         for j in range(i + 1, n):
 
             if f[j] <= 0:
                 continue
 
-            q = t[j] + a - K.log(f[j], 2)
+            q = t[j] + a - f[j].bit_length()
             QL.append([q // (j - i), j])
 
         if not QL:
@@ -1162,7 +1163,9 @@ def _intervals_to_quadrants(intervals, f1, f2, s, t, F):
     Q.append(sgn[(f1_sgn, f2_sgn)])
 
     for (a, b), indices, _ in intervals:
-        if a == b:
+        if len(indices) == 2:
+            Q.append(OO)
+        elif a == b:
             re = dup_eval(f1, a, F)
             im = dup_eval(f2, a, F)
 

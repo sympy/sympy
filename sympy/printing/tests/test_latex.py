@@ -198,6 +198,8 @@ def test_latex_basic():
 
     x_star = Symbol('x^*')
     f = Function('f')
+    assert latex(Symbol('etaprime_0')**2) == r"\left({\eta}'_{0}\right)^{2}"
+    assert latex(Symbol('etaprime_0')**2, parenthesize_super=False) == r"{{\eta}'_{0}}^{2}"
     assert latex(x_star**2) == r"\left(x^{*}\right)^{2}"
     assert latex(x_star**2, parenthesize_super=False) == r"{x^{*}}^{2}"
     assert latex(Derivative(f(x_star), x_star,2)) == r"\frac{d^{2}}{d \left(x^{*}\right)^{2}} f{\left(x^{*} \right)}"
@@ -826,6 +828,9 @@ def test_latex_functions():
     assert latex(2 * Mod(x, 7)) == r'2 \left(x \bmod 7\right)'
     assert latex(Mod(7, 2 * x)**n) == r'\left(7 \bmod 2 x\right)^{n}'
     assert latex(Mod(-x, 7)) == r'\left(- x\right) \bmod 7'
+    e = Mul(-1, UnevaluatedExpr(x + y), evaluate=False)
+    assert latex(Mod(e, 7, evaluate=False)) == (
+        r'\left(- \left(x + y\right)\right) \bmod 7')
 
     # some unknown function name should get rendered with \operatorname
     fjlkd = Function('fjlkd')

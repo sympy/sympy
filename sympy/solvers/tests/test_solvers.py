@@ -34,7 +34,7 @@ from sympy.solvers import solve_linear_system, solve_linear_system_LU, \
     solve_undetermined_coeffs
 from sympy.solvers.bivariate import _filtered_gens, _solve_lambert, _lambert
 from sympy.solvers.solvers import _invert, unrad, checksol, posify, _ispow, \
-    det_quick, det_perm, det_minor, _simple_dens, denoms, _tsolve
+    det_quick, det_perm, det_minor, inv_quick, _simple_dens, denoms, _tsolve
 
 from sympy.physics.units import cm
 from sympy.polys.rootoftools import CRootOf
@@ -413,6 +413,7 @@ def test_linear_system():
         {x: t*(-n-1)/n, y: 0, z: t*(-n-1)/n}
 
     assert solve([x + y + z + t, -z - t], x, y, z, t) == {x: -y, z: -t}
+    raises(ValueError, lambda: solve_linear_system(Matrix([[1, 2, 3]]), x, y, z))
 
 
 @XFAIL
@@ -2159,6 +2160,8 @@ def test_issue_5114_6611():
 
 
 def test_det_quick():
+    for M in (Matrix(), Matrix([[x]]), Matrix([[0]])):
+        assert det_perm(M) == det_minor(M) == det_quick(M) == M.det()
     m = Matrix(3, 3, symbols('a:9'))
     assert m.det() == det_quick(m)  # calls det_perm
     m[0, 0] = 1
@@ -2168,6 +2171,12 @@ def test_det_quick():
     # make sure they work with Sparse
     s = SparseMatrix(2, 2, (1, 2, 1, 4))
     assert det_perm(s) == det_minor(s) == s.det()
+
+
+def test_inv_quick():
+    assert inv_quick(Matrix([[x]])) == Matrix([[1/x]])
+    assert inv_quick(Matrix([[x, 0], [0, y]])) == Matrix([[1/x, 0], [0, 1/y]])
+    assert inv_quick(Matrix([[x, 1], [1, 0]])) == Matrix([[0, 1], [1, -x]])
 
 
 def test_real_imag_splitting():
@@ -2788,3 +2797,9 @@ def test_issue_26504_solve_empty_symbols():
     assert solve([log(2) + log(3) - log(6)]) == {}
     assert solve([x - 1, cos(1)**2 + sin(1)**2 - 1], x) == {x: 1}
     assert solve([x - 1, cos(1)**2 + sin(1)**2 - 2], x) == []
+
+
+def test_issue_25849():
+    eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
+        - c**2/(48*d + 48*c) + c/48)
+    assert solve([x*a - x*b, eq], x) == {x: 0}
