@@ -940,3 +940,29 @@ def test_guard_against_indeterminate_evaluation():
     assert eq.subs([(y, oo), (x, 1)]) is S.NaN
     assert eq.subs({x: 1, y: oo}) is S.NaN
     assert eq.subs([(x, 1), (y, oo)], simultaneous=True) is S.NaN
+
+
+def test_add_subs_multiplicity():
+    w = Symbol('w')
+    assert Add(x, y, z, z, evaluate=False).subs(x + y, t) == t + 2*z
+    assert Add(x, x, y, evaluate=False).subs(x + y, t) == t + x
+    e = x + y + z + w
+    assert e.subs(Add(x, x, y, evaluate=False), t) == e
+    assert Add(x, y, z, z, evaluate=False).subs(-x - y, t) == 2*z - t
+    assert Add(x, x, y, z, evaluate=False).subs(
+        Add(-x, -x, -y, evaluate=False), t) == z - t
+    e = -2*x + y + z
+    assert e.subs(Add(x, x, evaluate=False), t) == e
+    e = 2*x + 1
+    assert e.subs(Add(-x, -x, evaluate=False), t) == e
+    assert Add(x, x, evaluate=False).subs(
+        Add(-x, -x, evaluate=False), t) == -t
+
+
+def test_add_subs_surviving_terms():
+    f = Function('f')
+    assert (-oo + f(oo)).subs(oo, t) == -t + f(t)
+    assert (-oo + f(-oo)).subs(oo, t) == -t + f(-oo)
+    assert (-oo + f(oo)).subs(oo, oo + 1) == -oo + f(oo)
+    assert (x + y + f(x + y)).subs(x + y, x + y + 1) == (
+        x + y + 1 + f(x + y + 1))
