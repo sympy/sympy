@@ -1332,6 +1332,11 @@ def test_even_query():
     assert _ask_recursive(Q.even(3*x), Q.integer(x)) is None
     assert _ask_recursive(Q.even(3*x), Q.even(x)) is True
     assert _ask_recursive(Q.even(3*x), Q.odd(x)) is False
+    assert _ask_recursive(Q.even(pi*x), Q.zero(x)) is True
+    assert _ask_recursive(Q.even(sqrt(2)*x), Q.integer(x)) is None
+    assert _ask_recursive(Q.even(x*y), Q.even(x) & Q.irrational(y)) is None
+    assert _ask_recursive(Q.even(x*y), Q.odd(x) & Q.irrational(y)) is False
+    assert _ask_recursive(Q.even(x*y), Q.integer(x) & Q.nonzero(x) & Q.irrational(y)) is False
 
     assert _ask_recursive(Q.even(x + 1), Q.odd(x)) is True
     assert _ask_recursive(Q.even(x + 1), Q.even(x)) is False
