@@ -264,7 +264,7 @@ def test_moment_generating_function():
         *exp(a**2*t**2/2)/2 + 1
 
     mgf = moment_generating_function(Triangular('x', a, b, c))(t)
-    assert str(mgf) == ('(-2*(b - a)*exp(c*t) + 2*(c - a)*exp(b*t) + 2*(b - c)*exp(a*t))/(t**2*(b - a)*(c - a)*(b - c))')
+    assert str(mgf.args[-1].expr) == ('(-2*(b - a)*exp(c*t) + 2*(c - a)*exp(b*t) + 2*(b - c)*exp(a*t))/(t**2*(b - a)*(c - a)*(b - c))')
 
     mgf = moment_generating_function(Uniform('x', a, b))(t)
     assert mgf == (-exp(a*t) + exp(b*t))/(t*(-a + b))
@@ -1218,10 +1218,26 @@ def test_triangular():
     assert str(density(X)(x)) == ('Piecewise(((2*x - 2*a)/((b - a)*(c - a)), (a <= x) & (c > x)), (2/(b - a), Eq(c, x)), ((2*b - 2*x)/((b - a)*(b - c)), (b >= x) & (c < x)), (0, True))')
 
     #Tests moment_generating_function
-    assert moment_generating_function(X)(x).expand() == \
+    assert moment_generating_function(X)(x).args[-1].expr.expand() == \
     ((-2*(-a + b)*exp(c*x) + 2*(-a + c)*exp(b*x) + 2*(b - c)*exp(a*x))/(x**2*(-a + b)*(-a + c)*(b - c))).expand()
-    assert str(characteristic_function(X)(x)) == \
+    assert str(characteristic_function(X)(x).args[-1].expr) == \
     '(2*(b - a)*exp(I*c*x) - 2*(c - a)*exp(I*b*x) - 2*(b - c)*exp(I*a*x))/(x**2*(b - a)*(c - a)*(b - c))'
+
+    X = Triangular('x', 0, 2, 0)
+    assert E(X) == Rational(2, 3)
+    assert variance(X) == Rational(2, 9)
+    assert moment_generating_function(X)(1) == exp(2)/2 - Rational(3, 2)
+    assert characteristic_function(X)(1) == S.Half + I - exp(2*I)/2
+
+    X = Triangular('x', 0, 2, 2)
+    assert E(X) == Rational(4, 3)
+    assert variance(X) == Rational(2, 9)
+    assert moment_generating_function(X)(1) == exp(2)/2 + S.Half
+    assert characteristic_function(X)(1) == exp(2*I)/2 - I*exp(2*I) - S.Half
+
+    X = Triangular('x', 1, 3, 1)
+    assert E(X) == Rational(5, 3)
+    assert moment_generating_function(X)(1) == exp(3)/2 - 3*e/2
 
 def test_quadratic_u():
     a = Symbol("a", real=True)
