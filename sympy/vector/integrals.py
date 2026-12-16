@@ -22,7 +22,7 @@ class ParametricIntegral(Basic):
 
     >>> from sympy import cos, sin, pi
     >>> from sympy.vector import CoordSys3D, ParametricRegion, ParametricIntegral
-    >>> from sympy.abc import r, t, theta, phi
+    >>> from sympy.abc import r, t, theta, z
 
     >>> C = CoordSys3D('C')
     >>> curve = ParametricRegion((3*t - 2, t + 1), (t, 1, 2))
@@ -31,9 +31,9 @@ class ParametricIntegral(Basic):
     >>> length = ParametricIntegral(1, curve)
     >>> length
     sqrt(10)
-    >>> semisphere = ParametricRegion((2*sin(phi)*cos(theta), 2*sin(phi)*sin(theta), 2*cos(phi)),\
-                            (theta, 0, 2*pi), (phi, 0, pi/2))
-    >>> ParametricIntegral(C.z, semisphere)
+    >>> cylinder = ParametricRegion((2*cos(theta), 2*sin(theta), z),
+    ...                             (theta, 0, 2*pi), (z, 0, 2))
+    >>> ParametricIntegral(C.z, cylinder)
     8*pi
 
     >>> ParametricIntegral(C.j + C.k, ParametricRegion((r*cos(theta), r*sin(theta)), r, theta))
