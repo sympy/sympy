@@ -1128,6 +1128,11 @@ def test_is_zero():
     # this is zero but is beyond the scope of what is_zero
     # should be doing
     assert Integral(sin(x), (x, 0, 2*pi)).is_zero is None
+    assert Integral(exp(I*x), (x, 0, 2*pi)).is_zero is None
+    p = Symbol('p', positive=True)
+    assert Integral(p, (p, 0)).is_zero is None
+    # A preceding limit can introduce dependence on the next variable.
+    assert Integral(1, (x, 0, exp(I*y)), (y, 0, 2*pi)).is_zero is None
 
 
 def test_series():
