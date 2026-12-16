@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, overload
 
 from .assumptions import _prepare_class_assumptions
 from .cache import cacheit
+from .parameters import global_parameters
 from .sympify import _sympify, sympify, SympifyError, _external_converter
 from .sorting import ordered
 from .kind import Kind, UndefinedKind
@@ -44,7 +45,6 @@ def _subs_integer_linear(expr: Basic, values: dict[Symbol, int]) -> Basic | None
     from .add import Add
     from .mul import Mul
     from .numbers import Integer
-    from .parameters import global_parameters
     from .symbol import Symbol
 
     if type(expr) is not Add or not global_parameters.evaluate:
