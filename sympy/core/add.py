@@ -947,55 +947,54 @@ class Add(Expr, AssocOp):
 
     def _eval_subs(self, old, new):
         if not old.is_Add:
-            if old is S.Infinity and -old in self.args:
-                # foo - oo is foo + (-oo) internally
-                return self.func(*(-new if a is S.NegativeInfinity else
-                    a._subs(old, new) for a in self.args))
             return None
 
         coeff_self, terms_self = self.as_coeff_Add()
         coeff_old, terms_old = old.as_coeff_Add()
 
-        rational = coeff_self.is_Rational and coeff_old.is_Rational
-        if rational and terms_self == terms_old:
+        if not (coeff_self.is_Rational and coeff_old.is_Rational):
+            # Only rational constants can be adjusted arithmetically.
+            coeff_self = coeff_old = S.Zero
+            terms_self, terms_old = self, old
+
+        if terms_self == terms_old:
             return self.func(new, coeff_self, -coeff_old)
 
-        if rational or coeff_self == coeff_old:
-            args_old, args_self = self.func.make_args(
-                terms_old), self.func.make_args(terms_self)
-            if len(args_old) < len(args_self) or (rational and
-                    len(args_old) == len(args_self)):
-                self_set = set(args_self)
+        args_old, args_self = self.func.make_args(
+            terms_old), self.func.make_args(terms_self)
+        if len(args_old) > len(args_self):
+            return None
+        self_set = set(args_self)
 
-                def remaining(args):
-                    old_set = set(args)
-                    if old_set <= self_set:
-                        if (len(old_set) == len(args) and
-                                len(self_set) == len(args_self)):
-                            return self_set - old_set
-                        # Unevaluated sums can contain repeated terms.
-                        self_count = Counter(args_self)
-                        old_count = Counter(args)
-                        if old_count <= self_count:
-                            return (self_count - old_count).elements()
+        def remaining(args):
+            old_set = set(args)
+            if old_set <= self_set:
+                if (len(old_set) == len(args) and
+                        len(self_set) == len(args_self)):
+                    return self_set - old_set
+                # Unevaluated sums can contain repeated terms.
+                self_count = Counter(args_self)
+                old_count = Counter(args)
+                if old_count <= self_count:
+                    return (self_count - old_count).elements()
 
-                ret = remaining(args_old)
-                if ret is not None:
-                    return self.func(new, coeff_self, -coeff_old,
-                        *(s._subs(old, new) for s in ret))
+        ret = remaining(args_old)
+        if ret is not None:
+            return self.func(new, coeff_self, -coeff_old,
+                *(s._subs(old, new) for s in ret))
 
-                # Negate terms individually to preserve their multiplicities.
-                negated = []
-                for a in args_old:
-                    a = -a
-                    if a not in self_set:
-                        break
-                    negated.append(a)
-                else:
-                    ret = remaining(negated)
-                    if ret is not None:
-                        return self.func(-new, coeff_self, coeff_old,
-                            *(s._subs(old, new) for s in ret))
+        # Negate terms individually to preserve their multiplicities.
+        negated = []
+        for a in args_old:
+            a = -a
+            if a not in self_set:
+                break
+            negated.append(a)
+        else:
+            ret = remaining(negated)
+            if ret is not None:
+                return self.func(-new, coeff_self, coeff_old,
+                    *(s._subs(old, new) for s in ret))
 
     def removeO(self):
         args = [a for a in self.args if not a.is_Order]
