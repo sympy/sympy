@@ -173,9 +173,7 @@ def _matrix_match(a, b):
                 continue
             seen.add(bc[j])
             new = cols[:k] + [(bit, target), (u ^ bit, v ^ target)] + cols[k+1:]
-            result = search(rows, new, [(1, bit, target)])
-            if result is not None:
-                return result
+            yield rows, new, [(1, bit, target)]
             # After the first failed guess, omit the forced columns on both
             # sides. Any remaining match must preserve component sizes.
             if rest and len(seen) == 1 and binary and len(unresolved) < n:
@@ -200,7 +198,20 @@ def _matrix_match(a, b):
     # The initial histograms establish agreement on each whole axis.
     work = [(axis, u, v) for axis, cells in enumerate((rows, cols))
             for u, v in smaller(cells)]
-    result = search(rows, cols, work)
+    # Resume a parent only after its child subtree has failed. Keeping
+    # suspended generators on an explicit stack avoids Python's recursion limit.
+    stack = [search(rows, cols, work)]
+    result = None
+    while stack:
+        try:
+            child = next(stack[-1])
+        except StopIteration as done:
+            stack.pop()
+            if done.value is not None:
+                result = done.value
+                break
+        else:
+            stack.append(search(*child))
     if result is not None:
         rows, cols = result
         return pairing(rows, m), pairing(cols, n)
