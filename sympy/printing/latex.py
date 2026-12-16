@@ -1056,12 +1056,14 @@ class LatexPrinter(Printer):
         from sympy.functions.special.beta_functions import beta
         from sympy.functions.special.delta_functions import DiracDelta
         from sympy.functions.special.error_functions import Chi
+        from sympy.integrals.transforms import CosineTransform
         return {KroneckerDelta: r'\delta',
                 gamma:  r'\Gamma',
                 lowergamma: r'\gamma',
                 beta: r'\operatorname{B}',
                 DiracDelta: r'\delta',
-                Chi: r'\operatorname{Chi}'}
+                Chi: r'\operatorname{Chi}',
+                CosineTransform: r'\mathcal{COS}'}
 
     def _print_FunctionClass(self, expr):
         for cls in self._special_function_classes:

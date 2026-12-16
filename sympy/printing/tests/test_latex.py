@@ -2562,7 +2562,6 @@ def test_fancyset_symbols():
     assert latex(S.Complexes) == r'\mathbb{C}'
 
 
-@XFAIL
 def test_builtin_without_args_mismatched_names():
     assert latex(CosineTransform) == r'\mathcal{COS}'
 
