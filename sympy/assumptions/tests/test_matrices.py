@@ -4,7 +4,8 @@ from sympy.core.symbol import Symbol
 from sympy.matrices.expressions.diagonal import (DiagMatrix, DiagonalMatrix)
 from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions import (MatrixSymbol, Identity, ZeroMatrix,
-        OneMatrix, Trace, MatrixSlice, Determinant, BlockMatrix, BlockDiagMatrix)
+        OneMatrix, Trace, MatrixSlice, Determinant, BlockMatrix, BlockDiagMatrix,
+        MatAdd)
 from sympy.matrices.expressions.factorizations import LofLU
 from sympy.testing.pytest import XFAIL
 
@@ -260,6 +261,17 @@ def test_det_trace_positive():
     X = MatrixSymbol('X', 4, 4)
     assert _ask_recursive(Q.positive(Trace(X)), Q.positive_definite(X)) is True
     assert _ask_recursive(Q.positive(Determinant(X)), Q.positive_definite(X)) is True
+    assert _ask_recursive(Q.positive(Trace(ZeroMatrix(0, 0)))) is False
+    assert _ask_recursive(Q.positive(Trace(OneMatrix(0, 0)))) is False
+    assert _ask_recursive(Q.positive(Trace(Identity(0)))) is False
+    assert _ask_recursive(Q.positive(Trace(Identity(n)))) is None
+
+def test_generic_zero_matrix():
+    assert _ask_recursive(Q.invertible(MatAdd())) is None
+    assert _ask_recursive(Q.orthogonal(MatAdd())) is None
+    assert _ask_recursive(Q.unitary(MatAdd())) is None
+    assert _ask_recursive(Q.fullrank(MatAdd())) is None
+    assert _ask_recursive(Q.positive_definite(MatAdd())) is None
 
 def test_field_assumptions():
     X = MatrixSymbol('X', 4, 4)

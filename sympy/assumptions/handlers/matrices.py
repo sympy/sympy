@@ -545,16 +545,22 @@ def _(expr, assumptions):
 # DiagonalPredicate
 
 def _is_empty(expr):
-    return fuzzy_and([
-        fuzzy_bool(Eq(expr.shape[0], 0)),
-        fuzzy_bool(Eq(expr.shape[1], 0))])
+    try:
+        return fuzzy_and([
+            fuzzy_bool(Eq(expr.shape[0], 0)),
+            fuzzy_bool(Eq(expr.shape[1], 0))])
+    except TypeError:
+        return None
 
 def _is_empty_or_1x1(expr):
-    return fuzzy_or([
-        _is_empty(expr),
-        fuzzy_and([
-            fuzzy_bool(Eq(expr.shape[0], 1)),
-            fuzzy_bool(Eq(expr.shape[1], 1))])])
+    try:
+        return fuzzy_or([
+            _is_empty(expr),
+            fuzzy_and([
+                fuzzy_bool(Eq(expr.shape[0], 1)),
+                fuzzy_bool(Eq(expr.shape[1], 1))])])
+    except TypeError:
+        return None
 
 @DiagonalPredicate.register(MatMul)
 def _(expr, assumptions):
