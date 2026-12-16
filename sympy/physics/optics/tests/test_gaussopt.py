@@ -127,10 +127,13 @@ def test_beam_transformation_precision():
         assert abs(seq.z - expected.z) < Rational(10)**(2 - ndig)
         assert abs(seq.z_r - expected.z_r) < Rational(10)**(2 - ndig)
     assert lenses[0]*p == lenses[0].apply_beam(p)
-    raises(ValueError, lambda: combined.apply_beam(p, ndig=None))
+    assert combined*p == combined.apply_beam(p, ndig=15)
     raises(ValueError, lambda: combined.apply_beam(p, ndig=0))
 
     p = BeamParameter(1, 1, z_r=2, n=2)
+    assert FreeSpace(0)*p == p
+    assert (ThinLens(2)*p).q == (-6 + 8*I)/5
+    assert isinstance(ThinLens(2).apply_beam(p, ndig=15).z, Float)
     assert ThinLens(2).apply_beam(p, ndig=None).n == 2
     m = RayTransferMatrix(1, I, 1, 2)
     q = (m.A*p.q + m.B)/(m.C*p.q + m.D)
@@ -139,3 +142,14 @@ def test_beam_transformation_precision():
     m = ThinLens(x)
     q = p.q/(1 - p.q/x)
     assert cancel((m.apply_beam(p, ndig=None).q - q).expand(complex=True)) == 0
+
+
+def test_beam_automatic_precision():
+    p = BeamParameter(1, Float(10**20 + 1, 40), z_r=2.0)
+    out = FreeSpace(-10**20)*p
+    assert out.z == Float(1, 40)
+    assert out.z_r == Float(2, 40)
+
+    # Wavelength and refractive index do not enter the transformation.
+    p = BeamParameter(1.0, 1, z_r=2, n=1.5)
+    assert FreeSpace(0)*p == p

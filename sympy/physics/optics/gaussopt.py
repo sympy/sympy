@@ -42,6 +42,8 @@ __all__ = [
 ]
 
 
+from mpmath.libmp import prec_to_dps
+
 from sympy.core.expr import Expr
 from sympy.core.numbers import (Float, I, Rational, pi)
 from sympy.core.sympify import sympify
@@ -136,7 +138,7 @@ class RayTransferMatrix(MutableDenseMatrix):
         else:
             return Matrix.__mul__(self, other)
 
-    def apply_beam(self, beam, *, ndig=15):
+    def apply_beam(self, beam, *, ndig=None):
         """Transform a Gaussian beam with exact intermediate arithmetic.
 
         Parameters
@@ -145,32 +147,39 @@ class RayTransferMatrix(MutableDenseMatrix):
         beam : BeamParameter
             Incident beam.
         ndig : int or None, optional
-            Number of decimal digits used to round Float inputs before
-            rationalization and to evaluate the resulting beam coordinates.
-            The default is 15, also used when multiplying by a beam.
-            None retains exact results and requires inputs without Floats.
+            By default, exact matrix entries and beam coordinates give
+            exact results. If any contain Floats, their stored values are
+            rationalized and the results are evaluated at the highest
+            decimal precision among those Floats. Multiplication by a beam
+            uses this default.
+            A positive integer rounds Float inputs to that many digits
+            before rationalization and evaluates the results to that
+            precision, even for exact inputs.
             Wavelength and refractive index are retained unchanged.
             Requested precision does not recover accuracy lost in the inputs.
 
         Examples
         ========
 
-        >>> from sympy import S
         >>> from sympy.physics.optics import BeamParameter, ThinLens
         >>> p = BeamParameter(1, 1, z_r=2)
-        >>> ThinLens(2).apply_beam(p, ndig=None).q
+        >>> (ThinLens(2)*p).q
         -6/5 + 8*I/5
+        >>> ThinLens(2).apply_beam(p, ndig=3).q
+        -1.2 + 1.6*I
         """
         if ndig is not None:
             ndig = as_int(ndig)
             if ndig < 1:
                 raise ValueError('ndig must be positive')
         vals = [*self, beam.z, beam.z_r]
-        floats = set().union(*(v.atoms(Float) for v in (*self, *beam.args)))
+        floats = set().union(*(v.atoms(Float) for v in vals))
         if floats:
             if ndig is None:
-                raise ValueError('Exact computation requires exact inputs')
-            reps = {f: Rational(f.evalf(ndig)) for f in floats}
+                ndig = max(prec_to_dps(f._prec) for f in floats)
+                reps = {f: Rational(f) for f in floats}
+            else:
+                reps = {f: Rational(f.evalf(ndig)) for f in floats}
             vals = [v.xreplace(reps) for v in vals]
         A, B, C, D, z, r = vals
         den = None
