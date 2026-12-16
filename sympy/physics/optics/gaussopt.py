@@ -158,9 +158,13 @@ class RayTransferMatrix(MutableDenseMatrix):
             Wavelength is retained unchanged. The refractive index is
             divided by the determinant of the ray transfer matrix, as
             implied by the optical invariant in the height-angle convention.
-            A unit determinant leaves the index unchanged. Otherwise, if
-            matrix entries contain Floats, the index is evaluated at the
-            output precision. Physical admissibility is not checked.
+            A unit determinant leaves the index unchanged. Otherwise, Float
+            atoms in the incident index are rationalized just as matrix
+            entries are. The index is evaluated at the requested precision,
+            or at the highest precision of the Floats in the matrix and
+            incident index, independently of the beam coordinates. If both
+            the matrix and index are exact, the new index remains exact.
+            Physical admissibility is not checked.
             Requested precision does not recover accuracy lost in the inputs.
 
         Examples
@@ -177,8 +181,10 @@ class RayTransferMatrix(MutableDenseMatrix):
             ndig = as_int(ndig)
             if ndig < 1:
                 raise ValueError('ndig must be positive')
+        n_dig = ndig
         vals = [*self, beam.z, beam.z_r]
-        floats = set().union(*(v.atoms(Float) for v in vals))
+        matrix_floats = set().union(*(v.atoms(Float) for v in self))
+        floats = matrix_floats | beam.z.atoms(Float) | beam.z_r.atoms(Float)
         if floats:
             if ndig is None:
                 ndig = max(prec_to_dps(f._prec) for f in floats)
@@ -211,9 +217,16 @@ class RayTransferMatrix(MutableDenseMatrix):
         rp, ip = cancel(rp), cancel(ip)
         n = beam.n
         if det != 1:
+            n_floats = n.atoms(Float)
+            if n_floats:
+                n = n.xreplace({f: Rational(f if n_dig is None else f.evalf(n_dig))
+                                for f in n_floats})
             n = cancel(n/det)
-            if floats and any(v.has(Float) for v in self):
-                n = n.evalf(ndig)
+            n_floats |= matrix_floats
+            if n_floats:
+                if n_dig is None:
+                    n_dig = max(prec_to_dps(f._prec) for f in n_floats)
+                n = n.evalf(n_dig)
         if ndig is not None:
             rp, ip = rp.evalf(ndig), ip.evalf(ndig)
         return BeamParameter(beam.wavelen, rp, z_r=ip, n=n)
