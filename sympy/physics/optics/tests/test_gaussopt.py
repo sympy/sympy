@@ -1,6 +1,6 @@
 from __future__ import annotations
 from sympy.core.evalf import N
-from sympy.core.numbers import (Float, I, Rational, oo, pi)
+from sympy.core.numbers import (Float, I, Rational, oo, pi, zoo)
 from sympy.core.symbol import symbols
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import atan2
@@ -150,6 +150,33 @@ def test_beam_automatic_precision():
     assert out.z == Float(1, 40)
     assert out.z_r == Float(2, 40)
 
-    # Wavelength and refractive index do not enter the transformation.
+    # A unit determinant preserves the refractive index.
     p = BeamParameter(1.0, 1, z_r=2, n=1.5)
     assert FreeSpace(0)*p == p
+
+
+def test_beam_refraction():
+    p = BeamParameter(1, 1, z_r=2, n=2)
+    for m in (FlatRefraction(2, 1), CurvedRefraction(3, 2, 1)):
+        q = m*p
+        assert q.n == 1
+        assert q.w == p.w
+    m = FlatRefraction(2, 1)
+    assert FlatRefraction(1, 2)*(m*p) == p
+    assert (FreeSpace(3)*m)*p == FreeSpace(3)*(m*p)
+
+    x = symbols('x')
+    m = RayTransferMatrix(1, 0, 0, x)
+    assert (m*p).n == 2/x
+    for v in (2, -2, I):
+        assert (m*p).n.subs(x, v) == (m.subs(x, v)*p).n
+    m1 = RayTransferMatrix(1, 0, 0, -2)
+    m2 = RayTransferMatrix(1, 0, 0, -3)
+    assert (m2*(m1*p)).n == ((m2*m1)*p).n == Rational(1, 3)
+    assert (RayTransferMatrix(1, I, 1, 2)*p).n == (4 + 2*I)/5
+    assert (RayTransferMatrix(1, 0, 0, 0)*p).n == zoo
+
+    assert (ThinLens(2.0)*p).n == 2
+    assert (FlatRefraction(2, 1.5)*p).n == Float(1.5)
+    assert FlatRefraction(2, 1.5).apply_beam(p, ndig=30).n._prec == Float(1, 30)._prec
+    assert FlatRefraction(2, 1).apply_beam(p, ndig=30).n == 1
