@@ -49,3 +49,15 @@ def test_matrix_match_hub():
     a, b = matrix([3, 6]), matrix([6, 3])
     r, c = _matrix_match(a, b)
     assert [tuple(b[i][j] for j in c) for i in r] == a
+
+
+def test_matrix_match_deep_search():
+    # A hub with many equivalent leaves requires one guess per leaf.
+    # The search must not depend on Python's recursion limit.
+    n = 1000
+    a = [(1,) + (0,)*i + (1,) + (0,)*(n-i-1) for i in range(n)]
+    b = [row[1:] + row[:1] for row in a]
+    r, c = _matrix_match(a, b)
+    assert sorted(r) == list(range(n))
+    assert sorted(c) == list(range(n+1))
+    assert [tuple(b[i][j] for j in c) for i in r] == a
