@@ -1838,9 +1838,11 @@ class Mul(Expr, AssocOp):
         # for reconstruction, including any fractional remainder.
         for outer in list(c) + list(old_c):
             u, e = outer
-            if e is not S.One or not u.is_Pow:
+            if e is not S.One:
                 continue
             inner = base_exp(u)
+            if inner == outer:
+                continue
             if not ((inner in c and outer in old_c) or
                     (outer in c and inner in old_c)):
                 continue

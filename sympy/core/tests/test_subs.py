@@ -993,6 +993,7 @@ def test_mul_subs_compatible_powers():
     u = x**y
     root = sqrt(u)
     assert (a**2*u).subs(a*root, z) == z**2
+    assert (a**2*exp(y)).subs(a*sqrt(exp(y)), z) == z**2
     assert (a*u).subs(a*root, z) == z*root
     assert (a*u**Rational(3, 2)).subs(a*u, z) == z*root
     assert (a**3*x**(2*y)).subs(a*root, z) == z**3*root
