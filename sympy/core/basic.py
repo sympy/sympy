@@ -39,6 +39,38 @@ if TYPE_CHECKING:
             ...
 
 
+def _subs_integer_linear(expr: Basic, values: dict[Symbol, int]) -> Basic | None:
+    """Evaluate a fully specified sum of integer multiples of symbols."""
+    from .add import Add
+    from .mul import Mul
+    from .numbers import Integer
+    from .parameters import global_parameters
+    from .symbol import Symbol
+
+    if type(expr) is not Add or not global_parameters.evaluate:
+        return None
+    if any(type(k) is not Symbol or type(v) is not int for k, v in values.items()):
+        return None
+
+    total = 0
+    replaced = False
+    for term in expr.args:
+        if isinstance(term, Integer):
+            total += int(term)
+            continue
+        coefficient = 1
+        if type(term) is Mul and len(term.args) == 2:
+            factor, term = term.args
+            if not isinstance(factor, Integer):
+                return None
+            coefficient = int(factor)
+        if type(term) is not Symbol or not term.is_commutative or term not in values:
+            return None
+        total += coefficient * values[term]
+        replaced = True
+    return Integer(total) if replaced else None
+
+
 def as_Basic(expr):
     """Return expr as a Basic instance using strict sympify
     or raise a TypeError; this is just a wrapper to _sympify,
@@ -1173,6 +1205,14 @@ class Basic(Printable):
         from .containers import Dict
         from .symbol import Dummy, Symbol
         from .numbers import _illegal
+
+        # Independent integer replacements do not require rebuilding a long
+        # linear sum after each individual substitution.
+        if (arg2 is None and not kwargs and type(arg1) is dict
+                and len(arg1) >= 16 and len(self.args) >= 16):
+            result = _subs_integer_linear(self, arg1)
+            if result is not None:
+                return result
 
         items: Iterable[tuple[Basic | complex, Basic | complex]]
 

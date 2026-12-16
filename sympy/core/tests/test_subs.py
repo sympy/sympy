@@ -30,6 +30,21 @@ from sympy.testing.pytest import XFAIL, raises
 from sympy.abc import a, x, y, z, t
 
 
+def test_subs_integer_linear_sum():
+    variables = symbols('v:30')
+    expr = 5 + sum((i - 13)*v for i, v in enumerate(variables))
+    values = {v: i - 5 for i, v in enumerate(variables)}
+    expected = 5 + sum((i - 13)*(i - 5) for i in range(30))
+    assert expr.subs(values) == Integer(expected)
+    constants = Add(*range(30), evaluate=False)
+    assert constants.subs(values) == constants
+
+    del values[variables[0]]
+    assert expr.subs(values) == expected - 65 - 13*variables[0]
+    values[variables[0]] = variables[1]
+    assert expr.subs(values) == expected - 13
+
+
 def test_subs():
     n3 = Rational(3)
     e = x
