@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar, Literal, overload
-from collections import defaultdict
+from collections import Counter, defaultdict
 from functools import reduce
 from operator import attrgetter
 from .basic import _args_sortkey
@@ -949,38 +949,53 @@ class Add(Expr, AssocOp):
         if not old.is_Add:
             if old is S.Infinity and -old in self.args:
                 # foo - oo is foo + (-oo) internally
-                return self.xreplace({-old: -new})
+                return self.func(*(-new if a is S.NegativeInfinity else
+                    a._subs(old, new) for a in self.args))
             return None
 
         coeff_self, terms_self = self.as_coeff_Add()
         coeff_old, terms_old = old.as_coeff_Add()
 
-        if coeff_self.is_Rational and coeff_old.is_Rational:
-            if terms_self == terms_old:   # (2 + a).subs( 3 + a, y) -> -1 + y
-                return self.func(new, coeff_self, -coeff_old)
-            if terms_self == -terms_old:  # (2 + a).subs(-3 - a, y) -> -1 - y
-                return self.func(-new, coeff_self, coeff_old)
+        rational = coeff_self.is_Rational and coeff_old.is_Rational
+        if rational and terms_self == terms_old:
+            return self.func(new, coeff_self, -coeff_old)
 
-        if coeff_self.is_Rational and coeff_old.is_Rational \
-                or coeff_self == coeff_old:
+        if rational or coeff_self == coeff_old:
             args_old, args_self = self.func.make_args(
                 terms_old), self.func.make_args(terms_self)
-            if len(args_old) < len(args_self):  # (a+b+c).subs(b+c,x) -> a+x
+            if len(args_old) < len(args_self) or (rational and
+                    len(args_old) == len(args_self)):
                 self_set = set(args_self)
-                old_set = set(args_old)
 
-                if old_set < self_set:
-                    ret_set = self_set - old_set
+                def remaining(args):
+                    old_set = set(args)
+                    if old_set <= self_set:
+                        if (len(old_set) == len(args) and
+                                len(self_set) == len(args_self)):
+                            return self_set - old_set
+                        # Unevaluated sums can contain repeated terms.
+                        self_count = Counter(args_self)
+                        old_count = Counter(args)
+                        if old_count <= self_count:
+                            return (self_count - old_count).elements()
+
+                ret = remaining(args_old)
+                if ret is not None:
                     return self.func(new, coeff_self, -coeff_old,
-                               *[s._subs(old, new) for s in ret_set])
+                        *(s._subs(old, new) for s in ret))
 
-                args_old = self.func.make_args(
-                    -terms_old)     # (a+b+c+d).subs(-b-c,x) -> a-x+d
-                old_set = set(args_old)
-                if old_set < self_set:
-                    ret_set = self_set - old_set
-                    return self.func(-new, coeff_self, coeff_old,
-                               *[s._subs(old, new) for s in ret_set])
+                # Negate terms individually to preserve their multiplicities.
+                negated = []
+                for a in args_old:
+                    a = -a
+                    if a not in self_set:
+                        break
+                    negated.append(a)
+                else:
+                    ret = remaining(negated)
+                    if ret is not None:
+                        return self.func(-new, coeff_self, coeff_old,
+                            *(s._subs(old, new) for s in ret))
 
     def removeO(self):
         args = [a for a in self.args if not a.is_Order]
