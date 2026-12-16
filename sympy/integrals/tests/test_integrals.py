@@ -1128,6 +1128,7 @@ def test_is_zero():
     # this is zero but is beyond the scope of what is_zero
     # should be doing
     assert Integral(sin(x), (x, 0, 2*pi)).is_zero is None
+    assert Integral(exp(I*x), (x, 0, 2*pi)).is_zero is None
 
 
 def test_series():
