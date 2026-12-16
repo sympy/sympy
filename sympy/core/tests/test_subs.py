@@ -1001,3 +1001,14 @@ def test_mul_subs_compatible_powers():
     # Flattened fractional powers need not equal nested powers.
     assert (a*x**(y/2)).subs(a*root, z) == a*x**(y/2)
     assert (a*root).subs(a*x**(y/2), z) == a*root
+
+
+def test_mul_subs_surviving_noncommutative_factors():
+    A, B = symbols('A B', commutative=False)
+    for u in (x*y, x/y):
+        assert (u*A**u).subs(u, z) == z*A**z
+        assert (u*A**(2*u)).subs(u, z) == z*A**(2*z)
+        assert (u*A**u*B**u).subs(u, z) == z*A**z*B**z
+        assert (u*A**u).subs(u, 2*u) == 2*u*A**(2*u)
+        assert (u*A**u).subs(u, u + 1) == (u + 1)*A**(u + 1)
+        assert (u*A*B).subs(u, z) == z*A*B
