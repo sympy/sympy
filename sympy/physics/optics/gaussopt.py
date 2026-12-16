@@ -155,7 +155,12 @@ class RayTransferMatrix(MutableDenseMatrix):
             A positive integer rounds Float inputs to that many digits
             before rationalization and evaluates the results to that
             precision, even for exact inputs.
-            Wavelength and refractive index are retained unchanged.
+            Wavelength is retained unchanged. The refractive index is
+            divided by the determinant of the ray transfer matrix, as
+            implied by the optical invariant in the height-angle convention.
+            A unit determinant leaves the index unchanged. Otherwise, if
+            matrix entries contain Floats, the index is evaluated at the
+            output precision. Physical admissibility is not checked.
             Requested precision does not recover accuracy lost in the inputs.
 
         Examples
@@ -182,6 +187,7 @@ class RayTransferMatrix(MutableDenseMatrix):
                 reps = {f: Rational(f.evalf(ndig)) for f in floats}
             vals = [v.xreplace(reps) for v in vals]
         A, B, C, D, z, r = vals
+        det = A*D - B*C
         den = None
         if all(v.is_real for v in vals):
             # Use a common denominator for the real and imaginary parts of q.
@@ -201,11 +207,16 @@ class RayTransferMatrix(MutableDenseMatrix):
             # Real and imaginary parts of (A*q + B)/(C*q + D).
             u = A*a + B*d
             rp = (u*v + (A*b)*t)/den
-            ip = b*d*(A*D - B*C)/den
+            ip = b*d*det/den
         rp, ip = cancel(rp), cancel(ip)
+        n = beam.n
+        if det != 1:
+            n = cancel(n/det)
+            if floats and any(v.has(Float) for v in self):
+                n = n.evalf(ndig)
         if ndig is not None:
             rp, ip = rp.evalf(ndig), ip.evalf(ndig)
-        return BeamParameter(beam.wavelen, rp, z_r=ip, n=beam.n)
+        return BeamParameter(beam.wavelen, rp, z_r=ip, n=n)
 
     @property
     def A(self):
