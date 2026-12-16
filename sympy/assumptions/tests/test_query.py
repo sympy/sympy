@@ -2401,6 +2401,8 @@ def test_issue_7246():
     assert _ask_recursive(Q.positive(atan(p)), Q.negative(p)) is False
     assert _ask_recursive(Q.positive(atan(p)), Q.zero(p)) is False
     assert _ask_recursive(Q.positive(atan(x))) is None
+    assert _ask_recursive(Q.positive(atan(x)), Q.positive_infinite(x)) is True
+    assert _ask_recursive(Q.positive(atan(x)), Q.negative_infinite(x)) is False
 
     assert _ask_recursive(Q.positive(asin(p)), Q.positive(p)) is None
     assert _ask_recursive(Q.positive(asin(p)), Q.zero(p)) is None
