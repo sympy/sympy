@@ -1886,7 +1886,7 @@ class Mul(Expr, AssocOp):
         if not old_nc:
             ncdid = None
             for i in range(len(nc)):
-                nc[i] = rejoin(*nc[i])
+                nc[i] = rejoin(*nc[i]).subs(old, new)
         else:
             ncdid = 0  # number of nc replacements we did
             take = len(old_nc)  # how much to look at each time
