@@ -989,6 +989,13 @@ def test_mul_subs_fraction_once():
     assert (A**2*B**2/z).subs(A*B, t) == t*A*B/z
 
 
+def test_mul_subs_expanded_fraction():
+    assert (2*(x + 1)/y).subs((x + 1)/y, t) == 2*t
+    p = (x + y)/z
+    assert (2*(x + y)/z*sin(p)).subs(p, t) == 2*t*sin(t)
+    assert (2*(x + y)/z).subs(p, 2*p) == 4*p
+
+
 def test_mul_subs_compatible_powers():
     u = x**y
     root = sqrt(u)
