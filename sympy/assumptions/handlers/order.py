@@ -365,7 +365,7 @@ def _(expr, assumptions):
 
 @PositivePredicate.register(atan)
 def _(expr, assumptions):
-    return _ask_recursive(Q.positive(expr.args[0]), assumptions)
+    return _ask_recursive(Q.extended_positive(expr.args[0]), assumptions)
 
 @PositivePredicate.register(asin)
 def _(expr, assumptions):
