@@ -180,3 +180,27 @@ def test_beam_refraction():
     assert (FlatRefraction(2, 1.5)*p).n == Float(1.5)
     assert FlatRefraction(2, 1.5).apply_beam(p, ndig=30).n._prec == Float(1, 30)._prec
     assert FlatRefraction(2, 1).apply_beam(p, ndig=30).n == 1
+
+
+def test_beam_index_precision():
+    p = BeamParameter(1, 0, z_r=2, n=1.0)
+    m = RayTransferMatrix(1, 0, 0, Float(3, 50))
+    assert m.apply_beam(p, ndig=50).n == Rational(1, 3).evalf(50)
+    assert (m*p).n == Rational(1, 3).evalf(50)
+
+    p = BeamParameter(1, 0, z_r=2, n=Float(1, 50))
+    m = RayTransferMatrix(1, 0, 0, 3)
+    q = m*p
+    assert q.n == Rational(1, 3).evalf(50)
+    assert q.z_r == Rational(2, 3)
+    assert m.apply_beam(p, ndig=15).n == Rational(1, 3).evalf(15)
+    assert ThinLens(2).apply_beam(p, ndig=15).n == p.n
+
+    p = BeamParameter(1, 0, z_r=Float(2, 50), n=1.0)
+    q = m*p
+    assert q.n == Rational(1, 3).evalf(15)
+    assert q.z_r == Rational(2, 3).evalf(50)
+    p = BeamParameter(1, 0, z_r=Float(2, 50), n=1)
+    assert (m*p).n == Rational(1, 3)
+    m = RayTransferMatrix(1, 0, 0, Float(3, 20))
+    assert (m*p).n == Rational(1, 3).evalf(20)
