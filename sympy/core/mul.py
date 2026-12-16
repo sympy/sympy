@@ -1791,6 +1791,14 @@ class Mul(Expr, AssocOp):
             # Do not match again on factors introduced by substitution.
             n, d = fraction(self)
             if d is not S.One and not d.is_Integer:
+                # Recognize an expanded numerator without factoring it.
+                if (any(a.is_Add for a in self.args) and
+                        self.is_commutative and old.is_commutative):
+                    _, od = fraction(old)
+                    if not od.is_Integer:
+                        q = self.extract_multiplicatively(old)
+                        if q is not None and q != self:
+                            return new*q._subs(old, new)
                 n1, d1 = n._subs(old, new), d._subs(old, new)
                 if n1 != n or d1 != d:
                     return n1/d1
