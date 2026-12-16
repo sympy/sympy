@@ -957,8 +957,16 @@ class Add(Expr, AssocOp):
             coeff_self = coeff_old = S.Zero
             terms_self, terms_old = self, old
 
+        def rebuild(replacement, coeff, ret=()):
+            args = [replacement]
+            # Do not introduce scalar zeros into a MatAdd.
+            if coeff:
+                args.append(coeff)
+            args.extend(s._subs(old, new) for s in ret)
+            return self.func(*args)
+
         if terms_self == terms_old:
-            return self.func(new, coeff_self, -coeff_old)
+            return rebuild(new, coeff_self - coeff_old)
 
         args_old, args_self = self.func.make_args(
             terms_old), self.func.make_args(terms_self)
@@ -980,8 +988,7 @@ class Add(Expr, AssocOp):
 
         ret = remaining(args_old)
         if ret is not None:
-            return self.func(new, coeff_self, -coeff_old,
-                *(s._subs(old, new) for s in ret))
+            return rebuild(new, coeff_self - coeff_old, ret)
 
         # Negate terms individually to preserve their multiplicities.
         negated = []
@@ -993,8 +1000,7 @@ class Add(Expr, AssocOp):
         else:
             ret = remaining(negated)
             if ret is not None:
-                return self.func(-new, coeff_self, coeff_old,
-                    *(s._subs(old, new) for s in ret))
+                return rebuild(-new, coeff_self + coeff_old, ret)
 
     def removeO(self):
         args = [a for a in self.args if not a.is_Order]
