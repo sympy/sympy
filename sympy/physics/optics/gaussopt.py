@@ -42,7 +42,7 @@ __all__ = [
 ]
 
 
-from mpmath.libmp import prec_to_dps
+from sympy.external.mpmath import prec_to_dps
 
 from sympy.core.expr import Expr
 from sympy.core.numbers import (Float, I, Rational, pi)
