@@ -942,6 +942,19 @@ def test_guard_against_indeterminate_evaluation():
     assert eq.subs([(x, 1), (y, oo)], simultaneous=True) is S.NaN
 
 
+def test_add_subs_proportional():
+    assert (2*x + 2*y).subs(x + y, t) == 2*t
+    assert (2*x + 2*y + x*y).subs(x + y, t) == 2*t + x*y
+    assert (-2*x - 2*y + z).subs(x + y, t) == -2*t + z
+    assert (x/2 + y/2 + z).subs(x + y, t) == t/2 + z
+    assert (2*x + 2*y + 3).subs(x + y + 1, t) == 2*t + 1
+    assert (2*x + 2*y + sin(x + y)).subs(x + y, t) == 2*t + sin(t)
+    e = 2*x + 3*y + z
+    assert e.subs(x + y, t) == e
+    e = x + y + z
+    assert e.subs(2*x + 2*y, t) == e
+
+
 def test_add_subs_multiplicity():
     w = Symbol('w')
     assert Add(x, y, z, z, evaluate=False).subs(x + y, t) == t + 2*z
