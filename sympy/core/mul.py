@@ -1833,6 +1833,24 @@ class Mul(Expr, AssocOp):
         else:
             co_residual = 1
 
+        # Integer powers of a power can be expressed in the units of
+        # a nested power without changing its branch. Keep those units
+        # for reconstruction, including any fractional remainder.
+        for outer in list(c) + list(old_c):
+            u, e = outer
+            if e is not S.One or not u.is_Pow:
+                continue
+            inner = base_exp(u)
+            if not ((inner in c and outer in old_c) or
+                    (outer in c and inner in old_c)):
+                continue
+            if any(d[inner].q != 1 for d in (c, old_c) if inner in d):
+                continue
+            if any(not d.get(outer, 0) + d.get(inner, 0) for d in (c, old_c)):
+                continue
+            for d in (c, old_c):
+                d[outer] += d.pop(inner, 0)
+
         # do quick tests to see if we can't succeed
 
         ok = True
