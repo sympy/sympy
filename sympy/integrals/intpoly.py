@@ -43,7 +43,9 @@ def polytope_integrate(poly, expr=None, *, clockwise=False, max_degree=None):
 
     expr : The input polynomial.
 
-    clockwise : Binary value to sort input points of 2-Polytope clockwise.(Optional)
+    clockwise : bool, optional
+        Reverse the vertex order of a 2D Polygon if its signed area is
+        positive, preserving the boundary. Otherwise leave it unchanged.
 
     max_degree : The maximum degree of any monomial of the input polynomial.(Optional)
 
@@ -63,7 +65,8 @@ def polytope_integrate(poly, expr=None, *, clockwise=False, max_degree=None):
     """
     if clockwise:
         if isinstance(poly, Polygon):
-            poly = Polygon(*point_sort(poly.vertices), evaluate=False)
+            if poly.area.is_positive:
+                poly = Polygon(*reversed(poly.vertices), evaluate=False)
         else:
             raise TypeError("clockwise=True works for only 2-Polytope"
                             "V-representation input")
@@ -79,7 +82,7 @@ def polytope_integrate(poly, expr=None, *, clockwise=False, max_degree=None):
             intersections = [intersection(poly[(i - 1) % plen], poly[i],
                                           "plane2D")
                              for i in range(0, plen)]
-            hp_params = poly
+            hp_params = [(a, S(b)) for a, b in poly]
             lints = len(intersections)
             facets = [Segment2D(intersections[i],
                                 intersections[(i + 1) % lints])
@@ -210,6 +213,7 @@ def main_integrate3d(expr, facets, vertices, hp_params, max_degree=None):
 
         for facet_count, hp in enumerate(hp_params):
             a, b = hp[0], hp[1]
+            _b = b/norm(a)
             x0 = vertices[facets[facet_count][0]]
 
             for i, monom in enumerate(flat_list):
@@ -227,8 +231,7 @@ def main_integrate3d(expr, facets, vertices, hp_params, max_degree=None):
                                                       z_index, x0, grad_terms,
                                                       i, vertices, hp)
                 monom[7] = value_over_face
-                result[expr] += value_over_face * \
-                    (b / norm(a)) / (dim_length + x_d + y_d + z_d)
+                result[expr] += monom[7]*_b/(dim_length + degree)
         return result
     else:
         integral_value = S.Zero
@@ -285,6 +288,7 @@ def main_integrate(expr, facets, hp_params, max_degree=None):
 
         for facet_count, hp in enumerate(hp_params):
             a, b = hp[0], hp[1]
+            _b = b/norm(a)
             x0 = facets[facet_count].points[0]
 
             for i, monom in enumerate(grad_terms):
@@ -304,11 +308,9 @@ def main_integrate(expr, facets, hp_params, max_degree=None):
                                                       grad_terms, i)
                 monom[3] = value_over_boundary
                 if value is not None:
-                    result[m] += value_over_boundary * \
-                                        (b / norm(a)) / (dim_length + degree)
+                    result[m] += monom[3]*_b/(dim_length + degree)
                 else:
-                    result[m] = value_over_boundary * \
-                                (b / norm(a)) / (dim_length + degree)
+                    result[m] = monom[3]*_b/(dim_length + degree)
         return result
     else:
         if not isinstance(expr, list):
@@ -355,25 +357,56 @@ def polygon_integrate(facet, hp_param, index, facets, vertices, expr, degree):
     expr = S(expr)
     if expr.is_zero:
         return S.Zero
-    result = S.Zero
     x0 = vertices[facet[0]]
-    facet_len = len(facet)
-    for i, fac in enumerate(facet):
-        side = (vertices[fac], vertices[facet[(i + 1) % facet_len]])
-        result += distance_to_side(x0, side, hp_param[0]) *\
-            lineseg_integrate(facet, i, side, expr, degree)
-    if not expr.is_number:
-        expr = diff(expr, x) * x0[0] + diff(expr, y) * x0[1] +\
-            diff(expr, z) * x0[2]
-        result += polygon_integrate(facet, hp_param, index, facets, vertices,
-                                    expr, degree - 1)
-    result /= (degree + 2)
-    return result
+    sides = _weighted_edges(facet, vertices, hp_param[0])
+
+    def integrate_face(expr, degree):
+        if expr.is_zero:
+            return S.Zero
+        result = _integrate_weighted_edges(sides, expr, degree)
+        if not expr.is_number:
+            expr = (diff(expr, x)*x0[0] + diff(expr, y)*x0[1] +
+                    diff(expr, z)*x0[2])
+            result += integrate_face(expr, degree - 1)
+        return result/(degree + 2)
+
+    return integrate_face(expr, degree)
+
+
+def _weighted_edges(facet, vertices, A):
+    """Return edges with nonzero signed distance times edge length."""
+    x0 = vertices[facet[0]]
+    a_norm = norm(A)
+    sides = []
+    for i in range(1, len(facet) - 1):
+        p, q = vertices[facet[i]], vertices[facet[i + 1]]
+        # Signed distance times edge length, cancelling the edge norm.
+        d = sum(a*b for a, b in zip(A, cross_product(x0, p, q)))/a_norm
+        if not d.is_zero:
+            sides.append(((p, q), d))
+    return sides
+
+
+def _integrate_weighted_edges(sides, expr, degree):
+    return sum((d * _lineseg_integrate(side, expr, degree)
+                for side, d in sides), S.Zero)
+
+
+def _lineseg_integrate(line_seg, expr, degree):
+    """Integrate a homogeneous polynomial on the unit parameter interval."""
+    if not degree or expr.is_zero:
+        return expr
+    x0, x1 = line_seg
+    result = expr.subs(dict(zip((x, y, z), x1)))
+    expr = sum((diff(expr, g)*v
+            for g, v in zip((x, y, z), x0) if v), S.Zero)
+    result += _lineseg_integrate(line_seg, expr, degree - 1)
+    return result/(degree + 1)
 
 
 def distance_to_side(point, line_seg, A):
-    """Helper function to compute the signed distance between given 3D point
-    and a line segment.
+    """Helper function to compute the signed distance to the
+    supporting line of an oriented facet edge.
 
     Parameters
     ==========
@@ -390,9 +423,11 @@ def distance_to_side(point, line_seg, A):
     -sqrt(2)/2
     """
     x1, x2 = line_seg
-    rev_normal = [-1 * S(i)/norm(A) for i in A]
-    vector = [x2[i] - x1[i] for i in range(0, 3)]
-    vector = [vector[i]/norm(vector) for i in range(0, 3)]
+    a_norm = norm(A)
+    rev_normal = [-S(i)/a_norm for i in A]
+    vector = [x2[i] - x1[i] for i in range(3)]
+    v_norm = norm(vector)
+    vector = [i/v_norm for i in vector]
 
     n_side = cross_product((0, 0, 0), rev_normal, vector)
     vectorx0 = [line_seg[0][i] - point[i] for i in range(0, 3)]
@@ -503,9 +538,10 @@ def integration_reduction(facets, index, a, b, expr, dims, degree):
 
 def left_integral2D(m, index, facets, x0, expr, gens):
     """Computes the left integral of Eq 10 in Chin et al.
-    For the 2D case, the integral is just an evaluation of the polynomial
-    at the intersection of two facets which is multiplied by the distance
-    between the first point of facet and that intersection.
+
+    For the 2D case, this is the polynomial evaluated at the
+    second endpoint of the facet multiplied by the facet's length.
+    The first endpoint contributes zero.
 
     Parameters
     ==========
@@ -513,7 +549,7 @@ def left_integral2D(m, index, facets, x0, expr, gens):
     m :
         No. of hyperplanes.
     index :
-        Index of facet to find intersections with.
+        Index of facet.
     facets :
         List of facets(Line Segments in 2D case).
     x0 :
@@ -534,27 +570,11 @@ def left_integral2D(m, index, facets, x0, expr, gens):
     >>> left_integral2D(3, 0, facets, facets[0].points[0], 1, (x, y))
     5
     """
-    value = S.Zero
-    for j in range(m):
-        intersect = ()
-        if j in ((index - 1) % m, (index + 1) % m):
-            intersect = intersection(facets[index], facets[j], "segment2D")
-        if intersect:
-            distance_origin = norm(tuple(map(lambda x, y: x - y,
-                                             intersect, x0)))
-            if is_vertex(intersect):
-                if isinstance(expr, Expr):
-                    if len(gens) == 3:
-                        expr_dict = {gens[0]: intersect[0],
-                                     gens[1]: intersect[1],
-                                     gens[2]: intersect[2]}
-                    else:
-                        expr_dict = {gens[0]: intersect[0],
-                                     gens[1]: intersect[1]}
-                    value += distance_origin * expr.subs(expr_dict)
-                else:
-                    value += distance_origin * expr
-    return value
+    side = facets[index]
+    p = side.p2
+    if isinstance(expr, Expr):
+        expr = expr.subs(dict(zip(gens, p)))
+    return side.length * expr
 
 
 def integration_reduction_dynamic(facets, index, a, b, expr, degree, dims,
@@ -692,15 +712,11 @@ def left_integral3D(facets, index, expr, vertices, hp_param, degree):
     >>> left_integral3D(facets, 3, 1, vertices, ([0, -1, 0], -5), 0)
     -50
     """
-    value = S.Zero
-    facet = facets[index]
-    x0 = vertices[facet[0]]
-    facet_len = len(facet)
-    for i, fac in enumerate(facet):
-        side = (vertices[fac], vertices[facet[(i + 1) % facet_len]])
-        value += distance_to_side(x0, side, hp_param[0]) * \
-            lineseg_integrate(facet, i, side, expr, degree)
-    return value
+    expr = _sympify(expr)
+    if expr.is_zero:
+        return S.Zero
+    sides = _weighted_edges(facets[index], vertices, hp_param[0])
+    return _integrate_weighted_edges(sides, expr, degree)
 
 
 def gradient_terms(binomial_power=0, no_of_gens=2):
@@ -798,6 +814,13 @@ def hyperplane_parameters(poly, vertices=None):
         for i, polygon in enumerate(poly):
             v1, v2, v3 = [vertices[vertex] for vertex in polygon[:3]]
             normal = cross_product(v1, v2, v3)
+            if not any(normal):
+                # The first three vertices may be collinear.
+                for vertex in polygon[3:]:
+                    v2, v3 = v3, vertices[vertex]
+                    normal = cross_product(v1, v2, v3)
+                    if any(normal):
+                        break
             b = sum(normal[j] * v1[j] for j in range(0, 3))
             fac = gcd_list(normal)
             if fac.is_zero:
