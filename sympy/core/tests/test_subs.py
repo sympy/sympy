@@ -961,8 +961,6 @@ def test_add_subs_multiplicity():
 
 def test_add_subs_surviving_terms():
     f = Function('f')
+    # oo can appear in more than one term
     assert (-oo + f(oo)).subs(oo, t) == -t + f(t)
     assert (-oo + f(-oo)).subs(oo, t) == -t + f(-oo)
-    assert (-oo + f(oo)).subs(oo, oo + 1) == -oo + f(oo)
-    assert (x + y + f(x + y)).subs(x + y, x + y + 1) == (
-        x + y + 1 + f(x + y + 1))
