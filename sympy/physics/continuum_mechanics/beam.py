@@ -56,6 +56,7 @@ def _singularity_spans(expr, x, L, u):
 
     Explanation
     ===========
+
     Advancing the polynomial from one span to the next accumulates the
     coefficients of the terms starting at the intervening breakpoint and
     re-expresses the result relative to the new span with
