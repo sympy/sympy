@@ -1644,6 +1644,7 @@ def test_piecewise__eval_is_meromorphic():
 
 
 def test_issue_28323():
+    yer = Symbol('yer', extended_real=True)
     assert simplify(Piecewise((1, (y >= 0) & (y**3 < -8)), (0, True))) == 0
     assert simplify(Piecewise((1, (y**2 < -1)), (0, True))) == 0
     assert simplify(Piecewise((1, Eq(y, 1) & (y**3 < -8)), (0, True))) == 0
@@ -1651,3 +1652,13 @@ def test_issue_28323():
     # Complex Symbol with Eq(y**2, -1) has complex roots y = +-I, must not collapse over Reals
     p_complex = Piecewise((1, Eq(y**2, -1)), (0, True))
     assert simplify(p_complex) == p_complex
+    # Extended real symbols can equal oo / -oo, so finite-real solving must not drop them
+    p_inf = Piecewise((1, Eq(1/yer, 0)), (0, True))
+    assert simplify(p_inf) == p_inf
+    assert p_inf.subs(yer, oo) == 1
+    p_inv_inf = Piecewise((1, Eq(1/yer, 0) & (yer >= 0)), (0, True))
+    assert simplify(p_inv_inf) == p_inv_inf
+    # Mixed Or with non-real Eq branch preserves complex roots while dropping false inequality branch
+    p_mixed = Piecewise((1, Eq(y**2, -1) | ((y >= 0) & (y**3 < -8))), (0, True))
+    assert simplify(p_mixed) == Piecewise((1, Eq(y**2, -1)), (0, True))
+    assert simplify(p_mixed).subs(y, I) == 1
