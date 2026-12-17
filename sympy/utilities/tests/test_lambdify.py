@@ -1449,14 +1449,27 @@ def test_numpy_array_arg():
     assert f(numpy.array([2.0, 1.0])) == 5
 
 
+def test_scipy_loggamma_negative_real_axis():
+    # loggamma is complex valued for negative non-integer real arguments;
+    # lambdify must not silently drop the imaginary part (log|gamma(x)|)
+    if not scipy:
+        skip("scipy not installed")
+
+    f = lambdify(x, loggamma(x), modules="scipy")
+    for v in (-0.5, -1.5, -2.5):
+        expected = complex(loggamma(v).evalf())
+        assert abs(f(complex(v)) - expected) < 1e-12
+    assert abs(f(2 + 1j) - complex(loggamma(2 + I).evalf())) < 1e-12
+
+    
 def test_scipy_fns():
     if not scipy:
         skip("scipy not installed")
 
     single_arg_sympy_fns = [Ei, erf, erfc, factorial, gamma, loggamma, digamma, Si, Ci]
     single_arg_scipy_fns = [scipy.special.expi, scipy.special.erf, scipy.special.erfc,
-        scipy.special.factorial, scipy.special.gamma, scipy.special.gammaln,
-                            scipy.special.psi, scipy.special.sici, scipy.special.sici]
+        scipy.special.factorial, scipy.special.gamma, scipy.special.loggamma,
+        scipy.special.psi, scipy.special.sici, scipy.special.sici]
     numpy.random.seed(0)
     for (sympy_fn, scipy_fn) in zip(single_arg_sympy_fns, single_arg_scipy_fns):
         f = lambdify(x, sympy_fn(x), modules="scipy")
@@ -1466,10 +1479,6 @@ def test_scipy_fns():
             # does not support complex numbers.
             # SymPy does not think so.
             if sympy_fn == factorial:
-                tv = numpy.abs(tv)
-            # SciPy supports gammaln for real arguments only,
-            # and there is also a branch cut along the negative real axis
-            if sympy_fn == loggamma:
                 tv = numpy.abs(tv)
             # SymPy's digamma evaluates as polygamma(0, z)
             # which SciPy supports for real arguments only
