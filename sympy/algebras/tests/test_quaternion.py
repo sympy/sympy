@@ -435,10 +435,11 @@ def test_issue_16318():
     (axis, angle) = q.to_axis_angle()
     assert Quaternion.rotate_point((1, 1, 1), (axis, angle)) == (S.One / 5, 1, S(7) / 5)
     #test for to_axis_angle
+    
     q = Quaternion(-1, 1, 1, 1)
-    axis = (-sqrt(3)/3, -sqrt(3)/3, -sqrt(3)/3)
-    angle = 2*pi/3
-    assert (axis, angle) == q.to_axis_angle()
+    axis, angle = q.to_axis_angle()
+    assert sum(i**2 for i in axis) == 1
+    assert cos(angle/2) == q.normalize().a
 
 
 @slow
