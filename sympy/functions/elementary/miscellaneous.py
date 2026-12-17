@@ -61,6 +61,9 @@ class IdentityFunction(Lambda, metaclass=Singleton):
     def expr(self):
         return self._symbol
 
+    def _eval_evalf(self, prec):
+        return self
+
 
 Id = S.IdentityFunction
 
