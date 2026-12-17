@@ -2455,7 +2455,7 @@ class LatexPrinter(Printer):
             vars_print,
             vars_print,
             self._print(s.base_set),
-            self._print(s.condition))
+            self.parenthesize(s.condition, PRECEDENCE["And"], strict=True))
 
     def _print_PowerSet(self, expr):
         arg_print = self._print(expr.args[0])
