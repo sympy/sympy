@@ -88,8 +88,10 @@ def test_hash_consistency_with_integers():
         assert len({ordinal, n, Integer(n)}) == 1
 
         assert omega_power == n
+        assert omega_power == ordinal
+        assert ordinal == omega_power
         assert hash(omega_power) == hash(n) == hash(Integer(n))
-        assert len({omega_power, n, Integer(n)}) == 1
+        assert len({omega_power, ordinal, n, Integer(n)}) == 1
 
 
 def test_ordinal_canonical():

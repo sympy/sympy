@@ -33,6 +33,8 @@ class OmegaPower(Basic):
         return self.args[1]
 
     def __eq__(self, other: object) -> bool:
+        if isinstance(other, Ordinal):
+            return other.terms == (self,)
         if not isinstance(other, OmegaPower):
             if not isinstance(other, (Integer, int)):
                 return NotImplemented
