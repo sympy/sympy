@@ -1518,3 +1518,12 @@ def test_Xor_relational_pairing():
     assert Xor(Eq(x, 1), Eq(1, x), Ne(x, 1)).canonical == Ne(x, 1)
     assert Xor(x > 1, x <= 1, Ge(1, x)).canonical == (x > 1)
     assert _canonical(Xor(x > 1, Lt(1, x), -x < -1, a)) == Xor(x > 1, a)
+
+def test_unevaluated_xor_normal_forms():
+    expr = Xor(a, a, b, evaluate=False)
+    assert simplify_logic(to_cnf(expr)) == b
+    assert simplify_logic(to_dnf(expr)) == b
+
+    expr = Not(expr)
+    assert simplify_logic(to_cnf(expr)) == ~b
+    assert simplify_logic(to_dnf(expr)) == ~b

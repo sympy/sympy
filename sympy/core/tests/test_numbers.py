@@ -78,9 +78,12 @@ def test_mod():
 
     a = Float(2.6)
 
-    assert (a % .2) == 0.0
+    assert (a % .2) == 2.6 % .2
     assert (a % 2).round(15) == 0.6
     assert (a % 0.5).round(15) == 0.1
+    assert Float(1e20) % Float(3) == Float(1)
+    assert Float(15000000000000004.) % Float(5000000000000001.) == Float(1)
+    assert Float(4) % Float(2) == 0  # Float(4) - Float(2) - Float(2) == 0
 
     p = Symbol('p', infinite=True)
 

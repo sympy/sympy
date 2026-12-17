@@ -4,6 +4,7 @@ from sympy.functions.elementary.miscellaneous import sqrt
 
 from sympy.core import S, Rational
 
+from sympy.integrals.integrals import Integral
 from sympy.integrals.intpoly import (decompose, best_origin, distance_to_side,
                                      norm,
                                      polytope_integrate, point_sort,
@@ -13,7 +14,7 @@ from sympy.integrals.intpoly import (decompose, best_origin, distance_to_side,
                                      integration_reduction_dynamic, is_vertex)
 
 from sympy.geometry.line import Segment2D
-from sympy.geometry.polygon import Polygon
+from sympy.geometry.polygon import Polygon, RegularPolygon
 from sympy.geometry.point import Point, Point2D
 from sympy.abc import x, y, z
 
@@ -22,6 +23,7 @@ from sympy.testing.pytest import slow
 
 def test_norm_point():
     assert norm(Point(1, 2, 2, 4)) == 5
+    assert norm(Point(0, 0, 3)) == 3
 
 
 def test_decompose():
@@ -319,8 +321,7 @@ def test_polytope_integrate():
                                  [24, 18, 11], [25, 15, 12], [12, 17, 25],
                                  [29, 27, 19], [20, 26, 28], [28, 26, 21],
                                  [22, 27, 29]]
-    assert Abs(polytope_integrate(octahedron_five_compound, expr)) - 0.353553\
-        < 1e-6
+    assert Abs(polytope_integrate(octahedron_five_compound, expr) - 0.353553) < 1e-6
 
     cube_five_compound = [[(-0.1624598481164531631, -0.5, -0.6881909602355867691),
                            (-0.1624598481164531631, 0.5, -0.6881909602355867691),
@@ -522,6 +523,38 @@ def test_point_sort():
     assert polytope_integrate(fig6, x*y, clockwise = True) == Rational(1, 8)
 
 
+def test_polytope_integrate_clockwise():
+    p = Polygon((0, 0), (4, 0), (4, 1), (1, 1),
+                (1, 3), (4, 3), (4, 4), (0, 4))
+    for poly in (p, Polygon(*reversed(p.vertices))):
+        assert polytope_integrate(poly, 1, clockwise=True) == 10
+        assert polytope_integrate(poly, x, clockwise=True) == 17
+        assert polytope_integrate(poly, [1, x, x*y], clockwise=True,
+                                  max_degree=2) == {1: 10, x: 17, x*y: 34}
+
+    for r in (1, -1):
+        poly = RegularPolygon((0, 0), r, 4)
+        assert polytope_integrate(poly, 1, clockwise=True) == 2
+
+
+def test_collinear_face_vertices():
+    vertices = [(0, 0, 0), (0, 0, 1), (0, 1, 0), (0, 1, 1),
+                (1, 0, 0), (1, 0, 1), (1, 1, 0), (1, 1, 1),
+                (S.Half, 1, 1)]
+    faces = [[3, 8, 7, 6, 2], [1, 5, 7, 8, 3], [5, 4, 6, 7],
+             [0, 4, 5, 1], [2, 6, 4, 0], [2, 0, 1, 3]]
+    poly = [vertices] + faces
+    assert polytope_integrate(poly, 1) == 1
+    assert polytope_integrate(poly, x*y) == S.One/4
+    assert polytope_integrate(poly, max_degree=1) == {
+        1: 1, x: S.Half, y: S.Half, z: S.Half}
+
+
+def test_hyperplane_integer_offsets():
+    poly = [((-1, 0), 0), ((0, 1), 1), ((1, 0), 1), ((0, -1), 0)]
+    assert polytope_integrate(poly, [x], max_degree=1) == {x: S.Half}
+
+
 def test_polytopes_intersecting_sides():
     fig5 = Polygon(Point(-4.165, -0.832), Point(-3.668, 1.568),
                    Point(-3.266, 1.279), Point(-1.090, -2.080),
@@ -537,11 +570,43 @@ def test_polytopes_intersecting_sides():
         S(88161333955921)/(3*10**12)
 
 
+def test_self_intersecting_polygon():
+    p = Polygon((0, 0), (1, 0), (0, 1), (1, 1))
+    assert p.area == 0
+    expected = {1: 0, x: 0, y: S.One/6, x*y: S.One/12}
+    for expr, value in expected.items():
+        assert polytope_integrate(p, expr) == value
+    assert polytope_integrate(p, list(expected), max_degree=2) == expected
+    p = Polygon((0, 0), (1, 0), (0, 1), (2, 1))
+    assert polytope_integrate(p, 1) == S.Half
+    assert polytope_integrate(p, x*y) == S(11)/24
+
+
+def test_collinear_polygon_sides():
+    # **if** main_integrate were reached with collinear points
+    # on former master, it would have produced the wrong result.
+    p = Polygon((0, 1), (2, 1), (2, 0), (0, 0))
+    facets = p.sides
+    hp = hyperplane_parameters(p)
+    # Polygon removes collinear vertices, even with evaluate=False
+    # so force a pair in here.
+    facets[:1] = [Segment2D((0, 1), (1, 1)), Segment2D((1, 1), (2, 1))]
+    hp[:1] = [hp[0], hp[0]]
+    assert main_integrate(S.One, facets, hp) == 2
+    assert main_integrate(x*y, facets, hp) == 1
+    result = main_integrate(0, facets, hp, max_degree=2)
+    assert result[1] == 2
+    assert result[x*y] == 1
+
+
 def test_polytope_integrate_polynomial_coefficients():
     square = Polygon((0, 0), (0, 1), (1, 1), (1, 0))
     expr = sqrt(3)*(2*x - 1)
     assert polytope_integrate(square, expr) == 0
     assert polytope_integrate(square, z*x) == z/2
+    # Substitution at a vertex must not replace bound variables.
+    c = Integral(x, (x, 0, 1))
+    assert polytope_integrate(square, c*y) == c/2
     assert polytope_integrate(square, [z, x], max_degree=0) == {z: z}
     assert polytope_integrate(square, [expr, z*x, x**2], max_degree=1) == {
         expr: 0, z*x: z/2}
@@ -551,6 +616,7 @@ def test_polytope_integrate_polynomial_coefficients():
     tetrahedron = [[(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)],
                    [0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]
     assert polytope_integrate(tetrahedron, sqrt(3)*(z + 1)) == 5*sqrt(3)/24
+    assert polytope_integrate(tetrahedron, c*y) == c/24
     assert polytope_integrate(tetrahedron, max_degree=0) == {
         1: S.One/6}
 

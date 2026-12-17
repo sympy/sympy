@@ -333,6 +333,8 @@ class Integral(AddWithLimits):
                     got_none = True
             # take integration symbol out of free since it will be replaced
             # with the free symbols in the limits
+            if xab[0] in free:
+                got_none = True
             free.discard(xab[0])
             # add in the new symbols
             for i in xab[1:]:
