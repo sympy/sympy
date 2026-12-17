@@ -1,4 +1,5 @@
 """Implementation of :class:`FractionField` class. """
+from __future__ import annotations
 
 
 from sympy.polys.domains.field import Field
@@ -80,6 +81,8 @@ class FractionField(Field, CompositeDomain):
     def from_QQ_python(K1, a, K0):
         """Convert a Python ``Fraction`` object to ``dtype``. """
         return K1(K1.dom.convert(a, K0))
+
+    from_QQ = from_QQ_python
 
     def from_ZZ_gmpy(K1, a, K0):
         """Convert a GMPY ``mpz`` object to ``dtype``. """

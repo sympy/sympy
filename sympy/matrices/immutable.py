@@ -1,3 +1,4 @@
+from __future__ import annotations
 from sympy.core import Basic, Dict, Tuple
 from sympy.core.numbers import Integer
 from sympy.core.cache import cacheit
@@ -45,7 +46,7 @@ class ImmutableRepMatrix(RepMatrix, MatrixExpr): # type: ignore
         return cls._new(*args, **kwargs)
 
     def __hash__(self):
-        return MatrixExpr.__hash__(self)
+        return hash((ImmutableRepMatrix, self.shape))
 
     def copy(self):
         return self

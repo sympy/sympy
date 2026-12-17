@@ -12,6 +12,7 @@ Medium Term Todo:
 * Get UGate to work with either sympy/numpy matrices and output either
   format. This should also use the matrix slots.
 """
+from __future__ import annotations
 
 from itertools import chain
 import random
@@ -864,7 +865,7 @@ Phase = S = PhaseGate
 #-----------------------------------------------------------------------------
 
 
-class CNotGate(HermitianOperator, CGate, TwoQubitGate):
+class CNotGate(HermitianOperator, CGate, TwoQubitGate): # type: ignore
     """Two qubit controlled-NOT.
 
     This gate performs the NOT or X gate on the target qubit if the control

@@ -1,4 +1,7 @@
 """Implementation of :class:`IntegerRing` class. """
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from sympy.external.gmpy import MPZ, GROUND_TYPES
 
@@ -12,13 +15,15 @@ from sympy.polys.domains.groundtypes import (
 from sympy.polys.domains.characteristiczero import CharacteristicZero
 from sympy.polys.domains.ring import Ring
 from sympy.polys.domains.simpledomain import SimpleDomain
+from sympy.polys.domains.conjugatedomain import ConjugateDomain
 from sympy.polys.polyerrors import CoercionFailed
 from sympy.utilities import public
 
-import math
+if TYPE_CHECKING:
+    from sympy.polys.domains.cyclotomicfield import CyclotomicField
 
 @public
-class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain):
+class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain, ConjugateDomain):
     r"""The domain ``ZZ`` representing the integers `\mathbb{Z}`.
 
     The :py:class:`IntegerRing` class represents the ring of integers as a
@@ -124,6 +129,16 @@ class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain):
         """
         return self.get_field().algebraic_field(*extension, alias=alias)
 
+    def cyclotomic_field(
+        self,
+        n: int,
+        ss: bool = True,
+        alias: str = "zeta",
+        root_index: int = -1,
+    ) -> CyclotomicField:
+        from sympy.polys.domains.cyclotomicfield import CyclotomicField
+        return CyclotomicField(n, ss=ss, alias=alias, root_index=root_index)
+
     def from_AlgebraicField(K1, a, K0):
         """Convert a :py:class:`~.ANP` object to :ref:`ZZ`.
 
@@ -131,38 +146,6 @@ class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain):
         """
         if a.is_ground:
             return K1.convert(a.LC(), K0.dom)
-
-    def log(self, a, b):
-        r"""Logarithm of *a* to the base *b*.
-
-        Parameters
-        ==========
-
-        a: number
-        b: number
-
-        Returns
-        =======
-
-        $\\lfloor\log(a, b)\\rfloor$:
-            Floor of the logarithm of *a* to the base *b*
-
-        Examples
-        ========
-
-        >>> from sympy import ZZ
-        >>> ZZ.log(ZZ(8), ZZ(2))
-        3
-        >>> ZZ.log(ZZ(9), ZZ(2))
-        3
-
-        Notes
-        =====
-
-        This function uses ``math.log`` which is based on ``float`` so it will
-        fail for large integer arguments.
-        """
-        return self.dtype(int(math.log(int(a), b)))
 
     def from_FF(K1, a, K0):
         """Convert ``ModularInteger(int)`` to GMPY's ``mpz``. """
@@ -217,6 +200,10 @@ class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain):
         if a.y == 0:
             return a.x
 
+    def from_GaussianRationalField(K1, a, K0):
+        if a.y == 0 and a.x.denominator == 1:
+            return a.x.numerator
+
     def from_EX(K1, a, K0):
         """Convert ``Expression`` to GMPY's ``mpz``. """
         if a.is_Integer:
@@ -270,6 +257,10 @@ class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain):
     def factorial(self, a):
         """Compute factorial of ``a``. """
         return factorial(a)
+
+    def conjugate(self, a: MPZ) -> MPZ:
+        """Returns the complex conjugate of ``a``."""
+        return a
 
 
 ZZ = IntegerRing()

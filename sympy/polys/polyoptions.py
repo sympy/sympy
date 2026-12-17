@@ -559,14 +559,9 @@ class Extension(Option, metaclass=OptionType):
         elif extension == 0:
             raise OptionError("'False' is an invalid argument for 'extension'")
         else:
-            if not hasattr(extension, '__iter__'):
-                extension = {extension}
-            else:
-                if not extension:
-                    extension = None
-                else:
-                    extension = set(extension)
-
+            extension = set(extension) if hasattr(extension, '__iter__') else {extension}
+            if not extension:
+                raise OptionError("An empty iterable is an invalid argument for 'extension'")
             return extension
 
     @classmethod

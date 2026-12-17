@@ -1,3 +1,4 @@
+from __future__ import annotations
 from sympy.calculus.accumulationbounds import AccumBounds
 from sympy.core import S, Symbol, Add, sympify, Expr, PoleError, Mul
 from sympy.core.exprtools import factor_terms
@@ -175,6 +176,21 @@ class Limit(Expr):
         isyms.difference_update(self.args[1].free_symbols)
         isyms.update(self.args[2].free_symbols)
         return isyms
+
+
+    @property
+    def bound_symbols(self):
+        """Return the bound symbols of the limit.
+
+        Examples
+        ========
+
+        >>> from sympy import Limit
+        >>> from sympy.abc import x, y
+        >>> Limit(x + y, x, 0).bound_symbols
+        (x,)
+        """
+        return (self.args[1],)
 
 
     def pow_heuristics(self, e, z, z0, dir):

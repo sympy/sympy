@@ -399,53 +399,10 @@ class RepMatrix(MatrixBase):
         return self._fromrep(self._rep.applyfunc(abs))
 
     def _eval_conjugate(self):
-        rep = self._rep
-        domain = rep.domain
-        if domain in (ZZ, QQ):
-            return self.copy()
-        else:
-            return self._fromrep(rep.applyfunc(lambda e: e.conjugate()))
+        return self._fromrep(self._rep.conjugate())
 
-    def equals(self, other, failing_expression=False):
-        """Applies ``equals`` to corresponding elements of the matrices,
-        trying to prove that the elements are equivalent, returning True
-        if they are, False if any pair is not, and None (or the first
-        failing expression if failing_expression is True) if it cannot
-        be decided if the expressions are equivalent or not. This is, in
-        general, an expensive operation.
-
-        Examples
-        ========
-
-        >>> from sympy import Matrix
-        >>> from sympy.abc import x
-        >>> A = Matrix([x*(x - 1), 0])
-        >>> B = Matrix([x**2 - x, 0])
-        >>> A == B
-        False
-        >>> A.simplify() == B.simplify()
-        True
-        >>> A.equals(B)
-        True
-        >>> A.equals(2)
-        False
-
-        See Also
-        ========
-        sympy.core.expr.Expr.equals
-        """
-        if self.shape != getattr(other, 'shape', None):
-            return False
-
-        rv = True
-        for i in range(self.rows):
-            for j in range(self.cols):
-                ans = self[i, j].equals(other[i, j], failing_expression)
-                if ans is False:
-                    return False
-                elif ans is not True and rv is True:
-                    rv = ans
-        return rv
+    def _eval_adjoint(self):
+        return self._fromrep(self._rep.adjoint())
 
     def inv_mod(M, m):
         r"""

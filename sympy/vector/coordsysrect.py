@@ -1,3 +1,4 @@
+from __future__ import annotations
 from collections.abc import Callable
 
 from sympy.core.basic import Basic
@@ -80,6 +81,7 @@ class CoordSys3D(Basic):
                 if isinstance(transformation[0], MatrixBase):
                     rotation_matrix = transformation[0]
                     location = transformation[1]
+                    transformation = None
                 else:
                     transformation = Lambda(transformation[0],
                                             transformation[1])
@@ -392,7 +394,7 @@ class CoordSys3D(Basic):
                 return lambda r, theta, h: (S.One, r, S.One)
             raise ValueError('Wrong set of parameters.'
                              ' Type of coordinate system is not defined')
-        return CoordSys3D._calculate_lame_coefficients(curv_coord_name)
+        return CoordSys3D._calculate_lame_coeff(curv_coord_name)
 
     @staticmethod
     def _calculate_lame_coeff(equations):
@@ -605,7 +607,7 @@ class CoordSys3D(Basic):
         """
         Returns the change-of-basis matrix from the ``other`` coordinate system
         to this coordinate system. This matrix transforms the components of a
-        vector defined in ``other`` to componenets of a vector defined in
+        vector defined in ``other`` to components of a vector defined in
         this system. The columns of this matrix represent the base vectors of
         the ``other`` system in terms of base vectors of this
         coordinate system.
@@ -658,13 +660,13 @@ class CoordSys3D(Basic):
         >>> vN_matrix = T_fromA_toN * vA_matrix
         >>> vN_matrix
         Matrix([
-        [                     1],
-        [-3*sin(q1) + 2*cos(q1)],
-        [ 2*sin(q1) + 3*cos(q1)]])
+        [                    1],
+        [2*cos(q1) - 3*sin(q1)],
+        [2*sin(q1) + 3*cos(q1)]])
         >>> vA = A.i + 2 * A.j + 3 * A.k
         >>> vN = express(vA, N)
         >>> vN
-        N.i + (-3*sin(q1) + 2*cos(q1))*N.j + (2*sin(q1) + 3*cos(q1))*N.k
+        N.i + (2*cos(q1) - 3*sin(q1))*N.j + (2*sin(q1) + 3*cos(q1))*N.k
 
         Change-of-basis matrix from spherical to Cartesian coordinates:
 

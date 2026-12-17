@@ -1,4 +1,5 @@
 """Tests for options manager for :class:`Poly` and public API functions. """
+from __future__ import annotations
 
 from sympy.polys.polyoptions import (
     Options, Expand, Gens, Wrt, Sort, Order, Field, Greedy, Domain,
@@ -267,8 +268,6 @@ def test_Extension_preprocess():
     assert Extension.preprocess(True) is True
     assert Extension.preprocess(1) is True
 
-    assert Extension.preprocess([]) is None
-
     assert Extension.preprocess(sqrt(2)) == {sqrt(2)}
     assert Extension.preprocess([sqrt(2)]) == {sqrt(2)}
 
@@ -276,6 +275,9 @@ def test_Extension_preprocess():
 
     raises(OptionError, lambda: Extension.preprocess(False))
     raises(OptionError, lambda: Extension.preprocess(0))
+    raises(OptionError, lambda: Extension.preprocess(()))
+    raises(OptionError, lambda: Extension.preprocess([]))
+    raises(OptionError, lambda: Extension.preprocess(iter(())))
 
 
 def test_Extension_postprocess():

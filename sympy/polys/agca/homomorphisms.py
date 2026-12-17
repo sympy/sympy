@@ -5,6 +5,7 @@ This module implements classes for representing homomorphisms of rings and
 their modules. Instead of instantiating the classes directly, you should use
 the function ``homomorphism(from, to, matrix)`` to create homomorphism objects.
 """
+from __future__ import annotations
 
 
 from sympy.polys.agca.modules import (Module, FreeModule, QuotientModule,
@@ -176,7 +177,7 @@ class ModuleHomomorphism:
 
     def restrict_codomain(self, sm):
         """
-        Return ``self``, with codomain restricted to to ``sm``.
+        Return ``self``, with codomain restricted to ``sm``.
 
         Here ``sm`` has to be a submodule of ``self.codomain`` containing the
         image.

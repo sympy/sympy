@@ -60,44 +60,58 @@ class Sum(AddWithLimits, ExprWithIntLimits):
     Finite sums
     ===========
 
-    For finite sums (and sums with symbolic limits assumed to be finite) we
-    follow the summation convention described by Karr [1], especially
-    definition 3 of section 1.4. The sum:
+    For finite sums (and sums with symbolic limits assumed to be finite), the
+    sum
 
     .. math::
 
-        \sum_{m \leq i < n} f(i)
+        S_a^b = \sum_{a \leq i \leq b} f(i)
 
-    has *the obvious meaning* for `m < n`, namely:
-
-    .. math::
-
-        \sum_{m \leq i < n} f(i) = f(m) + f(m+1) + \ldots + f(n-2) + f(n-1)
-
-    with the upper limit value `f(n)` excluded. The sum over an empty set is
-    zero if and only if `m = n`:
+    has *the obvious meaning* for `a \leq b`, namely:
 
     .. math::
 
-        \sum_{m \leq i < n} f(i) = 0  \quad \mathrm{for} \quad  m = n
+        S_a^b = \sum_{a \leq i \leq b} f(i) = f(a) + f(a+1) + \cdots + f(b-1) + f(b) \quad \mathrm{for} \quad a \leq b
 
-    Finally, for all other sums over empty sets we assume the following
-    definition:
+    with the lower and upper limit values `f(a)` and `f(b)` included.
 
-    .. math::
-
-        \sum_{m \leq i < n} f(i) = - \sum_{n \leq i < m} f(i)  \quad \mathrm{for} \quad  m > n
-
-    It is important to note that Karr defines all sums with the upper
-    limit being exclusive. This is in contrast to the usual mathematical notation,
-    but does not affect the summation convention. Indeed we have:
+    The convention for summations is built upon a single, elegant objective:
+    for any summation `S_a^b`, the following additivity rule must hold true for
+    all integers `a`, `b` and `c`:
 
     .. math::
 
-        \sum_{m \leq i < n} f(i) = \sum_{i = m}^{n - 1} f(i)
+        S_a^{b-1} + S_b^c = S_a^c
 
-    where the difference in notation is intentional to emphasize the meaning,
-    with limits typeset on the top being inclusive.
+    This property is directly analogous to the additivity rule for definite
+    integrals.  By enforcing this consistency, the convention naturally extends
+    the definition of a sum to cases where the lower bound is not strictly less
+    than the upper bound, i.e. `a \nless b`, resulting in the following
+    generalizations:
+
+    .. math::
+        S_b^{b-1} = 0 \quad \mbox{because} \quad S_a^{b-1} + S_b^{b-1} = S_a^{b-1}
+
+    and
+
+    .. math::
+        S_a^b = -S_{b+1}^{a-1} \quad \mbox{because} \quad S_a^b + S_{b+1}^{a-1} = S_a^{a-1} = 0
+
+    therefore, in case `a > b`:
+
+    .. math::
+        S_a^b = -S_{b+1}^{a-1} = - \sum_{b + 1 \leq i \leq a - 1} f(i) = - f(b+1) - f(b+2) - \cdots - f(a-1)
+
+    with the lower and upper limit values `f(b)` and `f(a)` excluded.
+
+    .. note::
+
+       The closed forms returned by ``Sum.doit()`` and ``summation()`` are
+       guaranteed to be correct only when the series converges. A
+       ``Piecewise`` guard attached to a result is a condition under which the
+       summation routine supplies that formula. It is not a convergence test,
+       and it does not necessarily describe the full convergence domain. The
+       same applies to sums of matrices, which are evaluated entry by entry.
 
     Examples
     ========
@@ -118,6 +132,16 @@ class Sum(AddWithLimits, ExprWithIntLimits):
     Piecewise((1/(1 - x), Abs(x) < 1), (Sum(x**k, (k, 0, oo)), True))
     >>> Sum(x**k/factorial(k), (k, 0, oo)).doit()
     exp(x)
+
+    An entrywise result can contain finite closed forms even when another
+    entry diverges:
+
+    >>> from sympy import Matrix, Rational
+    >>> A = Matrix([[Rational(1, 2), 0], [0, 2]])
+    >>> Sum(A**n, (n, 0, oo)).doit()
+    Matrix([
+    [2,  0],
+    [0, oo]])
 
     Here are examples to do summation with symbolic indices.  You
     can use either Function of IndexedBase classes:
@@ -741,7 +765,7 @@ class Sum(AddWithLimits, ExprWithIntLimits):
             1.28333333333333
             >>> s, e = Sum(1/k, (k, 2, 5)).euler_maclaurin()
             >>> s
-            -log(2) + 7/20 + log(5)
+            -log(2) + log(5) + 7/20
             >>> from sympy import sstr
             >>> print(sstr((s.evalf(), e.evalf()), full_prec=True))
             (1.26629073187415, 0.0175000000000000)
@@ -935,7 +959,16 @@ def summation(f, *symbols, **kwargs):
                                   i = a
 
     If it cannot compute the sum, it returns an unevaluated Sum object.
-    Repeated sums can be computed by introducing additional symbols tuples::
+    Repeated sums can be computed by introducing additional limit tuples.
+
+    .. note::
+
+       The closed forms returned by ``Sum.doit()`` and ``summation()`` are
+       guaranteed to be correct only when the series converges. A
+       ``Piecewise`` guard attached to a result is a condition under which the
+       summation routine supplies that formula. It is not a convergence test,
+       and it does not necessarily describe the full convergence domain. The
+       same applies to sums of matrices, which are evaluated entry by entry.
 
     Examples
     ========
@@ -951,6 +984,13 @@ def summation(f, *symbols, **kwargs):
     Sum(log(n)**(-n), (n, 2, oo))
     >>> summation(i, (i, 0, n), (n, 0, m))
     m**3/6 + m**2/2 + m/3
+
+    A condition attached to a closed form is not necessarily a complete
+    convergence condition:
+
+    >>> r = symbols('r')
+    >>> summation(r**n, (n, 0, oo))
+    Piecewise((1/(1 - r), Abs(r) < 1), (Sum(r**n, (n, 0, oo)), True))
 
     >>> from sympy.abc import x
     >>> from sympy import factorial
@@ -1448,7 +1488,7 @@ def eval_sum_residue(f, i_a_b):
     Infinite series of even rational functions.
 
     >>> Sum(1 / (x**2 + 1), (x, 0, oo)).doit()
-    1/2 + pi/(2*tanh(pi))
+    pi/(2*tanh(pi)) + 1/2
 
     Infinite series of alternating even rational functions.
 
@@ -1460,13 +1500,13 @@ def eval_sum_residue(f, i_a_b):
     formula can handle.
 
     >>> Sum(1 / (x**2 + 2*x + 2), (x, -1, oo)).doit()
-    1/2 + pi/(2*tanh(pi))
+    pi/(2*tanh(pi)) + 1/2
     >>> Sum(1 / (x**2 + 4*x + 5), (x, -2, oo)).doit()
-    1/2 + pi/(2*tanh(pi))
+    pi/(2*tanh(pi)) + 1/2
     >>> Sum(1 / (x**2 + 1), (x, 1, oo)).doit()
-    -1/2 + pi/(2*tanh(pi))
+    pi/(2*tanh(pi)) - 1/2
     >>> Sum(1 / (x**2 + 1), (x, 2, oo)).doit()
-    -1 + pi/(2*tanh(pi))
+    pi/(2*tanh(pi)) - 1
 
     References
     ==========

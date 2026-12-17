@@ -1,3 +1,4 @@
+from __future__ import annotations
 
 from sympy.printing.pycode import AbstractPythonCodePrinter, ArrayPrinter
 from sympy.matrices.expressions import MatrixExpr
@@ -292,6 +293,8 @@ class TorchPrinter(ArrayPrinter, AbstractPythonCodePrinter):
     _ones = "ones"
     _zeros = "zeros"
 
-def torch_code(expr, requires_grad=False, dtype="torch.float64", **settings):
-    printer = TorchPrinter(settings={'requires_grad': requires_grad, 'dtype': dtype})
-    return printer.doprint(expr, **settings)
+def torch_code(expr, requires_grad=False, dtype="torch.float64", assign_to=None,
+               **settings):
+    settings.update(requires_grad=requires_grad, dtype=dtype)
+    printer = TorchPrinter(settings=settings)
+    return printer.doprint(expr, assign_to=assign_to)

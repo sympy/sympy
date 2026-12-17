@@ -3,6 +3,7 @@
 Includes functions for fast creating matrices like zero, one/eye, random
 matrix, etc.
 """
+from __future__ import annotations
 from .exceptions import ShapeError, NonSquareMatrixError
 from .kind import MatrixKind
 from .dense import (
@@ -28,6 +29,7 @@ from .expressions import (
     MatrixSlice, BlockDiagMatrix, BlockMatrix, FunctionMatrix, Identity,
     Inverse, MatAdd, MatMul, MatPow, MatrixExpr, MatrixSymbol, Trace,
     Transpose, ZeroMatrix, OneMatrix, blockcut, block_collapse, matrix_symbols, Adjoint,
+    Conjugate,
     hadamard_product, HadamardProduct, HadamardPower, Determinant, det,
     diagonalize_vector, DiagMatrix, DiagonalMatrix, DiagonalOf, trace,
     DotProduct, kronecker_product, KroneckerProduct,
@@ -61,7 +63,7 @@ __all__ = [
     'MatrixSlice', 'BlockDiagMatrix', 'BlockMatrix', 'FunctionMatrix',
     'Identity', 'Inverse', 'MatAdd', 'MatMul', 'MatPow', 'MatrixExpr',
     'MatrixSymbol', 'Trace', 'Transpose', 'ZeroMatrix', 'OneMatrix',
-    'blockcut', 'block_collapse', 'matrix_symbols', 'Adjoint',
+    'blockcut', 'block_collapse', 'matrix_symbols', 'Adjoint', 'Conjugate',
     'hadamard_product', 'HadamardProduct', 'HadamardPower', 'Determinant',
     'det', 'diagonalize_vector', 'DiagMatrix', 'DiagonalMatrix',
     'DiagonalOf', 'trace', 'DotProduct', 'kronecker_product',

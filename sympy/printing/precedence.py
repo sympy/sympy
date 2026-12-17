@@ -2,6 +2,7 @@
 
 
 # Default precedence values for some basic types
+from __future__ import annotations
 PRECEDENCE = {
     "Lambda": 1,
     "Xor": 10,
@@ -62,6 +63,10 @@ def precedence_Mul(item):
     from sympy.core.function import Function
     if any(hasattr(arg, 'precedence') and isinstance(arg, Function) and
            arg.precedence < PRECEDENCE["Mul"] for arg in item.args):
+        return PRECEDENCE["Mul"]
+
+    from sympy.core.expr import UnevaluatedExpr
+    if any(isinstance(a, UnevaluatedExpr) for a in item.args):
         return PRECEDENCE["Mul"]
 
     if item.could_extract_minus_sign():
@@ -174,6 +179,10 @@ def precedence_traditional(item):
         return precedence_traditional(item.args[0])
 
     n = item.__class__.__name__
+    if n == "Mul" and item.could_extract_minus_sign():
+            return PRECEDENCE["Add"]
+    if n in PRECEDENCE_FUNCTIONS:
+        return PRECEDENCE_FUNCTIONS[n](item)
     if n in PRECEDENCE_TRADITIONAL:
         return PRECEDENCE_TRADITIONAL[n]
 

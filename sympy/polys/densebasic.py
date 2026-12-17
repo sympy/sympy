@@ -849,16 +849,19 @@ def dmp_ground_nth(f: dmp[Er], N: tuple[int, ...], u: int, K: Domain[Er]) -> Er:
     2
 
     """
+    for n in N:
+        if n < 0:
+            raise IndexError(
+                "exponent `n` must be non-negative, got %i" % n)
+
     v = u
 
     for n in N:
-        if n < 0:
-            raise IndexError("`n` must be non-negative, got %i" % n)
-        elif n >= len(f):
-            return K.zero
-        else:
+        if n < len(f):
             d = dmp_degree(f, v)
             f, v = f[d - n], v - 1
+        else:
+            return K.zero
 
     return _dmp_ground(f)
 
@@ -2081,18 +2084,7 @@ def dmp_slice_in(f: dmp[Er], m: int, n: int, j: int, u: int, K: Domain[Er]) -> d
         return _dmp(dup_slice(_dup(f), m, n, K))
 
     d: dict[tuple[int, ...], Er] = dmp_to_dict(f, u, K)
-    g: dict[tuple[int, ...], Er] = {}
-
-    for monom, coeff in d.items():
-        k = monom[j]
-
-        if k < m or k >= n:
-            monom = monom[:j] + (0,) + monom[j + 1 :]
-
-        if monom in g:
-            g[monom] += coeff
-        else:
-            g[monom] = coeff
+    g = {monom: coeff for monom, coeff in d.items() if m <= monom[j] < n}
 
     return dmp_from_dict(g, u, K)
 

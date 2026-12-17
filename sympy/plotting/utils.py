@@ -1,3 +1,4 @@
+from __future__ import annotations
 from sympy.core.containers import Tuple
 from sympy.core.basic import Basic
 from sympy.core.expr import Expr
@@ -25,8 +26,7 @@ def _get_free_symbols(exprs):
     if all(callable(e) for e in exprs):
         return set()
 
-    free = set().union(*[e.atoms(Indexed) for e in exprs])
-    free = free.union(*[e.atoms(AppliedUndef) for e in exprs])
+    free = set().union(*(e.atoms(Indexed, AppliedUndef) for e in exprs))
     return free or set().union(*[e.free_symbols for e in exprs])
 
 

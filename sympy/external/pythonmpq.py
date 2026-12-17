@@ -35,7 +35,6 @@ from math import gcd
 from decimal import Decimal
 from fractions import Fraction
 import sys
-from typing import Type
 
 
 # Used for __hash__
@@ -118,6 +117,12 @@ class PythonMPQ:
     def __float__(self):
         """Convert to float (approximately)"""
         return self.numerator / self.denominator
+
+    def __floor__(self):
+        return self.numerator // self.denominator
+
+    def __ceil__(self):
+        return -((-self.numerator) // self.denominator)
 
     def __bool__(self):
         """True/False if nonzero/zero"""
@@ -331,7 +336,7 @@ class PythonMPQ:
         else:
             return NotImplemented
 
-    _compatible_types: tuple[Type, ...] = ()
+    _compatible_types: tuple[type, ...] = ()
 
 #
 # These are the types that PythonMPQ will interoperate with for operations

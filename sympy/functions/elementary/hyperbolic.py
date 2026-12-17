@@ -1,3 +1,5 @@
+from __future__ import annotations
+from typing import TYPE_CHECKING
 from sympy.core import S, sympify, cacheit
 from sympy.core.add import Add
 from sympy.core.function import DefinedFunction, ArgumentIndexError
@@ -15,6 +17,11 @@ from sympy.functions.elementary.trigonometric import (
     acos, acot, asin, atan, cos, cot, csc, sec, sin, tan,
     _imaginary_unit_as_coefficient)
 from sympy.polys.specialpolys import symmetric_poly
+
+
+if TYPE_CHECKING:
+    from typing import ClassVar
+    from sympy.core.expr import Expr
 
 
 def _rewrite_hyperbolics_as_exp(expr):
@@ -366,6 +373,15 @@ class sinh(HyperbolicFunction):
         if rest.is_zero:
             return ipi_mult.is_integer
 
+    def _eval_derivative_n_times(self, s, n):
+        if self.args[0] == s and n.is_integer and n.is_nonnegative:
+            if n.is_even:
+                return sinh(s)
+            if n.is_odd:
+                return cosh(s)
+            return (-I)**n*sinh(s + I*pi*n/2)
+        return super()._eval_derivative_n_times(s, n)
+
 
 class cosh(HyperbolicFunction):
     r"""
@@ -611,6 +627,15 @@ class cosh(HyperbolicFunction):
         rest, ipi_mult = _peeloff_ipi(self.args[0])
         if ipi_mult and rest.is_zero:
             return (ipi_mult - S.Half).is_integer
+
+    def _eval_derivative_n_times(self, s, n):
+        if self.args[0] == s and n.is_integer and n.is_nonnegative:
+            if n.is_even:
+                return cosh(s)
+            if n.is_odd:
+                return sinh(s)
+            return (-I)**n*cosh(s + I*pi*n/2)
+        return super()._eval_derivative_n_times(s, n)
 
 
 class tanh(HyperbolicFunction):
@@ -1006,7 +1031,7 @@ class ReciprocalHyperbolicFunction(HyperbolicFunction):
     """Base class for reciprocal functions of hyperbolic functions. """
 
     #To be defined in class
-    _reciprocal_of = None
+    _reciprocal_of: ClassVar[type[HyperbolicFunction]]
     _is_even: FuzzyBool = None
     _is_odd: FuzzyBool = None
 
@@ -1220,7 +1245,10 @@ class sech(ReciprocalHyperbolicFunction):
 class InverseHyperbolicFunction(DefinedFunction):
     """Base class for inverse hyperbolic functions."""
 
-    pass
+    if TYPE_CHECKING:
+        @property
+        def args(self) -> tuple[Expr]:
+            ...
 
 
 class asinh(InverseHyperbolicFunction):
@@ -1237,7 +1265,7 @@ class asinh(InverseHyperbolicFunction):
     >>> asinh(x).diff(x)
     1/sqrt(x**2 + 1)
     >>> asinh(1)
-    log(1 + sqrt(2))
+    log(sqrt(2) + 1)
 
     See Also
     ========
@@ -1811,7 +1839,7 @@ class acoth(InverseHyperbolicFunction):
             if i_coeff is not None:
                 return -I * acot(i_coeff)
             else:
-                if arg.could_extract_minus_sign():
+                if arg.is_nonzero and arg.could_extract_minus_sign():
                     return -cls(-arg)
 
         if arg.is_zero:
@@ -1918,7 +1946,7 @@ class asech(InverseHyperbolicFunction):
     >>> from sympy import asech, sqrt, S
     >>> from sympy.abc import x
     >>> asech(x).diff(x)
-    -1/(x*sqrt(1 - x**2))
+    -sqrt(1/(x + 1))/(x*sqrt(1 - x))
     >>> asech(1).diff(x)
     0
     >>> asech(1)
@@ -1950,7 +1978,7 @@ class asech(InverseHyperbolicFunction):
     def fdiff(self, argindex=1):
         if argindex == 1:
             z = self.args[0]
-            return -1/(z*sqrt(1 - z**2))
+            return -sqrt(1/(z + 1))/(z*sqrt(1 - z))
         else:
             raise ArgumentIndexError(self, argindex)
 
@@ -2119,7 +2147,7 @@ class acsch(InverseHyperbolicFunction):
     >>> acsch(1).diff(x)
     0
     >>> acsch(1)
-    log(1 + sqrt(2))
+    log(sqrt(2) + 1)
     >>> acsch(I)
     -I*pi/2
     >>> acsch(-2*I)

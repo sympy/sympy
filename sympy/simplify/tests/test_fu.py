@@ -1,3 +1,4 @@
+from __future__ import annotations
 from sympy.core.add import Add
 from sympy.core.mul import Mul
 from sympy.core.numbers import (I, Rational, pi)
@@ -6,7 +7,7 @@ from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions.elementary.hyperbolic import (cosh, coth, csch, sech, sinh, tanh)
 from sympy.functions.elementary.miscellaneous import (root, sqrt)
-from sympy.functions.elementary.trigonometric import (cos, cot, csc, sec, sin, tan)
+from sympy.functions.elementary.trigonometric import (atan, cos, cot, csc, sec, sin, tan)
 from sympy.simplify.powsimp import powsimp
 from sympy.simplify.fu import (
     L, TR1, TR10, TR10i, TR11, _TR11, TR12, TR12i, TR13, TR14, TR15, TR16,
@@ -417,6 +418,15 @@ def test_hyper_as_trig():
     assert _osbornei(csc(x*y + z), y) == csch(x + z*I)*I
 
 
+def test_hyper_as_trig_odd():
+    a = atan(sinh(x/2))
+    expr = sinh(x/4 - I*a/2)*cosh(x/4 + I*a/2)
+    t, restore = hyper_as_trig(expr)
+    result = restore(fu(t))
+    assert result.free_symbols == {x}
+    assert result.equals((sinh(x/2) - I*sin(a))/2) is True
+
+
 def test_TR12i():
     ta, tb, tc = [tan(i) for i in (a, b, c)]
     assert TR12i((ta + tb)/(-ta*tb + 1)) == tan(a + b)
@@ -466,7 +476,15 @@ def test_TR14():
 
 def test_TR15_16_17():
     assert TR15(1 - 1/sin(x)**2) == -cot(x)**2
+    assert TR15(1/sin(x)**3) == (cot(x)**2 + 1)/sin(x)
+    assert TR15(1/sin(x)**3, max=1) == 1/sin(x)**3
+    assert TR15(1/sin(x)**7, max=8) == (cot(x)**2 + 1)**3/sin(x)
+    assert TR15(1/sin(x)**7, max=8, pow=True) == 1/sin(x)**7
     assert TR16(1 - 1/cos(x)**2) == -tan(x)**2
+    assert TR16(1/cos(x)**3) == (tan(x)**2 + 1)/cos(x)
+    assert TR16(1/cos(x)**3, max=1) == 1/cos(x)**3
+    assert TR16(1/cos(x)**7, max=8) == (tan(x)**2 + 1)**3/cos(x)
+    assert TR16(1/cos(x)**7, max=8, pow=True) == 1/cos(x)**7
     assert TR111(1 - 1/tan(x)**2) == 1 - cot(x)**2
 
 

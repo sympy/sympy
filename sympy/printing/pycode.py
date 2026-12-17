@@ -3,18 +3,20 @@ Python code printers
 
 This module contains Python code printers for plain Python as well as NumPy & SciPy enabled code.
 """
+from __future__ import annotations
 from collections import defaultdict
 from itertools import chain
 from sympy.core import S
 from sympy.core.mod import Mod
-from .precedence import precedence
+from sympy.core.symbol import Dummy
+from .precedence import precedence, PRECEDENCE
 from .codeprinter import CodePrinter
 
 _kw = {
     'and', 'as', 'assert', 'break', 'class', 'continue', 'def', 'del', 'elif',
     'else', 'except', 'finally', 'for', 'from', 'global', 'if', 'import', 'in',
     'is', 'lambda', 'not', 'or', 'pass', 'raise', 'return', 'try', 'while',
-    'with', 'yield', 'None', 'False', 'nonlocal', 'True'
+    'with', 'yield', 'None', 'False', 'nonlocal', 'True', 'async', 'await'
 }
 
 _known_functions = {
@@ -212,7 +214,13 @@ class AbstractPythonCodePrinter(CodePrinter):
 
     def _print_Mod(self, expr):
         PREC = precedence(expr)
-        return ('{} % {}'.format(*(self.parenthesize(x, PREC) for x in expr.args)))
+        num, den = expr.args
+        if den.is_Pow and den.exp.is_negative:
+            den_prec = PRECEDENCE["Pow"]
+        else:
+            den_prec = PREC
+        return '{} % {}'.format(self.parenthesize(num, PREC),
+                                self.parenthesize(den, den_prec))
 
     def _print_Piecewise(self, expr):
         result = []
@@ -251,6 +259,10 @@ class AbstractPythonCodePrinter(CodePrinter):
             return '({lhs} {op} {rhs})'.format(op=expr.rel_op, lhs=lhs, rhs=rhs)
         return super()._print_Relational(expr)
 
+    def _print_Not(self, expr):
+        PREC = precedence(expr)
+        return self._operators['not'] + ' ' + self.parenthesize(expr.args[0], PREC)
+
     def _print_ITE(self, expr):
         from sympy.functions.elementary.piecewise import Piecewise
         return self._print(expr.rewrite(Piecewise))
@@ -268,6 +280,9 @@ class AbstractPythonCodePrinter(CodePrinter):
 
     def _print_ImaginaryUnit(self, expr):
         return '1j'
+
+    def _print_conjugate(self, expr):
+        return '({}).conjugate()'.format(self._print(expr.args[0]))
 
     def _print_KroneckerDelta(self, expr):
         a, b = expr.args
@@ -422,6 +437,43 @@ class AbstractPythonCodePrinter(CodePrinter):
         return "{}**{}".format(base_str, exp_str)
 
 
+def _is_atomic_code(code):
+    # Whether ``code`` is an identifier or a single call, i.e. needs no
+    # parentheses when an operator is applied to it.
+    if code.isidentifier():
+        return True
+    head, sep, rest = code.partition("(")
+    if not sep or not head.replace(".", "").isidentifier() or not rest.endswith(")"):
+        return False
+    depth = 1
+    for i, c in enumerate(rest):
+        depth += (c == "(") - (c == ")")
+        if depth == 0:
+            return i == len(rest) - 1
+    return False
+
+
+class _ElementwiseOperand(Dummy):
+    """Placeholder for the operand of an ``ArrayElementwiseApplyFunc``.
+
+    Its name is the printed code of the operand, which ``ArrayPrinter``
+    prints as it is: nothing is substituted in the printed function body,
+    so the operand cannot be confused with other symbols. Its precedence
+    is the one of the printed operand, so that it is parenthesized when
+    needed.
+    """
+    __slots__ = ('precedence',)
+
+    def __new__(cls, code, precedence):
+        obj = Dummy.__new__(cls, code)
+        obj.precedence = precedence
+        return obj
+
+    def sort_key(self, order=None):
+        # Before symbols, so that the operand leads printed sums and products.
+        return (2, 0, ''), (0, ()), S.One.sort_key(), S.One
+
+
 class ArrayPrinter:
 
     def _arrayify(self, indexed):
@@ -474,8 +526,10 @@ class ArrayPrinter:
         raise ValueError("out of letters")
 
     def _print_ArrayTensorProduct(self, expr):
+        from sympy.tensor.array.expressions.array_expressions import _get_sub_ndim_list
+
         letters = self._get_letter_generator_for_einsum()
-        contraction_string = ",".join(["".join([next(letters) for j in range(i)]) for i in expr.subranks])
+        contraction_string = ",".join(["".join([next(letters) for j in range(i)]) for i in _get_sub_ndim_list(expr)])
         return '%s("%s", %s)' % (
                 self._module_format(self._module + "." + self._einsum),
                 contraction_string,
@@ -488,13 +542,14 @@ class ArrayPrinter:
         contraction_indices = expr.contraction_indices
 
         if isinstance(base, ArrayTensorProduct):
+            from sympy.tensor.array.expressions.array_expressions import _get_sub_ndim_list
             elems = ",".join(["%s" % (self._print(arg)) for arg in base.args])
-            ranks = base.subranks
+            ndim_list = _get_sub_ndim_list(base)
         else:
             elems = self._print(base)
-            ranks = [len(base.shape)]
+            ndim_list = [len(base.shape)]
 
-        contraction_string, letters_free, letters_dum = self._get_einsum_string(ranks, contraction_indices)
+        contraction_string, letters_free, letters_dum = self._get_einsum_string(ndim_list, contraction_indices)
 
         if not contraction_indices:
             return self._print(base)
@@ -510,12 +565,14 @@ class ArrayPrinter:
 
     def _print_ArrayDiagonal(self, expr):
         from sympy.tensor.array.expressions.array_expressions import ArrayTensorProduct
+        from sympy.tensor.array.expressions.array_expressions import _get_sub_ndim_list
+
         diagonal_indices = list(expr.diagonal_indices)
         if isinstance(expr.expr, ArrayTensorProduct):
-            subranks = expr.expr.subranks
+            subranks = _get_sub_ndim_list(expr.expr)
             elems = expr.expr.args
         else:
-            subranks = expr.subranks
+            subranks = _get_sub_ndim_list(expr)
             elems = [expr.expr]
         diagonal_string, letters_free, letters_dum = self._get_einsum_string(subranks, diagonal_indices)
         elems = [self._print(i) for i in elems]
@@ -534,6 +591,31 @@ class ArrayPrinter:
 
     def _print_ArrayAdd(self, expr):
         return self._expand_fold_binary_op(self._module + "." + self._add, expr.args)
+
+    def _print_ArrayElementwiseApplyFunc(self, expr):
+        return self._print(self._elementwise_body(expr))
+
+    def _elementwise_body(self, expr):
+        # The function of ``expr`` applied to a placeholder printing as the
+        # printed operand. Scalar functions and arithmetic are elementwise
+        # in the array libraries, while applying the function to the
+        # operand symbolically would turn e.g. d**2 into a matrix power
+        # for a matrix operand.
+        from sympy.core.function import Lambda
+        from sympy.tensor.array.expressions.array_expressions import ArrayElementwiseApplyFunc
+        operand = expr.expr
+        if isinstance(operand, ArrayElementwiseApplyFunc):
+            operand = self._elementwise_body(operand)
+        code = self._print(operand)
+        prec = PRECEDENCE["Atom"] if _is_atomic_code(code) else precedence(operand)
+        placeholder = _ElementwiseOperand(code, prec)
+        function = expr.function
+        if isinstance(function, Lambda):
+            return function.expr.xreplace({function.variables[0]: placeholder})
+        return function(placeholder)
+
+    def _print__ElementwiseOperand(self, expr):
+        return expr.name
 
     def _print_OneArray(self, expr):
         return "%s((%s,))" % (
@@ -564,10 +646,6 @@ class PythonCodePrinter(AbstractPythonCodePrinter):
         return '(0.0 if {e} == 0 else {f}(1, {e}))'.format(
             f=self._module_format('math.copysign'), e=self._print(e.args[0]))
 
-    def _print_Not(self, expr):
-        PREC = precedence(expr)
-        return self._operators['not'] + ' ' + self.parenthesize(expr.args[0], PREC)
-
     def _print_IndexedBase(self, expr):
         return expr.name
 
@@ -586,7 +664,7 @@ class PythonCodePrinter(AbstractPythonCodePrinter):
         return self._print_Rational(expr)
 
     def _print_frac(self, expr):
-        return self._print_Mod(Mod(expr.args[0], 1))
+        return '({})'.format(self._print_Mod(Mod(expr.args[0], 1)))
 
     def _print_Symbol(self, expr):
 
@@ -683,9 +761,6 @@ class CmathPrinter(PythonCodePrinter):
 
     def _print_Pow(self, expr, rational=False):
         return self._hprint_Pow(expr, rational=rational, sqrt='cmath.sqrt')
-
-    def _print_Float(self, e):
-        return '{func}({val})'.format(func=self._module_format('cmath.mpf'), val=self._print(e))
 
     def _print_known_func(self, expr):
         func_name = expr.func.__name__
@@ -807,7 +882,7 @@ class MpmathPrinter(PythonCodePrinter):
             self._print(e.args[1]))
 
     def _print_log2(self, e):
-        return '{0}({1})/{0}(2)'.format(
+        return '({0}({1})/{0}(2))'.format(
             self._module_format('mpmath.log'), self._print(e.args[0]))
 
     def _print_log1p(self, e):

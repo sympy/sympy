@@ -1,4 +1,5 @@
 """Hermitian conjugation."""
+from __future__ import annotations
 
 from sympy.core import Expr, sympify
 from sympy.functions.elementary.complexes import adjoint
@@ -92,4 +93,4 @@ class Dagger(adjoint):
         return Expr.__new__(cls, sympify(arg))
 
 adjoint.__name__ = "Dagger"
-adjoint._sympyrepr = lambda a, b: "Dagger(%s)" % b._print(a.args[0])
+adjoint._sympyrepr = lambda a, b: "Dagger(%s)" % b._print(a.args[0]) # type: ignore

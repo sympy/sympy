@@ -1,4 +1,5 @@
 """Tests for tools and arithmetics for monomials of distributed polynomials. """
+from __future__ import annotations
 
 from sympy.polys.monomials import (
     itermonomials, monomial_count,
@@ -33,6 +34,7 @@ def test_monomials():
     assert set(itermonomials([], 0, 1)) == set()
     assert set(itermonomials([], 0, 2)) == set()
     assert set(itermonomials([], 0, 3)) == set()
+    assert set(itermonomials([], 3, 1)) == set()
 
     raises(ValueError, lambda: set(itermonomials([], -1)))
     raises(ValueError, lambda: set(itermonomials([x], -1)))

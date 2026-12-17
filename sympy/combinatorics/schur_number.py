@@ -2,14 +2,15 @@
 The Schur number S(k) is the largest integer n for which the interval [1,n]
 can be partitioned into k sum-free sets.(https://mathworld.wolfram.com/SchurNumber.html)
 """
-import math
+from __future__ import annotations
 from sympy.core import S
 from sympy.core.basic import Basic
-from sympy.core.function import Function
+from sympy.core.function import DefinedFunction
+from sympy.core.intfunc import integer_log
 from sympy.core.numbers import Integer
 
 
-class SchurNumber(Function):
+class SchurNumber(DefinedFunction):
     r"""
     This function creates a SchurNumber object
     which is evaluated for `k \le 5` otherwise only
@@ -71,7 +72,7 @@ def _schur_subsets_number(n):
     elif n <= 3:
         min_k = 1
     else:
-        min_k = math.ceil(math.log(2*n + 1, 3))
+        min_k = integer_log(2*n, 3)[0] + 1
 
     return Integer(min_k)
 

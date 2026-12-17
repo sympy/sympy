@@ -4,10 +4,12 @@ test_pythonmpq.py
 Test the PythonMPQ class for consistency with gmpy2's mpq type. If gmpy2 is
 installed run the same tests for both.
 """
+from __future__ import annotations
 from fractions import Fraction
 from decimal import Decimal
+from math import ceil, floor
 import pickle
-from typing import Callable, List, Tuple, Type
+from typing import Callable
 
 from sympy.testing.pytest import raises
 
@@ -17,7 +19,7 @@ from sympy.external.pythonmpq import PythonMPQ
 # If gmpy2 is installed then run the tests for both mpq and PythonMPQ.
 # That should ensure consistency between the implementation here and mpq.
 #
-rational_types: List[Tuple[Callable, Type, Callable, Type]]
+rational_types: list[tuple[Callable, type, Callable, type]]
 rational_types = [(PythonMPQ, PythonMPQ, int, int)]
 try:
     from gmpy2 import mpq, mpz
@@ -68,6 +70,17 @@ def test_PythonMPQ():
         assert int(Q(-5, 3)) == -1
         assert float(Q(5, 2)) == 2.5
         assert float(Q(-5, 2)) == -2.5
+
+        # __floor__/__ceil__ (#31479: exact for large values, no float fallback)
+        assert Q(5, 3).__floor__() == 1
+        assert Q(-5, 3).__floor__() == -2
+        assert Q(5, 3).__ceil__() == 2
+        assert Q(-5, 3).__ceil__() == -1
+        assert Q(2**60 + 1).__floor__() == 2**60 + 1
+        assert Q(2**60 + 1).__ceil__() == 2**60 + 1
+        n = 2**60
+        assert floor(Q(3*n - 1, 3)) == n - 1
+        assert ceil(Q(3*n + 1, 3)) == n + 1
 
         # __str__/__repr__
         assert str(Q(2, 1)) == "2"

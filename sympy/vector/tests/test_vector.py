@@ -1,3 +1,4 @@
+from __future__ import annotations
 from sympy.core import Rational, S, Add, Mul, Pow, I
 from sympy.simplify import simplify, trigsimp
 from sympy.core.function import (Derivative, Function, diff)
@@ -21,6 +22,11 @@ C = CoordSys3D('C')
 
 i, j, k = C.base_vectors()
 a, b, c = symbols('a b c')
+
+
+def test_vector_constructor():
+    raises(TypeError, lambda: Vector())
+    raises(TypeError, lambda: Vector(a, b, c))
 
 
 def test_cross():

@@ -1,3 +1,4 @@
+from __future__ import annotations
 from sympy.core.numbers import Rational
 from sympy.ntheory.egyptian_fraction import egyptian_fraction
 from sympy.core.add import Add
@@ -32,6 +33,11 @@ def test_egyptian_fraction():
                                                      10, 11, 12, 27, 744, 893588,
                                                      1251493536607,
                                                      20361068938197002344405230]
+
+
+def test_long_golomb_expansion():
+    assert egyptian_fraction((2000, 2001), "Golomb") == [
+        k*(k + 1) for k in range(1, 2001)]
 
 
 def test_input():

@@ -6,7 +6,7 @@ from typing import Generic, TypeVar, Any, TYPE_CHECKING
 from sympy.external.gmpy import MPZ, MPQ
 from sympy.core.numbers import I
 from sympy.polys.polyclasses import DMP
-from sympy.polys.polyerrors import CoercionFailed
+from sympy.polys.polyerrors import CoercionFailed, NotReversible
 from sympy.polys.domains.integerring import ZZ, IntegerRing
 from sympy.polys.domains.rationalfield import QQ, RationalField
 from sympy.polys.domains.algebraicfield import AlgebraicField
@@ -14,6 +14,7 @@ from sympy.polys.domains.domainelement import DomainElement
 from sympy.polys.domains.field import Field
 from sympy.polys.domains.ring import Ring
 from sympy.polys.domains.ringextension import RingExtension
+from sympy.polys.domains.conjugatedomain import ConjugateDomain
 
 
 Tdom = TypeVar('Tdom', MPZ, MPQ)
@@ -275,7 +276,7 @@ class GaussianRational(GaussianElement[MPQ]):
             return self/other, self._parent.zero
 
 
-class GaussianDomain(RingExtension[Telem, Tdom]):
+class GaussianDomain(RingExtension[Telem, Tdom], ConjugateDomain):
     """Base class for Gaussian domains."""
     dom: Domain
     units: tuple[Telem, Telem, Telem, Telem]
@@ -310,6 +311,9 @@ class GaussianDomain(RingExtension[Telem, Tdom]):
     def inject(self, *gens: Any) -> PolynomialRing[Telem]:
         """Inject generators into this domain. """
         return self.poly_ring(*gens)
+
+    def drop(self, *gens):
+        return self
 
     def canonical_unit(self, a: Telem) -> Telem:
         unit = self.units[-a.quadrant()]  # - for inverse power
@@ -361,8 +365,12 @@ class GaussianDomain(RingExtension[Telem, Tdom]):
             return K1.from_sympy(K0.to_sympy(a))
         return None
 
+    def conjugate(self, a: Telem) -> Telem:
+        """Returns the complex conjugate of ``a``."""
+        return self.dtype(a.x, -a.y)
 
-class GaussianIntegerRing(GaussianDomain[GaussianInteger, MPZ], Ring[MPZ]):
+
+class GaussianIntegerRing(GaussianDomain[GaussianInteger, MPZ], Ring[GaussianInteger]):
     r"""Ring of Gaussian integers ``ZZ_I``
 
     The :ref:`ZZ_I` domain represents the `Gaussian integers`_ `\mathbb{Z}[i]`
@@ -542,7 +550,17 @@ class GaussianIntegerRing(GaussianDomain[GaussianInteger, MPZ], Ring[MPZ]):
 
     def lcm(self, a: GaussianInteger, b: GaussianInteger) -> GaussianInteger:
         """Least common multiple of a and b over ZZ_I."""
+        if not a or not b:
+            return self.zero
         return (a * b) // self.gcd(a, b)
+
+    def is_unit(self, a: GaussianInteger) -> bool:
+        return a in self.units
+
+    def revert(self, a: GaussianInteger) -> GaussianInteger:
+        if not self.is_unit(a):
+            raise NotReversible("only units are reversible in a ring")
+        return self.conjugate(a)
 
     def from_GaussianIntegerRing(K1, a, K0) -> GaussianInteger:
         """Convert a ZZ_I element to ZZ_I."""

@@ -427,9 +427,9 @@ class sign(DefinedFunction):
 
     def _eval_power(self, other):
         if (
-            fuzzy_not(self.args[0].is_zero) and
             other.is_integer and
-            other.is_even
+            other.is_even and
+            fuzzy_not(self.args[0].is_zero)
         ):
             return S.One
 
@@ -664,10 +664,12 @@ class Abs(DefinedFunction):
         return self.args[0].is_algebraic
 
     def _eval_power(self, exponent):
-        if self.args[0].is_extended_real and exponent.is_integer:
-            if exponent.is_even:
-                return self.args[0]**exponent
-            elif exponent is not S.NegativeOne and exponent.is_Integer:
+        if exponent.is_integer:
+            even = exponent.is_even
+            if (even or exponent.is_Integer and exponent is not S.NegativeOne
+                    ) and self.args[0].is_extended_real:
+                if even:
+                    return self.args[0]**exponent
                 return self.args[0]**(exponent - 1)*self
         return
 
@@ -1258,8 +1260,12 @@ class periodic_argument(DefinedFunction):
 
 
 def unbranched_argument(arg):
-    '''
-    Returns periodic argument of arg with period as infinity.
+    """
+    Return the unbranched argument of a polar number.
+
+    This is the argument on the full Riemann surface of the logarithm, without
+    reducing it to a finite branch interval. Equivalently, this returns
+    ``periodic_argument(arg, oo)``.
 
     Examples
     ========
@@ -1271,11 +1277,11 @@ def unbranched_argument(arg):
     >>> unbranched_argument(exp_polar(7*I*pi))
     7*pi
 
-    See also
+    See Also
     ========
 
     periodic_argument
-    '''
+    """
     return periodic_argument(arg, oo)
 
 

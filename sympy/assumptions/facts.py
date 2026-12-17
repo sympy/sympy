@@ -5,6 +5,7 @@ This module defines the facts between unary predicates in ``get_known_facts()``,
 and supports functions to generate the contents in
 ``sympy.assumptions.ask_generated`` file.
 """
+from __future__ import annotations
 
 from sympy.assumptions.ask import Q
 from sympy.assumptions.assume import AppliedPredicate
@@ -139,7 +140,6 @@ def get_matrix_facts(x = None):
 
     fact = And(
         # matrices
-        Implies(Q.orthogonal(x), Q.positive_definite(x)),
         Implies(Q.orthogonal(x), Q.unitary(x)),
         Implies(Q.unitary(x) & Q.real_elements(x), Q.orthogonal(x)),
         Implies(Q.unitary(x), Q.normal(x)),

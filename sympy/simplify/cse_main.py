@@ -1,18 +1,20 @@
 """ Tools for doing common subexpression elimination.
 """
+from __future__ import annotations
 from collections import defaultdict
 
 from sympy.core import Basic, Mul, Add, Pow, sympify
 from sympy.core.containers import Tuple, OrderedSet
+from sympy.core.function import Function, AppliedUndef, Derivative
 from sympy.core.exprtools import factor_terms
 from sympy.core.singleton import S
 from sympy.core.sorting import ordered
-from sympy.core.symbol import symbols, Symbol
+from sympy.core.symbol import symbols, Symbol, Dummy
+from sympy.core.traversal import iterargs, preorder_traversal
 from sympy.matrices import (MatrixBase, Matrix, ImmutableMatrix,
                             SparseMatrix, ImmutableSparseMatrix)
 from sympy.matrices.expressions import (MatrixExpr, MatrixSymbol, MatMul,
                                         MatAdd, MatPow, Inverse)
-from sympy.matrices.expressions.matexpr import MatrixElement
 from sympy.polys.rootoftools import RootOf
 from sympy.utilities.iterables import numbered_symbols, sift, \
         topological_sort, iterable
@@ -38,6 +40,66 @@ basic_optimizations = [(cse_opts.sub_pre, cse_opts.sub_post),
 # sometimes we want the output in a different format; non-trivial
 # transformations can be put here for users
 # ===============================================================
+
+
+def cse_to_functions(replacements, reduced_expressions):
+    """Represent scalar CSE temporaries as functions of differentiation variables.
+
+    This can be passed as the ``postprocess`` argument to ``cse``. The
+    replacement left-hand sides become applied undefined functions instead
+    of independent Symbols, and their occurrences in later expressions
+    are updated accordingly.
+
+    These are symbolic function definitions, not ordinary scalar assignments.
+    Matrix-valued replacements are left unchanged.
+
+    Only differentiation variables occurring freely in a replacement are
+    included as arguments, in their ``variable_count`` order. Other symbols
+    are treated as parameters. Replacements with no matching differentiation
+    variables become zero-argument functions.
+
+    Examples
+    ========
+
+    >>> from sympy import cse, Derivative, Function, symbols
+    >>> from sympy.simplify.cse_main import cse_to_functions
+    >>> x = symbols('x')
+    >>> f = Function('f')
+    >>> cse(f(x)**2 + Derivative(f(x), x), postprocess=cse_to_functions)
+    ([(x0(x), f(x))], [x0(x)**2 + Derivative(x0(x), x)])
+    """
+    expressions = [rhs for _, rhs in replacements] + list(reduced_expressions)
+    used_names = {
+        node.func.__name__
+        for expr in expressions
+        for node in expr.atoms(AppliedUndef)
+    }
+    variables = OrderedSet(
+        variable
+        for expr in expressions
+        for node in preorder_traversal(expr, keys=True)
+        if isinstance(node, Derivative)
+        for variable, _ in node.variable_count
+    )
+    converted = {}
+    processed = []
+    for sym, rhs in replacements:
+        rhs = rhs.xreplace(converted)
+        if isinstance(sym, Symbol):
+            name = sym.name
+            while name in used_names:
+                name += '_'
+            used_names.add(name)
+            args = OrderedSet(
+                variable for variable in
+                (v.xreplace(converted) for v in variables)
+                if rhs.has_xfree({variable})
+            )
+            func = Function(name)(*args)
+            converted[sym] = func
+            sym = func
+        processed.append((sym, rhs))
+    return processed, [expr.xreplace(converted) for expr in reduced_expressions]
 
 
 def reps_toposort(r):
@@ -456,7 +518,57 @@ def match_common_args(func_class, funcs, opt_subs):
         arg_tracker.stop_arg_tracking(i)
 
 
-def opt_cse(exprs, order='canonical'):
+class _CSEBindings:
+    """Freshen individual binding nodes without reconstructing their parents."""
+    def __init__(self):
+        self.nodes = {}
+        self.dummies = set()
+
+    @staticmethod
+    def _integral_args(expr):
+        # Each limit binds the integrand and preceding limits, but not
+        # its own evaluation points. Use a structural view to avoid
+        # changing the form of a limit during substitution.
+        args = Tuple(expr.function)
+        restore = {}
+        for limit in expr.limits:
+            v = limit[0]
+            d = Dummy(v.name, commutative=v.is_commutative)
+            args = Tuple(*args.xreplace({v: d}), Tuple(d, *limit[1:]))
+            restore[d] = v
+        return args, restore
+
+    def get(self, expr):
+        variables = getattr(expr, 'bound_symbols', None)
+        if variables is None:
+            return expr, {}
+        key = id(expr)
+        if key in self.nodes:
+            return self.nodes[key][1:]
+
+        from sympy.integrals.integrals import Integral
+        is_integral = isinstance(expr, Integral)
+        if is_integral:
+            variables = expr.variables
+        # Keep compound patterns opaque, and repeated binding variables
+        # too unless their scopes are handled by the integral view.
+        fresh, restore = None, {}
+        if variables and all(v.is_Symbol for v in variables):
+            if is_integral:
+                fresh, restore = self._integral_args(expr)
+                restored = expr.func(*fresh.args)
+            elif len(set(variables)) == len(variables):
+                fresh, restore = expr._freshen_bound_symbols()
+                restored = fresh
+            if not restore or restored.xreplace(restore) != expr:
+                fresh, restore = None, {}
+        self.dummies.update(restore)
+        # Retain the original object: id alone is not a lasting identity.
+        self.nodes[key] = expr, fresh, restore
+        return fresh, restore
+
+
+def opt_cse(exprs, order='canonical', *, _bindings=None):
     """Find optimization opportunities in Adds, Muls, Pows and negative
     coefficient Muls.
 
@@ -509,6 +621,13 @@ def opt_cse(exprs, order='canonical'):
             return expr
         seen_subexp.add(expr)
 
+        if _bindings is not None:
+            fresh, restore = _bindings.get(expr)
+            if fresh is None:
+                return
+            if restore:
+                list(map(_find_opts, fresh.args))
+                return
         list(map(_find_opts, expr.args))
 
         if not isinstance(expr, MatrixExpr) and expr.could_extract_minus_sign():
@@ -571,7 +690,7 @@ def opt_cse(exprs, order='canonical'):
                     else:
                         new_obj = m.func(c_mul, m.func(*nc), evaluate=False)
                 opt_subs[m] = new_obj
-            if len(c) > 1:
+            if isinstance(c_mul, Mul) and len(c_mul.args) > 1:
                 commutative_muls.add(c_mul)
 
     match_common_args(Add, adds, opt_subs)
@@ -580,7 +699,7 @@ def opt_cse(exprs, order='canonical'):
     return opt_subs
 
 
-def tree_cse(exprs, symbols, opt_subs=None, order='canonical', ignore=()):
+def tree_cse(exprs, symbols, opt_subs=None, order='canonical', ignore=(), *, _bindings=None):
     """Perform raw CSE on expression tree, taking opt_subs into account.
 
     Parameters
@@ -602,6 +721,11 @@ def tree_cse(exprs, symbols, opt_subs=None, order='canonical', ignore=()):
     if opt_subs is None:
         opt_subs = {}
 
+    scoped = _bindings is None or bool(_bindings.nodes)
+    if _bindings is None:
+        _bindings = _CSEBindings()
+    ignore = set(ignore)
+
     ## Find repeated sub-expressions
 
     to_eliminate = set()
@@ -617,9 +741,7 @@ def tree_cse(exprs, symbols, opt_subs=None, order='canonical', ignore=()):
             return
 
         if isinstance(expr, Basic) and (
-                expr.is_Atom or
-                expr.is_Order or
-                isinstance(expr, (MatrixSymbol, MatrixElement))):
+                expr.is_symbol or expr.is_Atom or expr.is_Order):
             if expr.is_Symbol:
                 excluded_symbols.add(expr.name)
             return
@@ -629,10 +751,9 @@ def tree_cse(exprs, symbols, opt_subs=None, order='canonical', ignore=()):
 
         else:
             if expr in seen_subexp:
-                for ign in ignore:
-                    if ign in expr.free_symbols:
-                        break
-                else:
+                if ((not ignore or ignore.isdisjoint(expr.free_symbols))
+                        and (not _bindings.dummies or
+                             _bindings.dummies.isdisjoint(iterargs(expr)))):
                     to_eliminate.add(expr)
                     return
 
@@ -641,7 +762,16 @@ def tree_cse(exprs, symbols, opt_subs=None, order='canonical', ignore=()):
             if expr in opt_subs:
                 expr = opt_subs[expr]
 
-            args = expr.args
+            if scoped:
+                fresh, restore = _bindings.get(expr)
+                if fresh is None:
+                    excluded_symbols.update(s.name for s in expr.atoms(Symbol))
+                    return
+                if restore:
+                    excluded_symbols.update(s.name for s in restore.values())
+                args = fresh.args
+            else:
+                args = expr.args
 
         list(map(_find_repeated, args))
 
@@ -675,10 +805,15 @@ def tree_cse(exprs, symbols, opt_subs=None, order='canonical', ignore=()):
         orig_expr = expr
         if expr in opt_subs:
             expr = opt_subs[expr]
+        fresh, restore = _bindings.get(expr) if scoped else (expr, {})
 
         # If enabled, parse Muls and Adds arguments by order to ensure
         # replacement order independent from hashes
-        if order != 'none':
+        if fresh is None:
+            args = ()
+        elif restore:
+            args = fresh.args
+        elif order != 'none':
             if isinstance(expr, (Mul, MatMul)):
                 c, nc = expr.args_cnc()
                 if c == [1]:
@@ -693,8 +828,10 @@ def tree_cse(exprs, symbols, opt_subs=None, order='canonical', ignore=()):
             args = expr.args
 
         new_args = list(map(_rebuild, args))
-        if isinstance(expr, Unevaluated) or new_args != args:
+        if isinstance(expr, Unevaluated) or new_args != list(args):
             new_expr = expr.func(*new_args)
+            if restore:
+                new_expr = new_expr.xreplace(restore)
         else:
             new_expr = expr
 
@@ -845,11 +982,12 @@ def cse(exprs, symbols=None, optimizations=None, postprocess=None,
         symbols = iter(symbols)
 
     # Find other optimization opportunities.
-    opt_subs = opt_cse(reduced_exprs, order)
+    bindings = _CSEBindings()
+    opt_subs = opt_cse(reduced_exprs, order, _bindings=bindings)
 
     # Main CSE algorithm.
     replacements, reduced_exprs = tree_cse(reduced_exprs, symbols, opt_subs,
-                                           order, ignore)
+                                           order, ignore, _bindings=bindings)
 
     # Postprocess the expressions to return the expressions to canonical form.
     exprs = copy

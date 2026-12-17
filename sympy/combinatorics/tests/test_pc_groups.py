@@ -1,6 +1,50 @@
+from __future__ import annotations
 from sympy.combinatorics.permutations import Permutation
+from sympy.combinatorics.perm_groups import PermutationGroup
+from sympy.combinatorics.pc_groups import PolycyclicGroup
 from sympy.combinatorics.named_groups import SymmetricGroup, AlternatingGroup, DihedralGroup
 from sympy.matrices import Matrix
+
+def _evaluate_word(word, perm, identity):
+    result = identity
+    for s, e in word:
+        result *= perm[s]**e
+    return result
+
+
+def _check_pc_presentation(G, P):
+    pcgs, series, orders = P.pcgs, P.pc_series, P.relative_order
+    n = len(pcgs)
+    assert len(series) == n + 1
+    assert len(orders) == n
+    assert series[0].equals(G)
+    assert series[-1].order() == 1
+
+    for i, (g, r) in enumerate(zip(pcgs, orders)):
+        H, K = series[i:i+2]
+        assert set(H.generators) == set(pcgs[i:])
+        assert K.is_normal(H)
+        assert r > 1 and H.order() == r*K.order()
+        assert g in H and g not in K
+        assert g**r in K
+
+    C = P.collector
+    gens = C.free_group.generators
+    perm = dict(zip(C.free_group.symbols, pcgs))
+    index = dict(zip(C.free_group.symbols, range(n)))
+    expected = {x**r: i for i, (x, r) in enumerate(zip(gens, orders))}
+    expected.update({gens[j]**-1*gens[i]*gens[j]: j
+                     for j in range(n) for i in range(j+1, n)})
+    assert C.pc_presentation.keys() == expected.keys()
+    for lhs, rhs in C.pc_presentation.items():
+        assert (_evaluate_word(lhs, perm, G.identity)
+                == _evaluate_word(rhs, perm, G.identity)), (lhs, rhs)
+        prev = expected[lhs]
+        for s, e in rhs:
+            i = index[s]
+            assert prev < i and 0 < e < orders[i], (lhs, rhs)
+            prev = i
+
 
 def test_pc_presentation():
     Groups = [SymmetricGroup(3), SymmetricGroup(4), SymmetricGroup(9).sylow_subgroup(3),
@@ -18,38 +62,56 @@ def test_pc_presentation():
     Groups.append(G)
 
     for G in Groups:
-        PcGroup = G.polycyclic_group()
-        collector = PcGroup.collector
-        pc_presentation = collector.pc_presentation
+        _check_pc_presentation(G, G.polycyclic_group())
 
-        pcgs = PcGroup.pcgs
-        free_group = collector.free_group
-        free_to_perm = {}
-        for s, g in zip(free_group.symbols, pcgs):
-            free_to_perm[s] = g
 
-        for k, v in pc_presentation.items():
-            k_array = k.array_form
-            if v != ():
-                v_array = v.array_form
+def test_collected_word_power_relation():
+    pcgs = [Permutation(0, 1, 2, 3), Permutation(0, 2, 1, size=4),
+            Permutation(0, 1)(2, 3), Permutation(0, 3)(1, 2)]
+    series = [PermutationGroup(pcgs[i:]) for i in range(len(pcgs))]
+    series.append(PermutationGroup(Permutation(3)))
+    pc_group = PolycyclicGroup(pcgs, series, [2, 3, 2, 2])
+    _check_pc_presentation(series[0], pc_group)
+    collector = pc_group.collector
+    x0, x1, x2, x3 = collector.free_group.generators
+    perm = dict(zip(collector.free_group.symbols, pcgs))
 
-            lhs = Permutation()
-            for gen in k_array:
-                s = gen[0]
-                e = gen[1]
-                lhs = lhs*free_to_perm[s]**e
+    def check(w, expected):
+        result = collector.collected_word(w)
+        assert result == expected
+        assert (_evaluate_word(result, perm, series[0].identity)
+                == _evaluate_word(w, perm, series[0].identity))
 
-            if v == ():
-                assert lhs.is_identity
-                continue
+    assert collector.pc_presentation[x0**2] == x2*x3
+    check(x0**2, x2*x3)
+    check(x0**3, x0*x2*x3)
+    check(x0**-1, x0*x2*x3)
+    check(x0**-2, x2*x3)  # issue 28637
+    check(x0**4, collector.free_group.identity)
+    # Preserve the unconsumed letter of x1**2, and reduce the boundaries.
+    assert collector.minimal_uncollected_subword(x2*x1**2) == (x2*x1).array_form
+    check(x2*x1**2, x1**2*x3)
+    check(x0*x2*x1**2*x3, x0*x1**2)
+    for g in series[0].generate_dimino():
+        exponents = collector.exponent_vector(g)
+        reconstructed = series[0].identity
+        for gen, exp in zip(pcgs, exponents):
+            reconstructed *= gen**exp
+        assert reconstructed == g
 
-            rhs = Permutation()
-            for gen in v_array:
-                s = gen[0]
-                e = gen[1]
-                rhs = rhs*free_to_perm[s]**e
 
-            assert lhs == rhs
+def test_polycyclic_group_redundant_generators():
+    G = PermutationGroup([Permutation(1, 3), Permutation(0, 2),
+                          Permutation(0, 2, 3, 1)])
+    pc_group = G.polycyclic_group()
+    pcgs = pc_group.pcgs
+    _check_pc_presentation(G, pc_group)
+    for g in G.generate_dimino():
+        exponents = pc_group.collector.exponent_vector(g)
+        reconstructed = G.identity
+        for gen, exp in zip(pcgs, exponents):
+            reconstructed *= gen**exp
+        assert reconstructed == g
 
 
 def test_exponent_vector():

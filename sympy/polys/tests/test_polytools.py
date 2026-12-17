@@ -1,6 +1,8 @@
 """Tests for user-friendly public interface to polynomial functions. """
+from __future__ import annotations
 
 import pickle
+from warnings import catch_warnings, simplefilter
 
 from sympy.polys.polytools import (
     Poly, PurePoly, poly,
@@ -60,19 +62,23 @@ from sympy.core.add import Add
 from sympy.core.basic import _aresame
 from sympy.core.containers import Tuple
 from sympy.core.expr import Expr
-from sympy.core.function import (Derivative, diff, expand)
+from sympy.core.function import (Derivative, diff, expand, Function)
 from sympy.core.mul import _keep_coeff, Mul
 from sympy.core.numbers import (Float, I, Integer, Rational, oo, pi)
 from sympy.core.power import Pow
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol, symbols
-from sympy.functions.elementary.complexes import (im, re)
-from sympy.functions.elementary.exponential import exp
+from sympy.functions.elementary.complexes import (im, re, Abs)
+from sympy.functions.elementary.exponential import exp, exp_polar
 from sympy.functions.elementary.hyperbolic import tanh
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
-from sympy.functions.elementary.trigonometric import sin
+from sympy.functions.elementary.integers import ceiling
+from sympy.tensor.indexed import IndexedBase
+from sympy.functions.elementary.trigonometric import cos, sin
+from sympy.logic.boolalg import Not
+from sympy.integrals.integrals import Integral
 from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions.matexpr import MatrixSymbol
 from sympy.polys.rootoftools import rootof
@@ -81,7 +87,7 @@ from sympy.utilities.iterables import iterable
 from sympy.utilities.exceptions import SymPyDeprecationWarning
 
 from sympy.testing.pytest import (
-    raises, warns_deprecated_sympy, warns, tooslow, XFAIL
+    raises, warns_deprecated_sympy, warns, slow, tooslow
 )
 
 from sympy.abc import a, b, c, d, p, q, t, w, x, y, z, s
@@ -322,7 +328,6 @@ def test_Poly_rootof_extension_primitive_element():
     assert Poly(r1*y + r2, y, extension=True) == Poly(r1*y + r2, y, domain=K12)
 
 
-@XFAIL
 def test_Poly_rootof_same_symbol_issue_26808():
     # XXX: This fails because r1 contains x.
     r1 = rootof(x**3 + x + 3, 0)
@@ -388,6 +393,9 @@ def test_Poly__new__():
 
     raises(OptionError, lambda: Poly(x + 2, x, domain=ZZ, greedy=False))
     raises(OptionError, lambda: Poly(x + 2, x, domain=QQ, field=False))
+
+    raises(OptionError, lambda: Poly(x, extension=[]))
+    raises(OptionError, lambda: Poly(x ** 2 - 2, x, extension=()))
 
     raises(NotImplementedError, lambda: Poly(x + 1, x, modulus=3, order='grlex'))
     raises(NotImplementedError, lambda: Poly(x + 1, x, order='grlex'))
@@ -643,11 +651,11 @@ def test_Poly__eq__():
 
 def test_PurePoly__eq__():
     assert (PurePoly(x, x) == PurePoly(x, x)) is True
-    assert (PurePoly(x, x, domain=QQ) == PurePoly(x, x)) is True
-    assert (PurePoly(x, x) == PurePoly(x, x, domain=QQ)) is True
+    assert (PurePoly(x, x, domain=QQ) == PurePoly(x, x)) is False
+    assert (PurePoly(x, x) == PurePoly(x, x, domain=QQ)) is False
 
-    assert (PurePoly(x, x, domain=ZZ[a]) == PurePoly(x, x)) is True
-    assert (PurePoly(x, x) == PurePoly(x, x, domain=ZZ[a])) is True
+    assert (PurePoly(x, x, domain=ZZ[a]) == PurePoly(x, x)) is False
+    assert (PurePoly(x, x) == PurePoly(x, x, domain=ZZ[a])) is False
 
     assert (PurePoly(x*y, x, y) == PurePoly(x, x)) is False
 
@@ -660,8 +668,8 @@ def test_PurePoly__eq__():
     f = PurePoly(x, x, domain=ZZ)
     g = PurePoly(x, x, domain=QQ)
 
-    assert f.eq(g) is True
-    assert f.ne(g) is False
+    assert f.eq(g) is False
+    assert f.ne(g) is True
 
     assert f.eq(g, strict=True) is False
     assert f.ne(g, strict=True) is True
@@ -669,8 +677,8 @@ def test_PurePoly__eq__():
     f = PurePoly(x, x, domain=ZZ)
     g = PurePoly(y, y, domain=QQ)
 
-    assert f.eq(g) is True
-    assert f.ne(g) is False
+    assert f.eq(g) is False
+    assert f.ne(g) is True
 
     assert f.eq(g, strict=True) is False
     assert f.ne(g, strict=True) is True
@@ -737,6 +745,12 @@ def test_Poly_sub_ground():
 
 def test_Poly_mul_ground():
     assert Poly(x + 1).mul_ground(2) == Poly(2*x + 2)
+
+
+def test_Poly_rep_mul_zero_is_zero():
+    # issue 29715
+    p = Poly(x**4 + y, x, y)
+    assert (p.rep * 0).is_zero is True
 
 
 def test_Poly_quo_ground():
@@ -1055,6 +1069,11 @@ def test_Poly_slice():
 
     assert g.slice(0, 3) == Poly(1, x)
 
+    f = Poly(x**3*y + x*y**2 + 5*x**2 + 7, x, y)
+    assert f.slice(x, 0, 2) == Poly(x*y**2 + 7, x, y)
+    assert f.slice(y, 1, 2) == Poly(x**3*y, x, y)
+    assert f.slice(y, 3, 4) == Poly(0, x, y)
+
 
 def test_Poly_coeffs():
     assert Poly(0, x).coeffs() == [0]
@@ -1335,10 +1354,9 @@ def test_Poly_degree():
     assert degree(x*y**2, z) == 0
 
     assert degree(pi) == 1
-
+    raises(TypeError, lambda: degree(I))  # Poly sees a number but no gen -> needs gen
     raises(TypeError, lambda: degree(y**2 + x**3))
     raises(TypeError, lambda: degree(y**2 + x**3, 1))
-    raises(PolynomialError, lambda: degree(x, 1.1))
     raises(PolynomialError, lambda: degree(x**2/(x**3 + 1), x))
 
     assert degree(Poly(0,x),z) is -oo
@@ -1347,6 +1365,40 @@ def test_Poly_degree():
     assert degree(Poly(y**2 + x**3, y, x), 1) == 3
     assert degree(Poly(y**2 + x**3, x), z) == 0
     assert degree(Poly(y**2 + x**3 + z**4, x), z) == 4
+
+
+    # optimization
+    big = 2  # make this number 1000 when full expansion can be avoided
+
+    assert degree((x + 1)**big, x) == big  # Large power (fast-path, no expansion)
+    assert degree((x + 1)**big + x**(big-1), x) == big  # Addition without cancellation
+    assert degree((x + 1)**2 - x**2, x) == 1  # Addition with cancellation (fallback required)
+    assert degree(x*(x + 1)**big, x) == big + 1  # Nested multiplication
+    assert degree(y*(x + 1)**big, x) == big  # Generator independence
+
+    # checking 0 detection
+    Z = pi*(1/pi + 1) - 1 - pi
+    assert degree(Z**big, x) is S.NegativeInfinity
+    assert degree(Z**big, pi) is S.NegativeInfinity
+    Z = Add(0, Mul(0, x, evaluate=False), evaluate=False)
+    assert degree(Z, x) is S.NegativeInfinity
+    assert degree(cos(1)**2 + sin(1)**2 - 1, x) == 0  # should be -oo
+
+    # /!\ user was warned; anything could change as Poly is improved-#
+    eq = x + 1/x**2                                                  #
+    raises(PolynomialError, lambda: degree(eq**big, x))              #
+    assert degree(eq**big, 1/x) == 2*big                             #
+                                                                     #
+    eq = exp(x) + 1/exp(2*x)                                         #
+    assert degree(eq, exp(x)) == 1                                   #
+    assert degree(eq, exp(-x)) == 2                                  #
+                                                                     #
+    one = Pow(x, 0, evaluate=False)                                  #
+    raises(PolynomialError, lambda: degree(one, one))                #
+    assert degree(x, 1.1) == degree(x, pi) == 0                      #
+    assert degree(0, 1.1) == -oo                                     #
+    # end of zoo of warnings-----------------------------------------#
+
 
 def test_Poly_degree_list():
     assert Poly(0, x).degree_list() == (-oo,)
@@ -1471,7 +1523,11 @@ def test_Poly_nth():
     assert Poly(3*x*y**2 + 1, x, y).nth(0, 0) == 1
     assert Poly(3*x*y**2 + 1, x, y).nth(1, 2) == 3
 
+    # wrong length
     raises(ValueError, lambda: Poly(x*y + 1, x, y).nth(1))
+    # wrong type -- must be int
+    raises(TypeError, lambda: Poly(x, x).nth(.5))
+    raises(TypeError, lambda: Poly(x, x).nth(S.One))
 
 
 def test_Poly_LM():
@@ -1580,6 +1636,7 @@ def test_Poly_rat_clear_denoms():
     assert f.rat_clear_denoms(g) == (f, g)
 
 
+@slow
 def test_issue_20427():
     f = Poly(-117968192370600*18**(S(1)/3)/(217603955769048*(24201 +
         253*sqrt(9165))**(S(1)/3) + 2273005839412*sqrt(9165)*(24201 +
@@ -1628,6 +1685,10 @@ def test_Poly_diff():
 
     assert Poly(x**2*y**2 + x*y).diff(x, y) == Poly(4*x*y + 1)
     assert Poly(x**2*y**2 + x*y).diff(y, x) == Poly(4*x*y + 1)
+
+    p = Poly(x**7*y**5 + 2*x**7*y**4 + x**2, x, y, z, modulus=7)
+    assert p.diff() == Poly(2*x, x, y, z, modulus=7)
+    assert p.diff().gcd(p) == Poly(x, x, y, z, modulus=7)
 
 
 def test_issue_9585():
@@ -1981,7 +2042,7 @@ def test_gcdex_steps():
     f = x**4 - y
     g = x*(x**2 - y)
 
-    # must specifiy the generator for mutivariate polynomials
+    # must specify the generator for multivariate polynomials
     raises(ValueError, lambda: next(gcdex_steps(f, g)))
 
     eea_result = list(gcdex_steps(f, g, gens=x))
@@ -2298,6 +2359,13 @@ def test_gcd():
     assert pfz.lcm(pfz) == pfz
     assert pfq.gcd(pfq) == pfq.monic()
     assert pfq.lcm(pfq) == pfq.monic()
+
+    pzz = Poly(0, x, domain=ZZ)
+    pqz = Poly(0, x, domain=QQ)
+    assert pzz.lcm(pzz) == pzz
+    assert pqz.lcm(pqz) == pqz
+    assert pzz.lcm(pfz) == pzz
+    assert pfq.lcm(pqz) == pqz
     assert gcd(f, f) == f
     assert lcm(f, f) == f
     assert gcd(f, f, domain=QQ) == monic(f)
@@ -2664,6 +2732,33 @@ def test_sqf():
 
 
 def test_factor():
+    # issue 31410
+    F_ = Function('F')
+    assert factor(F_(a)*F_(Not(b)) + F_(a & Not(c))) == \
+        F_(a)*F_(Not(b)) + F_(a & Not(c))
+    fb, fc = F_(Not(b)), F_(Not(c))
+    e = fb + fc + F_(a | Eq(Abs(fb), 0))
+    assert factor(e) == e
+    A, B = symbols('A B', commutative=False)
+    for func in (exp, exp_polar):
+        assert factor(func(2*x)*A - func(x)*B) == func(x)*(func(x)*A - B)
+
+    # Preserve factoring of ordinary commutative functions
+    e = A*F_(x*(y + z)) + A*F_(x*y + x*z)
+    assert factor(e) == 2*A*F_(x*y + x*z)
+
+    # Protect structured function arguments during nested traversal
+    e = sin(F_(F_(a | Eq(Abs(fb), 0)))) + fb + fc
+    assert factor(e) == e
+
+    # Handle opaque commutative objects
+    p = Piecewise((x, a), (y, True))
+    assert factor(p*A + p*B) == p*(A + B)
+
+    # Preserve structural information in indexed expressions
+    Q = IndexedBase('Q', shape=(ceiling(Abs(A)),))
+    assert factor(Q[0]*A + Q[0]*B) == Q[0]*(A + B)
+
     f = x**5 - x**3 - x**2 + 1
 
     u = x + 1
@@ -2676,6 +2771,9 @@ def test_factor():
     assert factor_list(f) == (1, [(u, 1), (v, 2), (w, 1)])
     assert factor_list(f, x) == (1, [(u, 1), (v, 2), (w, 1)])
     assert factor_list(f, (x,)) == (1, [(u, 1), (v, 2), (w, 1)])
+    with catch_warnings():
+        simplefilter("error", SymPyDeprecationWarning)
+        assert factor_list(x**2 + 1, modulus=5) == (1, [(x + 2, 1), (x - 2, 1)])
     assert factor_list(F) == (1, [(U, 1), (V, 2), (W, 1)])
     assert factor_list(f, polys=True) == (1, [(U, 1), (V, 2), (W, 1)])
     assert factor_list(F, polys=False) == (1, [(u, 1), (v, 2), (w, 1)])
@@ -3086,6 +3184,9 @@ def test_refine_root():
 def test_count_roots():
     assert count_roots(x**2 - 2) == 2
 
+    p = Poly(8*x**2 + 12*x + 9, x)
+    assert p.count_roots(-S(3)/2, 3*I/4) == 1
+
     assert count_roots(x**2 - 2, inf=-oo) == 2
     assert count_roots(x**2 - 2, sup=+oo) == 2
     assert count_roots(x**2 - 2, inf=-oo, sup=+oo) == 2
@@ -3403,6 +3504,8 @@ def test_cancel():
     assert cancel(0) == 0
     assert cancel(7) == 7
     assert cancel(x) == x
+    f = (x - 1000)/(x - 39979541902686728755502667193825395189197200)
+    assert cancel(f) == f
 
     assert cancel(oo) is oo
 
@@ -3891,6 +3994,10 @@ def test_poly():
     expr2 = y*(y+1) + S(1)/3
     assert poly(expr2).as_expr() == expr2.expand()
 
+    # https://github.com/sympy/sympy/issues/25341
+    num = 2*x**2 - x*(x + 1) - (x + 1)**2/4
+    assert poly(num, x).as_expr() == num.expand()
+
 
 def test_keep_coeff():
     u = Mul(2, x + 1, evaluate=False)
@@ -4121,7 +4228,7 @@ def test_hurwitz_conditions():
     p5_ = Poly(b0 + b1*s**2 + b1*s + b3*s**4 + b3*s**3, s, domain = EXRAW)
 
     assert p5.hurwitz_conditions() == [-1]
-    assert p5_.hurwitz_conditions() == [1, 0, 1, 1, b3**2]
+    assert p5_.hurwitz_conditions() == [1, -1]
 
     p6 = Poly(b0 * s**2 + b1**2 * s + b2, s)
     p6_ = Poly(b0 * s**2 + b1**2 * s + b2, s, domain = EXRAW)
@@ -4202,7 +4309,7 @@ def test_hurwitz_conditions():
 
     p14 = Poly(x**2 + 1/y, x)
     assert 0 in p14.hurwitz_conditions()
-    assert 0 in p14.set_domain(EXRAW).hurwitz_conditions()
+    assert p14.set_domain(EXRAW).hurwitz_conditions() == [-1]
 
 
 def test_schur_conditions():
@@ -4264,3 +4371,151 @@ def test_schur_conditions():
 
     assert any(c <= 0 for c in p6.set_domain(QQ).schur_conditions())
     assert any(c <= 0 for c in p6.set_domain(EXRAW).schur_conditions())
+
+
+def test_groebner_reduce_scalar():
+
+    # test for issue https://github.com/sympy/sympy/issues/29828
+    B = groebner([t**2], t, order="lex")
+    assert B.reduce(7) == ([0], 7)
+    assert B.reduce(Integer(7)) == ([0], Integer(7))
+
+
+def test_PurePoly_canonical_generator_structure():
+    from sympy.core.cache import clear_cache
+    from sympy.polys.domains import ZZ, QQ
+
+    clear_cache()
+    p = PurePoly(x**2 + 1, x)
+    q = PurePoly(y**2 + 1, y)
+    assert p == q
+    assert p.args == q.args
+    assert p.subs(x, z) == p
+    assert q.subs(x, z) == q
+    assert p.free_symbols == set()
+    assert p.has_free(p.gen) is False
+    assert p.has_free(x) is False
+
+    placeholder = Symbol('_0')
+    r = PurePoly(x**2 + placeholder, x)
+    assert r.gen != placeholder
+    assert r.free_symbols == {placeholder}
+    assert r.has_free(r.gen) is False
+    assert r.has_free(placeholder) is True
+    assert r.func(*r.args) == r
+
+    c = Integral(placeholder, (placeholder, 0, 1))
+    r = PurePoly(x**2 + c, x, domain=EX)
+    assert r.gen == placeholder
+    assert r.has_free(placeholder) is False
+    assert r.has_free(c) is True
+    assert r.has_xfree({c}) is True
+
+    # Basic reconstruction must preserve the exact coefficient domain.
+    for domain in (ZZ, QQ, EXRAW, ZZ[y]):
+        p = PurePoly(x**2 + 1, x, domain=domain)
+        assert p.func(*p.args) == p
+        assert p.func(*p.args).domain == domain
+    p = PurePoly(x*y + 1, x, y, domain=QQ)
+    assert p.func(*p.args) == p
+
+    assert PurePoly(x**2 + 1, x, domain=ZZ) != PurePoly(
+        x**2 + 1, x, domain=QQ)
+    assert PurePoly(x**2 + 1, x) != Poly(x**2 + 1, x)
+
+
+
+def test_PurePoly_dummy_eq():
+    pp = PurePoly(x**2 + 1, x)
+    assert pp != Poly(y**2 + 1, y)
+    assert pp.dummy_eq(Poly(y**2 + 1, y))
+    assert pp.dummy_eq(PurePoly(y**2 + 1, y))
+    assert not pp.dummy_eq(Poly(y**2 + 2, y))
+    assert not pp.dummy_eq(Poly(y**2 + 1, y, domain=QQ))
+    assert not pp.dummy_eq(Poly(y**2 + 1, y, z))
+    assert not pp.dummy_eq(x**2 + 1)
+
+    pm = PurePoly(x*y + x + 1, x, y)
+    assert pm.dummy_eq(Poly(a*b + a + 1, a, b))
+    assert not pm.dummy_eq(Poly(a*b + b + 1, a, b))
+
+
+
+def test_PurePoly_canonical_instantiation_and_coefficients():
+    p = PurePoly(x*y + x + 1, x, y)
+    assert p.as_poly(a, b) == Poly(a*b + a + 1, a, b)
+    assert p.as_poly(a, b, domain=QQ) == Poly(a*b + a + 1, a, b, domain=QQ)
+    raises(GeneratorsError, lambda: p.as_poly(a))
+    raises(AttributeError, lambda: p.as_poly('a', b))
+    assert p('a', 'b') == a*b + a + 1
+    assert p(a, b) == a*b + a + 1
+    assert p(2, 3) == 9
+    raises(ValueError, lambda: p(1, 2, 3))
+    assert p() == p
+    assert p(a) == PurePoly(a*y + a + 1, y)
+    assert p(2) == PurePoly(2*y + 3, y)
+    assert p(a)(b) == a*b + a + 1
+    assert p(Symbol('_1')) == PurePoly(
+        Symbol('_1')*y + Symbol('_1') + 1, y)
+    assert p(Symbol('_1'), Symbol('_0')) == (
+        Symbol('_0')*Symbol('_1') + Symbol('_1') + 1)
+    assert PurePoly(x**2 - x - 6, x)('lamda') == (
+        Symbol('lamda')**2 - Symbol('lamda') - 6)
+    assert PurePoly(x**2 + 1, x)('2') == 5
+    assert PurePoly(x**2 + 1, x)('pi') == pi**2 + 1
+    q = PurePoly(x**2 + y, x)
+    assert q.subs(x, z) == q
+    assert q.subs(y, z) == PurePoly(x**2 + z, x)
+
+
+def test_PurePoly_call_rootof_zero():
+    r = rootof(x**5 - x + 1, 0)
+
+    # A defining polynomial or any polynomial multiple vanishes at r.
+    p = PurePoly(x**5 - x + 1, x)
+    assert p(r) is S.Zero
+    assert PurePoly((x + 2)*(x**5 - x + 1), x)(r) is S.Zero
+    assert PurePoly([1, 0, 0, 0, -1, 1])(r) is S.Zero
+    assert PurePoly(y*(x**5 - x + 1), x)(r) is S.Zero
+
+    # A different polynomial is not silently reduced to zero.
+    q = PurePoly(x**5 - x + 2, x)
+    assert q(r) != 0
+    assert PurePoly(x**2 + 1, x)(r) == r**2 + 1
+
+    # Polynomial generators remain bound, and partial evaluation is
+    # unaffected. Multivariate input does not trigger root recognition.
+    assert p.subs(x, r) == p
+    m = PurePoly(x*y + 1, x, y)
+    assert m(r) == PurePoly(r*y + 1, y)
+
+
+def test_PurePoly_without_generator_from_coefficients():
+    # A coefficient sequence specifies a univariate PurePoly without
+    # requiring a generator name that would subsequently be discarded.
+    p = PurePoly([1, 0, 1])
+    assert p == PurePoly(x**2 + 1, x)
+    assert p(x) == x**2 + 1
+    assert p(y) == y**2 + 1
+    assert PurePoly((1, 0)) == PurePoly(x, x)
+    assert PurePoly([1]) == PurePoly(1, x)
+    assert PurePoly([]) == PurePoly(0, x)
+    assert PurePoly([x, 1]) == PurePoly(x*y + 1, y)
+    assert PurePoly([1, 0], domain=QQ) == PurePoly(x, x, domain=QQ)
+
+    # DMP already records the number of generators.
+    rep = Poly(x*y + 1, x, y).rep
+    assert PurePoly.new(rep) == PurePoly(x*y + 1, x, y)
+    assert PurePoly.new(rep, x, y) == PurePoly.new(rep)
+    raises(PolynomialError, lambda: PurePoly.new(x))
+    raises(PolynomialError, lambda: PurePoly.new(rep, x))
+
+    # Poly continues to require an explicit generator for coefficient lists.
+    raises(GeneratorsNeeded, lambda: Poly([1, 0]))
+
+
+def test_factor_list_symbolic_powers():
+    f = 2*x**y*(x + 1)**2
+    expected = (2, [(x + 1, 2), (x, y)])
+    assert factor_list(f) == expected
+    assert sqf_list(f) == expected

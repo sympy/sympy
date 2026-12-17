@@ -1,3 +1,4 @@
+from __future__ import annotations
 from sympy.core.add import Add
 from sympy.core.mul import Mul
 from sympy.core.numbers import (Rational, oo, pi)
@@ -976,6 +977,17 @@ def test_issue_9538():
     eq = x - 3*y + 2
     assert diophantine(eq, syms=[y,x]) == {(t_0, 3*t_0 - 2)}
     raises(TypeError, lambda: diophantine(eq, syms={y, x}))
+
+
+def test_issue_29269():
+    f = x + 2*y + 3*z - 4
+    raises(ValueError, lambda: diophantine(f, syms=[x, y]))
+    raises(ValueError, lambda: diophantine(f, syms=[x, y, z, w]))
+    raises(ValueError, lambda: diophantine(f, syms=[x, y, z, z]))
+
+    syms = [y, z, x]
+    sol, = diophantine(f, syms=syms)
+    assert f.subs(dict(zip(syms, sol)), simultaneous=True).expand() == 0
 
 
 def test_ternary_quadratic():
