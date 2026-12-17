@@ -1434,3 +1434,34 @@ def test_linear_sign():
     e = x - x/sqrt(2)
     assert e.is_extended_nonnegative is None
     assert e.is_nonnegative is None
+
+
+def test_linear_sign_noncommutative():
+    from sympy.core.add import _linear_factor
+    from sympy.core.function import Function
+
+    x = Symbol('x', commutative=False, finite=True)
+    a = Function('a', commutative=False)()
+    e = a*x - x*a
+    assert _linear_factor(e) is None
+    assert e.is_extended_nonnegative is not True
+    assert e.is_zero is not True
+
+
+def test_linear_sign_shared_tree():
+    from sympy.core.add import _linear_factor
+    from sympy.core.function import Function
+
+    class F(Function):
+        is_positive = True
+
+        @property
+        def free_symbols(self):
+            raise AssertionError('linear factorization should be skipped')
+
+    g = Function('g', positive=True)
+    e = Dummy()
+    for _ in range(10):
+        e = F(e) + g(e)
+    assert _linear_factor(e) is None
+    assert e.is_extended_positive is True
