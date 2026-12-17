@@ -563,3 +563,9 @@ def test_leading_sign():
 
     _x = Symbol('x')
     assert leading_sign(_x) == -sign(_x)**2 + sign(_x) + 1
+
+def test_issue_31799():
+    for a in (1, -1):
+        axis, angle = Quaternion(a, 0, 0, 0).to_axis_angle()
+        assert axis == (1, 0, 0)
+        assert cos(angle) == 1
