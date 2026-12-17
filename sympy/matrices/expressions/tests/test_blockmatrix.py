@@ -224,6 +224,18 @@ def test_BlockMatrix_2x2_inverse_symbolic():
         [-D.I * C * X.schur('D').I, D.I + D.I * C * X.schur('D').I * B * D.I],
     ])
 
+    # unknown-invertibility OneMatrix pivot is skipped in favor of B
+    nn = Symbol('nn', integer=True, nonnegative=True)
+    A = OneMatrix(nn, 0)
+    B = MatrixSymbol('B', nn, nn)
+    C = MatrixSymbol('C', 0, 0)
+    D = MatrixSymbol('D', 0, nn)
+    X = BlockMatrix([[A, B], [C, D]])
+    assert block_collapse(X.I) == BlockMatrix([
+        [-X.schur('B').I * D * B.I, X.schur('B').I],
+        [B.I + B.I * A * X.schur('B').I * D * B.I, -B.I * A * X.schur('B').I],
+    ])
+
 
 def test_BlockMatrix_2x2_inverse_numeric():
     """Test 2x2 block matrix inversion numerically for all 4 formulas"""

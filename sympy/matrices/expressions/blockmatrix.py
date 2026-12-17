@@ -17,7 +17,7 @@ from sympy.matrices.expressions.matexpr import MatrixExpr, MatrixElement
 from sympy.matrices.expressions.matmul import MatMul
 from sympy.matrices.expressions.matpow import MatPow
 from sympy.matrices.expressions.slice import MatrixSlice
-from sympy.matrices.expressions.special import ZeroMatrix, Identity
+from sympy.matrices.expressions.special import ZeroMatrix, Identity, OneMatrix
 from sympy.matrices.expressions.trace import trace
 from sympy.matrices.expressions.transpose import Transpose, transpose
 
@@ -894,13 +894,16 @@ def _choose_2x2_inversion_formula(A, B, C, D):
     if D_inv == True:
         return 'D'
     # Otherwise try to find a matrix that isn't known to be non-invertible
-    if A_inv != False:
+    def _usable(block, inv):
+        return inv != False and not isinstance(block, ZeroMatrix) and not (
+            isinstance(block, OneMatrix) and inv is None)
+    if _usable(A, A_inv):
         return 'A'
-    if B_inv != False:
+    if _usable(B, B_inv):
         return 'B'
-    if C_inv != False:
+    if _usable(C, C_inv):
         return 'C'
-    if D_inv != False:
+    if _usable(D, D_inv):
         return 'D'
     return None
 
