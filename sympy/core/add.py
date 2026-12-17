@@ -13,6 +13,7 @@ from .cache import cacheit
 from .intfunc import ilcm, igcd
 from .expr import Expr
 from .kind import UndefinedKind
+from .traversal import preorder_traversal
 from sympy.utilities.iterables import is_sequence, sift
 
 
@@ -1344,7 +1345,6 @@ def _linear_factor(expr):
 
     # Bound the work even when a small Add contains a large shared tree.
     # Count repeated subexpressions since free_symbols visits them again.
-    from .traversal import preorder_traversal
     for i, _ in enumerate(preorder_traversal(expr)):
         if i == 64:
             return None
@@ -1354,7 +1354,10 @@ def _linear_factor(expr):
     if len(symbols) != 1:
         return None
     x = next(iter(symbols))
-    if not x.is_finite:
+    if not x.is_commutative or not x.is_finite:
+        return None
+    # Coefficient cancellation is not valid for opposite infinite terms.
+    if not all(t.is_finite for t in expr.args):
         return None
     try:
         a, b = linear_coeffs(expr, x)
