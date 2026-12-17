@@ -3759,6 +3759,9 @@ class Expr(Basic, EvalfMixin):
             if hints.get('log', False):
                 expr, _ = Expr._expand_hint(
                     expr, '_eval_expand_log', deep=deep, **hints)
+            if hints.get('power_exp', False):
+                expr, _ = Expr._expand_hint(
+                    expr, '_eval_expand_power_exp', deep=deep, **hints)
             if expr == was:
                 break
 
