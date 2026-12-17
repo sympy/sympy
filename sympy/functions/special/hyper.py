@@ -142,6 +142,22 @@ class hyper(TupleParametersBase):
     >>> hyper((3, 1, 2), [3, 4], x, evaluate=False)  # don't remove duplicates
     hyper((1, 2, 3), (3, 4), x)
 
+    When shared parameters include non-positive integers, cancelling common
+    parameters (the default `evaluate=True`) and preserving them via
+    `evaluate=False` correspond to two different interpretations:
+
+    >>> from sympy import hyperexpand
+    >>> hyper([-1], [-1], x)
+    hyper((), (), x)
+    >>> hyperexpand(hyper([-1], [-1], x))
+    exp(x)
+    >>> hyperexpand(hyper([-1], [-1], x, evaluate=False))
+    x + 1
+
+    Note that `evaluate=False` prevents parameter cancellation at
+    construction time, whereas numerical evaluation via `evalf()`
+    evaluates the confluent/analytic function associated with the parameters.
+
     There is also pretty printing (it looks better using Unicode):
 
     >>> from sympy import pprint
@@ -344,9 +360,11 @@ class hyper(TupleParametersBase):
         """
         ap_nonpos = [a for a in self.ap
                      if a.is_integer is True and a.is_nonpositive is True]
-        aints = [a for a in ap_nonpos if a.is_Integer]
-        bints = [b for b in self.bq
-                 if b.is_Integer and b.is_nonpositive]
+        aints = sorted(a for a in ap_nonpos if a.is_Integer)
+        bints = sorted(
+            (b for b in self.bq if b.is_Integer and b.is_nonpositive),
+            reverse=True,
+        )
 
         if ap_nonpos and all(
             b.is_integer is False or b.is_nonpositive is False

@@ -1078,3 +1078,14 @@ def test_omgissue_203():
     assert hyperexpand(h) == Rational(1, 30)
     h = hyper((-6, -7, -5), (-6, -6), 1)
     assert hyperexpand(h) == Rational(-1, 6)
+
+
+def test_hyperexpand_nonpositive_shared_parameters():
+    # Issue #30708: shared non-positive integer parameters under cancellation
+    # vs evaluate=False terminating series interpretation.
+    assert hyperexpand(hyper([-1], [-1], z)) == exp(z)
+    assert hyperexpand(hyper([-1], [-1], z, evaluate=False)) == z + 1
+    assert hyperexpand(hyper([-2], [-2], z)) == exp(z)
+    assert hyperexpand(hyper([-2], [-2], z, evaluate=False)) == z**2/2 + z + 1
+    assert hyperexpand(hyper([-1, -2], [-1], z)) == z**2 - 2*z + 1
+    assert hyperexpand(hyper([-1, -2], [-1], z, evaluate=False)) == 1 - 2*z
