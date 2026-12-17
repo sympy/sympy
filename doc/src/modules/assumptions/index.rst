@@ -4,6 +4,11 @@
 Assumptions
 ===========
 
+This page covers the "new" assumptions system, which uses predicates and
+queries such as ``ask(Q.positive(x))``. For assumptions set when creating a
+symbol and properties such as ``x.is_positive``, see the
+:ref:`guide to the core assumptions system <assumptions-guide>`.
+
 .. automodule:: sympy.assumptions
 
 
