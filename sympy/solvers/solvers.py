@@ -1382,6 +1382,9 @@ def _solve(f, *symbols, **flags):
                 nonlin_s.append(s)
         if not nonlin_s:
             return result
+        # A unit-coefficient variable must occur in every inverse solution.
+        if any(f.as_independent(s, as_Add=True)[1] in (s, -s) for s in got_s):
+            return result
         for s in nonlin_s:
             try:
                 soln = _solve(f, s, **flags)
