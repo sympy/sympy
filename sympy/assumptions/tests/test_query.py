@@ -20,6 +20,7 @@ from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import (
     acos, acot, asin, atan, cos, cot, sin, tan)
+from sympy.functions.elementary.hyperbolic import atanh
 from sympy.logic.boolalg import Equivalent, Implies, Xor, And, to_cnf
 from sympy.matrices import Matrix, SparseMatrix
 from sympy.testing.pytest import XFAIL, slow, raises,  _both_exp_pow
@@ -2371,6 +2372,10 @@ def test_Add_queries():
     assert _ask_recursive(Q.even(Add(S(2), S(2), evaluate=False))) is True
     assert _ask_recursive(Q.prime(Add(S(2), S(2), evaluate=False))) is False
     assert _ask_recursive(Q.integer(Add(S(2), S(2), evaluate=False))) is True
+    assert ask(Q.prime(I*atanh(3))) is False
+    assert ask(Q.prime(pi + (2*I)**(2*I))) is False
+    assert ask(Q.prime(S(5.0))) is None
+    assert ask(Q.prime(S(5.1))) is False
 
 
 def test_positive_assuming():
