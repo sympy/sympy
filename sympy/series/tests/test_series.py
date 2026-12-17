@@ -5,6 +5,7 @@ from sympy.core.numbers import (E, Float, Rational, oo, pi, I)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.elementary.exponential import (LambertW, exp, log)
+from sympy.functions.elementary.integers import floor
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import (atan, cos, sin)
 from sympy.functions.special.gamma_functions import gamma
@@ -139,6 +140,64 @@ def test_series_of_Subs():
 
     raises(ValueError, lambda: Subs(x + 2*y, y, z).series())
     assert Subs(x + y, y, z).series(x).doit() == x + z
+
+
+def test_issue_21394():
+    from sympy.abc import z, w
+
+    f = Function('f')
+    g = Function('g')
+    h = Function('h')
+
+    # Reproducer: point depends on expansion variable z
+    e1 = f(x, y).diff(x).subs(y, g(x, z))
+    assert e1.series(z, 0, 2) == (
+        Subs(Derivative(f(x, y), x), y, g(x, 0)) +
+        z*Subs(Derivative(g(x, z), z), z, 0)*Subs(Derivative(f(x, y), x, y), y, g(x, 0)) +
+        O(z**2)
+    )
+
+    # Concrete point expression is outside the narrower fix and keeps old behaviour
+    e2 = Subs(sin(x)*y, y, sin(x + z), evaluate=False)
+    assert e2.series(z, 0, 3) == e2
+
+    # Expansion variable in both expr and point
+    e3 = f(x, y, z).diff(x).subs(y, g(x, z))
+    assert e3.series(z, 0, 2) == (
+        Subs(Derivative(f(x, y, 0), x), y, g(x, 0)) +
+        z*(Subs(Derivative(g(x, z), z), z, 0)*Subs(Derivative(f(x, y, 0), x, y), y, g(x, 0)) +
+           Subs(Derivative(f(x, y, z), x, z), (z, y), (0, g(x, 0)))) +
+        O(z**2)
+    )
+
+    # Subs with two points (both depending on w, and one literally w)
+    e4 = Subs(Derivative(f(x, y, z), x), (y, z), (g(x, w), h(x, w)))
+    assert e4.series(w, 0, 2) == (
+        Subs(Derivative(f(x, y, z), x), (y, z), (g(x, 0), h(x, 0))) +
+        w*(Subs(Derivative(g(x, w), w), w, 0)*Subs(Derivative(f(x, y, z), x, y), (z, y), (h(x, 0), g(x, 0))) +
+           Subs(Derivative(h(x, w), w), w, 0)*Subs(Derivative(f(x, y, z), x, z), (z, y), (h(x, 0), g(x, 0)))) +
+        O(w**2)
+    )
+    e5 = Subs(Derivative(f(x, y, z), x), (y, z), (w, g(x, w)))
+    assert e5.series(w, 0, 2) == (
+        Subs(Derivative(f(x, y, z), x), (y, z), (0, g(x, 0))) +
+        w*(Subs(Derivative(g(x, w), w), w, 0)*Subs(Derivative(f(x, 0, z), x, z), z, g(x, 0)) +
+           Subs(Derivative(f(x, w, z), x, w), (w, z), (0, g(x, 0)))) +
+        O(w**2)
+    )
+
+    # Singular point at 0 keeps current behaviour
+    e_sing = f(x, y).diff(x).subs(y, x/z)
+    assert e_sing.series(z, 0, 2) == e_sing
+
+    # Non-Taylor points at 0 keep current behaviour
+    e_frac = Subs(y, y, x**Rational(3, 2), evaluate=False)
+    assert e_frac.series(x, 0, 2) == e_frac
+    e_floor = Subs(y, y, floor(x), evaluate=False)
+    assert e_floor.series(x, 0, 3) == e_floor + O(x**3)
+    e_floor_g = f(x, y).diff(x).subs(y, floor(g(x, z)))
+    assert e_floor_g.series(z, 0, 2) == e_floor_g
+    raises(NotImplementedError, lambda: Subs(f(x, y, z).diff(x), (y, z), (g(x, z), h(x, z))).series(z, 0, 2))
 
 
 def test_issue_3978():
