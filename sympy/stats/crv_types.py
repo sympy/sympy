@@ -2137,7 +2137,8 @@ class GompertzDistribution(SingleContinuousDistribution):
 
     def _cdf(self, x):
         eta, b = self.eta, self.b
-        return 1 - exp(eta)*exp(-eta*exp(b*x))
+        return Piecewise((1 - exp(eta)*exp(-eta*exp(b*x)), x > 0),
+                         (S.Zero, True))
 
     def _moment_generating_function(self, t):
         eta, b = self.eta, self.b
@@ -2969,7 +2970,8 @@ class MaxwellDistribution(SingleContinuousDistribution):
 
     def _cdf(self, x):
         a = self.a
-        return erf(sqrt(2)*x/(2*a)) - sqrt(2)*x*exp(-x**2/(2*a**2))/(sqrt(pi)*a)
+        return Piecewise((erf(sqrt(2)*x/(2*a)) - sqrt(2)*x*exp(-x**2/(2*a**2))/(sqrt(pi)*a), x > 0),
+                         (S.Zero, True))
 
 def Maxwell(name, a):
     r"""
@@ -3810,7 +3812,8 @@ class RayleighDistribution(SingleContinuousDistribution):
 
     def _cdf(self, x):
         sigma = self.sigma
-        return 1 - exp(-(x**2/(2*sigma**2)))
+        return Piecewise((1 - exp(-(x**2/(2*sigma**2))), x > 0),
+                         (S.Zero, True))
 
     def _characteristic_function(self, t):
         sigma = self.sigma
