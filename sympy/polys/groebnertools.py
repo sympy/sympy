@@ -31,6 +31,13 @@ def groebner(seq, ring, method=None):
     except KeyError:
         raise ValueError("'%s' is not a valid Groebner bases algorithm (valid are 'buchberger' and 'f5b')" % method)
 
+    # Zero generators add nothing to the ideal, and the algorithms cannot
+    # reduce against them: a zero polynomial in the list (anywhere, but
+    # reliably when it is first) raises ZeroDivisionError while the initial
+    # generators are being reduced.  Drop them here so both algorithms see
+    # the same, minimal generator list.
+    seq = [ s for s in seq if s ]
+
     domain, orig = ring.domain, None
 
     if not domain.is_Field or not domain.has_assoc_Field:
