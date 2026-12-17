@@ -64,6 +64,16 @@ def _is_extrinsic(seq: str) -> bool:
     return extrinsic
 
 
+def leading_sign(*xs: Expr) -> Expr:
+    """The sign of the first nonzero argument, and 1 if there is none."""
+    result: Expr = S.One
+    for x in reversed(xs):
+        s = sign(x)
+        # Keep the running value when x is zero, replace it by sign(x) otherwise.
+        result = s + (1 - s**2) * result
+    return result
+
+
 class Quaternion(Expr):
     """Provides basic quaternion operations.
     Quaternion objects can be instantiated as ``Quaternion(a, b, c, d)``
@@ -679,7 +689,7 @@ class Quaternion(Expr):
         >>> M = Matrix([[cos(x), -sin(x), 0], [sin(x), cos(x), 0], [0, 0, 1]])
         >>> q = trigsimp(Quaternion.from_rotation_matrix(M))
         >>> q
-        sqrt(2)*sqrt(cos(x) + 1)/2 + 0*i + 0*j + sqrt(2 - 2*cos(x))*sign(sin(x))/2*k
+        sqrt(2)*sqrt(cos(x) + 1)/2 + 0*i + 0*j + sqrt(2 - 2*cos(x))*(-sign(sin(x))**2 + sign(sin(x)) + 1)/2*k
 
         """
 
@@ -690,11 +700,21 @@ class Quaternion(Expr):
         c = sqrt(absQ - M[0, 0] + M[1, 1] - M[2, 2]) / 2
         d = sqrt(absQ - M[0, 0] - M[1, 1] + M[2, 2]) / 2
 
-        b = b * sign(M[2, 1] - M[1, 2])
-        c = c * sign(M[0, 2] - M[2, 0])
-        d = d * sign(M[1, 0] - M[0, 1])
+        # Mixed products
+        ab = M[2, 1] - M[1, 2]
+        ac = M[0, 2] - M[2, 0]
+        ad = M[1, 0] - M[0, 1]
 
-        return Quaternion(a, b, c, d)
+        bc = M[0, 1] + M[1, 0]
+        bd = M[0, 2] + M[2, 0]
+        cd = M[1, 2] + M[2, 1]
+
+        # Relative signs
+        sign_b = leading_sign(ab)
+        sign_c = leading_sign(ac, bc)
+        sign_d = leading_sign(ad, bd, cd)
+
+        return Quaternion(a, b * sign_b, c * sign_c, d * sign_d)
 
     def __add__(self, other: SExpr | Quaternion) -> Quaternion:
         return self.add(other)
@@ -1026,6 +1046,9 @@ class Quaternion(Expr):
     def log(self):
         r"""Returns the logarithm of the quaternion, given by $\log q$.
 
+        For a negative real quaternion the imaginary direction is not unique.
+        This method chooses the positive i direction for that case.
+
         Examples
         ========
 
@@ -1036,6 +1059,9 @@ class Quaternion(Expr):
         + 2*sqrt(29)*acos(sqrt(30)/30)/29*i
         + 3*sqrt(29)*acos(sqrt(30)/30)/29*j
         + 4*sqrt(29)*acos(sqrt(30)/30)/29*k
+
+        >>> Quaternion(-1, 0, 0, 0).log()
+        0 + pi*i + 0*j + 0*k
 
         """
         # log(q) = log||q|| + v/||v||*arccos(a/||q||)
@@ -1048,7 +1074,7 @@ class Quaternion(Expr):
 
         # Handle purely real quaternions to avoid division by zero
         if vector_norm.is_zero:
-            return Quaternion(a, 0, 0, 0)
+            return Quaternion(a, atan2(S.Zero, q.a), 0, 0)
 
         angle_over_norm = acos(q.a / q_norm) / vector_norm
         b = q.b * angle_over_norm

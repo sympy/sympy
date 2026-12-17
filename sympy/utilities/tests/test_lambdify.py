@@ -10,7 +10,7 @@ import cmath
 
 from sympy.testing.pytest import raises, warns_deprecated_sympy
 from sympy.concrete.summations import Sum
-from sympy.core.function import (Function, Lambda, diff)
+from sympy.core.function import (Function, Lambda, Subs, diff)
 from sympy.core.numbers import (E, Float, I, Rational, all_close, oo, pi)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
@@ -230,6 +230,17 @@ def test_number_precision():
     prec = 1e-49  # mpmath precision is around 50 decimal places
     assert -prec < f(0) - sin02 < prec
 
+def test_mpmath_log2_precedence():
+    expressions = (log2(x), log2(x)**2, 1/log2(x), x/log2(x))
+    functions = [lambdify(x, expr, 'mpmath') for expr in expressions]
+    with mpmath.workdps(50):
+        for value in (mpmath.mpf(8), mpmath.mpf('0.25'), mpmath.mpc(2, 3)):
+            logarithm = mpmath.log(value, 2)
+            expected = (logarithm, logarithm**2, 1/logarithm, value/logarithm)
+            for function, result in zip(functions, expected):
+                assert mpmath.almosteq(function(value), result)
+
+
 @conserve_mpmath_dps
 def test_mpmath_precision():
     mpmath.mp.dps = 100
@@ -304,6 +315,14 @@ def test_numexpr_printer():
         args = arg_tuple[:nargs]
         f = lambdify(args, ssym(*args), modules='numexpr')
         assert f(*(1, )*nargs) is not None
+
+
+def test_cmath_float():
+    f = lambdify(x, x + 2.5, 'cmath')
+    assert f(1) == 3.5
+    assert f(1j) == 2.5 + 1j
+    g = lambdify(x, sqrt(x + 2.5), 'cmath')
+    assert g(-6.5) == 2j
 
 
 def test_cmath_sqrt():
@@ -2114,6 +2133,22 @@ def test_issue_13881():
     arr2 = numpy.array([[14],[28],[42]])
 
     assert numpy.array_equal(f(arr1), arr2)
+
+
+def test_lambdify_cse_bound_variables():
+    i, j, n = symbols('i j n', integer=True)
+    a = IndexedBase('a')
+    p = a[i] + 1
+    s = Sum(p**2 + p**3, (i, 0, n - 1))
+    assert lambdify((a, n), s, 'math', cse=True)([1, 2], 2) == 48
+
+    p = i + j + 1
+    s = Sum(p**2 + p**3, (j, 1, i), (i, 1, 2))
+    assert lambdify([], s, 'math', cse=True)() == s.doit() == 266
+
+    p = x**2 + 1
+    s = Subs(p**2 + p**3, x**2, 1)
+    assert lambdify(x, s, 'math', cse=True)(2) == 12
 
 
 def test_23536_lambdify_cse_dummy():

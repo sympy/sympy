@@ -60,6 +60,7 @@ from sympy.physics.quantum import Commutator, Operator
 from sympy.physics.quantum.trace import Tr
 from sympy.physics.units import meter, gibibyte, gram, microgram, second, milli, micro
 from sympy.polys.domains.integerring import ZZ
+from sympy.polys.domains.rationalfield import QQ
 from sympy.polys.fields import field
 from sympy.polys.polytools import Poly
 from sympy.polys.rings import ring
@@ -197,6 +198,8 @@ def test_latex_basic():
 
     x_star = Symbol('x^*')
     f = Function('f')
+    assert latex(Symbol('etaprime_0')**2) == r"\left({\eta}'_{0}\right)^{2}"
+    assert latex(Symbol('etaprime_0')**2, parenthesize_super=False) == r"{{\eta}'_{0}}^{2}"
     assert latex(x_star**2) == r"\left(x^{*}\right)^{2}"
     assert latex(x_star**2, parenthesize_super=False) == r"{x^{*}}^{2}"
     assert latex(Derivative(f(x_star), x_star,2)) == r"\frac{d^{2}}{d \left(x^{*}\right)^{2}} f{\left(x^{*} \right)}"
@@ -824,6 +827,10 @@ def test_latex_functions():
     assert latex(Mod(x, 7) + 1) == r'\left(x \bmod 7\right) + 1'
     assert latex(2 * Mod(x, 7)) == r'2 \left(x \bmod 7\right)'
     assert latex(Mod(7, 2 * x)**n) == r'\left(7 \bmod 2 x\right)^{n}'
+    assert latex(Mod(-x, 7)) == r'\left(- x\right) \bmod 7'
+    e = Mul(-1, UnevaluatedExpr(x + y), evaluate=False)
+    assert latex(Mod(e, 7, evaluate=False)) == (
+        r'\left(- \left(x + y\right)\right) \bmod 7')
 
     # some unknown function name should get rendered with \operatorname
     fjlkd = Function('fjlkd')
@@ -959,7 +966,7 @@ def test_latex_derivatives():
 
     # use ordinary d when one of the variables has been integrated out
     assert latex(diff(Integral(exp(-x*y), (x, 0, oo)), y, evaluate=False)) == \
-        r"\frac{d}{d y} \int\limits_{0}^{\infty} e^{- x y}\, dx"
+        r"\frac{d}{d y} \left(\int\limits_{0}^{\infty} e^{- x y}\, dx\right)"
 
     # Derivative wrapped in power:
     assert latex(diff(x, x, evaluate=False)**2) == \
@@ -988,14 +995,29 @@ def test_latex_derivatives():
     for mul_symbol in (None, 'dot'):
         assert latex(Derivative(f(x) + g(x), x), mul_symbol=mul_symbol) == \
             r"\frac{d}{d x} \left(f{\left(x \right)} + g{\left(x \right)}\right)"
-    # multiplication parenthesized only if mul_symbol isn't None
     assert latex(Derivative(f(x) * g(x), x)) == \
-        r"\frac{d}{d x} f{\left(x \right)} g{\left(x \right)}"
+        r"\frac{d}{d x} \left(f{\left(x \right)} g{\left(x \right)}\right)"
     assert latex(Derivative(f(x) * g(x), x), mul_symbol='dot') == \
         r"\frac{d}{d x} \left(f{\left(x \right)} \cdot g{\left(x \right)}\right)"
 
     # set diff operator
     assert latex(diff(f(x), x), diff_operator="rd") == r'\frac{\mathrm{d}}{\mathrm{d} x} f{\left(x \right)}'
+
+
+def test_latex_derivative_product_scope():
+    f = Function('f')
+    g = Function('g', commutative=False)
+    a = Derivative(UnevaluatedExpr(f(x)*g(x)), x)
+    b = Derivative(f(x), x)*g(x)
+    assert latex(a) != latex(b)
+    assert latex(a) == \
+        r"\frac{d}{d x} \left(f{\left(x \right)} g{\left(x \right)}\right)"
+    assert latex(Derivative(f(x)*g(x), x)) == \
+        r"\frac{d}{d x} \left(f{\left(x \right)} g{\left(x \right)}\right)"
+    assert latex(Derivative(f(x), x)*g(x)) == \
+        r"\frac{d}{d x} f{\left(x \right)} g{\left(x \right)}"
+    assert latex(Derivative(f(x, y)*g(x, y), x, y)) == \
+        r"\frac{\partial^{2}}{\partial y\partial x} \left(f{\left(x,y \right)} g{\left(x,y \right)}\right)"
 
 
 def test_latex_subs():
@@ -1245,6 +1267,8 @@ def test_latex_powerset():
 
 def test_latex_ordinals():
     w = OrdinalOmega()
+    assert latex(OrdinalZero()) == "0"
+    assert latex(Ordinal()) == "0"
     assert latex(w) == r"\omega"
     wp = OmegaPower(2, 3)
     assert latex(wp) == r'\omega^{2} 3'
@@ -1252,7 +1276,6 @@ def test_latex_ordinals():
     assert latex(Ordinal(OmegaPower(2, 1), OmegaPower(1, 2))) == r'\omega^{2} + \omega 2'
     assert latex(w**(w + 1) + 1) == r'\omega^{\omega + 1} + 1'
     assert latex(OmegaPower(0,1)) == '1'
-    assert latex(OrdinalZero()) == "0"
 
 
 def test_set_operators_parenthesis():
@@ -1664,6 +1687,10 @@ def test_latex_NDimArray():
 
         assert latex(M) == r"x"
 
+        assert latex(ArrayType([])) == r"\left[\begin{matrix}\end{matrix}\right]"
+        assert latex(ArrayType([], (0, 2))) == r"\left[\begin{matrix}\end{matrix}\right]"
+        assert latex(ArrayType([], (2, 0))) == r"\left[\begin{matrix}\end{matrix}\right]"
+
         M = ArrayType([[1 / x, y], [z, w]])
         M1 = ArrayType([1 / x, y, z])
 
@@ -1794,6 +1821,10 @@ def test_latex_FreeGroupElement():
 
 
 def test_latex_PolyElement():
+    R, t = ring("t", QQ)
+    assert latex(R(-2)) == "-2"
+    assert latex(t - QQ(2, 3)) == "t - 2/3"
+
     Ruv, u, v = ring("u,v", ZZ)
     Rxyz, x, y, z = ring("x,y,z", Ruv)
 
@@ -2577,6 +2608,30 @@ def test_Pow():
     assert latex(S('1.453e4500')**x) == r'{1.453 \cdot 10^{4500}}^{x}'
 
 
+def test_latex_folded_scientific_float_powers():
+    for base, printed in [
+        (Float('2.5e20'), r'2.5 \cdot 10^{20}'),
+        (Float('5e-14'), r'5.0 \cdot 10^{-14}'),
+    ]:
+        for exponent in [Rational(2, 3), Rational(-2, 3)]:
+            expr = Pow(base, exponent, evaluate=False)
+            power = '%s/%s' % (exponent.p, exponent.q)
+            assert latex(expr, fold_frac_powers=True) == \
+                r'\left(%s\right)^{%s}' % (printed, power)
+            assert latex(expr, fold_frac_powers=True, parenthesize_super=False) == \
+                r'{%s}^{%s}' % (printed, power)
+    assert latex(Pow(Float('-2.5e20'), Rational(2, 3), evaluate=False),
+        fold_frac_powers=True) == r'\left(-2.5 \cdot 10^{20}\right)^{2/3}'
+    assert latex(Pow(Float('2.5'), Rational(2, 3), evaluate=False),
+        fold_frac_powers=True) == r'2.5^{2/3}'
+    assert latex(Pow(Float('2.5e20'), S.Half, evaluate=False),
+        fold_frac_powers=True, root_notation=False) == \
+        r'\left(2.5 \cdot 10^{20}\right)^{1/2}'
+    assert latex(Pow(Float('2.5e20'), Rational(2, 3), evaluate=False),
+        fold_frac_powers=True, mul_symbol='times', decimal_separator='comma') == \
+        r'\left(2{,}5 \times 10^{20}\right)^{2/3}'
+
+
 def test_issue_7180():
     assert latex(Equivalent(x, y)) == r"x \Leftrightarrow y"
     assert latex(Not(Equivalent(x, y))) == r"x \not\Leftrightarrow y"
@@ -2902,6 +2957,10 @@ def test_Quaternion_latex_printing():
     assert latex(q) == r"x + y i + z j + t x k"
     q = Quaternion(x, y, z, x + t)
     assert latex(q) == r"x + y i + z j + \left(t + x\right) k"
+    q = Quaternion(x, -y, z, t)
+    assert latex(q) == r"x - y i + z j + t k"
+    q = Quaternion(-x, -2*y, z, -x - t)
+    assert latex(q) == r"- x - 2 y i + z j - \left(t + x\right) k"
 
 
 def test_TensorProduct_printing():

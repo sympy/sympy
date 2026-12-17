@@ -48,7 +48,8 @@ from sympy.solvers.solveset import (
     nonlinsolve, solvify,
     _is_finite_with_finite_vars, _transolve, _is_exponential,
     _solve_exponential, _is_logarithmic, _is_lambert,
-    _solve_logarithm, _term_factors, _is_modular, NonlinearError)
+    _solve_logarithm, _solve_as_poly, _term_factors, _is_modular,
+    NonlinearError)
 
 from sympy.abc import (a, b, c, d, e, f, g, h, i, j, k, l, m, n, q, r,
     t, w, x, y, z)
@@ -670,6 +671,13 @@ def test_solve_rational():
     assert solveset_real(2*x/(x + 2) - 1, x) == FiniteSet(2)
     assert solveset_real((x**2/(7 - x)).diff(x), x) == \
         FiniteSet(S.Zero, S(14))
+
+
+def test_issue_23254():
+    expr = x/(x - 1) - 1/(x - 1) - 1
+    assert solveset(expr, x) == S.Complexes - FiniteSet(1)
+    assert solveset(expr, x, S.Reals) == S.Reals - FiniteSet(1)
+    assert _solve_as_poly(S.Zero, x, S.Complexes) == S.Complexes
 
 
 def test_solveset_real_gen_is_pow():
@@ -3328,6 +3336,13 @@ def test_invert_modular():
     assert invert_modular(Mod((x + 1)*(x + 2), 7), S(5), n, x) == \
             (Mod((x + 1)*(x + 2), 7), 5)
     # a.is_Pow
+    assert invert_modular(Mod(6**(x + 1)/6, 30), S(10), n, x) == \
+            (x, S.EmptySet)
+    sol = solveset(Mod(6**(x + 1)/6, 30) - 6,
+                   x, S.Integers)
+    assert 1 in sol
+    assert 2 in sol
+    assert 0 not in sol
     assert invert_modular(Mod(x**4, 7), S(5), n, x) == \
             (x, S.EmptySet)
     assert dumeq(invert_modular(Mod(3**x, 4), S(3), n, x),
@@ -3387,24 +3402,43 @@ def test_solve_modular():
     # a.is_Pow tests
     assert dumeq(solveset(Mod(7**x, 41) - 15, x, S.Integers),
             ImageSet(Lambda(n, 40*n + 3), S.Naturals0))
-    # 12 and 21 share a factor so this is left unevaluated
-    assert solveset(Mod(12**x, 21) - 18, x, S.Integers).dummy_eq(
-        ConditionSet(x, Eq(Mod(12**x, 21) - 18, 0), S.Integers))
+    assert dumeq(solveset(Mod(12**x, 21) - 18, x, S.Integers),
+            ImageSet(Lambda(n, 6*n + 2), S.Naturals0))
+    sol = solveset(Mod(12**(x + 1)/3, 7) - 6, x, S.Integers)
+    assert 1 in sol
+    assert dumeq(solveset(Mod(12**(x + 1), 21) - 18, x, S.Integers),
+            ImageSet(Lambda(n, 6*n + 1), S.Naturals0))
     assert dumeq(solveset(Mod(3**x, 4) - 3, x, S.Integers),
             ImageSet(Lambda(n, 2*n + 1), S.Naturals0))
     assert dumeq(solveset(Mod(2**x, 7) - 2 , x, S.Integers),
             ImageSet(Lambda(n, 3*n + 1), S.Naturals0))
-    # base and modulus share a factor, issue 30996: the result is left
-    # unevaluated rather than being wrong
-    for expr in [Mod(2**x, 42), Mod(2**x - 1, 42), Mod(2**x - 22, 42),
-            Mod(2*2**x - 1, 42), Mod(2**x, 12) - 8, Mod(6**x, 12)]:
-        assert solveset(expr, x, S.Integers).dummy_eq(
-            ConditionSet(x, Eq(expr, 0), S.Integers))
+    # Small concrete modular powers can be solved by detecting the
+    # preperiod and the cycle of their residues.
+    assert solveset(Mod(2**x, 42), x, S.Integers) is S.EmptySet
+    assert solveset(Mod(2**x - 1, 42), x, S.Integers) == FiniteSet(0)
+    assert dumeq(solveset(Mod(2**x - 22, 42), x, S.Integers),
+            ImageSet(Lambda(n, 6*n + 6), S.Naturals0))
+    assert dumeq(solveset(Mod(2**x, 12) - 8, x, S.Integers),
+            ImageSet(Lambda(n, 2*n + 3), S.Naturals0))
+    assert dumeq(solveset(Mod(6**x, 12), x, S.Integers),
+            ImageSet(Lambda(n, n + 2), S.Naturals0))
+    assert solveset(Mod(6**x, 12) - 6, x, S.Integers) == FiniteSet(1)
+    assert solveset(Mod(2**x, 15) - 3, x, S.Integers) is S.EmptySet
+    # The residual non-Pow case still falls back safely.
+    expr = Mod(2*2**x - 1, 42)
+    assert solveset(expr, x, S.Integers).dummy_eq(
+        ConditionSet(x, Eq(expr, 0), S.Integers))
     assert dumeq(solveset(Mod(2*2**x - 2, 42), x, S.Integers),
             ImageSet(Lambda(n, 6*n), S.Naturals0))
-    assert dumeq(solveset(Mod(3**(3**x), 4) - 3, x, S.Integers),
-            Intersection(ImageSet(Lambda(n, Intersection({log(2*n + 1)/log(3)},
-            S.Integers)), S.Naturals0), S.Integers))
+    # Do not use discrete logarithms for fractional exponents or unit bases.
+    for expr in (Mod(4**(x/2), 7) - 2, Mod((S.Half)**x, 4) - 2,
+                 Mod((-1)**x, 5) - 4):
+        assert solveset(expr, x, S.Integers).dummy_eq(
+            ConditionSet(x, Eq(expr, 0), S.Integers))
+    # The exponent is not known to be integer-valued over all Integers.
+    expr = Mod(3**(3**x), 4) - 3
+    assert solveset(expr, x, S.Integers).dummy_eq(
+        ConditionSet(x, Eq(expr, 0), S.Integers))
     # Implemented for m without primitive root
     assert solveset(Mod(x**3, 7) - 2, x, S.Integers) is S.EmptySet
     assert dumeq(solveset(Mod(x**3, 8) - 1, x, S.Integers),
@@ -3809,3 +3843,38 @@ def test_issue_26077():
         Complement(S.Reals, excluded_points)
     )
     assert solution.as_dummy() == critical_points.as_dummy()
+
+def test_issue_30401():
+    x = Symbol('x')
+    n = Symbol('n', integer=True)
+    sol = solveset(sin(4*x) + sin(3*x), x, S.Reals)
+    assert pi in sol
+    assert -pi in sol
+    assert (2*n*pi + pi) in sol
+
+
+def test_issue_30386():
+    from sympy.solvers.solveset import _solve_trig2
+    x = Symbol('x')
+    # Preserve the public interface of invert_real
+    # trigonometric functions are not defined at their asymptotes
+    assert(invert_real(tan(x), oo, x)[1] == S.EmptySet)
+    assert(invert_real(tan(x), -oo, x)[1] == S.EmptySet)
+    assert(invert_real(cot(x), oo, x)[1] == S.EmptySet)
+    assert(invert_real(cot(x), -oo, x)[1] == S.EmptySet)
+    assert(invert_real(sec(x), oo, x)[1] == S.EmptySet)
+    assert(invert_real(sec(x), -oo, x)[1] == S.EmptySet)
+    assert(invert_real(csc(x), oo, x)[1] == S.EmptySet)
+    assert(invert_real(csc(x), -oo, x)[1] == S.EmptySet)
+    # ensure solutions are not missed when rewriting with tangent
+    assert(pi in solveset(-sin(x)*cos(4*x)-4*sin(4*x)*cos(x), x, Interval(0, 2*pi)))
+    # The pole is the only real root; there are no finite tan roots.
+    result = solveset(1 + cos(x)*cos(4*x), x, S.Reals)
+    assert pi in result
+    assert 0 not in result
+    # The tangent poles must not be introduced as zeros.
+    assert solveset(1/(tan(x) + 1), x, S.Reals) is S.EmptySet
+    assert pi not in _solve_trig2(1/(cot(x) + 1), x, S.Reals)
+    # capture original expression before simplification
+    f = (1 + cos(x))*sin(2*x)/sin(x)
+    assert pi not in _solve_trig2(f, x, S.Reals)

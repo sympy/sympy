@@ -22,10 +22,15 @@ from sympy.external.mpmath import prec_to_dps, giant_steps as _giant_steps, mpf_
 
 
 if TYPE_CHECKING:
-    from typing import Any, Hashable
+    from typing import Any, Hashable, TypeVar, SupportsIndex
     from typing_extensions import Self
     from .numbers import Number
+    from sympy.core.basic import _SupportsItems, Tbasic
     from sympy.logic.boolalg import Boolean
+    from .symbol import Symbol
+    from sympy.polys.orderings import MonomKey
+
+    Texpr = TypeVar("Texpr", bound='Expr')
 
 from collections import defaultdict
 
@@ -75,13 +80,13 @@ class Expr(Basic, EvalfMixin):
             ...
 
         @overload # type: ignore
-        def subs(self, arg1: Mapping[Basic | complex, Expr | complex], arg2: None=None) -> Expr: ...
+        def subs(self, arg1: _SupportsItems[Basic | complex, Expr | complex], arg2: None=None, **kwargs: Any) -> Expr: ...
         @overload
         def subs(self, arg1: Iterable[tuple[Basic | complex, Expr | complex]], arg2: None=None, **kwargs: Any) -> Expr: ...
         @overload
-        def subs(self, arg1: Expr | complex, arg2: Expr | complex) -> Expr: ...
+        def subs(self, arg1: Basic | complex, arg2: Expr | complex, **kwargs: Any) -> Expr: ...
         @overload
-        def subs(self, arg1: Mapping[Basic | complex, Basic | complex], arg2: None=None, **kwargs: Any) -> Basic: ...
+        def subs(self, arg1: _SupportsItems[Basic | complex, Basic | complex], arg2: None=None, **kwargs: Any) -> Basic: ...
         @overload
         def subs(self, arg1: Iterable[tuple[Basic | complex, Basic | complex]], arg2: None=None, **kwargs: Any) -> Basic: ...
         @overload
@@ -91,7 +96,21 @@ class Expr(Basic, EvalfMixin):
                  arg2: Basic | complex | None = None, **kwargs: Any) -> Basic:
             ...
 
+        @overload
+        def xreplace(self, rule: Mapping[Tbasic, Expr]) -> Expr: ...
+        @overload
+        def xreplace(self, rule: Mapping[Tbasic, Basic]) -> Basic: ...
+
+        def xreplace(self, rule: Mapping[Tbasic, Basic]) -> Basic:
+            ...
+
         def simplify(self, **kwargs) -> Expr:
+            ...
+
+        def refine(self, assumption: Boolean | bool = True) -> Expr:
+            ...
+
+        def doit(self, **hints: Any) -> Expr:
             ...
 
         def evalf(self, n: int | None = 15, subs: dict[Basic, Basic | float] | None = None,
@@ -293,7 +312,7 @@ class Expr(Basic, EvalfMixin):
 
     @sympify_return([('other', 'Expr')], NotImplemented)
     @call_highest_priority('__pow__')
-    def __rpow__(self, other) -> Expr:
+    def __rpow__(self, other: Expr | complex) -> Expr:
         return Pow(other, self)
 
     @sympify_return([('other', 'Expr')], NotImplemented)
@@ -501,10 +520,7 @@ class Expr(Basic, EvalfMixin):
     def _eval_is_comparable(self):
         # Basic._eval_is_comparable always returns False, so we override it
         # here
-        is_extended_real = self.is_extended_real
-        if is_extended_real is False:
-            return False
-        if not self.is_number:
+        if not self.is_number or self.is_extended_real is False:
             return False
 
         # XXX: as_real_imag() can be a very expensive operation. It should not
@@ -703,6 +719,9 @@ class Expr(Basic, EvalfMixin):
         # simplify unless this has already been done
         expr = self
         if simplify:
+            if expr.has(Float):
+                expr = expr.xreplace({f: Integer(f) for f in expr.atoms(Float)
+                                      if int_valued(f)})
             expr = expr.simplify()
 
         # is_zero should be a quick assumptions check; it can be wrong for
@@ -794,6 +813,17 @@ class Expr(Basic, EvalfMixin):
 
         if self == other:
             return True
+
+        # Compare series remainders separately. Substituting a numerical
+        # value for an Order variable is not valid, and can raise TypeError
+        # during the ordinary equality checks below.
+        order = self.getO()
+        other_order = other.getO()
+        if order is not None or other_order is not None:
+            if order != other_order:
+                return False
+            return self.removeO().equals(
+                other.removeO(), failing_expression=failing_expression)
 
         # they aren't the same so see if we can make the difference 0;
         # don't worry about doing simplification steps one at a time
@@ -1176,7 +1206,7 @@ class Expr(Basic, EvalfMixin):
             # CoercionFailed is caught for e.g. pi.as_poly(x, domain='QQ')
             return None
 
-    def as_ordered_terms(self, order=None, data: Literal[False] = False) -> list[Expr]:
+    def as_ordered_terms(self, order: str | Symbol | MonomKey | None = None, data: Literal[False] = False) -> list[Expr]:
         """
         Transform an expression to an ordered list of terms.
 
@@ -1365,16 +1395,13 @@ class Expr(Basic, EvalfMixin):
         >>> (-oo).args_cnc() # -oo is a singleton
         [[-1, oo], []]
         """
-        args = list(Mul.make_args(self))
-
-        for i, mi in enumerate(args):
-            if not mi.is_commutative:
-                c = args[:i]
-                nc = args[i:]
-                break
-        else:
-            c = args
-            nc = []
+        c = []
+        nc = []
+        for factor in Mul.make_args(self):
+            if factor.is_commutative:
+                c.append(factor)
+            else:
+                nc.append(factor)
 
         if c and split_1 and (
             c[0].is_Number and
@@ -1390,7 +1417,7 @@ class Expr(Basic, EvalfMixin):
                                  [ci for ci in c if list(self.args).count(ci) > 1])
         return [c, nc]
 
-    def coeff(self, x: Expr | complex, n=1, right=False, _first=True):
+    def coeff(self, x: Expr | complex, n: SupportsIndex = 1, right: bool = False, _first: bool = True) -> Expr:
         """
         Returns the coefficient from the term(s) containing ``x**n``. If ``n``
         is zero then all terms independent of ``x`` will be returned.
@@ -1594,7 +1621,7 @@ class Expr(Basic, EvalfMixin):
             d = Add(*[i for i in Add.make_args(self.as_independent(xe)[1])
                 if all(xi in Mul.make_args(i) for xi in xargs)])
             rv = d.coeff(xe, right=right, _first=False)
-            if not rv.is_Add or not right:
+            if not isinstance(rv, Add) or not right:
                 return rv
             c_part, nc_part = zip(*[i.args_cnc() for i in rv.args])
             if has_variety(c_part):
@@ -1619,7 +1646,7 @@ class Expr(Basic, EvalfMixin):
         if one_c:
             if co2 == []:
                 return S.Zero
-            elif co2:
+            else:
                 return Add(*co2)
         else:  # both nc
             # now check the non-comm parts
@@ -1657,20 +1684,20 @@ class Expr(Basic, EvalfMixin):
                         return Mul(*end[ii + len(nx):])
             # look for single match
             hit = None
-            for i, (r, n) in enumerate(co):
-                ii = find(n, nx, right)
+            for i, (r, nc) in enumerate(co):
+                ii = find(nc, nx, right)
                 if ii is not None:
                     if not hit:
-                        hit = ii, r, n
+                        hit = ii, r, nc
                     else:
                         break
             else:
                 if hit:
-                    ii, r, n = hit
+                    ii, r, nc = hit
                     if not right:
-                        return Mul(*(list(r) + n[:ii]))
+                        return Mul(*(list(r) + nc[:ii]))
                     else:
-                        return Mul(*n[ii + len(nx):])
+                        return Mul(*nc[ii + len(nx):])
 
             return S.Zero
 
@@ -3359,7 +3386,7 @@ class Expr(Basic, EvalfMixin):
         Wrapper for series yielding an iterator of the terms of the series.
 
         Note: an infinite series will yield an infinite iterator. The following,
-        for exaxmple, will never terminate. It will just keep printing terms
+        for example, will never terminate. It will just keep printing terms
         of the sin(x) series::
 
           for term in sin(x).lseries(x):
@@ -3612,7 +3639,7 @@ class Expr(Basic, EvalfMixin):
     ##################### DERIVATIVE, INTEGRAL, FUNCTIONAL METHODS ####################
     ###################################################################################
 
-    def diff(self, *symbols, **assumptions) -> Expr:
+    def diff(self, *symbols: Basic | int | tuple[Basic, int | Expr], **assumptions: bool) -> Expr:
         assumptions.setdefault("evaluate", True)
         return _derivative_dispatch(self, *symbols, **assumptions)
 
@@ -4002,9 +4029,7 @@ class Expr(Basic, EvalfMixin):
             # use str or else it won't be a float
             return Float(str(rv), dps)  # keep same precision
         else:
-            if not allow and rv > self:
-                allow += 1
-            return Float(rv, allow)
+            return Float(rv, max(1, allow))  # rv !=0 so we need at least 1 dig
 
     __round__ = round
 

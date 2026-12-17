@@ -537,6 +537,23 @@ def test_evalf_mul():
     assert NS(product(1 + sqrt(n)*I, (n, 1, 500)), 1) == '5.e+567 + 2.e+568*I'
 
 
+def test_evalf_mul_factored_float():
+    c = Float('0.1')
+    n = 10**20
+    e = Mul(c, n + sqrt(2) - sqrt(n**2 + 1), evaluate=False)
+    # Distributing c rounds c*n before cancellation in the sum.
+    expected = Rational(c)*(sqrt(2) - 1/(sqrt(n**2 + 1) + n))
+    assert e.evalf() == expected.evalf()
+    assert e.evalf(40) == expected.evalf(40)
+
+
+def test_evalf_mul_chop():
+    e = Mul(10**20, Add(sqrt(2)/10**17, sqrt(3)/10**17, evaluate=False),
+            evaluate=False)
+    expected = (1000*(sqrt(2) + sqrt(3))).evalf()
+    assert e.evalf(chop=True) == expected
+
+
 def test_evalf_manage_exact_gcd_30874():
     # don't let numer and denom accumulate to 25**500
     assert Mul(*[(3 + 4*I)/5*(3 - 4*I)/5 for i in range(500)
@@ -878,9 +895,8 @@ def test_issue_13365():
     s2 = Sum(1.9**t * t / factorial(t), (t, 0, oo))
     assert abs((s2 - 19*exp(Rational(19, 10))/10).evalf()) < 1e-12
 
-def test_evalf_mul_infinity_sign():
-    from sympy import Mul, oo, nan, zoo, I, Float, Rational
 
+def test_evalf_mul_infinity_sign():
     assert Mul(-1, oo, evaluate=False).evalf() == -oo
     assert Mul(-1, -oo, evaluate=False).evalf() == oo
 
@@ -899,3 +915,18 @@ def test_evalf_mul_infinity_sign():
     assert Mul(1 + I, -oo, evaluate=False).evalf() == -oo
     assert Mul(Float(1) + I*Float(1), oo, evaluate=False).evalf() == oo
     assert Mul(Rational(1, 2) + I, oo, evaluate=False).evalf() == oo
+
+
+def test_issue_31034():
+    c = (-Rational(415, 216) + 13*I/12)**Rational(1, 3)
+    u = 2*c + Rational(61, 18)/c
+    v = sqrt(u - Rational(7, 3))
+    neg_radicand = -Rational(14, 3) - u - 4/v
+    e1 = neg_radicand + 12
+    assert NS(neg_radicand**Rational(1, 3), 15) == NS((-12)**Rational(1, 3), 15)
+    assert NS((-neg_radicand)**Rational(1, 3), 15) == '2.28942848510666'
+    assert NS(exp(1 + e1), 15) == '2.71828182845905'
+    assert NS(exp(10**6 + e1), 15) == '3.03321539680209e+434294'
+    z = sqrt(3 + 2*sqrt(2)) - 1 - sqrt(2)
+    assert exp(I*z).evalf() == 1.0
+    assert (2**(I*z)).evalf() == 1.0

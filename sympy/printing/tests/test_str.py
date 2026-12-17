@@ -35,6 +35,7 @@ from sympy.matrices import SparseMatrix
 from sympy.polys.polytools import factor
 from sympy.series.limits import Limit
 from sympy.series.order import O
+from sympy.sets.ordinals import Ordinal, OrdinalOmega, OmegaPower, OrdinalZero
 from sympy.sets.sets import (Complement, FiniteSet, Interval, SymmetricDifference)
 from sympy.stats import (Covariance, Expectation, Probability, Variance)
 from sympy.stats.rv import RandomSymbol
@@ -313,6 +314,31 @@ def test_Mul():
     assert str(cc2*Rational(2)) == '2*CustomClass2()'
     assert str(cc2*Rational(2)*cc1) == '2*CustomClass1()*CustomClass2()'
     assert str(cc1*Rational(2)*cc2) == '2*CustomClass1()*CustomClass2()'
+
+
+def test_issue_18788():
+    denominator = Pow(x*y, -1, evaluate=False)
+    assert str(Mul(2, denominator, evaluate=False)) == '2/(x*y)'
+    assert str(Mul(-2, z, denominator, evaluate=False)) == '-2*z/(x*y)'
+    denominator = Pow(Mul(x, x, evaluate=False), -1, evaluate=False)
+    assert str(Mul(2, denominator, evaluate=False)) == '2/(x*x)'
+    assert str(Mul(-2, z, denominator, evaluate=False)) == '-2*z/(x*x)'
+    denominator = Pow(x**y, -1, evaluate=False)
+    assert str(Mul(2, denominator, evaluate=False)) == '2/(x**y)'
+    d = Pow(x*y, -1, evaluate=False)
+    e = Mul(2, d, Pow(z, -1, evaluate=False), evaluate=False)
+    assert str(e) == '2/(z*(x*y))'
+
+
+def test_unevaluated_reciprocal_denominator():
+    for coefficient, base, expected in [
+            (1, 1/y, '1/(1/y)'), (1, 1/sqrt(y), '1/(1/sqrt(y))'),
+            (1, Rational(2, 3), '1/(2/3)'),
+            (-2, Rational(2, 3), '-2/(2/3)')]:
+        d = Pow(base, -1, evaluate=False)
+        e = Mul(coefficient, d, evaluate=False)
+        assert str(e) == expected
+        assert S(str(e)).equals(e)
 
 
 def test_numeric_factors_first():
@@ -998,6 +1024,22 @@ def test_RandomDomain():
     A = Exponential('a', 1)
     B = Exponential('b', 1)
     assert str(pspace(Tuple(A, B)).domain) == "Domain: (0 <= a) & (0 <= b) & (a < oo) & (b < oo)"
+
+
+def test_ordinals():
+    w = OrdinalOmega()
+    assert str(OrdinalZero()) == "0"
+    assert str(Ordinal()) == "0"
+    assert str(w) == 'w'
+
+    assert str(OmegaPower(0, 5)) == "5"
+    assert str(OmegaPower(1, 2)) == "w*2"
+    assert str(OmegaPower(2, 3)) == "w**2*3"
+
+    assert str(Ordinal(OmegaPower(5, 3), OmegaPower(3, 2))) == 'w**5*3 + w**3*2'
+    assert str(Ordinal(OmegaPower(5, 3), OmegaPower(0, 5))) == 'w**5*3 + 5'
+    assert str(Ordinal(OmegaPower(1, 3), OmegaPower(0, 5))) == 'w*3 + 5'
+    assert str(Ordinal(OmegaPower(w + 1, 1), OmegaPower(3, 2))) == 'w**(w + 1) + w**3*2'
 
 
 def test_FiniteSet():

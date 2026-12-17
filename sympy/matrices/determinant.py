@@ -758,7 +758,7 @@ def _det_bareiss(
     # Recursively implemented Bareiss' algorithm as per Deanna Richelle Leggett's
     # thesis https://aquila.usm.edu/cgi/viewcontent.cgi?article=1001&context=masters_theses
     def bareiss(mat: MatrixBase, cumm: Expr = S.One):
-        sign = S.One
+        sign: Expr = S.One
         while True:
             if mat.rows == 0:
                 return sign * mat.one
@@ -901,7 +901,8 @@ def __det_laplace(M):
         return M[0, 0] * M[1, 1] - M[0, 1] * M[1, 0]
     else:
         minor = lambda i: __det_laplace(M.minor_submatrix(0, i))
-        return Add(*((-1)**i * M[0, i] * minor(i) for i in range(n)))
+        return Add(*((-1)**i * M[0, i] * minor(i)
+                     for i in range(n) if M[0, i]))
 
 
 def _det_laplace(M):
