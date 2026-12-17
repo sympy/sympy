@@ -520,17 +520,24 @@ def ask(proposition, assumptions=True, context=global_assumptions):
     # convert local and global assumptions to CNF
     assump_cnf = CNF.from_prop(assumptions)
 
-    # extract the relevant facts from assumptions with respect to args
     local_facts = _extract_all_facts(assump_cnf, args)
 
-    # convert default facts and assumed facts to encoded CNF
     known_facts_cnf = get_all_known_facts()
-    enc_cnf = EncodedCNF()
-    enc_cnf.from_cnf(CNF(known_facts_cnf))
-    enc_cnf.add_from_cnf(local_facts)
 
-    # check the satisfiability of given assumptions
-    if local_facts.clauses and satisfiable(enc_cnf) is False:
+    facts = CNF({
+        frozenset(
+            literal.rcall(arg)
+            for literal in clause
+        )
+        for arg in args
+        for clause in known_facts_cnf
+    })
+
+    enc_cnf = EncodedCNF()
+    enc_cnf.from_cnf(facts)
+    enc_cnf.add_from_cnf(assump_cnf)
+
+    if assump_cnf.clauses and satisfiable(enc_cnf) is False:
         raise ValueError(f"inconsistent assumptions {assumptions}")
 
     # quick computation for single fact
@@ -547,6 +554,7 @@ def ask(proposition, assumptions=True, context=global_assumptions):
     res = satask(proposition, assumptions=assumptions)
     if res is not None:
         return res
+
 
     try:
         res = lra_satask(proposition, assumptions=assumptions)
