@@ -1252,6 +1252,12 @@ class Quaternion(Expr):
         >>> angle
         2*pi/3
 
+        Notes
+        =====
+
+        For the identity quaternion (a zero rotation) the axis is not unique.
+        ``((1, 0, 0), 0)`` is returned in that case.
+
         """
         q = self
         if q.a.is_negative:
@@ -1262,6 +1268,10 @@ class Quaternion(Expr):
 
         # Since quaternion is normalised, q.a is less than 1.
         s = sqrt(1 - q.a*q.a)
+
+        if s.is_zero:
+            # Identity quaternion: avoid dividing by zero, pick a default axis.
+            return ((S.One, S.Zero, S.Zero), S.Zero)
 
         x = trigsimp(q.b / s)
         y = trigsimp(q.c / s)

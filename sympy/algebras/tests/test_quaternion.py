@@ -146,6 +146,12 @@ def test_quaternion_axis_angle_simplification():
     assert result.d == 3*sqrt(14)*sin(asin(4)/2)/14
 
 
+def test_quaternion_to_axis_angle_identity():
+    # issue 31799: the identity quaternion has no unique axis, avoid 0/0
+    assert Quaternion(1, 0, 0, 0).to_axis_angle() == ((1, 0, 0), 0)
+    assert Quaternion(-1, 0, 0, 0).to_axis_angle() == ((1, 0, 0), 0)
+
+
 def test_quaternion_complex_real_addition():
     a = symbols("a", complex=True)
     b = symbols("b", real=True)
