@@ -520,10 +520,9 @@ class AccumulationBounds(Expr):
 
                 if other % 2 == 0:
                     if other.is_extended_negative:
-                        if self.min.is_zero:
-                            return AccumBounds(self.max**other, oo)
-                        if self.max.is_zero:
-                            return AccumBounds(self.min**other, oo)
+                        upper = Max(self.min**(-other), self.max**(-other))
+                        if upper.is_extended_positive:
+                            return AccumBounds(1/upper, oo)
                         return (1/self)**(-other)
                     return AccumBounds(
                         S.Zero, Max(self.min**other, self.max**other))
