@@ -11,6 +11,7 @@ from sympy.physics.control import (
     TransferFunctionMatrix,
     get_pid_asymptotic_stability_conditions,
 )
+from sympy.physics.control.controllers import _meets_precision, _q_roots
 from sympy.physics.control.lti import PIDController as LegacyPIDController
 from sympy.testing.pytest import raises
 
@@ -117,11 +118,6 @@ def _check_points(conditions, N, D, kp, inside, outside):
         assert not _is_stable(N, D, kp, ki_val, kd_val)
 
 
-def _pid_conditions(N, D, kp, **kwargs):
-    return get_pid_asymptotic_stability_conditions(
-        TransferFunction(N, D, s), kp, **kwargs)
-
-
 def _linear_coeffs(expr):
     return expr.subs({ki: 0, kd: 0}), expr.coeff(ki), expr.coeff(kd)
 
@@ -130,7 +126,8 @@ def test_get_pid_asymptotic_stability_conditions_paper_example():
     # Example 4.1 of https://doi.org/10.1109/ACC.1997.609624
     N = s**3 - 4*s**2 + s + 2
     D = s**5 + 8*s**4 + 32*s**3 + 46*s**2 + 46*s + 17
-    conditions = _pid_conditions(N, D, 1)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 1)
     assert len(conditions) == 1
     region = conditions[0]
     assert len(region) == 4
@@ -152,27 +149,31 @@ def test_get_pid_asymptotic_stability_conditions_paper_example():
 def test_get_pid_asymptotic_stability_conditions_triple_root_at_zero():
     N = 3*s**3 + 5*s**2 + 2*s + 2
     D = 2*s**4 - s**3 - s**2 - 5*s
-    conditions = _pid_conditions(N, D, 0)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 0)
     assert conditions == [[-4*ki > 0, -9*kd - 6 > 0]]
     _check_points(conditions, N, D, 0, [(-10, -10)], [(10, -10)])
 
     N = -3*s**2 - 3*s - 5
     D = -2*s**3 + 2*s + 1
-    conditions = _pid_conditions(N, D, Rational(1, 5))
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), Rational(1, 5))
     assert conditions == [[-25*ki > 0, -9*kd - 6 > 0]]
     _check_points(conditions, N, D, Rational(1, 5), [(-10, -10)],
                   [(10, -10), (-10, 0)])
 
     N = 2*s**2 + s + 3
     D = 3*s**3 - 5*s**2 - 5*s - 1
-    conditions = _pid_conditions(N, D, Rational(1, 3))
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), Rational(1, 3))
     assert len(conditions) == 2
     _check_points(conditions, N, D, Rational(1, 3), [(-10, -3), (1, 10)],
                   [(-10, 0), (1, -10), (-1, 10)])
 
     N = 2*s**4 - 4*s**3 - 2*s**2 - 3*s - 3
     D = 2*s**5 - 5*s**3 - 2*s**2 + 3*s - 5
-    conditions = _pid_conditions(N, D, Rational(-5, 3))
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), Rational(-5, 3))
     assert len(conditions) == 1
     _check_points(conditions, N, D, Rational(-5, 3),
                   [(Rational(-1, 2), Rational(-19, 20))],
@@ -182,18 +183,21 @@ def test_get_pid_asymptotic_stability_conditions_triple_root_at_zero():
 
 
 def test_get_pid_asymptotic_stability_conditions_special_cases():
-    assert _pid_conditions(2*s**2 + 3*s, 3*s**3 + s**2 - 3*s - 3, 1) == []
+    assert get_pid_asymptotic_stability_conditions(
+        TransferFunction(2*s**2 + 3*s, 3*s**3 + s**2 - 3*s - 3, s), 1) == []
 
     D = s**5 + 8*s**4 + 32*s**3 + 46*s**2 + 46*s + 17
     N = (s**3 - 4*s**2 + s + 2)/1000
-    conditions = _pid_conditions(N, D, 1000)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 1000)
     assert conditions != []
     _check_points(conditions, N, D, 1000, [(100, 0), (100, 1000)],
                   [(-100, 0), (10000, 0)])
 
     N = (s**2 + 4)*(s + 1)
     D = s**4 + 3*s**3 + 5*s**2 + 4*s + 2
-    conditions = _pid_conditions(N, D, 1)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 1)
     assert conditions != []
     _check_points(conditions, N, D, 1,
                   [(Rational(1, 10), 0), (Rational(1, 2), 1)],
@@ -201,7 +205,8 @@ def test_get_pid_asymptotic_stability_conditions_special_cases():
 
     N = s**2 + s + 3
     D = s**3 + s**2 + 2*s + 8
-    conditions = _pid_conditions(N, D, -3)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), -3)
     assert conditions == [
         [-9*ki > 0, -kd - 1 > 0, -5*kd + 5*ki + 5 > 0],
         [-9*ki > 0, -kd - 1 > 0, 5*kd - 5*ki - 5 > 0]]
@@ -210,48 +215,57 @@ def test_get_pid_asymptotic_stability_conditions_special_cases():
 
     N = (s**2 + 1)*(s + 2)
     D = (s**2 + 1)*(s**2 + 3*s + 1)
-    assert _pid_conditions(N, D, 1) == []
+    assert get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 1) == []
 
-    assert _pid_conditions(1, s**3 + 2*s - 1, 1) == []
-    assert _pid_conditions(s*(s + 2), (s + 1)**3, 1) == []
+    assert get_pid_asymptotic_stability_conditions(
+        TransferFunction(1, s**3 + 2*s - 1, s), 1) == []
+    assert get_pid_asymptotic_stability_conditions(
+        TransferFunction(s*(s + 2), (s + 1)**3, s), 1) == []
 
     N = s**2 + 4
     D = s**3 + 2*s**2 + 6*s + 8
-    conditions = _pid_conditions(N, D, 1)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 1)
     assert conditions == [[4*ki > 0, kd + 1 > 0]]
     _check_points(conditions, N, D, 1, [(1, 0), (2, Rational(3, 2))],
                   [(-1, 0), (1, -2)])
 
     N = s**4 + 4*s**2 + 2
     D = s**6 + 4*s**5 + 5*s**4 + 6*s**2 + s + 2
-    conditions = _pid_conditions(N, D, 0)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 0)
     assert conditions == [[2*ki > 0, kd - ki - 5 > 0]]
     _check_points(conditions, N, D, 0, [(1, 7), (Rational(1, 2), 10)],
                   [(-1, 7), (1, 6), (1, 5)])
 
     N = 2*s**3 + 4*s**2 + 4*s - 1
     D = -s**4 + 3*s**3 - 4*s**2 + s + 2
-    conditions = _pid_conditions(N, D, 1)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 1)
     assert len(conditions) == 2
     _check_points(conditions, N, D, 1, [(Rational(-1, 10), 1)],
                   [(Rational(1, 10), 1), (-1, 1), (Rational(-1, 10), 0)])
 
 
 def test_get_pid_asymptotic_stability_conditions_rational_frequencies():
-    conditions = _pid_conditions(1, (s + 1)**2, 1)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(1, (s + 1)**2, s), 1)
     assert conditions == [[ki > 0, 2*kd - ki + 4 > 0]]
     _check_points(conditions, 1, (s + 1)**2, 1,
                   [(1, 0), (1, Rational(3, 2))],
                   [(Rational(1, 2), Rational(-7, 4)), (-1, 0)])
 
-    conditions = _pid_conditions(1, (s + 1)**3, 1)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(1, (s + 1)**3, s), 1)
     assert conditions == [[ki > 0, 2*kd/3 - ki + Rational(14, 9) > 0]]
     _check_points(conditions, 1, (s + 1)**3, 1, [(1, 0)],
                   [(Rational(14, 9), 0), (1, -1)])
 
     N = (s + 1)*(s + 3)
     D = (s + 1)*(s**2 + s - 2)
-    conditions = _pid_conditions(N, D, 1)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 1)
     assert conditions == [
         [-9*ki > 0, 144*kd - 48*ki + 96 > 0, -kd - 1 > 0],
         [9*ki > 0, 144*kd - 48*ki + 96 > 0, kd + 1 > 0]]
@@ -260,7 +274,8 @@ def test_get_pid_asymptotic_stability_conditions_rational_frequencies():
 
     N = s**2 + 2*s - 1
     D = 2*s**3 - s**2 + 2*s + 2
-    conditions = _pid_conditions(N, D, Rational(3, 4))
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), Rational(3, 4))
     assert conditions == [
         [-ki > 0,
          -4120*kd/4913 + 824*ki/289 + Rational(9270, 4913) > 0,
@@ -279,12 +294,46 @@ def test_get_pid_asymptotic_stability_conditions_rational_frequencies():
 def test_get_pid_asymptotic_stability_conditions_precision():
     d = Rational(1, 3*10**10)
     u_t = (2*d/(1 + sqrt(1 - 4*d))).evalf(50)
+    reference = get_pid_asymptotic_stability_conditions(
+        TransferFunction(1, s**4 + s**3 + s**2 + s + d, s), 0, precision=60)
     for precision in (5, 15, 30):
-        conditions = _pid_conditions(1, s**4 + s**3 + s**2 + s + d, 0,
-                                     precision=precision)
+        conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(1, s**4 + s**3 + s**2 + s + d, s), 0, precision=precision)
         assert len(conditions) == 1
         kd_coeff = conditions[0][1].lhs.coeff(kd)
         assert abs(kd_coeff - u_t) <= 10**(1 - precision)*u_t
+        for condition, ref in zip(conditions[0], reference[0]):
+            for c, c_ref in zip(_linear_coeffs(condition.lhs),
+                                _linear_coeffs(ref.lhs)):
+                assert abs(c - c_ref) <= 10**(1 - precision)*abs(c_ref)
+
+
+def test_get_pid_asymptotic_stability_conditions_near_zero_of_p2():
+    e = Rational(1, 10**30)
+    N = s**2 + 1
+    D = s**4 + s**3 + 3*s**2 + (1 - e)*s + 2 + e
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 0)
+    assert not _in_region(conditions, Rational(5, 2), 1)
+    assert not _is_stable(N, D, 0, Rational(5, 2), 1)
+
+
+def test_meets_precision():
+    u = symbols("u")
+    P = Poly((1 - u)**2, u, domain=QQ)
+    d = Rational(1, 10**6)
+    assert not _meets_precision(P, 1 - 3*d, 1 + 3*d, 15)
+    assert _meets_precision(P, 1 + d, 1 + d + d/10**20, 15)
+    assert not _meets_precision(P, 1 - d, 1 + d, 15)
+
+
+def test_q_roots_p1_vanishes_at_irrational_root():
+    u = symbols("u")
+    r, p1, p2 = (Poly(e, u, domain=QQ) for e in (
+        (u**2 - 2)*(u + 3)*(u - 5), -u*(u**2 - 2), u + 1))
+    ineqs, predefined, excluded = _q_roots(r, p1, p2, 15)
+    assert ineqs[1][0] == 0
+    assert [ineq[3] for ineq in ineqs] == [True, False, True]
 
 
 def test_get_pid_asymptotic_stability_conditions_cancel_poles_zeros():
@@ -298,21 +347,24 @@ def test_get_pid_asymptotic_stability_conditions_cancel_poles_zeros():
 
 
 def test_get_pid_asymptotic_stability_conditions_inexact_input():
-    conditions = _pid_conditions(0.5*s + 1.25, s**3 + 2.5*s**2 + 3*s + 0.75,
-                                 0.8)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(0.5*s + 1.25, s**3 + 2.5*s**2 + 3*s + 0.75, s), 0.8)
     N = s/2 + Rational(5, 4)
     D = s**3 + Rational(5, 2)*s**2 + 3*s + Rational(3, 4)
-    assert conditions == _pid_conditions(N, D, Rational(0.8))
+    assert conditions == get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), Rational(0.8))
     _check_points(conditions, N, D, Rational(0.8),
                   [(Rational(1, 10), 0), (1, 1)],
                   [(Rational(-1, 10), 0), (10, 0)])
 
     kp = -Rational('0.333333331')
-    conditions = _pid_conditions(1, s + 0.33333333, kp)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(1, s + 0.33333333, s), kp)
     assert not _in_region(conditions, 1, 0)
     assert not _is_stable(1, s + Rational(0.33333333), kp, 1, 0)
 
-    conditions = _pid_conditions(s + sqrt(2), (s + 1)**3, sqrt(2))
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(s + sqrt(2), (s + 1)**3, s), sqrt(2))
     assert conditions != []
     r = Rational(14142, 10000)
     _check_points(conditions, s + r, (s + 1)**3, r,
@@ -324,7 +376,8 @@ def test_get_pid_asymptotic_stability_conditions_symbols():
     x, y = symbols("x y")
     N = s**3 - 4*s**2 + s + 2
     D = s**5 + 8*s**4 + 32*s**3 + 46*s**2 + 46*s + 17
-    conditions = _pid_conditions(N, D, 1, ki=x, kd=y)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 1, ki=x, kd=y)
     free = set().union(*(c.free_symbols for c in conditions[0]))
     assert free == {x, y}
     assert _in_region(conditions, Rational(1, 10), 0, x, y)

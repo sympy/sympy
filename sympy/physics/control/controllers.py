@@ -100,9 +100,7 @@ class PIDController(TransferFunction):
         kp, ki, kd, tf = _sympify(kp), _sympify(ki), _sympify(kd), _sympify(tf)
         if not isinstance(var, Symbol):
             raise TypeError("Variable input must be a Symbol.")
-        obj = super(TransferFunctionBase, cls).__new__(cls, kp, ki, kd, tf, var)
-        obj.is_StateSpace_object = False
-        return obj
+        return super(TransferFunctionBase, cls).__new__(cls, kp, ki, kd, tf, var)
 
     def __repr__(self):
         return f"PIDController({self.kp}, {self.ki}, {self.kd}, {self.tf}, {self.var})"
@@ -157,6 +155,7 @@ class PIDController(TransferFunction):
         return TransferFunction(self.num, self.den, self.var)
 
     _is_continuous = True
+    is_StateSpace_object = False
 
 
 def _to_rational_number(c: Expr, name: str, precision: int) -> Rational:
@@ -219,6 +218,14 @@ def _sign_at_root(P: Poly, sqf: Poly, a: Rational, b: Rational,
     return int(sign(P.eval((a + b)/2)))
 
 
+def _meets_precision(P: Poly, a: Rational, b: Rational, precision: int) -> bool:
+    x, y = P.eval(a), P.eval(b)
+    if x == 0 or y == 0 or (x > 0) != (y > 0):
+        return False
+    return (abs(x - y) <= min(abs(x), abs(y))/10**precision
+            and P.count_roots(a, b) == 0)
+
+
 def _q_roots(
     r: Poly, p1: Poly, p2: Poly, precision: int
 ) -> tuple[list[_Ineq | None], list[int | None], list[_Ineq]]:
@@ -236,6 +243,7 @@ def _q_roots(
     ineqs: list[_Ineq | None] = [(S.Zero, p2.eval(0), S.Zero, True)]
     predefined: list[int | None] = [None]
     excluded: list[_Ineq] = []
+    p1_common = sqf.gcd(p1)
     p2_common = sqf.gcd(p2)
     for a, b, odd in intervals:
         root = next((x for x in rational_roots if a <= x <= b), None)
@@ -244,15 +252,21 @@ def _q_roots(
                 ineqs.append(None)
                 predefined.append(_sign_at_root(p1, sqf, a, b, root))
             continue
+        p1_vanishes = False
         if root is None:
             while a <= 0:
                 a, b = sqf.refine_root(a, b, steps=1)
+            p1_vanishes = p1_common.count_roots(a, b) > 0
             a, b = sqf.refine_root(a, b, eps=a/10**precision)
+            while not (_meets_precision(p2, a, b, precision)
+                       and (p1_vanishes or _meets_precision(p1, a, b, precision))):
+                a, b = sqf.refine_root(a, b, steps=4)
             u_t = (a + b)/2
         else:
             u_t = root
+        p1_t = S.Zero if p1_vanishes else p1.eval(u_t)
         p2_t = p2.eval(u_t)
-        ineq = (p1.eval(u_t), p2_t, -u_t*p2_t, root is not None)
+        ineq = (p1_t, p2_t, -u_t*p2_t, root is not None)
         if odd:
             ineqs.append(ineq)
             predefined.append(None)
