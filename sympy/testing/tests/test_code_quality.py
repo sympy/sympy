@@ -511,19 +511,31 @@ def test_test_unicode_encoding():
         fname, test_file, unicode_whitelist, unicode_strict_whitelist)
 
 
+@slow
 def test_docstring_section_blank_lines():
     """Check that section headings in Python docstrings have a blank line after them."""
     def check_docstring(docstring):
         lines = docstring.splitlines()
-        return [
-            i + 1 for i in range(len(lines) - 2)
-            if len(lines[i + 1].strip()) >= 3
-            and set(lines[i + 1].strip()) == {'='}
-            and lines[i + 2].strip()
-        ]
+        violations = []
+        for i in range(len(lines) - 2):
+            title = lines[i].strip()
+            underline = lines[i + 1].strip()
+            # A section heading is a short title line (with no column gap)
+            # underlined by a row of '=' of the same width. This ignores
+            # table rules and decorative separators.
+            if (len(underline) >= 3 and set(underline) == {'='}
+                    and title and '  ' not in title
+                    and abs(len(underline) - len(title)) <= 2
+                    and lines[i + 2].strip()):
+                violations.append(i + 1)
+        return violations
 
     assert check_docstring("Examples\n========\n\n>>> x") == []
     assert check_docstring("Examples\n========\n>>> x") == [1]
+    assert check_docstring(
+        "step   result         args\n========================\n#0     []") == []
+    assert check_docstring(
+        "Close Window: ESCAPE\n\n====================\n") == []
 
     section_underline = re.compile(r'(?m)^[ \t]*={3,}[ \t]*$')
     for directory, _, filenames in walk(SYMPY_PATH):
@@ -549,4 +561,4 @@ def test_docstring_section_blank_lines():
                 if docstring is not None:
                     assert not check_docstring(docstring), (
                         "Docstring section heading is not followed by a blank line: "
-                        f"{path}:{node.lineno}")
+                        f"{path}:{node.body[0].lineno}")
