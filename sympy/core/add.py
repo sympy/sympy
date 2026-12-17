@@ -1339,8 +1339,17 @@ class Add(Expr, AssocOp):
 def _linear_factor(expr):
     # Determine whether a usable linear factorization exists.
     # Return the factored expression or None.
-    from .exprtools import linear_coeffs, NonlinearError
+    if expr.is_commutative is not True:
+        return None
 
+    # Bound the work even when a small Add contains a large shared tree.
+    # Count repeated subexpressions since free_symbols visits them again.
+    from .traversal import preorder_traversal
+    for i, _ in enumerate(preorder_traversal(expr)):
+        if i == 64:
+            return None
+
+    from .exprtools import linear_coeffs, NonlinearError
     symbols = expr.free_symbols
     if len(symbols) != 1:
         return None
