@@ -189,6 +189,19 @@ def test_TransferFunction_construction():
     raises(TypeError, lambda: TransferFunction(3, 4, 8))
 
 
+def test_TransferFunction_inexact_zero_denominator():
+    q = symbols('q', zero=True)
+    expr = Mul(s + 1, Pow(Float(0), -1, evaluate=False), evaluate=False)
+    for cls in (TransferFunction, DiscreteTransferFunction):
+        for den in (0.0, -0.0, Float('0.0', 50), q):
+            raises(ValueError, lambda: cls(s + 1, den, s))
+        for den_list in ([], [0.0], [Float(0), 0.0]):
+            raises(ZeroDivisionError, lambda: cls.from_coeff_lists([1, 1], den_list, s))
+        raises(ZeroDivisionError, lambda: cls.from_rational_expression(expr, s))
+        assert cls(s + 1, 0.5, s).den == 0.5
+        assert cls(s + 1, a, s).den == a
+
+
 def test_TransferFunction_functions():
     # classmethod from_rational_expression
     expr_1 = Mul(0, Pow(s, -1, evaluate=False), evaluate=False)
