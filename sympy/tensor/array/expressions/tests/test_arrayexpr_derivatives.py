@@ -332,3 +332,22 @@ def test_array_applyfunc_derivative_keeps_function_argument():
     assert res[0, 0, 0, 0] == exp(A2[0, 0] + 1)
     assert res[1, 1, 1, 1] == exp(A2[1, 1] + 1)
     assert res[0, 0, 1, 1] == 0
+
+
+def test_array_derive_mul_canonical_zero_and_matpow_exponent():
+    # https://github.com/sympy/sympy/issues/30902 (item 17)
+    from sympy.core.symbol import Symbol
+    X2 = MatrixSymbol("X2", 2, 2)
+    m = Symbol("m", integer=True)
+    assert array_derive(2*m, X2) == ZeroArray(2, 2)
+    assert array_derive(-m, X2) == ZeroArray(2, 2)
+    assert (2*m*Trace(X2)*X2).diff(X2) is not None
+    assert MatPow(X2, 2*m).diff(X2) is not None
+    assert MatPow(X2, -m).diff(X2) is not None
+    assert MatPow(X2, m**2).diff(X2) is not None
+    assert array_derive(MatPow(X2, 2*m), X2).subs(m, 1).doit().as_explicit() == \
+        (X2**2).diff(X2).as_explicit()
+    lhs = array_derive(MatPow(X2, m**2), X2).subs(m, 2).doit().as_explicit()
+    rhs = (X2**4).diff(X2).as_explicit()
+    assert (lhs - rhs).applyfunc(lambda e: e.expand()) == ImmutableDenseNDimArray.zeros(2, 2, 2, 2)
+    raises(NotImplementedError, lambda: array_derive(MatPow(X2, Trace(X2)), X2))

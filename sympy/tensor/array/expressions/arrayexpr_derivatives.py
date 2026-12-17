@@ -55,7 +55,7 @@ def _(expr: Add, x: _ArrayExpr):
 @array_derive.register(Mul)
 def _(expr: Mul, x: _ArrayExpr):
     args = expr.args
-    return ArrayAdd.fromiter([
+    return _array_add(*[
         _array_tensor_product(Mul.fromiter(args[:i]), array_derive(arg, x), Mul.fromiter(args[(i+1):]))
         for i, arg in enumerate(args)
     ])
@@ -253,7 +253,7 @@ def _(expr: MatPow, x: Expr):
     base = expr.base
     exponent = expr.exp
     dexponent = array_derive(exponent, x)
-    if not isinstance(dexponent, ZeroArray) or (dexponent == 0) == True:
+    if not (isinstance(dexponent, ZeroArray) or getattr(dexponent, "is_ZeroMatrix", False) or (dexponent == 0) == True):
         raise NotImplementedError()
     if (exponent == 0) == True:
         # ``base**0`` is the identity matrix, a constant:
