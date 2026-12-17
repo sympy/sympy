@@ -1035,6 +1035,64 @@ class Expr(Basic, EvalfMixin):
         if (a and b) is None:
             return B - A
 
+        from sympy.core.add import Add
+        from sympy.functions.elementary.complexes import sign
+        from sympy.functions.elementary.hyperbolic import tanh
+        from sympy.functions.elementary.trigonometric import atan
+        from sympy.functions.special.error_functions import erf, erfc, Si
+
+        jump_table = {
+            erf: (S.Zero, S.One),
+            erfc: (S.One, S.NegativeOne),
+            Si: (S.Zero, S.Pi/2),
+            tanh: (S.Zero, S.One),
+            atan: (S.Zero, S.Pi/2),
+        }
+
+        def _is_jump_term(rest):
+            if rest.func not in jump_table or not rest.args[0].has(x):
+                return False, None
+            p = (S.One / rest.args[0]).cancel()
+            if p.has(x) and p.is_polynomial(x):
+                return True, p
+            return False, None
+
+        def _eval_term_endpoint(term, c, is_left):
+            coeff, rest = term.as_independent(x, as_Add=False)
+            ok, p = _is_jump_term(rest)
+            if ok:
+                t = p.subs(x, c)
+                m, h = jump_table[rest.func]
+                if t is S.Zero:
+                    return coeff * m
+                if t.is_nonzero:
+                    return coeff * (rest.func(S.One / t) - h * sign(t))
+            val = term.subs(x, c)
+            if val.has(S.NaN, S.Infinity, S.NegativeInfinity,
+                       S.ComplexInfinity, AccumBounds):
+                if (a < b) != False:
+                    val = limit(term, x, c, "+" if is_left else "-")
+                else:
+                    val = limit(term, x, c, "-" if is_left else "+")
+                if isinstance(val, Limit):
+                    raise NotImplementedError("Could not compute limit")
+            return val
+
+        terms = Add.make_args(self)
+        has_jump_term = False
+        if (a is not None and b is not None and
+                a.is_finite and b.is_finite and a.is_real and b.is_real):
+            for term in terms:
+                _, rest = term.as_independent(x, as_Add=False)
+                if _is_jump_term(rest)[0]:
+                    has_jump_term = True
+                    break
+
+        if has_jump_term and not (a.is_comparable and b.is_comparable):
+            A = Add(*[_eval_term_endpoint(t, a, True) for t in terms])
+            B = Add(*[_eval_term_endpoint(t, b, False) for t in terms])
+            return B - A
+
         value = B - A
 
         if a.is_comparable and b.is_comparable:
@@ -1049,6 +1107,13 @@ class Expr(Basic, EvalfMixin):
             for logterm in self.atoms(log):
                 singularities = singularities | solveset(logterm.args[0], x,
                     domain=domain)
+            for func in self.atoms(erf, erfc, Si, tanh, atan):
+                arg = func.args[0]
+                if arg.has(x) and arg.is_rational_function(x):
+                    _, den = arg.cancel().as_numer_denom()
+                    if den.has(x):
+                        singularities = singularities | solveset(den, x,
+                            domain=domain)
             try:
                 for s in singularities:
                     if value is S.NaN:
@@ -1057,9 +1122,13 @@ class Expr(Basic, EvalfMixin):
                     if not s.is_comparable:
                         continue
                     if (a < s) == (s < b) == True:
-                        value += -limit(self, x, s, "+") + limit(self, x, s, "-")
+                        for term in Add.make_args(self):
+                            if term.has(x):
+                                value += -limit(term, x, s, "+") + limit(term, x, s, "-")
                     elif (b < s) == (s < a) == True:
-                        value += limit(self, x, s, "+") - limit(self, x, s, "-")
+                        for term in Add.make_args(self):
+                            if term.has(x):
+                                value += limit(term, x, s, "+") - limit(term, x, s, "-")
             except TypeError:
                 pass
 
