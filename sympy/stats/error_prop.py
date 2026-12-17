@@ -78,8 +78,19 @@ def variance_prop(expr, consts=(), include_covar=False):
     if isinstance(expr, Add):
         var_expr = Add(*var_args)
         if include_covar:
-            terms = [2 * Covariance(_arg0_or_var(x), _arg0_or_var(y)).expand() \
-                     for x, y in combinations(var_args, 2)]
+            const_set = set(consts)
+            terms = []
+            for a, b in combinations(args, 2):
+                syms_a = [sym for sym in a.free_symbols if sym not in const_set]
+                syms_b = [sym for sym in b.free_symbols if sym not in const_set]
+                if not syms_a or not syms_b:
+                    continue
+                ca, ma = a.as_independent(*syms_a, as_Add=False)
+                cb, mb = b.as_independent(*syms_b, as_Add=False)
+                va = variance_prop(ma, consts=consts, include_covar=include_covar)
+                vb = variance_prop(mb, consts=consts, include_covar=include_covar)
+                if va is not S.Zero and vb is not S.Zero:
+                    terms.append(2 * ca * cb * Covariance(_arg0_or_var(va), _arg0_or_var(vb)).expand())
             var_expr += Add(*terms)
     elif isinstance(expr, Mul):
         terms = [v/a**2 for a, v in zip(args, var_args)]
