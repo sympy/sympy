@@ -214,23 +214,18 @@ class MathMLContentPrinter(MathMLPrinterBase):
         return x
 
     def _print_Piecewise(self, expr):
-        if expr.args[-1].cond != True:
-            # We need the last conditional to be a True, otherwise the resulting
-            # function may not return a result.
-            raise ValueError("All Piecewise expressions must contain an "
-                             "(expr, True) statement to be used as a default "
-                             "condition. Without one, the generated "
-                             "expression may not evaluate to anything under "
-                             "some condition.")
         root = self.dom.createElement('piecewise')
-        for i, (e, c) in enumerate(expr.args):
-            if i == len(expr.args) - 1 and c == True:
+        remaining = S.true
+        for e, c in expr.args:
+            if c is S.true:
                 piece = self.dom.createElement('otherwise')
                 piece.appendChild(self._print(e))
             else:
                 piece = self.dom.createElement('piece')
                 piece.appendChild(self._print(e))
-                piece.appendChild(self._print(c))
+                # Content MathML pieces are unordered, so exclude earlier cases.
+                piece.appendChild(self._print(remaining & c))
+                remaining &= ~c
             root.appendChild(piece)
         return root
 
