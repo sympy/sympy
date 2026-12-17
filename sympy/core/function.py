@@ -822,11 +822,11 @@ class Function(Application, Expr):
         ix = argindex - 1
         A = self.args[ix]
         if A._diff_wrt:
-            if len(self.args) == 1 or not A.is_Symbol:
+            if len(self.args) == 1:
                 return _derivative_dispatch(self, A)
             for i, v in enumerate(self.args):
-                if i != ix and A in v.free_symbols:
-                    # it can't be in any other argument's free symbols
+                if i != ix and (v.has(A) if not A.is_Symbol else A in v.free_symbols):
+                    # it can't be in any other argument
                     # issue 8510
                     break
             else:

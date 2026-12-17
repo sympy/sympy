@@ -981,7 +981,13 @@ def test_diff_wrt():
 
 def test_diff_wrt_func_subs():
     assert f(g(x)).diff(x).subs(g, Lambda(x, 2*x)).doit() == f(2*x).diff(x)
-
+    # issue 31279: repeated non-Symbol arguments in Function.fdiff
+assert (f(g(x), g(x)).diff(x).subs(f, Lambda((x, y), x + 2*y)).doit()
+        == 3*Derivative(g(x), x))
+assert (f(g(x), g(x) + 1).diff(x).subs(f, Lambda((x, y), x + 2*y)).doit()
+        == 3*Derivative(g(x), x))
+assert (f(g(x), h(g(x))).diff(x).subs(f, Lambda((x, y), x + 2*y)).doit()
+        == Derivative(g(x), x) + 2*Derivative(g(x), x)*Derivative(h(g(x)), g(x)))
 
 def test_subs_in_derivative():
     expr = sin(x*exp(y))
