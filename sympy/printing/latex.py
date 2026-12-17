@@ -160,6 +160,7 @@ class LatexPrinter(Printer):
         "symbol_names": {},
         "root_notation": True,
         "mat_symbol_style": "plain",
+        "vector_zero_symbol": r"\mathbf{0}",
         "imaginary_unit": "i",
         "gothic_re_im": False,
         "decimal_separator": "period",
@@ -777,6 +778,13 @@ class LatexPrinter(Printer):
             tex += self._print(expr.function)
 
         return tex
+
+    def _print_VectorZero(self, expr):
+        return self._settings['vector_zero_symbol']
+
+    def _print_DyadicZero(self, expr):
+        z = self._settings['vector_zero_symbol']
+        return rf"({z}|{z})"
 
     def _print_BasisDependent(self, expr: 'BasisDependent'):
         from sympy.vector import Vector
@@ -3167,6 +3175,11 @@ def latex(expr, **settings):
     root_notation : boolean, optional
         If set to ``False``, exponents of the form ``1/n`` are printed in fractional
         form. Default is ``True``, to print exponent in root form.
+    vector_zero_symbol : string, optional
+        LaTeX notation for the zero vector and both factors of the zero dyadic
+        in :mod:`sympy.vector` only. Defaults to a bold zero. For example, use
+        ``vector_zero_symbol=r"\vec{0}"`` for arrow notation.
+
     mat_symbol_style : string, optional
         Can be either ``'plain'`` (default) or ``'bold'``. If set to
         ``'bold'``, a :class:`~.MatrixSymbol` ``A`` will be printed as ``\mathbf{A}``,
