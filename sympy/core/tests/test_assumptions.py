@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import pytest
 
+from sympy.core.add import _linear_factor
+from sympy.core.function import Function
 from sympy.core.mod import Mod
 from sympy.core.numbers import (I, oo, pi, zoo)
 from sympy.functions.combinatorial.factorials import factorial
@@ -1437,9 +1439,6 @@ def test_linear_sign():
 
 
 def test_linear_sign_noncommutative():
-    from sympy.core.add import _linear_factor
-    from sympy.core.function import Function
-
     x = Symbol('x', commutative=False, finite=True)
     a = Function('a', commutative=False)()
     e = a*x - x*a
@@ -1449,9 +1448,6 @@ def test_linear_sign_noncommutative():
 
 
 def test_linear_sign_shared_tree():
-    from sympy.core.add import _linear_factor
-    from sympy.core.function import Function
-
     class F(Function):
         is_positive = True
 
@@ -1465,3 +1461,11 @@ def test_linear_sign_shared_tree():
         e = F(e) + g(e)
     assert _linear_factor(e) is None
     assert e.is_extended_positive is True
+
+
+def test_linear_sign_nonfinite_coefficient():
+    x = Symbol('x', positive=True)
+    a = Function('a', extended_positive=True, infinite=True)()
+    e = (a + 1)*x - a*x
+    assert _linear_factor(e) is None
+    assert e.is_extended_positive is not True
