@@ -22,7 +22,7 @@ from sympy.functions.elementary.trigonometric import (acos, asin, atan, atan2, c
 from sympy.functions.special.error_functions import (erf, erfc, erfcinv, erfinv)
 from sympy.integrals.integrals import Integral
 from sympy.logic.boolalg import (And, Or)
-from sympy.matrices.dense import Matrix
+from sympy.matrices.dense import Matrix, zeros
 from sympy.matrices import MatrixSymbol, SparseMatrix
 from sympy.polys.polytools import Poly, groebner
 from sympy.printing.str import sstr
@@ -2803,3 +2803,15 @@ def test_issue_25849():
     eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
         - c**2/(48*d + 48*c) + c/48)
     assert solve([x*a - x*b, eq], x) == {x: 0}
+
+
+def test_issue_31729():
+    # solve must not silently return a wrong result for a Ne with dense
+    # matrix operands: setting the entries of lhs - rhs to zero is Eq
+    # semantics, and reduce_inequalities misreads the entries of the
+    # matrix difference as polynomial coefficients.
+    x = Symbol('x', real=True)
+    condition = Ne(Matrix([x, -x]), zeros(2, 1))
+    raises(NotImplementedError, lambda: solve(condition, x))
+    raises(NotImplementedError, lambda: solve([condition, x >= 0], x))
+    raises(NotImplementedError, lambda: solve([x >= 0, condition], x))
