@@ -2803,3 +2803,86 @@ def test_issue_25849():
     eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
         - c**2/(48*d + 48*c) + c/48)
     assert solve([x*a - x*b, eq], x) == {x: 0}
+
+
+def test_issue_31730():
+    x, y = symbols('x y', real=True)
+    assert solve([exp(x) - 2, exp(x) - 3, y*exp(x)], (x, y), dict=True) == []
+    assert solve([exp(x) - 2, exp(2*x) - 3, y*exp(x)], (x, y),
+                 dict=True) == []
+    assert solve([exp(x**2) - 2, exp(x**2) - 3, y*exp(x)], (x, y),
+                 dict=True) == []
+    a = symbols('a', real=True)
+    assert solve([exp(x) - 2, exp(x) - 3, (x - a)*exp(x)], x,
+                 dict=True) == []
+    assert solve([x - log(2), x - log(3), (x - a)*exp(x)], x,
+                 dict=True) == []
+    assert solve([exp(x) - 2, y*exp(x)], (x, y), dict=True) == [
+        {x: log(2), y: 0}]
+    assert solve([cos(x) - cos(y), cos(2*x + 1) - cos(2*y - 1),
+                  (x + y)*exp(x)], (x, y), dict=True) == [{y: -x}]
+    a = symbols('a', positive=True)
+    p = exp(-a)/2
+    assert solve([floor(x) - floor(2*x), x - p, sin(x - p)], x,
+                 dict=True) == [{x: p}]
+
+    assert solve([x - y, 2*x - 2*y + 2, (x + y)*exp(x)],
+                 (x, y), dict=True) == []
+    assert solve([x - log(2), x - log(3), y + exp(x)],
+                 (x, y), dict=True) == []
+    assert solve([exp(x/2) - 2, exp(x) - 5, y*exp(x)],
+                 (x, y), dict=True) == []
+    assert solve([exp(x) - 2, exp(x) - 3, y*exp(x)], (x, y),
+                 dict=True, check=False) == []
+    assert solve([exp(x) - 2, exp(2*x) - 4, y*exp(x)],
+                 (x, y), dict=True) == [{x: log(2), y: 0}]
+    assert solve([x - 1, x - sin(1)**2 - cos(1)**2, (x - 1)*exp(x)],
+                 x, dict=True) == [{x: 1}]
+    z = Symbol('z')
+    assert solve([exp(z) - 1, exp(z/2) + 1, (z - 2*pi*I)*exp(z)],
+                 z, dict=True) == [{z: 2*pi*I}]
+    k = Symbol('k', integer=True)
+    q = 2*pi*I*(2*k + 1)
+    assert solve([exp(z) - 1, exp(z/2) + 1, (z - q)*exp(z)],
+                 z, dict=True) == [{z: q}]
+
+
+def test_issue_31730_retry():
+    x, y, a = symbols('x y a', real=True)
+    z = Symbol('z')
+    eqs = [exp(z) - 1, exp(z/2) + 1, (z - 2*pi*I)*exp(z)]
+    expected = [{x: 0, z: 2*pi*I}]
+    assert solve(eqs + [x*exp(z)], (x, z), dict=True) == expected
+    assert solve(eqs + [x*exp(z), x], (x, z), dict=True) == expected
+    assert solve(eqs + [x*exp(z), z - 2*pi*I], (x, z), dict=True) == expected
+    assert solve(eqs + [x*exp(z), x, z - 2*pi*I], (x, z), dict=True) == expected
+    assert solve([exp(x) - a, exp(2*x) - a**2 - 1, (x - a)*exp(x)],
+                 x, dict=True) == []
+    assert solve([exp(z) + 1, exp(2*z) - 1, (z - pi*I)*exp(z)],
+                 z, dict=True) == [{z: pi*I}]
+    assert solve([exp(x) - a, exp(x) - a - 1, (x - a)*exp(x)],
+                 x, dict=True) == []
+    assert solve([exp(x) - a, 2*exp(x) - 2*a - 1, (x - a)*exp(x)],
+                 x, dict=True) == []
+    assert solve([exp(x/2) - 2, exp(x) - 5, x + y + sin(y)],
+                 (x, y), dict=True) == []
+
+    branches = eqs + [(x**2 - 1)*exp(z), (x + 1)*sin(y)*exp(z)]
+    solutions = solve(branches, (x, y, z), dict=True)
+    assert {x: -1, z: 2*pi*I} in solutions
+    for r in solve(sin(y), y):
+        assert {x: 1, y: r, z: 2*pi*I} in solutions
+    assert all(eq.subs(s) == 0 for s in solutions for eq in branches)
+
+
+def test_issue_31730_periodic():
+    z, w = symbols('z w')
+    eqs = [exp(z) - 1, exp(z/2) + 1, w*exp(z)]
+    sol, = solve(eqs, (z, w), dict=True)
+    n, = sol[z].free_symbols
+    assert n.is_integer
+    assert sol == {z: 2*pi*I*(2*n + 1), w: 0}
+    assert all(eq.subs(sol) == 0 for eq in eqs)
+    assert solve(eqs + [exp(z/4) - 1], (z, w), dict=True) == []
+    assert solve(eqs + [(z - 6*pi*I)*exp(z)], (z, w), dict=True) == [
+        {z: 6*pi*I, w: 0}]
