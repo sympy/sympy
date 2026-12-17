@@ -267,7 +267,8 @@ class Order(Expr):
                         def _leading_add_factor(node):
                             if node.is_Add and node.has(*args):
                                 lst = node.extract_leading_order(args)
-                                return Add(*[f.expr for (_, f) in lst])
+                                if len(lst) < len(node.args):
+                                    return Add(*[e for (e, _) in lst])
                             return node
 
                         if expr.is_Mul:

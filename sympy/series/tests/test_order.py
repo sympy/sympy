@@ -519,3 +519,5 @@ def test_issue_27048():
     assert O((x*log(x) + x)/(log(x) + 1)) == O(x)
     assert O(x*log(x) + x, (x, oo)) == O(x*log(x), (x, oo))
     assert O(x*log(x) + x, x, y) == O(x*log(x), x, y)
+    # Equal-order cancelling terms must not have signs flipped into false higher order
+    assert O((-x + (x**3 + 1)**(S(1)/3))/log(x), (x, oo)) != O(x/log(1/x), (x, oo))
