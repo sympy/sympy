@@ -574,3 +574,18 @@ def test_minmax_no_evaluate():
         assert Max(0, p).args == (0, p)
         assert Min(0, p) != 0
         assert Min(0, p).args == (0, p)
+
+def test_IdentityFunction_evalf():
+    from sympy import Id, Lambda, MatrixSymbol, simplify, symbols
+    x, y = symbols('x y')
+
+    assert Id.evalf() is Id
+    assert Lambda(x, x).evalf() is Id
+    assert Id.is_zero is None
+    assert Lambda(x, x).is_zero is None
+    assert Lambda(x, x) is Lambda(y, y)
+    assert simplify(Id) is Id
+
+    A = MatrixSymbol('A', 2, 2)
+    B = MatrixSymbol('B', 2, 2)
+    assert simplify((A * B).applyfunc(lambda t: t)) is not None
