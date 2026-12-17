@@ -43,6 +43,8 @@ def test_invertible():
     assert _ask_recursive(Q.invertible(OneMatrix(3, 3))) is False
     assert _ask_recursive(Q.invertible(ZeroMatrix(n, n))) is None
     assert _ask_recursive(Q.invertible(OneMatrix(n, n))) is None
+    assert _ask_recursive(Q.invertible(ZeroMatrix(n, n)), Q.positive(n)) is False
+    assert _ask_recursive(Q.invertible(OneMatrix(n, n)), Q.positive(n)) is None
     assert ask(Q.invertible(X), Q.fullrank(X) & Q.square(X)) is True
 
 def test_singular():
@@ -127,6 +129,7 @@ def _test_orthogonal_unitary(predicate):
     assert _ask_recursive(predicate(OneMatrix(3, 3))) is False
     assert _ask_recursive(predicate(ZeroMatrix(n, n))) is None
     assert _ask_recursive(predicate(OneMatrix(n, n))) is None
+    assert _ask_recursive(predicate(ZeroMatrix(n, n)), Q.positive(n)) is False
     assert _ask_recursive(Q.invertible(X), predicate(X)) is True
     assert _ask_recursive(predicate(X + Z), predicate(X) & predicate(Z)) is None
 
@@ -209,6 +212,7 @@ def test_diagonal():
     assert _ask_recursive(Q.diagonal(OneMatrix(1, 1))) is True
     assert _ask_recursive(Q.diagonal(OneMatrix(0, 0))) is True
     assert _ask_recursive(Q.diagonal(OneMatrix(n, n))) is None
+    assert _ask_recursive(Q.diagonal(OneMatrix(n, n)), Q.eq(n, 1)) is True
     assert _ask_recursive(Q.diagonal(OneMatrix(3, 3))) is False
     assert _ask_recursive(Q.lower_triangular(X) & Q.upper_triangular(X), Q.diagonal(X)) is True
     assert ask(Q.diagonal(X), Q.lower_triangular(X) & Q.upper_triangular(X)) is True
