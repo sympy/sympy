@@ -6,12 +6,12 @@ from __future__ import annotations
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
 from sympy.core import Add, Basic, Expr, Mul, Pow, S
-from sympy.core.logic import fuzzy_not, fuzzy_and, fuzzy_bool, fuzzy_or
-from sympy.core.relational import Eq
+from sympy.core.logic import fuzzy_not, fuzzy_and, fuzzy_or
 from sympy.core.numbers import E, ImaginaryUnit, NaN, I, pi
 from sympy.functions import Abs, acos, acot, asin, atan, exp, factorial, log
 from sympy.matrices import Determinant, Trace
 from sympy.matrices.expressions.matexpr import MatrixElement
+from sympy.matrices.expressions.special import GenericZeroMatrix
 
 from sympy.multipledispatch import MDNotImplementedError
 
@@ -350,12 +350,17 @@ def _(expr, assumptions):
 
 @PositivePredicate.register(Trace)
 def _(expr, assumptions):
-    try:
-        is_empty = fuzzy_and([
-            fuzzy_bool(Eq(expr.arg.shape[0], 0)),
-            fuzzy_bool(Eq(expr.arg.shape[1], 0))])
-    except TypeError:
+    if isinstance(expr.arg, GenericZeroMatrix):
         is_empty = None
+    else:
+        rows_zero = _ask_recursive(Q.zero(expr.arg.shape[0]), assumptions)
+        cols_zero = _ask_recursive(Q.zero(expr.arg.shape[1]), assumptions)
+        if rows_zero and cols_zero:
+            is_empty = True
+        elif rows_zero is False or cols_zero is False:
+            is_empty = False
+        else:
+            is_empty = None
     if is_empty:
         return False
     if is_empty is False and _ask_recursive(

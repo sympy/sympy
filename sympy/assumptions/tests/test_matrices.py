@@ -265,6 +265,7 @@ def test_det_trace_positive():
     assert _ask_recursive(Q.positive(Trace(OneMatrix(0, 0)))) is False
     assert _ask_recursive(Q.positive(Trace(Identity(0)))) is False
     assert _ask_recursive(Q.positive(Trace(Identity(n)))) is None
+    assert _ask_recursive(Q.positive(Trace(Identity(n))), Q.positive(n)) is True
 
 def test_generic_zero_matrix():
     assert _ask_recursive(Q.invertible(MatAdd())) is None
