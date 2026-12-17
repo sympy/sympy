@@ -2803,3 +2803,30 @@ def test_issue_25849():
     eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
         - c**2/(48*d + 48*c) + c/48)
     assert solve([x*a - x*b, eq], x) == {x: 0}
+
+
+def test_issue_6383():
+    # https://github.com/sympy/sympy/issues/6383
+    from sympy.polys.rootoftools import CRootOf
+    M = Matrix([
+        [1, 3*x, 2*x, 5*x, 7*x, 7*x, 4*x, 6*x, 5*x],
+        [1/(3*x), 1, x/2, 3*x, 5*x, 3*x, 5*x, 3*x, 3*x],
+        [1/(2*x), 2/x, 1, 3*x, 6*x, 3*x, 6*x, 5*x, 5*x],
+        [1/(5*x), 1/(3*x), 1/(3*x), 1, 6*x, 2*x, 4*x, 3*x, 3*x],
+        [1/(7*x), 1/(5*x), 1/(6*x), 1/(6*x), 1, x/5, x/2, x/3, x/3],
+        [1/(7*x), 1/(3*x), 1/(3*x), 1/(2*x), 5/x, 1, 3*x, 2*x, 2*x],
+        [1/(4*x), 1/(5*x), 1/(6*x), 1/(4*x), 2/x, 1/(3*x), 1, x, x/3],
+        [1/(6*x), 1/(3*x), 1/(5*x), 1/(3*x), 3/x, 1/(2*x), 1/x, 1, x],
+        [1/(5*x), 1/(3*x), 1/(5*x), 1/(3*x), 3/x, 1/(2*x), 3/x, 1/x, 1],
+    ])
+    s = M.to_DM().det().as_expr()
+    sols = solve(s, x)
+    assert len(sols) == 14
+
+    p5 = x**5 - x - 1
+    r0 = CRootOf(p5, 0)
+    assert checksol(x, x, r0) is False
+    assert checksol(p5, x, r0) is True
+    assert checksol(x - sqrt(2), x, r0) is False
+    assert solve((p5*(x - 2)).expand()/p5, x) == [2]
+    assert checksol(0.1*x**5 - 0.1*x - 102.4, x, CRootOf(x**5 - x - 1024, 0)) is True
