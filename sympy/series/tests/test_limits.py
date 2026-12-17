@@ -1510,3 +1510,14 @@ def test_issue_30568():
     assert limit(Max(x, sin(x)), x, 0) == 0
     assert limit(Min(exp(x), exp(2*x)), x, oo) == oo
     assert limit(Max(1/x, 1/x**2), x, oo) == 0
+
+
+def test_issue_31758():
+    # exp is continuous, so the direction of the limit has to reach the
+    # leading term of its argument
+    f = exp(atan(1/x))
+    assert limit(f, x, 0, '+') == exp(pi/2)
+    assert limit(f, x, 0, '-') == exp(-pi/2)
+    raises(ValueError, lambda: limit(f, x, 0, '+-'))
+    assert limit(exp(floor(x)), x, 0, '-') == exp(-1)
+    assert limit(exp(floor(x)), x, 0, '+') == 1

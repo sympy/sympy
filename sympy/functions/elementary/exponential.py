@@ -549,7 +549,7 @@ class exp(ExpBase, metaclass=ExpMeta):
 
     def _eval_as_leading_term(self, x, logx, cdir):
         from sympy.calculus.util import AccumBounds
-        arg = self.args[0].cancel().as_leading_term(x, logx=logx)
+        arg = self.args[0].cancel().as_leading_term(x, logx=logx, cdir=cdir)
         arg0 = arg.subs(x, 0)
         if arg is S.NaN:
             return S.NaN
