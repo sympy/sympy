@@ -1096,7 +1096,7 @@ def solve(f, *symbols, **flags):
                     return []
                 ok = True
             else:
-                if fi.is_constant():
+                if fi.is_constant() is not False:
                     ok = True
         if ok:
             newf.append(fi)

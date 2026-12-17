@@ -2803,3 +2803,11 @@ def test_issue_25849():
     eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
         - c**2/(48*d + 48*c) + c/48)
     assert solve([x*a - x*b, eq], x) == {x: 0}
+
+
+def test_issue_31711():
+    one = 1/(c + 1) + c/(c + 1)
+    assert solve([x, one], x) == []
+    assert solve([x - 1, one], x, dict=True) == []
+    assert solve([x, one - 1], x) == {x: 0}
+    assert solve([x, c/(c + 1)], x) == {x: 0}
