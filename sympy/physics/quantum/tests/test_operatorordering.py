@@ -29,6 +29,8 @@ def test_normal_ordered_form():
 
     assert normal_ordered_form(Dagger(a) * a) == Dagger(a) * a
     assert normal_ordered_form(a * Dagger(a)) == 1 + Dagger(a) * a
+    assert normal_ordered_form(a * (Dagger(a) + a)) == 1 + Dagger(a)*a + a**2
+    assert normal_ordered_form((Dagger(b) + b)*a, independent=True) == Dagger(b)*a + a*b
     assert normal_ordered_form(a ** 2 * Dagger(a)) == \
         2 * a + Dagger(a) * a ** 2
     assert normal_ordered_form(a ** 3 * Dagger(a)) == \

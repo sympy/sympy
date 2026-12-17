@@ -4,6 +4,7 @@ from __future__ import annotations
 import warnings
 
 from sympy.core.add import Add
+from sympy.core.function import expand_mul
 from sympy.core.mul import Mul
 from sympy.core.numbers import Integer
 from sympy.core.power import Pow
@@ -44,6 +45,12 @@ def _normal_ordered_form_factor(product, independent=False, recursive_limit=10,
     operator expression is equivalent to the argument, but will in general be
     a sum of operator products instead of a simple product.
     """
+
+    if any(isinstance(factor, Add) and not factor.is_commutative for factor in product.args):
+        expanded = expand_mul(product, deep=False)
+        if isinstance(expanded, Add):
+            return _normal_ordered_form_terms(expanded, independent, recursive_limit,
+                                              _recursive_depth)
 
     factors = _expand_powers(product)
 
