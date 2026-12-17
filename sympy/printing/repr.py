@@ -54,6 +54,10 @@ class ReprPrinter(Printer):
         clsname = type(expr).__name__
         return clsname + "(%s)" % ", ".join(args)
 
+    def _print_AccumulationBounds(self, expr):
+        return "AccumBounds(%s, %s)" % (self._print(expr.min),
+                                        self._print(expr.max))
+
     def _print_Cycle(self, expr):
         return expr.__repr__()
 
