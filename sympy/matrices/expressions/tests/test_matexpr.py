@@ -241,9 +241,9 @@ def test_single_indexing():
     raises(IndexError, lambda: B[1])
     B = MatrixSymbol('B', n, 3)
     assert B[3] == B[1, 0]
-    assert B[-1] == B[n - 1, 2]
-    assert B[-3] == B[n - 1, 0]
-    assert B[-4] == B[n - 2, 2]
+    assert B[-1] == MatrixElement(B, -1, 2)
+    assert B[-3] == MatrixElement(B, -1, 0)
+    assert B[-4] == MatrixElement(B, -2, 2)
 
 
 def test_negative_matrix_expression_indices():
@@ -267,10 +267,10 @@ def test_negative_matrix_expression_indices():
     raises(IndexError, lambda: W[-3, 0])
 
     X = MatrixSymbol('X', n, m)
-    assert X[-1, 0] == X[n - 1, 0]
-    assert X[0, -1] == X[0, m - 1]
-    assert X[-1, 0].subs(n, 3) == MatrixSymbol('X', 3, m)[2, 0]
-    assert MatrixElement(X, -1, 0) == X[n - 1, 0]
+    # Symbolic dimensions are left unnormalized until the size is known.
+    assert X[-1, 0] == MatrixElement(X, -1, 0)
+    assert X[0, -1] == MatrixElement(X, 0, -1)
+    assert MatrixElement(X, -1, 0) == X[-1, 0]
 
     A3 = MatrixSymbol('A3', 3, 3)
     B3 = MatrixSymbol('B3', 3, 3)

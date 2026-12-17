@@ -38,8 +38,8 @@ def _sympifyit(arg, retval=None):
 
 
 def _normalize_index(index, dimension):
-    """Normalize a provably negative matrix index against its dimension."""
-    if dimension is not None and index.is_negative is True:
+    """Normalize a provably negative matrix index when the dimension is known."""
+    if isinstance(dimension, Integer) and index.is_negative is True:
         return index + dimension
     return index
 
