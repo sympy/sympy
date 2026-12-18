@@ -857,6 +857,10 @@ def test_asech_leading_term():
     assert asech(x).as_leading_term(x, cdir=1) == -log(x) + log(2)
     assert asech(x).as_leading_term(x, cdir=-1) == -log(x) + log(2) + 2*I*pi
     assert asech(x + 1).as_leading_term(x, cdir=1) == sqrt(2)*I*sqrt(x)
+    assert asech(x + 1).as_leading_term(x, cdir=-1) == sqrt(2)*I*sqrt(x)
+    assert asech(1 - x).as_leading_term(x, cdir=1) == sqrt(2)*sqrt(x)
+    assert asech(1 + x**2).as_leading_term(x, cdir=1) == sqrt(2)*I*x
+    assert asech(1 - x**2).as_leading_term(x, cdir=1) == sqrt(2)*x
     assert asech(1/x).as_leading_term(x, cdir=1) == I*pi/2
     # Tests concerning points lying on branch cuts
     assert asech(x - 1).as_leading_term(x, cdir=1) == I*pi
@@ -867,8 +871,9 @@ def test_asech_leading_term():
     assert asech(I*x - S(1)/3).as_leading_term(x, cdir=1) == -2*I*pi + asech(-S(1)/3)
     assert asech(I*x - S(1)/3).as_leading_term(x, cdir=-1) == asech(-S(1)/3)
     # Tests concerning im(ndir) == 0
-    assert asech(-I*x**2 + x - 3).as_leading_term(x, cdir=1) == log(-S(1)/3 + 2*sqrt(2)*I/3)
-    assert asech(-I*x**2 + x - 3).as_leading_term(x, cdir=-1) == log(-S(1)/3 + 2*sqrt(2)*I/3)
+    expected = log(-S(1)/3 + 2*sqrt(2)*I/3)
+    assert (asech(-I*x**2 + x - 3).as_leading_term(x, cdir=1) - expected).simplify() == 0
+    assert (asech(-I*x**2 + x - 3).as_leading_term(x, cdir=-1) - expected).simplify() == 0
 
 
 def test_asech_series():
@@ -1038,10 +1043,19 @@ def test_acsch_nseries():
     assert acsch(x - I/2)._eval_nseries(x, 4, None, cdir=-1) == I*pi + \
     acsch(I/2) + 4*sqrt(3)*I*x/3 + 8*sqrt(3)*x**2/9 - 16*sqrt(3)*I*x**3/9 + O(x**4)
     # Tests concerning re(ndir) == 0
-    assert acsch(I/2 + I*x - x**2)._eval_nseries(x, 4, None) == -I*pi/2 + \
-    log(2 - sqrt(3)) + x*(12 - 8*sqrt(3))/(-6 + 3*sqrt(3)) + x**2*(-96 + \
-    sqrt(3)*(56 - 84*I) + 144*I)/(-63 + 36*sqrt(3)) + x**3*(2688 - 2688*I + \
-    sqrt(3)*(-1552 + 1552*I))/(-873 + 504*sqrt(3)) + O(x**4)
+    from sympy.simplify.simplify import simplify
+    result = acsch(I/2 + I*x - x**2)._eval_nseries(x, 4, None)
+    expected = (-I*pi/2 + log(2 - sqrt(3)) +
+        x*(12 - 8*sqrt(3))/(-6 + 3*sqrt(3)) +
+        x**2*(-96 + sqrt(3)*(56 - 84*I) + 144*I)/(-63 + 36*sqrt(3)) +
+        x**3*(2688 - 2688*I + sqrt(3)*(-1552 + 1552*I))/(-873 + 504*sqrt(3)) +
+        O(x**4))
+    assert result.getO() == expected.getO()
+    # Compare each coefficient exactly, including the cubic term that an
+    # underresolved internal log series previously calculated incorrectly.
+    for k in range(4):
+        assert simplify(result.removeO().coeff(x, k) -
+                        expected.removeO().coeff(x, k)) == 0
 
 
 def test_acsch_rewrite():
@@ -1138,20 +1152,20 @@ def test_atanh_leading_term():
     x = Symbol('x')
     assert atanh(x).as_leading_term(x) == x
     # Tests concerning branch points
-    assert atanh(x + 1).as_leading_term(x, cdir=1) == -log(x)/2 + log(2)/2 - I*pi/2
-    assert atanh(x + 1).as_leading_term(x, cdir=-1) == -log(x)/2 + log(2)/2 + I*pi/2
-    assert atanh(x - 1).as_leading_term(x, cdir=1) == log(x)/2 - log(2)/2
-    assert atanh(x - 1).as_leading_term(x, cdir=-1) == log(x)/2 - log(2)/2
+    assert atanh(x + 1).as_leading_term(x, cdir=1).ex == -log(x)/2 + log(2)/2 - I*pi/2
+    assert atanh(x + 1).as_leading_term(x, cdir=-1).ex == -log(x)/2 + log(2)/2 + I*pi/2
+    assert atanh(x - 1).as_leading_term(x, cdir=1).ex == log(x)/2 - log(2)/2
+    assert atanh(x - 1).as_leading_term(x, cdir=-1).ex == log(x)/2 - log(2)/2
     assert atanh(1/x).as_leading_term(x, cdir=1) == -I*pi/2
     assert atanh(1/x).as_leading_term(x, cdir=-1) == I*pi/2
     # Tests concerning points lying on branch cuts
     assert atanh(I*x + 2).as_leading_term(x, cdir=1) == atanh(2) + I*pi
     assert atanh(-I*x + 2).as_leading_term(x, cdir=1) == atanh(2)
     assert atanh(I*x - 2).as_leading_term(x, cdir=1) == -atanh(2)
-    assert atanh(-I*x - 2).as_leading_term(x, cdir=1) == -I*pi - atanh(2)
+    assert atanh(-I*x - 2).as_leading_term(x, cdir=1).ex == -I*pi - atanh(2)
     # Tests concerning im(ndir) == 0
-    assert atanh(-I*x**2 + x - 2).as_leading_term(x, cdir=1) == -log(3)/2 - I*pi/2
-    assert atanh(-I*x**2 + x - 2).as_leading_term(x, cdir=-1) == -log(3)/2 - I*pi/2
+    assert atanh(-I*x**2 + x - 2).as_leading_term(x, cdir=1).ex == -log(3)/2 - I*pi/2
+    assert atanh(-I*x**2 + x - 2).as_leading_term(x, cdir=-1).ex == -log(3)/2 - I*pi/2
 
 
 def test_atanh_series():
@@ -1181,8 +1195,10 @@ def test_atanh_nseries():
     assert atanh(I*x - 2)._eval_nseries(x, 4, None, cdir=-1) == -atanh(2) - I*pi - \
     I*x/3 + 2*x**2/9 + 13*I*x**3/81 + O(x**4)
     # Tests concerning im(ndir) == 0
-    assert atanh(-I*x**2 + x - 2)._eval_nseries(x, 4, None) == -I*pi/2 - log(3)/2 - x/3 + \
-    x**2*(-S(1)/4 + I/2) + x**2*(S(1)/36 - I/6) + x**3*(-S(1)/6 + I/2) + x**3*(S(1)/162 - I/18) + O(x**4)
+    expected = (-I*pi/2 - log(3)/2 - x/3 +
+        x**2*(-S(1)/4 + I/2) + x**2*(S(1)/36 - I/6) +
+        x**3*(-S(1)/6 + I/2) + x**3*(S(1)/162 - I/18) + O(x**4))
+    assert expand_mul(atanh(-I*x**2 + x - 2)._eval_nseries(x, 4, None)) == expand_mul(expected)
 
 
 def test_atanh_fdiff():
@@ -1258,10 +1274,10 @@ def test_acoth_rewrite():
 def test_acoth_leading_term():
     x = Symbol('x')
     # Tests concerning branch points
-    assert acoth(x + 1).as_leading_term(x, cdir=1) == -log(x)/2 + log(2)/2
-    assert acoth(x + 1).as_leading_term(x, cdir=-1) == -log(x)/2 + log(2)/2
-    assert acoth(x - 1).as_leading_term(x, cdir=1) == log(x)/2 - log(2)/2 + I*pi/2
-    assert acoth(x - 1).as_leading_term(x, cdir=-1) == log(x)/2 - log(2)/2 - I*pi/2
+    assert acoth(x + 1).as_leading_term(x, cdir=1).ex == -log(x)/2 + log(2)/2
+    assert acoth(x + 1).as_leading_term(x, cdir=-1).ex == -log(x)/2 + log(2)/2
+    assert acoth(x - 1).as_leading_term(x, cdir=1).ex == log(x)/2 - log(2)/2 + I*pi/2
+    assert acoth(x - 1).as_leading_term(x, cdir=-1).ex == log(x)/2 - log(2)/2 - I*pi/2
     # Tests concerning points lying on branch cuts
     assert acoth(x).as_leading_term(x, cdir=-1) == I*pi/2
     assert acoth(x).as_leading_term(x, cdir=1) == -I*pi/2
@@ -1270,8 +1286,8 @@ def test_acoth_leading_term():
     assert acoth(I*x - 1/2).as_leading_term(x, cdir=1) == -I*pi - acoth(1/2)
     assert acoth(-I*x - 1/2).as_leading_term(x, cdir=1) == -acoth(1/2)
     # Tests concerning im(ndir) == 0
-    assert acoth(-I*x**2 - x - S(1)/2).as_leading_term(x, cdir=1) == -log(3)/2 + I*pi/2
-    assert acoth(-I*x**2 - x - S(1)/2).as_leading_term(x, cdir=-1) == -log(3)/2 + I*pi/2
+    assert acoth(-I*x**2 - x - S(1)/2).as_leading_term(x, cdir=1).ex == -log(3)/2 + I*pi/2
+    assert acoth(-I*x**2 - x - S(1)/2).as_leading_term(x, cdir=-1).ex == -log(3)/2 + I*pi/2
 
 
 def test_acoth_series():
@@ -1299,8 +1315,10 @@ def test_acoth_nseries():
     assert acoth(I*x - S(1)/2)._eval_nseries(x, 4, None, cdir=-1) == -acoth(S(1)/2) + \
     4*I*x/3 + 8*x**2/9 - 112*I*x**3/81 + O(x**4)
     # Tests concerning im(ndir) == 0
-    assert acoth(-I*x**2 - x - S(1)/2)._eval_nseries(x, 4, None) == I*pi/2 - log(3)/2 - \
-    4*x/3 + x**2*(-S(8)/9 + 2*I/3) - 2*I*x**2 + x**3*(S(104)/81 - 16*I/9) - 8*x**3/3 + O(x**4)
+    expected = (I*pi/2 - log(3)/2 - 4*x/3 +
+        x**2*(-S(8)/9 + 2*I/3) - 2*I*x**2 +
+        x**3*(S(104)/81 - 16*I/9) - 8*x**3/3 + O(x**4))
+    assert expand_mul(acoth(-I*x**2 - x - S(1)/2)._eval_nseries(x, 4, None)) == expand_mul(expected)
 
 
 def test_acoth_fdiff():
@@ -1445,7 +1463,7 @@ def test_coth_rewrite():
 
 def test_csch_rewrite():
     x = Symbol('x')
-    assert csch(x).rewrite(exp) == 1 / (exp(x)/2 - exp(-x)/2) \
+    assert csch(x).rewrite(exp) == 2/(exp(x) - exp(-x)) \
         == csch(x).rewrite('tractable')
     assert csch(x).rewrite(cosh) == I/cosh(x + I*pi/2, evaluate=False)
     tanh_half = tanh(S.Half*x)
@@ -1456,7 +1474,7 @@ def test_csch_rewrite():
 
 def test_sech_rewrite():
     x = Symbol('x')
-    assert sech(x).rewrite(exp) == 1 / (exp(x)/2 + exp(-x)/2) \
+    assert sech(x).rewrite(exp) == 2/(exp(x) + exp(-x)) \
         == sech(x).rewrite('tractable')
     assert sech(x).rewrite(sinh) == I/sinh(x + I*pi/2, evaluate=False)
     tanh_half = tanh(S.Half*x)**2

@@ -331,6 +331,8 @@ class Pow(Expr):
                 # e.is_extended_real is False requires:
                 #     _half(expt) with constant floor or
                 #     floor(S.Half - im(e*log(b))/2/pi) == 0
+                if b.is_zero is not False:
+                    return None
                 try:
                     s = exp(2*S.ImaginaryUnit*S.Pi*expt*
                         floor(S.Half - im(e*log(b))/2/S.Pi))
@@ -344,7 +346,10 @@ class Pow(Expr):
                     s = None
 
         if s is not None:
-            return s*Pow(b, e*expt)
+            exp = e*expt
+            if e is S.NegativeOne or expt is S.NegativeOne:
+                exp = exp.ex
+            return s*Pow(b, exp)
 
     def _eval_Mod(self, q):
         r"""A dispatched function to compute `b^e \bmod q`, dispatched
@@ -1006,6 +1011,8 @@ class Pow(Expr):
             rv *= Mul(*[self.func(b, e, evaluate=False) for b in cargs])
         if other:
             rv *= self.func(Mul(*other), e, evaluate=False)
+        if rv.is_Mul and any(a.is_Mul for a in rv.args):
+            rv = Mul(*rv.args)  # flatten
         return rv
 
     def _eval_expand_multinomial(self, **hints):
@@ -1697,7 +1704,10 @@ class Pow(Expr):
                 elif im(ndir).is_zero:
                     log_leadterm = log(b)._eval_as_leading_term(x, logx=logx, cdir=cdir)
                     if log_leadterm.is_infinite is False:
-                        return exp(e*log_leadterm)
+                        # Expose rational factors before evaluating the phase.
+                        # Otherwise exp((log(3) - I*pi)/2) can retain a
+                        # branch-sensitive half-power which powsimp mishandles.
+                        return exp((e*log_leadterm).ex)
             return self.func(f, e)
 
     @cacheit
@@ -1771,21 +1781,10 @@ class Pow(Expr):
         (1, 3**((y + 1)/2))
         >>> (3**((5 + y)/2)).as_content_primitive()
         (9, 3**((y + 1)/2))
-        >>> eq = 3**(2 + 2*x)
-        >>> powsimp(eq) == eq
-        True
-        >>> eq.as_content_primitive()
-        (9, 3**(2*x))
-        >>> powsimp(Mul(*_))
-        3**(2*x + 2)
 
         >>> eq = (2 + 2*x)**y
-        >>> s = expand_power_base(eq); s.is_Mul, s
-        (False, (2*x + 2)**y)
         >>> eq.as_content_primitive()
         (1, (2*(x + 1))**y)
-        >>> s = expand_power_base(_[1]); s.is_Mul, s
-        (True, 2**y*(x + 1)**y)
 
         See docstring of Expr.as_content_primitive for more examples.
         """

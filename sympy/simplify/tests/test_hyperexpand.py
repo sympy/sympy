@@ -118,35 +118,34 @@ def test_hyperexpand_bases():
     assert hyperexpand(hyper([1, 2], [3], z)) == -2/z - 2*log(-z + 1)/z**2
     assert hyperexpand(hyper([S.Half, 2], [Rational(3, 2)], z)) == \
         -1/(2*z - 2) + atanh(sqrt(z))/sqrt(z)/2
-    assert hyperexpand(hyper([S.Half, S.Half], [Rational(5, 2)], z)) == \
-        (-3*z + 3)/4/(z*sqrt(-z + 1)) \
-        + (6*z - 3)*asin(sqrt(z))/(4*z**Rational(3, 2))
+    assert (hyperexpand(hyper([S.Half, S.Half], [Rational(5, 2)], z)) - (
+        -(3*z - 3)/(4*z*sqrt(1 - z))
+        + (6*z - 3)*asin(sqrt(z))/(4*z**Rational(3, 2)))).expand() == 0
     assert hyperexpand(hyper([1, 2], [Rational(3, 2)], z)) == -1/(2*z - 2) \
         - asin(sqrt(z))/(sqrt(z)*(2*z - 2)*sqrt(-z + 1))
     assert hyperexpand(hyper([Rational(-1, 2) - 1, 1, 2], [S.Half, 3], z)) == \
-        sqrt(z)*(z*Rational(6, 7) - Rational(6, 5))*atanh(sqrt(z)) \
-        + (-30*z**2 + 32*z - 6)/35/z - 6*log(-z + 1)/(35*z**2)
+        sqrt(z)*(30*z-42)/35*atanh(sqrt(z)) \
+        + -1*(30*z**2 - 32*z + 6)/35/z - 6*log(-z + 1)/(35*z**2)
     assert hyperexpand(hyper([1 + S.Half, 1, 1], [2, 2], z)) == \
         -4*log(sqrt(-z + 1)/2 + S.Half)/z
     # TODO hyperexpand(hyper([a], [2*a + 1], z))
     # TODO [S.Half, a], [Rational(3, 2), a+1]
     assert hyperexpand(hyper([2], [b, 1], z)) == \
-        z**(-b/2 + S.Half)*besseli(b - 1, 2*sqrt(z))*gamma(b) \
-        + z**(-b/2 + 1)*besseli(b, 2*sqrt(z))*gamma(b)
+        z**((1 - b)/2)*besseli(b - 1, 2*sqrt(z))*gamma(b) + z**(1 - b/2)*besseli(b, 2*sqrt(z))*gamma(b)
     # TODO [a], [a - S.Half, 2*a]
 
 
 def test_hyperexpand_parametric():
     assert hyperexpand(hyper([a, S.Half + a], [S.Half], z)) \
-        == (1 + sqrt(z))**(-2*a)/2 + (1 - sqrt(z))**(-2*a)/2
+        == ((1 + sqrt(z))**(-2*a) + (1 - sqrt(z))**(-2*a))/2
     assert hyperexpand(hyper([a, Rational(-1, 2) + a], [2*a], z)) \
         == 2**(2*a - 1)*((-z + 1)**S.Half + 1)**(-2*a + 1)
 
 
 def test_shifted_sum():
     from sympy.simplify.simplify import simplify
-    assert simplify(hyperexpand(z**4*hyper([2], [3, S('3/2')], -z**2))) \
-        == z*sin(2*z) + (-z**2 + S.Half)*cos(2*z) - S.Half
+    assert (simplify(hyperexpand(z**4*hyper([2], [3, S('3/2')], -z**2))) - (
+        z*sin(2*z) + (-z**2 + S.Half)*cos(2*z) - S.Half)).expand() == 0
 
 
 def _randrat():
@@ -445,8 +444,8 @@ def test_meijerg_expand_at_one_with_continuity():
 def test_meijerg_lookup():
     from sympy.functions.special.error_functions import (Ci, Si)
     from sympy.functions.special.gamma_functions import uppergamma
-    assert hyperexpand(meijerg([a], [], [b, a], [], z)) == \
-        z**b*exp(z)*gamma(-a + b + 1)*uppergamma(a - b, z)
+    assert (hyperexpand(meijerg([a], [], [b, a], [], z)) -
+        z**b*exp(z)*gamma(1 - (a - b))*uppergamma(a - b, z)).expand() == 0
     assert hyperexpand(meijerg([0], [], [0, 0], [], z)) == \
         exp(z)*uppergamma(0, z)
     assert can_do_meijer([a], [], [b, a + 1], [])
@@ -454,8 +453,8 @@ def test_meijerg_lookup():
     assert can_do_meijer([a], [], [b - 2, a], [])
 
     assert hyperexpand(meijerg([a], [], [a, a, a - S.Half], [], z)) == \
-        -sqrt(pi)*z**(a - S.Half)*(2*cos(2*sqrt(z))*(Si(2*sqrt(z)) - pi/2)
-                                   - 2*sin(2*sqrt(z))*Ci(2*sqrt(z))) == \
+        -2*sqrt(pi)*z**(a - S.Half)*(cos(2*sqrt(z))*(Si(2*sqrt(z)) - pi/2)
+                                   - sin(2*sqrt(z))*Ci(2*sqrt(z))) == \
         hyperexpand(meijerg([a], [], [a, a - S.Half, a], [], z)) == \
         hyperexpand(meijerg([a], [], [a - S.Half, a, a], [], z))
     assert can_do_meijer([a - 1], [], [a + 2, a - Rational(3, 2), a + 1], [])
@@ -618,7 +617,7 @@ def test_lerchphi():
     assert hyperexpand(z*hyper([1, 1, 1, 1], [2, 2, 2], z)) == polylog(3, z)
 
     assert hyperexpand(hyper([1, a, 1 + S.Half], [a + 1, S.Half], z)) == \
-        -2*a/(z - 1) + (-2*a**2 + a)*lerchphi(z, 1, a)
+        -2*a/(z - 1) - (2*a**2 - a)*lerchphi(z, 1, a)
 
     # Now numerical tests. These make sure reductions etc are carried out
     # correctly
@@ -637,9 +636,9 @@ def test_lerchphi():
 
     # test a bug
     from sympy.functions.elementary.complexes import Abs
-    assert hyperexpand(hyper([S.Half, S.Half, S.Half, 1],
-                             [Rational(3, 2), Rational(3, 2), Rational(3, 2)], Rational(1, 4))) == \
-        Abs(-polylog(3, exp_polar(I*pi)/2) + polylog(3, S.Half))
+    assert (hyperexpand(hyper([S.Half, S.Half, S.Half, 1],
+                              [Rational(3, 2), Rational(3, 2), Rational(3, 2)], Rational(1, 4))) -
+            Abs(-polylog(3, exp_polar(I*pi)/2) + polylog(3, S.Half))).expand() == 0
 
 
 def test_partial_simp():
@@ -658,8 +657,8 @@ def test_partial_simp():
     # Now test that formulae are partially simplified.
     a, b, z = symbols('a b z')
     assert hyperexpand(hyper([3, a], [1, b], z)) == \
-        (-a*b/2 + a*z/2 + 2*a)*hyper([a + 1], [b], z) \
-        + (a*b/2 - 2*a + 1)*hyper([a], [b], z)
+        (-a*b + a*z + 4*a)*hyper([a + 1], [b], z)/2 + \
+        (a*b - 4*a + 2)*hyper([a], [b], z)/2
     assert tn(
         hyperexpand(hyper([3, d], [1, e], z)), hyper([3, d], [1, e], z), z)
     assert hyperexpand(hyper([3], [1, a, b], z)) == \

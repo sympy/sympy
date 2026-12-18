@@ -173,7 +173,7 @@ def _lambert(eq, x):
     # as `exp(A/p) = exp(A)**(1/p)`, where `p` is an Integer, are used.
 
     # calculating args for LambertW
-    num, den = ((c*d-b*f)/a/b).as_numer_denom()
+    num, den = ((c*d-b*f)/a/b).ex.as_numer_denom()
     p, den = den.as_coeff_Mul()
     e = exp(num/den)
     t = Dummy('t')
