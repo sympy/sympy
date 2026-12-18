@@ -681,6 +681,8 @@ def test_solve_rational():
     c = Integral(1/x, (x, 1, 2))
     assert solveset_real(c*(x**2 - 1)/(x - 1) - c*x - c, x) == \
         S.Reals - FiniteSet(1)
+    pw = Piecewise(((x + 1)**2 - x**2 - 2*x - 1, x < 0), (0, True))
+    assert solveset(pw, x, S.Reals) == S.Reals
 
 
 def test_issue_23254():

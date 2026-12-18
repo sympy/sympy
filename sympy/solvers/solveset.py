@@ -780,9 +780,10 @@ def _free_denoms(expr, symbol):
     if not expr.has_free(symbol):
         return set()
     dens = set()
-    den = denom(expr)
-    if den is not S.One:
-        dens.update(Mul.make_args(den))
+    if isinstance(expr, Expr):
+        den = denom(expr)
+        if den is not S.One:
+            dens.update(Mul.make_args(den))
     for subexpr in expr.args:
         dens.update(_free_denoms(subexpr, symbol))
     return dens
