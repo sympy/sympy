@@ -12,7 +12,7 @@ from sympy.sets.conditionset import ConditionSet
 from sympy.sets.fancysets import ImageSet
 from sympy.sets.sets import Complement, Interval, FiniteSet, Union, Intersection
 from sympy.core.singleton import S
-from sympy.core.function import expand_mul
+from sympy.core.function import Lambda, expand_mul
 from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.integers import frac
 from sympy.functions.elementary.trigonometric import acot
