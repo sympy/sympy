@@ -1,6 +1,13 @@
 from __future__ import annotations
 from sympy.core import cacheit, Dummy, Ne, Integer, Rational, S, Wild
+from sympy.core.expr import Expr
+from sympy.core.mul import Mul
+from sympy.core.numbers import pi
 from sympy.functions import binomial, sin, cos, Piecewise, Abs
+from sympy.functions.elementary.complexes import re
+from sympy.functions.special.beta_functions import beta
+from sympy.functions.special.gamma_functions import gamma
+from sympy.logic.boolalg import And
 from .integrals import integrate
 
 # TODO sin(a*x)*cos(b*x) -> sin((a+b)x) + sin((a-b)x) ?
@@ -334,3 +341,67 @@ def _cos_pow_integrate(n, x):
         # n == 0
         #Recursion Break.
         return x
+
+
+def beta_integrate(f, x, a, b):
+    if not isinstance(f, Expr):
+        return
+
+    coeff, f = f.as_independent(x, as_Add=False)
+    if coeff.has(x) or coeff.is_finite is False:
+        return
+
+    exponents = {sin: None, cos: None}
+    argument = None
+    for factor in Mul.make_args(f):
+        if factor.func in exponents:
+            base, exponent = factor, S.One
+        elif factor.is_Pow and factor.base.func in exponents:
+            base, exponent = factor.base, factor.exp
+        else:
+            return
+
+        if exponent.has(x):
+            return
+        trig_argument = base.args[0]
+        if argument is None:
+            argument = trig_argument
+        elif trig_argument != argument:
+            return
+        if exponents[base.func] is not None:
+            return
+        exponents[base.func] = exponent
+
+    if argument is None:
+        return
+
+    scale = argument.coeff(x)
+    if (scale == 0 or scale.has(x) or argument != scale*x or
+            scale.is_positive is not True or scale.is_finite is False):
+        return
+
+    if a == 0 and b == pi/(2*scale):
+        orientation = S.One
+    elif b == 0 and a == pi/(2*scale):
+        orientation = S.NegativeOne
+    else:
+        return
+
+    m = exponents[sin] if exponents[sin] is not None else S.Zero
+    n = exponents[cos] if exponents[cos] is not None else S.Zero
+    if (m.is_number and n.is_number and m.is_integer is True and
+            n.is_integer is True):
+        return
+    if m.is_finite is False or n.is_finite is False:
+        return
+    condition = And(re(m) > -1, re(n) > -1)
+    if condition is S.false:
+        return
+
+    result = orientation*coeff*beta((m + 1)/2, (n + 1)/2)/(2*scale)
+    if (m.is_number and n.is_number and
+            ((m.is_odd is True and m.is_positive is True) or
+             (n.is_odd is True and n.is_positive is True))):
+        from sympy.simplify.gammasimp import gammasimp
+        result = gammasimp(result.rewrite(gamma))
+    return result, condition
