@@ -520,18 +520,19 @@ def test_docstring_section_blank_lines():
         for i in range(len(lines) - 2):
             title = lines[i].strip()
             underline = lines[i + 1].strip()
-            # A section heading is a short title line (with no column gap)
+            # A section heading is a title line with no column gap,
             # underlined by a row of '=' of the same width. This ignores
             # table rules and decorative separators.
-            if (len(underline) >= 3 and set(underline) == {'='}
-                    and title and '  ' not in title
-                    and abs(len(underline) - len(title)) <= 2
+            if (len(underline) >= 3 and not underline.strip('=')
+                    and len(underline) == len(title)
+                    == len(' '.join(title.split()))
                     and lines[i + 2].strip()):
                 violations.append(i + 1)
         return violations
 
     assert check_docstring("Examples\n========\n\n>>> x") == []
     assert check_docstring("Examples\n========\n>>> x") == [1]
+    assert check_docstring("See Also\n========\nfoo") == [1]
     assert check_docstring(
         "step   result         args\n========================\n#0     []") == []
     assert check_docstring(
@@ -559,6 +560,11 @@ def test_docstring_section_blank_lines():
                     continue
                 docstring = ast.get_docstring(node, clean=False)
                 if docstring is not None:
-                    assert not check_docstring(docstring), (
-                        "Docstring section heading is not followed by a blank line: "
-                        f"{path}:{node.body[0].lineno}")
+                    violations = check_docstring(docstring)
+                    if violations:
+                        # The docstring starts on the same line as the
+                        # string literal; report the heading line itself.
+                        line = node.body[0].lineno + violations[0] - 1
+                        assert False, (
+                            "Docstring section heading is not followed by a "
+                            f"blank line: {path}:{line}")
