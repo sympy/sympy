@@ -1127,6 +1127,7 @@ def is_deriv_k(fa, fd, DE):
 
     See also
     ========
+
     is_log_deriv_k_t_radical_in_field, is_log_deriv_k_t_radical
     """
     # Compute Df/f
@@ -1344,6 +1345,7 @@ def is_log_deriv_k_t_radical_in_field(fa, fd, DE, case='auto', z=None):
 
     See also
     ========
+
     is_log_deriv_k_t_radical, is_deriv_k
     """
     fa, fd = fa.cancel(fd, include=True)

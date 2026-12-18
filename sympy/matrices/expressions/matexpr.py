@@ -352,6 +352,7 @@ class MatrixExpr(Expr):
 
         See Also
         ========
+
         as_mutable: returns mutable Matrix type
 
         """
@@ -385,6 +386,7 @@ class MatrixExpr(Expr):
 
         See Also
         ========
+
         as_explicit: returns ImmutableDenseMatrix
         """
         return self.as_explicit().as_mutable()

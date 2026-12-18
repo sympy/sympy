@@ -1016,6 +1016,7 @@ class BaseVectorField(Expr):
 
     Parameters
     ==========
+
     coord_sys : CoordSystem
 
     index : integer
@@ -1699,6 +1700,7 @@ def intcurve_series(vector_field, param, start_point, n=6, coord_sys=None, coeff
 
     Parameters
     ==========
+
     vector_field
         the vector field for which an integral curve will be given
 

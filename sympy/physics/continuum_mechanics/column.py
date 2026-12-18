@@ -37,6 +37,7 @@ class Column:
 
     Examples
     ========
+
     The is a column with a length of 20 meters. It has an area of
     0.75 m^2 and an elastic modulus of 20.000 kN/m^2. The column is
     fixed at both ends. From x = 0 to x = 10 there is a constant
@@ -192,11 +193,13 @@ class Column:
 
         Parameters
         ==========
+
         loc: Sympifyable
             Location at which the fixed support is applied.
 
         Examples
         ========
+
         There is a column of 10 meters. It has an area A and
         elastic modulus E. The column has fixed supports at
         both ends.
@@ -250,6 +253,7 @@ class Column:
 
         Parameters
         ==========
+
         value: Sympifyable
             The value inserted should have the units [Force/(Distance**(n+1)]
             where n is the order of applied load.
@@ -275,6 +279,7 @@ class Column:
 
         Examples
         ========
+
         There is a column of 10 meters, area A and elastic modulus E. It
         is supported only at the left side. There is a negative point load
         of 10 kN applied to the column at the right end. A positive point
@@ -317,6 +322,7 @@ class Column:
 
         Examples
         ========
+
         There is a column with a length of 4 meters, area A and elastic
         modulus E. A point load of -2 kN is applied at x = 2 and a
         constant distributed load of 2 kN/m is applied along the whole
@@ -380,6 +386,7 @@ class Column:
 
         Examples
         ========
+
         There is a column of length L, area A and elastic modulus E. It
         is supported at both ends of the column and in the middle. There
         is a positive force F applied to the column at 1/4 * L and
@@ -406,11 +413,13 @@ class Column:
 
         Parameters
         ==========
+
         loc: Sympifyable
             Location at which the telescope hinge is applied.
 
         Examples
         ========
+
         There is a column with a length of 10 meters, elastic
         modulus E and area A. At x = 5 the column is loaded axially
         by a point load of 10 kN. At x = 8, there is a telescope hinge.
@@ -449,6 +458,7 @@ class Column:
 
         Examples
         ========
+
         There is a column of length L, area A and elastic modulus E. It
         is supported at both ends of the column and in the middle. There
         is a positive force F applied to the column at 1/4 * L and
@@ -477,11 +487,13 @@ class Column:
 
         Parameters
         ==========
+
         reactions: If supports of the system are applied manually using apply_load()
         method The reaction load symbols to be passed as reactions.
 
         Examples
         ========
+
         A column of 10 meters long, with area A and elastic modulus E
         is supported at both ends. A distributed load of -5 kN/m is
         applied to the whole column. A point load of -10 kN is applied
@@ -573,6 +585,7 @@ class Column:
 
         Examples
         ========
+
         A column with a length of 10 meters, elastic modulus E and
         area A is supported at both ends and in the middle. At x = 3
         the column is loaded by a point load of magnitude -1 kN. Between
@@ -610,6 +623,7 @@ class Column:
 
         Examples
         ========
+
         A column with a length of 10 meters has an elastic
         modulus of 210000 kN/m^2 and an area of 1 m^2. It
         is supported at both ends and is loaded by a point
@@ -642,6 +656,7 @@ class Column:
 
         Examples
         ========
+
         There is a column with a length of 10 meters, an elastic
         modulus of 210000 kN/m^2 and an area of 1 m^2. It is supported
         at x = 0, x = 8 and x = 10. There is a uniform distributed load
@@ -683,6 +698,7 @@ class Column:
 
         Examples
         ========
+
         There is a column with a length of 10 meters, an elastic
         modulus of 210000 kN/m^2 and an area of 1 m^2. It is supported
         at x = 0, x = 8 and x = 10. There is a uniform distributed load

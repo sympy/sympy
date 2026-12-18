@@ -147,6 +147,7 @@ class PowerSeriesRingRing(Generic[Er]):
 
         Examples
         ========
+
         >>> from sympy import ZZ
         >>> from sympy.polys.series import PowerSeriesRingRing
         >>> R = PowerSeriesRingRing(ZZ, "x")
@@ -581,6 +582,7 @@ class PowerSeriesRingField(PowerSeriesRingRing[Ef], Generic[Ef]):
 
         Examples
         ========
+
         >>> from sympy import QQ
         >>> from sympy.polys.series import PowerSeriesRingField
         >>> R = PowerSeriesRingField(QQ, "x")
@@ -601,6 +603,7 @@ class PowerSeriesRingField(PowerSeriesRingRing[Ef], Generic[Ef]):
 
         Examples
         ========
+
         >>> from sympy import QQ
         >>> from sympy.polys.series import PowerSeriesRingField
         >>> R = PowerSeriesRingField(QQ, "x")
@@ -621,6 +624,7 @@ class PowerSeriesRingField(PowerSeriesRingRing[Ef], Generic[Ef]):
 
         Examples
         ========
+
         >>> from sympy import QQ
         >>> from sympy.polys.series import PowerSeriesRingField
         >>> R = PowerSeriesRingField(QQ, "x")
@@ -641,6 +645,7 @@ class PowerSeriesRingField(PowerSeriesRingRing[Ef], Generic[Ef]):
 
         Examples
         ========
+
         >>> from sympy import QQ
         >>> from sympy.polys.series import PowerSeriesRingField
         >>> R = PowerSeriesRingField(QQ, "x")
@@ -661,6 +666,7 @@ class PowerSeriesRingField(PowerSeriesRingRing[Ef], Generic[Ef]):
 
         Examples
         ========
+
         >>> from sympy import QQ
         >>> from sympy.polys.series import PowerSeriesRingField
         >>> R = PowerSeriesRingField(QQ, "x")
@@ -681,6 +687,7 @@ class PowerSeriesRingField(PowerSeriesRingRing[Ef], Generic[Ef]):
 
         Examples
         ========
+
         >>> from sympy import QQ
         >>> from sympy.polys.series import PowerSeriesRingField
         >>> R = PowerSeriesRingField(QQ, "x")
@@ -701,6 +708,7 @@ class PowerSeriesRingField(PowerSeriesRingRing[Ef], Generic[Ef]):
 
         Examples
         ========
+
         >>> from sympy import QQ
         >>> from sympy.polys.series import PowerSeriesRingField
         >>> R = PowerSeriesRingField(QQ, "x")
@@ -721,6 +729,7 @@ class PowerSeriesRingField(PowerSeriesRingRing[Ef], Generic[Ef]):
 
         Examples
         ========
+
         >>> from sympy import QQ
         >>> from sympy.polys.series import PowerSeriesRingField
         >>> R = PowerSeriesRingField(QQ, "x")
@@ -741,6 +750,7 @@ class PowerSeriesRingField(PowerSeriesRingRing[Ef], Generic[Ef]):
 
         Examples
         ========
+
         >>> from sympy import QQ
         >>> from sympy.polys.series import PowerSeriesRingField
         >>> R = PowerSeriesRingField(QQ, "x")
@@ -761,6 +771,7 @@ class PowerSeriesRingField(PowerSeriesRingRing[Ef], Generic[Ef]):
 
         Examples
         ========
+
         >>> from sympy import QQ
         >>> from sympy.polys.series import PowerSeriesRingField
         >>> R = PowerSeriesRingField(QQ, "x")

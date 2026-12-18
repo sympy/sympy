@@ -56,6 +56,7 @@ def _singularity_spans(expr, x, L, u):
 
     Explanation
     ===========
+
     Advancing the polynomial from one span to the next accumulates the
     coefficients of the terms starting at the intervening breakpoint and
     re-expresses the result relative to the new span with
@@ -103,6 +104,7 @@ class Beam:
 
     Examples
     ========
+
     There is a beam of length 4 meters. A constant distributed load of 6 N/m
     is applied from half of the beam till the end. There are two simple supports
     below the beam, one at the starting point and another at the ending point
@@ -408,6 +410,7 @@ class Beam:
 
         Examples
         ========
+
         There is a beam of length 4 meters. The bending moment at 0 should be 4
         and at 4 it should be 0. The slope of the beam should be 1 at 0. The
         deflection should be 2 at 0.
@@ -467,6 +470,7 @@ class Beam:
 
         Parameters
         ==========
+
         beam : Beam class object
             The Beam object which would be connected to the right of calling
             object.
@@ -477,6 +481,7 @@ class Beam:
 
         Examples
         ========
+
         There is a cantilever beam of length 4 meters. For first 2 meters
         its moment of inertia is `1.5*I` and `I` for the other end.
         A pointload of magnitude 4 N is applied from the top at its free end.
@@ -536,6 +541,7 @@ class Beam:
 
         Parameters
         ==========
+
         loc : Sympifyable
             Location of point at which support is applied.
         type : String
@@ -547,6 +553,7 @@ class Beam:
 
         Returns
         =======
+
         Symbol or tuple of Symbol
             The unknown reaction load as a symbol.
             - Symbol(reaction_force) if type = "pin" or "roller"
@@ -554,6 +561,7 @@ class Beam:
 
         Examples
         ========
+
         There is a beam of length 20 meters. A moment of magnitude 100 Nm is
         applied in the clockwise direction at the end of the beam. A pointload
         of magnitude 8 N is applied from the top of the beam at a distance of 10 meters.
@@ -636,11 +644,13 @@ class Beam:
 
         Returns
         =======
+
         Symbol
             The unknown rotation jump multiplied by the elastic modulus and second moment as a symbol.
 
         Examples
         ========
+
         There is a beam of length 15 meters. Pin supports are placed at distances
         of 0 and 10 meters. There is a fixed support at the end. There are two rotation hinges
         in the structure, one at 5 meters and one at 10 meters. A pointload of magnitude
@@ -697,11 +707,13 @@ class Beam:
 
         Returns
         =======
+
         Symbol
             The unknown deflection jump multiplied by the elastic modulus and second moment as a symbol.
 
         Examples
         ========
+
         There is a beam of length 13 meters. A fixed support is placed at the beginning.
         There is a pin support at the end. There is a sliding hinge at a location of 8 meters.
         A pointload of magnitude 10 kN is applied on the hinge at 5 meters.
@@ -746,6 +758,7 @@ class Beam:
 
         Parameters
         ==========
+
         value : Sympifyable
             The value inserted should have the units [Force/(Distance**(n+1)]
             where n is the order of applied load.
@@ -777,6 +790,7 @@ class Beam:
 
         Examples
         ========
+
         There is a beam of length 4 meters. A moment of magnitude 3 Nm is
         applied in the clockwise direction at the starting point of the beam.
         A point load of magnitude 4 N is applied from the top of the beam at
@@ -824,6 +838,7 @@ class Beam:
 
         Parameters
         ==========
+
         value : Sympifyable
             The magnitude of an applied load.
         start : Sympifyable
@@ -843,6 +858,7 @@ class Beam:
 
         Examples
         ========
+
         There is a beam of length 4 meters. A moment of magnitude 3 Nm is
         applied in the clockwise direction at the starting point of the beam.
         A pointload of magnitude 4 N is applied from the top of the beam at
@@ -896,6 +912,7 @@ class Beam:
 
         Examples
         ========
+
         There is a beam of length 4 meters. A moment of magnitude 3 Nm is
         applied in the clockwise direction at the starting point of the beam.
         A point load of magnitude 4 N is applied from the top of the beam at
@@ -923,6 +940,7 @@ class Beam:
 
         Examples
         ========
+
         There is a beam of length 4 meters. A moment of magnitude 3 Nm is
         applied in the clockwise direction at the starting point of the beam.
         A pointload of magnitude 4 N is applied from the top of the beam at
@@ -949,6 +967,7 @@ class Beam:
 
         Parameters
         ==========
+
         reactions : Symbol
             If the supports are added using apply_load method the unknown support loads needs to be passed as reactions
             if the supports are applied uing the apply_support method the reaction symbols are optional as they are internally
@@ -956,6 +975,7 @@ class Beam:
 
         Examples
         ========
+
         There is a beam of length 30 meters. A moment of magnitude 120 Nm is
         applied in the clockwise direction at the end of the beam. A pointload
         of magnitude 8 N is applied from the top of the beam at the starting
@@ -1088,6 +1108,7 @@ class Beam:
 
         Examples
         ========
+
         There is a beam of length 30 meters. A moment of magnitude 120 Nm is
         applied in the clockwise direction at the end of the beam. A pointload
         of magnitude 8 N is applied from the top of the beam at the starting
@@ -1127,6 +1148,7 @@ class Beam:
 
         Examples
         ========
+
         There is a beam of length 30 meters. A moment of magnitude 120 Nm is
         applied in the clockwise direction at the end of the beam. A pointload
         of magnitude 8 N is applied from the top of the beam at the starting
@@ -1161,6 +1183,7 @@ class Beam:
 
         Examples
         ========
+
         There is a beam of length 10 meters. At the left end of the beam
         there is a fixed support. At two meters from the right end of the
         beam there is a roller support. A downwards distributed load of 10 kN/m
@@ -1273,6 +1296,7 @@ class Beam:
 
         Examples
         ========
+
         There is a 10-meter-long overhanging beam. There are
         two simple supports below the beam. One at the start
         and another one at a distance of 6 meters from the start.
@@ -1383,6 +1407,7 @@ class Beam:
 
         Examples
         ========
+
         There is a beam of length 30 meters. A moment of magnitude 120 Nm is
         applied in the clockwise direction at the end of the beam. A pointload
         of magnitude 8 N is applied from the top of the beam at the starting
@@ -1449,6 +1474,7 @@ class Beam:
 
         Examples
         ========
+
         There is a beam of length 30 meters. A moment of magnitude 120 Nm is
         applied in the clockwise direction at the end of the beam. A pointload
         of magnitude 8 N is applied from the top of the beam at the starting
@@ -1607,12 +1633,14 @@ class Beam:
 
         Parameters
         ==========
+
         subs : dictionary
             Python dictionary containing Symbols as key and their
             corresponding values.
 
         Examples
         ========
+
         There is a beam of length 8 meters and area of cross section 2 square
         meters. A constant distributed load of 10 KN/m is applied from half of
         the beam till the end. There are two simple supports below the beam,
@@ -1671,12 +1699,14 @@ class Beam:
 
         Parameters
         ==========
+
         subs : dictionary
             Python dictionary containing Symbols as key and their
             corresponding values.
 
         Examples
         ========
+
         There is a beam of length 8 meters. A constant distributed load of 10 KN/m
         is applied from half of the beam till the end. There are two simple supports
         below the beam, one at the starting point and another at the ending point
@@ -1729,12 +1759,14 @@ class Beam:
 
         Parameters
         ==========
+
         subs : dictionary
             Python dictionary containing Symbols as key and their
             corresponding values.
 
         Examples
         ========
+
         There is a beam of length 8 meters. A constant distributed load of 10 KN/m
         is applied from half of the beam till the end. There are two simple supports
         below the beam, one at the starting point and another at the ending point
@@ -1787,12 +1819,14 @@ class Beam:
 
         Parameters
         ==========
+
         subs : dictionary
             Python dictionary containing Symbols as key and their
             corresponding values.
 
         Examples
         ========
+
         There is a beam of length 8 meters. A constant distributed load of 10 KN/m
         is applied from half of the beam till the end. There are two simple supports
         below the beam, one at the starting point and another at the ending point
@@ -1845,12 +1879,14 @@ class Beam:
 
         Parameters
         ==========
+
         subs : dictionary
             Python dictionary containing Symbols as key and their
             corresponding values.
 
         Examples
         ========
+
         There is a beam of length 8 meters. A constant distributed load of 10 KN/m
         is applied from half of the beam till the end. There are two simple supports
         below the beam, one at the starting point and another at the ending point
@@ -1989,6 +2025,7 @@ class Beam:
 
         Parameters
         ==========
+
         value : Integer
             Magnitude of moving load
         reactions :
@@ -1996,6 +2033,7 @@ class Beam:
 
         Warning
         =======
+
         This method creates equations that can give incorrect results when
         substituting a = 0 or a = l, with l the length of the beam.
 
@@ -2102,6 +2140,7 @@ class Beam:
 
         Warning
         =======
+
         The values for a = 0 and a = l, with l the length of the beam, in
         the plot can be incorrect.
 
@@ -2179,6 +2218,7 @@ class Beam:
 
         Parameters
         ==========
+
         distance : Integer
             Distance of the point from the start of the beam
             for which equations are to be determined
@@ -2189,6 +2229,7 @@ class Beam:
 
         Warning
         =======
+
         This method creates equations that can give incorrect results when
         substituting a = 0 or a = l, with l the length of the beam.
 
@@ -2257,6 +2298,7 @@ class Beam:
 
         Warning
         =======
+
         The values for a = 0 and a = l, with l the length of the beam, in
         the plot can be incorrect.
 
@@ -2324,6 +2366,7 @@ class Beam:
 
         Parameters
         ==========
+
         distance : Integer
             Distance of the point from the start of the beam
             for which equations are to be determined
@@ -2334,6 +2377,7 @@ class Beam:
 
         Warning
         =======
+
         This method creates equations that can give incorrect results when
         substituting a = 0 or a = l, with l the length of the beam.
 
@@ -2404,6 +2448,7 @@ class Beam:
 
         Warning
         =======
+
         The values for a = 0 and a = l, with l the length of the beam, in
         the plot can be incorrect.
 
@@ -2600,6 +2645,7 @@ class Beam:
 
         Returns
         =======
+
         True: if the load is negative
         False: if the load is positive
         None: if it is indeterminate
@@ -2769,6 +2815,7 @@ class Beam3D(Beam):
 
     Examples
     ========
+
     There is a beam of l meters long. A constant distributed load of magnitude q
     is applied along y-axis from start till the end of beam. A constant distributed
     moment of magnitude m is also applied along z-axis from start till the end of beam.
@@ -2814,6 +2861,7 @@ class Beam3D(Beam):
 
         Parameters
         ==========
+
         length : Sympifyable
             A Symbol or value representing the Beam's length.
         elastic_modulus : Sympifyable
@@ -2903,6 +2951,7 @@ class Beam3D(Beam):
 
         Examples
         ========
+
         There is a beam of length 4 meters. The slope at 0 should be 4 along
         the x-axis and 0 along others. At the other end of beam, deflection
         along all the three axes should be zero.
@@ -2951,6 +3000,7 @@ class Beam3D(Beam):
 
         Parameters
         ==========
+
         value : Sympifyable
             The magnitude of an applied load.
         dir : String
@@ -2989,6 +3039,7 @@ class Beam3D(Beam):
 
         Parameters
         ==========
+
         value : Sympifyable
             The magnitude of an applied moment.
         dir : String
@@ -3048,6 +3099,7 @@ class Beam3D(Beam):
 
         Examples
         ========
+
         There is a beam of length 30 meters. It is supported by rollers at
         of its ends. A constant distributed load of magnitude 8 N is applied
         from start till its end along y-axis. Another linear load having
@@ -3300,6 +3352,7 @@ class Beam3D(Beam):
 
         Parameters
         ==========
+
         dir : string (default : "all")
             Direction along which shear force plot is required.
             If no direction is specified, all plots are displayed.
@@ -3309,6 +3362,7 @@ class Beam3D(Beam):
 
         Examples
         ========
+
         There is a beam of length 20 meters. It is supported by rollers
         at both of its ends. A linear load having slope equal to 12 is applied
         along y-axis. A constant distributed load of magnitude 15 N is
@@ -3402,6 +3456,7 @@ class Beam3D(Beam):
 
         Parameters
         ==========
+
         dir : string (default : "all")
             Direction along which bending moment plot is required.
             If no direction is specified, all plots are displayed.
@@ -3411,6 +3466,7 @@ class Beam3D(Beam):
 
         Examples
         ========
+
         There is a beam of length 20 meters. It is supported by rollers
         at both of its ends. A linear load having slope equal to 12 is applied
         along y-axis. A constant distributed load of magnitude 15 N is
@@ -3505,6 +3561,7 @@ class Beam3D(Beam):
 
         Parameters
         ==========
+
         dir : string (default : "all")
             Direction along which Slope plot is required.
             If no direction is specified, all plots are displayed.
@@ -3514,6 +3571,7 @@ class Beam3D(Beam):
 
         Examples
         ========
+
         There is a beam of length 20 meters. It is supported by rollers
         at both of its ends. A linear load having slope equal to 12 is applied
         along y-axis. A constant distributed load of magnitude 15 N is
@@ -3608,6 +3666,7 @@ class Beam3D(Beam):
 
         Parameters
         ==========
+
         dir : string (default : "all")
             Direction along which deflection plot is required.
             If no direction is specified, all plots are displayed.
@@ -3617,6 +3676,7 @@ class Beam3D(Beam):
 
         Examples
         ========
+
         There is a beam of length 20 meters. It is supported by rollers
         at both of its ends. A linear load having slope equal to 12 is applied
         along y-axis. A constant distributed load of magnitude 15 N is
@@ -3692,6 +3752,7 @@ class Beam3D(Beam):
 
         Examples
         ========
+
         There is a beam of length 20 meters. It is supported by rollers
         at both of its ends. A linear load having slope equal to 12 is applied
         along y-axis. A constant distributed load of magnitude 15 N is
@@ -3780,6 +3841,7 @@ class Beam3D(Beam):
 
         Parameters
         ==========
+
         dir : string (default : "all")
             Direction along which shear stress plot is required.
             If no direction is specified, all plots are displayed.
@@ -3789,6 +3851,7 @@ class Beam3D(Beam):
 
         Examples
         ========
+
         There is a beam of length 20 meters and area of cross section 2 square
         meters. It is supported by rollers at both of its ends. A linear load having
         slope equal to 12 is applied along y-axis. A constant distributed load
@@ -3885,6 +3948,7 @@ class Beam3D(Beam):
 
         Examples
         ========
+
         There is a beam of length 20 meters. It is supported by rollers
         at both of its ends. A linear load having slope equal to 12 is applied
         along y-axis. A constant distributed load of magnitude 15 N is
@@ -3960,6 +4024,7 @@ class Beam3D(Beam):
 
         Examples
         ========
+
         There is a beam of length 20 meters. It is supported by rollers
         at both of its ends. A linear load having slope equal to 12 is applied
         along y-axis. A constant distributed load of magnitude 15 N is
@@ -4038,6 +4103,7 @@ class Beam3D(Beam):
 
         Examples
         ========
+
         There is a beam of length 20 meters. It is supported by rollers
         at both of its ends. A linear load having slope equal to 12 is applied
         along y-axis. A constant distributed load of magnitude 15 N is

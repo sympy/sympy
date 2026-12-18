@@ -79,6 +79,7 @@ def _process_summations(sum_bound, *args):
 
     Notes
     =====
+
     Let's consider the following summation: ``Sum(1 / x**2, (x, 1, oo))``.
     The current implementation of lambdify (SymPy 1.12 at the time of
     writing this) will create something of this form:

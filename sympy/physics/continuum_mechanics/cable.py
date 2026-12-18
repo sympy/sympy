@@ -24,6 +24,7 @@ class Cable:
 
     Examples
     ========
+
     A cable is supported at (0, 10) and (10, 10). Two point loads
     acting vertically downwards act on the cable, one with magnitude 3 kN
     and acting 2 meters from the left support and 3 meters below it, while
@@ -215,6 +216,7 @@ class Cable:
 
         Parameters
         ==========
+
         label: String or symbol
             The label of the support to be changed
 
@@ -386,6 +388,7 @@ class Cable:
 
         Parameters
         ==========
+
         This input takes multiple label(s) as input
         label(s): String or symbol
             The label(s) of the loads to be removed.
@@ -425,6 +428,7 @@ class Cable:
 
         Parameters
         ==========
+
         This method requires no input when solving for point loads
         For distributed load, the x and y coordinates of the lowest point of the cable are
         required as
@@ -437,6 +441,7 @@ class Cable:
 
         Examples
         ========
+
         For point loads,
 
         >>> from sympy.physics.continuum_mechanics.cable import Cable

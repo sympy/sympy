@@ -400,6 +400,7 @@ def warns_deprecated_sympy():
 
     See Also
     ========
+
     sympy.utilities.exceptions.SymPyDeprecationWarning
     sympy.utilities.exceptions.sympy_deprecation_warning
     sympy.utilities.decorator.deprecated

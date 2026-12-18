@@ -76,6 +76,7 @@ class BlockMatrix(MatrixExpr):
 
     See Also
     ========
+
     sympy.matrices.matrixbase.MatrixBase.irregular
     """
     def __new__(cls, *args, **kwargs):
@@ -378,6 +379,7 @@ class BlockMatrix(MatrixExpr):
 
         See Also
         ========
+
         sympy.matrices.expressions.blockmatrix.BlockMatrix.UDLdecomposition
         sympy.matrices.expressions.blockmatrix.BlockMatrix.LUdecomposition
         """
@@ -438,6 +440,7 @@ class BlockMatrix(MatrixExpr):
 
         See Also
         ========
+
         sympy.matrices.expressions.blockmatrix.BlockMatrix.LDUdecomposition
         sympy.matrices.expressions.blockmatrix.BlockMatrix.LUdecomposition
         """
@@ -497,6 +500,7 @@ class BlockMatrix(MatrixExpr):
 
         See Also
         ========
+
         sympy.matrices.expressions.blockmatrix.BlockMatrix.UDLdecomposition
         sympy.matrices.expressions.blockmatrix.BlockMatrix.LDUdecomposition
         """

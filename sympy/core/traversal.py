@@ -26,6 +26,7 @@ def iterargs(expr):
 
     See Also
     ========
+
     iterfreeargs, preorder_traversal
     """
     args = [expr]
@@ -51,6 +52,7 @@ def iterfreeargs(expr, _first=True):
 
     See Also
     ========
+
     iterargs, preorder_traversal
     """
     args = [expr]
@@ -82,6 +84,7 @@ class preorder_traversal:
 
     Parameters
     ==========
+
     node : SymPy expression
         The expression to traverse.
     keys : (default None) sort key(s)
@@ -93,6 +96,7 @@ class preorder_traversal:
 
     Yields
     ======
+
     subtree : SymPy expression
         All of the subtrees in the tree.
 
@@ -271,6 +275,7 @@ def postorder_traversal(node, keys=None):
 
     Yields
     ======
+
     subtree : SymPy expression
         All of the subtrees in the tree.
 

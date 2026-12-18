@@ -91,6 +91,7 @@ class MatplotlibBackend(base_backend.Plot):
 
         Parameters
         ==========
+
             x : list
                 List of x-coordinates
 

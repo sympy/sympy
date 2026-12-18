@@ -1144,6 +1144,7 @@ class Ellipse(GeometrySet):
 
         See Also
         ========
+
         sympy.geometry.point.Point
         arbitrary_point : Returns parameterized point on ellipse
         """

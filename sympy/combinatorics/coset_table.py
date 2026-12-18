@@ -901,6 +901,7 @@ class CosetTable(DefaultPrinting):
         r"""
         Parameters
         ==========
+
         \alpha \in \Omega
         w \in A*
         y \in (YUY^-1)
