@@ -22,6 +22,7 @@ from sympy.functions.elementary.trigonometric import (
     cos, cot, csc, sec, sin, tan)
 from sympy.functions.special.error_functions import (erf, erfc,
     erfcinv, erfinv)
+from sympy.integrals.integrals import Integral
 from sympy.logic.boolalg import And
 from sympy.matrices.dense import MutableDenseMatrix as Matrix
 from sympy.matrices.immutable import ImmutableDenseMatrix
@@ -675,7 +676,11 @@ def test_solve_rational():
         S.Reals - FiniteSet(1)
     f = ((x + 1)**2 - x**2 - 2*x - 1)/(x - 2)
     g = (x**2 - 1)/(x - 1) - x - 1
+    assert solveset_real(f, x) == S.Reals - FiniteSet(2)
     assert solveset_real(f + g, x) == S.Reals - FiniteSet(1, 2)
+    c = Integral(1/x, (x, 1, 2))
+    assert solveset_real(c*(x**2 - 1)/(x - 1) - c*x - c, x) == \
+        S.Reals - FiniteSet(1)
 
 
 def test_issue_23254():

@@ -33,7 +33,7 @@ from sympy.external.gmpy import gcd as number_gcd, lcm as number_lcm
 from sympy.polys.matrices.linsolve import _linear_eq_to_dict
 from sympy.polys.polyroots import UnsolvableFactorError
 from sympy.simplify.simplify import simplify, fraction, trigsimp, nsimplify
-from sympy.simplify import powdenest, logcombine
+from sympy.simplify import powdenest, logcombine, denom
 from sympy.functions import (log, tan, cot, sin, cos, sec, csc, exp,
                              acos, asin, atan, acot, acsc, asec,
                              piecewise_fold, Piecewise)
@@ -771,6 +771,31 @@ def _is_function_class_equation(func_class, f, symbol):
         return False
 
 
+def _free_denoms(expr, symbol):
+    """Return denominators containing free occurrences of ``symbol``.
+
+    Bound occurrences such as the integration variable in an ``Integral`` are
+    ignored.
+    """
+    if not expr.has_free(symbol):
+        return set()
+    dens = set()
+    den = denom(expr)
+    if den is not S.One:
+        dens.update(Mul.make_args(den))
+    for arg in expr.args:
+        dens.update(_free_denoms(arg, symbol))
+    return dens
+
+
+def _exclude_denominator_zeros(expr, symbol, domain):
+    dens = _free_denoms(expr, symbol)
+    if not dens:
+        return domain
+    excluded = Union(*[_solveset(d, symbol, domain) for d in dens])
+    return domain - excluded
+
+
 def _solve_as_rational(f, symbol, domain):
     """ solve rational functions"""
     original_f = f
@@ -780,9 +805,7 @@ def _solve_as_rational(f, symbol, domain):
         # together() can cancel a denominator whose numerator simplifies to
         # zero only after expansion; exclude the zeros of the original
         # denominators before cancellation.
-        excluded = Union(*[_solveset(d, symbol, domain)
-                           for d in denoms(original_f, symbol)])
-        return domain - excluded
+        return _exclude_denominator_zeros(original_f, symbol, domain)
     if not h.has(symbol):
         try:
             return _solve_as_poly(g, symbol, domain)
@@ -1299,7 +1322,7 @@ def _solveset(f, symbol, domain, _check=False):
     # for ordinary equations, expansion can settle independence immediately
     # without needing to solve further
     if expanded.is_zero:
-        return domain
+        return _exclude_denominator_zeros(orig_f, symbol, domain)
     elif not expanded.has(symbol):
         return S.EmptySet
     elif f.is_Mul and all(_is_finite_with_finite_vars(m, domain)
