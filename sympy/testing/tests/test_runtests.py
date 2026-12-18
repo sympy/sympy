@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import ast
 import os
+import traceback
 from doctest import ELLIPSIS, NORMALIZE_WHITESPACE
 
-from sympy.testing.runtests import SymPyOutputChecker, convert_to_native_paths
+from sympy.testing.runtests import PyTestReporter, SymPyOutputChecker, SymPyTests, convert_to_native_paths
 
 
 def test_convert_to_native_paths():
@@ -56,3 +58,32 @@ def test_sympy_output_checker_ellipsis():
     # With an ellipsis, visible floats must match exactly.
     assert not checker.check_output(
         'f(1.0, ..., 2.0)', 'f(1.000001, x, 2.0)', ELLIPSIS)
+
+
+def test_enhance_asserts_preserves_line_numbers():
+    source = (
+        "def f():\n"
+        "    x = 1\n"
+        "    assert x == 1\n"
+        "    assert (\n"
+        "        x == 2\n"
+        "    )\n"
+        "    assert 1 / 0 == 1\n"
+    )
+    runner = SymPyTests(PyTestReporter())
+    tree = runner._enhance_asserts(source)
+    assigns = [n for n in ast.walk(tree) if isinstance(n, ast.Assign)]
+    asserts = [n for n in ast.walk(tree) if isinstance(n, ast.Assert)]
+    assert [(a.lineno, a.end_lineno) for a in assigns] == [(2, 2), (3, 3), (4, 6), (7, 7)]
+    assert [(a.lineno, a.end_lineno) for a in asserts] == [(3, 3), (4, 6), (7, 7)]
+
+    ns = {}
+    exec(compile(tree, "fake_test.py", "exec"), ns)
+    try:
+        ns["f"]()
+    except AssertionError as exc:
+        tb = traceback.extract_tb(exc.__traceback__)
+        assert tb[-1].lineno == 4
+        assert "1 ==\n2" in str(exc) or "1 \n==\n2" in str(exc)
+    else:
+        raise AssertionError("Expected AssertionError")
