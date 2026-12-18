@@ -2084,8 +2084,11 @@ def test_issue_23566():
 
 
 def test_pr_23583():
-    # This result from meijerg is wrong. Check whether new result is correct when this test fail.
-    assert integrate(1/sqrt((x - I)**2-1)) == Piecewise((acosh(x - I), Abs((x - I)**2) > 1), (-I*asin(x - I), True))
+    u = x - I
+    f = 1/sqrt(u**2 - 1)
+    primitive = integrate(f, x)
+    assert primitive == log(u + sqrt(u**2 - 1))
+    assert simplify(primitive.diff(x) - f) == 0
 
 
 def test_issue_7264():
