@@ -13,12 +13,13 @@ from sympy.core.mul import Mul, _unevaluated_Mul
 from sympy.core.numbers import (NumberSymbol, E, zoo, oo, Float, I,
     Rational, nan, Integer, Number, pi, _illegal)
 from sympy.core.power import Pow
-from sympy.core.relational import Ge, Lt, Gt, Le
+from sympy.core.relational import Ge, Lt, Gt, Le, Eq
 from sympy.core.singleton import S
 from sympy.core.sorting import default_sort_key
 from sympy.core.symbol import Symbol, symbols, Dummy, Wild
 from sympy.core.sympify import sympify
 from sympy.functions.combinatorial.factorials import factorial
+from sympy.functions.elementary.complexes import im
 from sympy.functions.elementary.exponential import exp_polar, exp, log
 from sympy.functions.elementary.hyperbolic import sinh, tanh
 from sympy.functions.elementary.miscellaneous import sqrt, Max
@@ -1933,6 +1934,7 @@ def test_issue_5843():
 
 
 def test_is_constant():
+    from sympy.matrices.expressions import MatrixSymbol
     from sympy.solvers.solvers import checksol
     assert Sum(x, (x, 1, 10)).is_constant() is True
     assert Sum(x, (x, 1, n)).is_constant() is False
@@ -1964,6 +1966,24 @@ def test_is_constant():
     assert meter.is_constant() is True
     assert (3*meter).is_constant() is True
     assert (x*meter).is_constant() is False
+
+    assert ((1.00000000001*x - y)**2 - (x - y)**2).is_constant() is False
+    assert (x*y).is_constant(x) is False
+    assert Piecewise((0, x < 1), (1, True)).is_constant() is False
+    assert Piecewise((0, Eq(im(x), 0)), (1, True)).is_constant() is False
+    A = MatrixSymbol('A', 2, 2)
+    assert (A[0, 0]*x).is_constant() is False
+
+
+@XFAIL
+def test_is_constant_sqrt3_ratio():
+    assert ((9*x + sqrt(3))/(3*sqrt(3)*x + 1)).is_constant() is True
+
+
+@XFAIL
+def test_is_constant_piecewise_fail():
+    assert Piecewise((0, a > b + 3), (1, True)).is_constant() is False
+    assert (Piecewise((0, x < S.Half), (1, True))*y).is_constant(x) is False
 
 
 def test_equals_with_order():
