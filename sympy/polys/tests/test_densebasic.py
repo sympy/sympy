@@ -38,7 +38,7 @@ from sympy.polys.densebasic import (
 )
 
 from sympy.polys.specialpolys import f_polys
-from sympy.polys.domains import ZZ, QQ
+from sympy.polys.domains import GF, ZZ, QQ
 from sympy.polys.rings import ring
 
 from sympy.core.singleton import S
@@ -721,3 +721,17 @@ def test_dup_random():
 
     assert dup_degree(f) == 3
     assert all(-40 <= c <= 40 for c in f)
+
+    f = dup_random(2, 5, 5, ZZ)
+    assert f == [ZZ(5), ZZ(5), ZZ(5)]
+
+    f = dup_random(3, 0, 5, GF(5))
+    assert dup_degree(f) == 3
+
+    raises(ValueError, lambda: dup_random(-1, 1, 3, ZZ))
+    raises(ValueError, lambda: dup_random(3, 0, 0, ZZ))
+    raises(ValueError, lambda: dup_random(0, 0, 0, ZZ))
+    raises(ValueError, lambda: dup_random(2, 5, 1, ZZ))
+    raises(ValueError, lambda: dup_random(2, 5, 5, GF(5)))
+    raises(ValueError, lambda: dup_random(2, -5, 5, GF(1)))
+    raises(ValueError, lambda: dup_random(2.5, -5, 5, ZZ))

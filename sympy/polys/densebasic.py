@@ -8,6 +8,7 @@ from typing import Iterable # noqa: F401
 from sympy.core import igcd
 from sympy.polys.monomials import monomial_min, monomial_ldiv
 from sympy.polys.orderings import monomial_key, MonomialOrder
+from sympy.utilities.misc import as_int
 
 import random
 
@@ -2103,6 +2104,20 @@ def dup_random(n: int, a: int, b: int, K: Domain[Er]) -> dup[Er]:
     [-2, -8, 9, -4]
 
     """
+    n = as_int(n)
+    a = as_int(a)
+    b = as_int(b)
+
+    if n < 0:
+        raise ValueError("Cannot generate a polynomial of negative degree %s" % n)
+    if a > b:
+        raise ValueError("Lower bound %s must not exceed upper bound %s" % (a, b))
+    # When K.one != 0, adjacent integers in [a, b] cannot both map to zero.
+    if not K.one or (a == b and not K.convert(a)):
+        raise ValueError(
+            "No non-zero leading coefficient exists in [%s, %s] over %s" % (a, b, K)
+        )
+
     f = [K.convert(random.randint(a, b)) for _ in range(0, n + 1)]
 
     while not f[0]:
