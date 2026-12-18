@@ -790,11 +790,35 @@ def _free_denoms(expr, symbol):
 
 
 def _exclude_denominator_zeros(expr, symbol, domain):
+    """Return ``domain`` with the zeros of the (free) denominators of
+    ``expr`` removed.  For a ``Piecewise`` expression the denominators of
+    each branch are only excluded on that branch's active domain, so an
+    inactive branch cannot remove points from the result.
+    """
+    excluded = _denominator_exclusions(expr, symbol, domain)
+    if excluded is S.EmptySet:
+        return domain
+    return domain - excluded
+
+
+def _denominator_exclusions(expr, symbol, domain):
+    """Return the set of points in ``domain`` that make a free denominator
+    of ``expr`` zero."""
+    if isinstance(expr, Piecewise):
+        try:
+            pairs = expr.as_expr_set_pairs(domain)
+        except (NotImplementedError, ValueError):
+            pairs = None
+        if pairs is not None:
+            excluded = S.EmptySet
+            for subexpr, in_set in pairs:
+                excluded = Union(excluded, _denominator_exclusions(
+                    subexpr, symbol, in_set))
+            return excluded
     dens = _free_denoms(expr, symbol)
     if not dens:
-        return domain
-    excluded = Union(*[_solveset(d, symbol, domain) for d in dens])
-    return domain - excluded
+        return S.EmptySet
+    return Union(*[_solveset(d, symbol, domain) for d in dens])
 
 
 def _solve_as_rational(f, symbol, domain):

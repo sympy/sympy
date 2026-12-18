@@ -683,6 +683,8 @@ def test_solve_rational():
         S.Reals - FiniteSet(1)
     pw = Piecewise(((x + 1)**2 - x**2 - 2*x - 1, x < 0), (0, True))
     assert solveset(pw, x, S.Reals) == S.Reals
+    pw2 = Piecewise((((x + 1)**2 - x**2 - 2*x - 1)/(x - 1), x < 0), (0, True))
+    assert solveset(pw2, x, S.Reals) == S.Reals
 
 
 def test_issue_23254():
