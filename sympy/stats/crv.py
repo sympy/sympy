@@ -272,7 +272,7 @@ class SingleContinuousDistribution(ContinuousDistribution, NamedArgsMixin):
                 for k in range(deg+1):
                     result += p.coeff_monomial(var ** k) * taylor.coeff_monomial(t ** k) * factorial(k)
                 return result
-            except PolynomialError:
+            except (PolynomialError, NotImplementedError):
                 return integrate(expr * self.pdf(var), (var, self.set), **kwargs)
         else:
             return Integral(expr * self.pdf(var), (var, self.set), **kwargs)
