@@ -8,6 +8,7 @@ from sympy.core.add import Add
 from sympy.core.expr import Expr
 from sympy.core.function import Derivative, DefinedFunction, Function, expand
 from sympy.core.mul import Mul
+from sympy.core.power import Pow
 from sympy.core.numbers import Rational
 from sympy.core.relational import Eq
 from sympy.sets.sets import Interval
@@ -19,7 +20,7 @@ from sympy.functions.combinatorial.factorials import binomial, factorial, rf
 from sympy.functions.combinatorial.numbers import bell
 from sympy.functions.elementary.integers import floor, frac, ceiling
 from sympy.functions.elementary.miscellaneous import Min, Max
-from sympy.functions.elementary.piecewise import Piecewise
+from sympy.functions.elementary.piecewise import Piecewise, piecewise_simplify
 from sympy.series.limits import Limit
 from sympy.series.order import Order
 from sympy.series.sequences import sequence
@@ -229,9 +230,25 @@ def simpleDE(f, x, g, order=4):
         DE = g(x).diff(x, k) + Add(*[a[i]*g(x).diff(x, i) for i in range(0, k)])
         return eq, DE
 
+    symbolic_powers = any(
+        p.exp.is_integer and not p.exp.is_number
+        and not p.exp.has_free(x) and p.base.has_free(x)
+        for p in f.atoms(Pow))
     found = False
     for k in range(1, order + 1):
         eq, DE = _makeDE(k)
+        if symbolic_powers:
+            # A differential identity is generic, so removable
+            # exceptional cases at zeros of the power base are irrelevant.
+            if eq.has(Piecewise):
+                eq = eq.replace(
+                    lambda p: isinstance(p, Piecewise)
+                        and all(not c.has_free(x) for _, c in p.args),
+                    piecewise_simplify)
+            eq = eq.replace(
+                lambda p: p.is_Pow and p.exp.is_Add and p.exp.is_integer
+                    and not p.exp.has_free(x) and p.base.has_free(x),
+                lambda p: p._eval_expand_power_exp(force=True))
         eq = eq.expand()
         terms = eq.as_ordered_terms()
         ind = rational_independent(terms, x)
