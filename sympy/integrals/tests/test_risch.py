@@ -867,3 +867,32 @@ def test_issue_23948():
         *log(-x**2 - 2*x*log(x) - x + exp(x) - log(x)**2 + log(5))**2)
 
     assert risch_integrate(f, x) == F
+
+
+def test_issue_27280():
+    from sympy.functions.elementary.complexes import re
+    from sympy.integrals.integrals import integrate
+    a, b, c = symbols('a b c')
+    t = symbols('t', real=True)
+
+    f = (b - a)*exp(t*re(b) + (1 - t)*re(a))
+    assert risch_integrate(f, t) == Piecewise(
+        ((a - b)*exp(t*re(b) + (1 - t)*re(a))/(re(a) - re(b)),
+            Ne(re(a) - re(b), 0)),
+        (t*(b*exp(re(a)) - a*exp(re(a))), True),
+    )
+    assert integrate(f, (t, 0, 1)) == Piecewise(
+        ((a - b)*exp(re(b))/(re(a) - re(b)) -
+            (a - b)*exp(re(a))/(re(a) - re(b)), Ne(re(a) - re(b), 0)),
+        (b*exp(re(a)) - a*exp(re(a)), True),
+    )
+
+    assert risch_integrate(exp(a*x + c), x) == Piecewise(
+        (exp(a*x + c)/a, Ne(a, 0)),
+        (x*exp(c), True),
+    )
+    res = risch_integrate(exp(a*x + c) + exp(-(a*x + c)), x)
+    assert res.args[0] == (
+        (a*exp(a*x + c) - a*exp(-a*x - c))/a**2, Ne(a**2, 0))
+    assert res.args[1][1] is S.true
+    assert res.args[1][0].expand() == x*exp(c) + x*exp(-c)
