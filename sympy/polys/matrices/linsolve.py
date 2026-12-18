@@ -128,9 +128,15 @@ def sympy_dict_to_dm(eqs_coeffs, eqs_rhs, syms):
     sym2index = dict(zip(syms, range(nsyms)))
     eqsdict = []
     for eq, rhs in zip(eqs_coeffs, eqs_rhs):
-        eqdict = {sym2index[s]: elem_map[c] for s, c in eq.items()}
+        eqdict = {}
+        for s, c in eq.items():
+            ec = elem_map[c]
+            if ec:
+                eqdict[sym2index[s]] = ec
         if rhs:
-            eqdict[nsyms] = -elem_map[rhs]
+            erhs = elem_map[rhs]
+            if erhs:
+                eqdict[nsyms] = -erhs
         if eqdict:
             eqsdict.append(eqdict)
     sdm_aug = SDM(enumerate(eqsdict), (neqs, nsyms + 1), K)
