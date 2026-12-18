@@ -20,7 +20,7 @@ from sympy.functions.combinatorial.factorials import factorial
 from sympy.functions.combinatorial.numbers import fibonacci
 from sympy.functions.elementary.complexes import (Abs, re, im)
 from sympy.functions.elementary.exponential import (exp, log)
-from sympy.functions.elementary.hyperbolic import (acosh, cosh)
+from sympy.functions.elementary.hyperbolic import (acosh, cosh, sinh)
 from sympy.functions.elementary.integers import (ceiling, floor)
 from sympy.functions.elementary.miscellaneous import (Max, sqrt)
 from sympy.functions.elementary.trigonometric import (acos, atan, cos, sin, tan)
@@ -77,6 +77,11 @@ def test_evalf_powers():
           '95526746555473864642912223')
     assert NS('2**(1/10**50)', 15) == '1.00000000000000'
     assert NS('2**(1/10**50)-1', 15) == '6.93147180559945e-51'
+
+
+def test_integer_power_accuracy_after_cancellation():
+    z = 1 - sinh(log(1 + sqrt(2)))**2
+    assert (z**2).evalf()._prec == 1
 
 # Evaluation of Rump's ill-conditioned polynomial
 
