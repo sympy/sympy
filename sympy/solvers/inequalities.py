@@ -8,11 +8,14 @@ from sympy.core import sympify
 from sympy.core.exprtools import factor_terms
 from sympy.core.relational import Relational, Eq, Ne
 from sympy.core.symbol import Symbol, Dummy
+from sympy.sets.conditionset import ConditionSet
 from sympy.sets.fancysets import ImageSet
 from sympy.sets.sets import Complement, Interval, FiniteSet, Union, Intersection
 from sympy.core.singleton import S
 from sympy.core.function import expand_mul
 from sympy.functions.elementary.complexes import Abs
+from sympy.functions.elementary.integers import frac
+from sympy.functions.elementary.trigonometric import acot
 from sympy.logic import And
 from sympy.polys import Poly, PolynomialError, parallel_poly_from_expr
 from sympy.polys.polyutils import _nsort
@@ -573,23 +576,46 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                     return None
                 if cd == domain:
                     return domain
+                if not e.has(acot, frac):
+                    return cd
                 excluded = (cd.args[1] if isinstance(cd, Complement) and cd.args[0] == domain
                             else domain - cd)
 
-                def _holds(pt):
-                    v = e.subs(gen, pt)
+                def _holds_value(v):
+                    if gen in v.free_symbols:
+                        return None
                     if not (v.is_extended_real and v.is_finite):
                         return False
                     try:
-                        return expr.func(v, 0) is S.true
+                        res = expr.func(v, 0)
                     except TypeError:
                         return False
+                    if res is S.true:
+                        return True
+                    if res is S.false:
+                        return False
+                    return None
+
+                def _holds(pt):
+                    return _holds_value(e.subs(gen, pt))
+
+                def _unresolvable():
+                    raise NotImplementedError(filldedent('''
+                        The inequality, %s, cannot be solved using
+                        solve_univariate_inequality.
+                        ''' % expr.subs(gen, Symbol('x'))))
 
                 pieces = excluded.args if isinstance(excluded, Union) else (excluded,)
                 still_excluded = []
                 for piece in pieces:
                     if isinstance(piece, FiniteSet):
-                        bad = [pt for pt in piece if not _holds(pt)]
+                        bad = []
+                        for pt in piece:
+                            h = _holds(pt)
+                            if h is None:
+                                _unresolvable()
+                            if not h:
+                                bad.append(pt)
                         if bad:
                             still_excluded.append(FiniteSet(*bad))
                     elif (isinstance(piece, ImageSet)
@@ -598,12 +624,28 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                         n = piece.lamda.variables[0]
                         step = (piece.lamda(n + 1) - piece.lamda(n)).simplify()
                         if (step / period).is_integer:
-                            if not _holds(piece.lamda(0)):
+                            h = _holds(piece.lamda(0))
+                            if h is None:
+                                _unresolvable()
+                            if not h:
                                 still_excluded.append(piece)
                         else:
+                            _unresolvable()
+                    elif (isinstance(piece, ConditionSet)
+                          and isinstance(piece.condition, Eq)):
+                        eq = piece.condition.subs(piece.sym, gen)
+                        h = None
+                        for a, b in ((eq.lhs, eq.rhs), (eq.rhs, eq.lhs)):
+                            if a.has(gen):
+                                h = _holds_value(e.subs(a, b))
+                                if h is not None:
+                                    break
+                        if h is None:
+                            _unresolvable()
+                        if not h:
                             still_excluded.append(piece)
                     else:
-                        still_excluded.append(piece)
+                        _unresolvable()
 
                 if not still_excluded:
                     return domain

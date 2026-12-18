@@ -561,3 +561,7 @@ def test_issue_31846():
     assert solveset(acot(1 - cos(x)) >= 0, x, S.Reals) == S.Reals
     assert solveset(acot(1 - cos(x)) > 0, x, S.Reals) == S.Reals
     assert solveset(acot(1 - cos(x)) >= 0, x, Interval(0, 4*pi)) == Interval(0, 4*pi)
+    assert solveset(acot(sin(cos(x))**2) >= 0, x, S.Reals) == S.Reals
+    assert solveset(acot(1 - cos(cos(x))) >= 0, x, S.Reals) == S.Reals
+    assert solveset(acot(1 - cos(cos(x))) > 0, x, S.Reals) == S.Reals
+    assert solveset(acot(1 - sin(cos(x))) > 0, x, S.Reals) == S.Reals
