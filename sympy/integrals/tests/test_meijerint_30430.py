@@ -1,4 +1,5 @@
 """Regression tests for sign and branch errors reported in issue #30430."""
+from __future__ import annotations
 import sympy as s
 
 def test_line_charge_negative():

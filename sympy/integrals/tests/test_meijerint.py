@@ -638,8 +638,8 @@ def test_expint():
 
 
 def test_messy():
-    from sympy.functions.elementary.hyperbolic import (acosh, acoth)
-    from sympy.functions.elementary.trigonometric import (asin, atan)
+    from sympy.functions.elementary.hyperbolic import acoth
+    from sympy.functions.elementary.trigonometric import atan
     from sympy.functions.special.bessel import besselj
     from sympy.functions.special.error_functions import (Chi, E1, Shi, Si)
     from sympy.integrals.transforms import (fourier_transform, laplace_transform)
