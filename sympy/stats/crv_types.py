@@ -1747,7 +1747,9 @@ def FisherZ(name, d1, d2):
 class FrechetDistribution(SingleContinuousDistribution):
     _argnames = ('a', 's', 'm')
 
-    set = Interval(0, oo)
+    @property
+    def set(self):
+        return Interval(self.m, oo)
 
     @staticmethod
     def check(a, s, m):
@@ -1760,11 +1762,12 @@ class FrechetDistribution(SingleContinuousDistribution):
 
     def pdf(self, x):
         a, s, m = self.a, self.s, self.m
-        return a/s * ((x-m)/s)**(-1-a) * exp(-((x-m)/s)**(-a))
+        density = a/s * ((x-m)/s)**(-1-a) * exp(-((x-m)/s)**(-a))
+        return Piecewise((density, x > m), (S.Zero, True))
 
     def _cdf(self, x):
         a, s, m = self.a, self.s, self.m
-        return Piecewise((exp(-((x-m)/s)**(-a)), x >= m),
+        return Piecewise((exp(-((x-m)/s)**(-a)), x > m),
                         (S.Zero, True))
 
 def Frechet(name, a, s=1, m=0):
@@ -1780,7 +1783,7 @@ def Frechet(name, a, s=1, m=0):
         f(x) := \frac{\alpha}{s} \left(\frac{x-m}{s}\right)^{-1-\alpha}
                  e^{-(\frac{x-m}{s})^{-\alpha}}
 
-    with :math:`x \geq m`.
+    for :math:`x > m`, and zero elsewhere.
 
     Parameters
     ==========
@@ -1808,10 +1811,10 @@ def Frechet(name, a, s=1, m=0):
     >>> X = Frechet("x", a, s, m)
 
     >>> density(X)(z)
-    a*((z - m)/s)**(-a - 1)*exp(-1/((z - m)/s)**a)/s
+    Piecewise((a*((z - m)/s)**(-a - 1)*exp(-1/((z - m)/s)**a)/s, m < z), (0, True))
 
     >>> cdf(X)(z)
-    Piecewise((exp(-1/((z - m)/s)**a), m <= z), (0, True))
+    Piecewise((exp(-1/((z - m)/s)**a), m < z), (0, True))
 
     References
     ==========
