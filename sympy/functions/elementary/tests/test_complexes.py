@@ -724,6 +724,16 @@ def test_conjugate():
     assert conjugate(x / y) == conjugate(x) / conjugate(y)
     assert conjugate(-x) == -conjugate(x)
 
+    # issue 19845
+    A, B = symbols('A B', commutative=False)
+    assert conjugate(A*B).args == (A*B,)
+    assert conjugate(x*A*y*B) == \
+        conjugate(x)*conjugate(y)*conjugate(A*B, evaluate=False)
+    assert conjugate(2*I*A*B*A) == -2*I*conjugate(A*B*A, evaluate=False)
+    assert conjugate(conjugate(x*A*B)) == x*A*B
+    assert conjugate(x*A) == conjugate(x)*conjugate(A)
+    assert conjugate(A**2) == conjugate(A)**2
+
     a = Symbol('a', algebraic=True)
     t = Symbol('t', transcendental=True)
     assert re(a).is_algebraic
