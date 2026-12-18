@@ -61,7 +61,7 @@ from sympy.functions.special.delta_functions import DiracDelta, Heaviside
 from sympy.functions.special.elliptic_integrals import elliptic_k, elliptic_e
 from sympy.functions.special.error_functions import (erf, erfc, erfi, Ei,
         expint, Si, Ci, Shi, Chi, fresnels, fresnelc)
-from sympy.functions.special.gamma_functions import gamma
+from sympy.functions.special.gamma_functions import gamma, lowergamma
 from sympy.functions.special.hyper import hyper, meijerg
 from sympy.functions.special.singularity_functions import SingularityFunction
 from .integrals import Integral
@@ -1687,8 +1687,30 @@ def meijerint_indefinite(f, x):
         return next(ordered(results))
 
 
+def _lowergamma_branch(a, z, x):
+    """
+    Return ``lowergamma(a, z)`` with ``z = c*x**b``, multiplied by the factor
+    that keeps the result correct for nonpositive ``x``.
+
+    The G-function method treats ``x`` as polar, where ``z**a`` is
+    ``c**a*x**(a*b)``, but ``lowergamma`` uses the principal branch of
+    ``z**a``. The two agree for all real ``x`` when ``a*b`` is an even integer.
+    """
+    g = lowergamma(a, z)
+    _, b = _get_coeff_exp(z, x)
+    if b == 0 or (a*b).is_even:
+        return g
+    return g*x**(a*b)/(x**b)**a
+
+
 def _meijerint_indefinite_1(f, x):
     """ Helper that does not attempt any substitution. """
+    if not x.is_positive and x.is_extended_real is not None:
+        # The branch fix in _lowergamma_branch needs x without a sign; the
+        # result is valid for all x and simplifies once x is put back.
+        d = Dummy('x')
+        res = _meijerint_indefinite_1(f.subs(x, d), d)
+        return None if res is None else res.subs(d, x)
     _debug('Trying to compute the indefinite integral of', f, 'wrt', x)
     from sympy.simplify import hyperexpand, powdenest
 
@@ -1737,7 +1759,11 @@ def _meijerint_indefinite_1(f, x):
 
         # now substitute back
         # Note: we really do want the powers of x to combine.
-        res += powdenest(fac_*r, polar=True)
+        term = powdenest(fac_*r, polar=True)
+        if not x.is_positive:
+            term = term.replace(lowergamma,
+                                lambda *args: _lowergamma_branch(*args, x=x))
+        res += term
 
     def _clean(res):
         """This multiplies out superfluous powers of x we created, and chops off
