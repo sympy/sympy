@@ -623,12 +623,29 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                           and len(piece.lamda.variables) == 1):
                         n = piece.lamda.variables[0]
                         step = (piece.lamda(n + 1) - piece.lamda(n)).simplify()
-                        if (step / period).is_integer:
+                        ratio = (step / period).simplify()
+                        if ratio.is_integer:
                             h = _holds(piece.lamda(0))
                             if h is None:
                                 _unresolvable()
                             if not h:
                                 still_excluded.append(piece)
+                        elif ratio.is_Rational and not ratio.is_zero:
+                            q = int(ratio.q)
+                            bad_residues = []
+                            for k in range(q):
+                                h = _holds(piece.lamda(k))
+                                if h is None:
+                                    _unresolvable()
+                                if not h:
+                                    bad_residues.append(k)
+                            if len(bad_residues) == q:
+                                still_excluded.append(piece)
+                            elif bad_residues:
+                                for k in bad_residues:
+                                    still_excluded.append(
+                                        ImageSet(Lambda(n, piece.lamda(q*n + k)), S.Integers)
+                                    )
                         else:
                             _unresolvable()
                     elif (isinstance(piece, ConditionSet)
