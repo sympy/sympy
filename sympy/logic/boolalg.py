@@ -1,5 +1,14 @@
 """
 Boolean algebra module for SymPy
+
+Note: the relational operators ``Eq`` and ``Ne`` express equality
+and inequality of mathematical expressions. Their Boolean
+counterparts, ``Equivalent`` and ``Xor`` (with two arguments),
+express equality and inequality of truth values. Although
+Relationals are Boolean-valued, their arguments are not
+necessarily Boolean variables. Consequently, ``Eq(a, b)``
+and ``Equivalent(a, b)`` are interchangeable only when
+``a`` and ``b`` are interpreted as Boolean values.
 """
 
 from __future__ import annotations
@@ -20,7 +29,8 @@ from sympy.core.parameters import global_parameters
 from sympy.core.singleton import Singleton, S
 from sympy.core.sorting import ordered
 from sympy.core.sympify import _sympy_converter, _sympify, sympify
-from sympy.utilities.iterables import sift, ibin
+from sympy.logic._matrix_match import _matrix_match
+from sympy.utilities.iterables import sift, ibin, connected_components
 from sympy.utilities.misc import filldedent
 
 if TYPE_CHECKING:
@@ -2982,160 +2992,267 @@ def _get_truthtable(variables, expr, const):
         return res
 
 
-def _finger(eq):
-    """
-    Assign a 5-item fingerprint to each symbol in the equation:
-    [
-    # of times it appeared as a Symbol;
-    # of times it appeared as a Not(symbol);
-    # of times it appeared as a Symbol in an And or Or;
-    # of times it appeared as a Not(Symbol) in an And or Or;
-    a sorted tuple of tuples, (i, j, k), where i is the number of arguments
-    in an And or Or with which it appeared as a Symbol, and j is
-    the number of arguments that were Not(Symbol); k is the number
-    of times that (i, j) was seen.
-    ]
+def bool_map(bool1, bool2, force=False):
+    """For two Boolean expressions, ``bool1`` and ``bool2``
+    (denoted below by ``A`` and ``B``), return an equivalent version of
+    A and a mapping between the essential variables of ``A`` and ``B``
+    that preserves logical equivalence.
+
+    For example, ``And(x, y)`` is logically equivalent to
+    ``And(a, b)`` for the mapping ``{x: a, y: b}`` or
+    ``{x: b, y: a}``. If no such mapping exists, return ``False``.
+
+    There can be a significant cost in computing the mapping.
+    This routine first attempts a structural match. If that
+    succeeds and symbols repeat, the algebraic normal form (ANF)
+    of ``A`` alone suffices to identify the essential variables
+    of both expressions. Otherwise, if structural matching fails,
+    the ANFs are compared under permutations of their variables.
+
+    If construction of a truth table for more than 8 variables
+    is required, a ``ValueError`` is raised unless ``force=True``.
+    The flag does not limit the cost of matching ANFs, however.
+
+    Only propositional Boolean expressions are supported.
+    Expressions containing Relationals raise ``ValueError``.
+    Callers wishing to treat Relationals as independent Boolean
+    variables should replace them with Dummies before calling
+    ``bool_map``.
 
     Examples
     ========
 
-    >>> from sympy.logic.boolalg import _finger as finger
-    >>> from sympy import And, Or, Not, Xor, to_cnf, symbols
-    >>> from sympy.abc import a, b, x, y
-    >>> eq = Or(And(Not(y), a), And(Not(y), b), And(x, y))
-    >>> dict(finger(eq))
-    {(0, 0, 1, 0, ((2, 0, 1),)): [x],
-    (0, 0, 1, 0, ((2, 1, 1),)): [a, b],
-    (0, 0, 1, 2, ((2, 0, 1),)): [y]}
-    >>> dict(finger(x & ~y))
-    {(0, 1, 0, 0, ()): [y], (1, 0, 0, 0, ()): [x]}
+    >>> from sympy import bool_map
+    >>> from sympy.abc import a, b, c, d, e, x, y, z
 
-    In the following, the (5, 2, 6) means that there were 6 Or
-    functions in which a symbol appeared as itself amongst 5 arguments in
-    which there were also 2 negated symbols, e.g. ``(a0 | a1 | a2 | ~a3 | ~a4)``
-    is counted once for a0, a1 and a2.
-
-    >>> dict(finger(to_cnf(Xor(*symbols('a:5')))))
-    {(0, 0, 8, 8, ((5, 0, 1), (5, 2, 6), (5, 4, 1))): [a0, a1, a2, a3, a4]}
-
-    The equation must not have more than one level of nesting:
-
-    >>> dict(finger(And(Or(x, y), y)))
-    {(0, 0, 1, 0, ((2, 0, 1),)): [x], (1, 0, 1, 0, ((2, 0, 1),)): [y]}
-    >>> dict(finger(And(Or(x, And(a, x)), y)))
-    Traceback (most recent call last):
-    ...
-    NotImplementedError: unexpected level of nesting
-
-    So y and x have unique fingerprints, but a and b do not.
-    """
-    f = eq.free_symbols
-    d = dict(list(zip(f, [[0]*4 + [defaultdict(int)] for fi in f])))
-    for a in eq.args:
-        if a.is_Symbol:
-            d[a][0] += 1
-        elif a.is_Not:
-            d[a.args[0]][1] += 1
-        else:
-            o = len(a.args), sum(isinstance(ai, Not) for ai in a.args)
-            for ai in a.args:
-                if ai.is_Symbol:
-                    d[ai][2] += 1
-                    d[ai][-1][o] += 1
-                elif ai.is_Not:
-                    d[ai.args[0]][3] += 1
-                else:
-                    raise NotImplementedError('unexpected level of nesting')
-    inv = defaultdict(list)
-    for k, v in ordered(iter(d.items())):
-        v[-1] = tuple(sorted([i + (j,) for i, j in v[-1].items()]))
-        inv[tuple(v)].append(k)
-    return inv
-
-
-def bool_map(bool1, bool2):
-    """
-    Return the simplified version of *bool1*, and the mapping of variables
-    that makes the two expressions *bool1* and *bool2* represent the same
-    logical behaviour for some correspondence between the variables
-    of each.
-    If more than one mappings of this sort exist, one of them
-    is returned.
-
-    For example, ``And(x, y)`` is logically equivalent to ``And(a, b)`` for
-    the mapping ``{x: a, y: b}`` or ``{x: b, y: a}``.
-    If no such mapping exists, return ``False``.
-
-    Examples
-    ========
-
-    >>> from sympy import SOPform, bool_map, Or, And, Not, Xor
-    >>> from sympy.abc import w, x, y, z, a, b, c, d
-    >>> function1 = SOPform([x, z, y],[[1, 0, 1], [0, 0, 1]])
-    >>> function2 = SOPform([a, b, c],[[1, 0, 1], [1, 0, 0]])
-    >>> bool_map(function1, function2)
+    >>> bool_map(y & ~z, a & ~b)
     (y & ~z, {y: a, z: b})
 
-    The results are not necessarily unique, but they are canonical. Here,
-    ``(w, z)`` could be ``(a, d)`` or ``(d, a)``:
+    The mapping is not necessarily unique. In the following,
+    either c or d could be identified as x:
 
-    >>> eq =  Or(And(Not(y), w), And(Not(y), z), And(x, y))
-    >>> eq2 = Or(And(Not(c), a), And(Not(c), d), And(b, c))
-    >>> bool_map(eq, eq2)
-    ((x & y) | (w & ~y) | (z & ~y), {w: a, x: b, y: c, z: d})
-    >>> eq = And(Xor(a, b), c, And(c,d))
+    >>> eq = c & d & (a ^ b)
     >>> bool_map(eq, eq.subs(c, x))
-    (c & d & (a | b) & (~a | ~b), {a: a, b: b, c: d, d: x})
+    (c & d & (a ^ b), {a: a, b: b, c: d, d: x})
 
+    The expressions need not have the same structure.
+    For example, a CNF and a DNF may represent the same
+    Boolean function under a renaming of variables:
+
+    >>> cnf = (a | b) & (a | c)
+    >>> dnf = x | (y & z)
+    >>> expr, mapping = bool_map(cnf, dnf)
+    >>> expr, mapping
+    (a | (b & c), {a: x, b: y, c: z})
+    >>> remap = cnf.xreplace(mapping); remap
+    (x | y) & (x | z)
+    >>> remap.simplify() == dnf
+    True
+    >>> expr.xreplace(mapping) == dnf
+    True
+
+    Although Relationals have boolean values, the
+    variables (which this routine is matching) are boolean
+    themselves, not continuous real values. Such expressions
+    raise a ValueError when encountered.
+
+    >>> bool_map(a & (x < 1), b & (x > 0))
+    Traceback (most recent call last):
+    ...
+    ValueError: expected propositional, not Relational, expressions
     """
+    from sympy.core.relational import Relational
 
-    def match(function1, function2):
-        """Return the mapping that equates variables between two
-        simplified boolean expressions if possible.
+    def walk():
+        # Each of these operators depends on every input. With disjoint
+        # variables and no constants, a read-once tree does too.
+        todo = [(a, b)]
+        mapping = {}
+        repeated = False
+        while todo:
+            x, y = todo.pop()
+            if x.is_Symbol and y.is_Symbol:
+                if x in mapping:
+                    if mapping[x] != y:
+                        return None
+                    repeated = True
+                mapping[x] = y
+            elif type(x) != type(y) or len(x.args) != len(y.args):
+                return None
+            elif isinstance(x, Not) or (len(x.args) > 1 and x.func in (
+                    And, Or, Xor, Implies, Equivalent, ITE)):
+                todo.extend(zip(x.args, y.args))
+            else:
+                return None
+        if len(set(mapping.values())) == len(mapping):
+            return mapping, repeated
+        return None
 
-        By "simplified" we mean that a function has been denested
-        and is either an And (or an Or) whose arguments are either
-        symbols (x), negated symbols (Not(x)), or Or (or an And) whose
-        arguments are only symbols or negated symbols. For example,
-        ``And(x, Not(y), Or(w, Not(z)))``.
+    def fingerprint(expr):
+        # For each occurrence record the sign, clause size and number
+        # of negative literals. A standalone literal is a unit clause.
+        inner = Or if isinstance(expr, And) else And
+        occurrences = defaultdict(list)
+        for term in expr.args:
+            group = term.args if isinstance(term, inner) else (term,)
+            neg = sum(x.is_Not for x in group)
+            for x in group:
+                if x.is_Symbol:
+                    var = x
+                elif x.is_Not and x.args[0].is_Symbol:
+                    var = x.args[0]
+                else:
+                    return None
+                occurrences[var].append((x.is_Not, len(group), neg))
+        if all(len(v) == 1 for v in occurrences.values()):
+            return None
+        buckets = defaultdict(list)
+        for var in ordered(occurrences):
+            buckets[tuple(sorted(occurrences[var]))].append(var)
+        return buckets
 
-        Basic.match is not robust enough (see issue 4835) so this is
-        a workaround that is valid for simplified boolean expressions
-        """
+    def match_repeated():
+        if (type(a) != type(b) or not isinstance(a, (And, Or))
+                or len(a.args) != len(b.args)):
+            return None
+        left = fingerprint(a)
+        if not left:
+            return None
+        right = fingerprint(b)
+        if not right or left.keys() != right.keys():
+            return None
+        mapping = {}
+        for key, group in left.items():
+            if len(group) != len(right[key]):
+                return None
+            mapping.update(zip(group, right[key]))
+        return mapping if a.xreplace(mapping) == b else None
 
-        # do some quick checks
-        if function1.__class__ != function2.__class__:
-            return None  # maybe simplification makes them the same?
-        if len(function1.args) != len(function2.args):
-            return None  # maybe simplification makes them the same?
-        if function1.is_Symbol:
-            return {function1: function2}
+    def finish(mapping):
+        left = a.xreplace(dict.fromkeys(a.free_symbols - mapping.keys(), false))
+        inverse = {v: k for k, v in mapping.items()}
+        right = b.xreplace(dict.fromkeys(b.free_symbols - inverse.keys(), false))
+        if right.count_ops() < left.count_ops():
+            left = right.xreplace(inverse)
+        return left, mapping
 
-        # get the fingerprint dictionaries
-        f1 = _finger(function1)
-        f2 = _finger(function2)
+    def direct_rows(expr):
+        rows = set()
+        for term in expr.args if isinstance(expr, Xor) else (expr,):
+            if term is false:
+                continue
+            if term is true:
+                row = frozenset()
+            elif term.is_Symbol:
+                row = frozenset((term,))
+            elif isinstance(term, And) and all(v.is_Symbol for v in term.args):
+                row = frozenset(term.args)
+            else:
+                return None
+            rows.symmetric_difference_update((row,))
+        return rows
 
-        # more quick checks
-        if len(f1) != len(f2):
-            return False
+    def anf_data(expr):
+        rows = direct_rows(expr)
+        if rows is None:
+            # Substitution need not evaluate unchanged subexpressions.
+            expr = expr.doit()
+            rows = direct_rows(expr)
+        variables = list(ordered(expr.free_symbols))
+        if rows is None:
+            if not force and len(variables) > 8:
+                raise ValueError(filldedent('''
+                    Constructing a truth table for more than 8 variables
+                    may take a long time. Use force=True to override
+                    this restriction.'''))
+            values = list(truth_table(expr, variables, input=False))
+            if len(values) != 2**len(variables) or any(
+                    v not in (true, false, 0, 1) for v in values):
+                raise NotImplementedError('expected propositional expressions')
+            rows = {frozenset(v for v, bit in zip(variables, ibin(i, len(variables)))
+                              if bit)
+                    for i, coeff in enumerate(anf_coeffs([int(bool(v)) for v in values]))
+                    if coeff}
+        essential = set().union(*rows)
+        return rows, [v for v in variables if v in essential]
 
-        # assemble the match dictionary if possible
-        matchdict = {}
-        for k in f1.keys():
-            if k not in f2:
+    def components(rows, variables):
+        indices = {v: i for i, v in enumerate(variables)}
+        edges = []
+        for row in rows:
+            it = iter(row)
+            i = indices[next(it)]
+            edges.extend((i, indices[v]) for v in it)
+        parts = connected_components((list(range(len(variables))), edges))
+        if len(parts) == 1:
+            return {(len(variables), len(rows)): [(rows, variables)]}
+        parts = sorted(map(sorted, parts))
+        owner = {variables[i]: k for k, part in enumerate(parts) for i in part}
+        terms = [set() for _ in parts]
+        for row in rows:
+            terms[owner[next(iter(row))]].add(row)
+        groups = defaultdict(list)
+        for part, rs in zip(parts, terms):
+            groups[len(part), len(rs)].append((rs, [variables[i] for i in part]))
+        return groups
+
+    def matrix_mapping(ra, va, rb, vb):
+        ma = sorted(tuple(int(v in row) for v in va) for row in ra)
+        mb = sorted(tuple(int(v in row) for v in vb) for row in rb)
+        result = _matrix_match(ma, mb)
+        if result is not None:
+            return dict(zip(va, (vb[j] for j in result[1])))
+        return None
+
+    a, b = sympify(bool1), sympify(bool2)
+    if a.has(Relational) or b.has(Relational):
+        raise ValueError('expected propositional, not Relational, expressions')
+    match = walk()
+    if match is None:
+        m = match_repeated()
+    else:
+        m, repeated = match
+        if not repeated:
+            return finish(m)
+    if m is not None:
+        # A verified renaming preserves essentiality on both sides.
+        _, va = anf_data(a)
+        return finish({v: m[v] for v in va})
+
+    ra, va = anf_data(a)
+    rb, vb = anf_data(b)
+    if (len(va) != len(vb) or len(ra) != len(rb)
+            or (frozenset() in ra) != (frozenset() in rb)):
+        return False
+    if not va:
+        return finish({})
+    mapping = dict(zip(va, vb))
+    if {frozenset(mapping[v] for v in row) for row in ra} == rb:
+        return finish(mapping)
+    ra.discard(frozenset())
+    rb.discard(frozenset())
+    ga, gb = components(ra, va), components(rb, vb)
+    if ga.keys() != gb.keys() or any(len(ga[k]) != len(gb[k]) for k in ga):
+        return False
+    if len(ga) == 1 and len(next(iter(ga.values()))) == 1:
+        m = matrix_mapping(ra, va, rb, vb)
+        return False if m is None else finish(m)
+    mapping = {}
+    for key, left in ga.items():
+        right = gb[key]
+        for rs, vs in left:
+            for i, (ts, ws) in enumerate(right):
+                m = dict(zip(vs, ws))
+                if {frozenset(m[v] for v in row) for row in rs} != ts:
+                    m = matrix_mapping(rs, vs, ts, ws)
+                if m is not None:
+                    mapping.update(m)
+                    # Equivalence is transitive: a matched pair can be removed.
+                    right.pop(i)
+                    break
+            else:
                 return False
-            if len(f1[k]) != len(f2[k]):
-                return False
-            for i, x in enumerate(f1[k]):
-                matchdict[x] = f2[k][i]
-        return matchdict
-
-    a = simplify_logic(bool1)
-    b = simplify_logic(bool2)
-    m = match(a, b)
-    if m:
-        return a, m
-    return m
+    return finish(mapping)
 
 
 def _apply_patternbased_simplification(rv, patterns, measure,
