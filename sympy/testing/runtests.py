@@ -13,6 +13,9 @@ Goals:
 """
 from __future__ import annotations
 
+from ast import (NodeTransformer, Compare, Name, Store, Load, Tuple,
+    Assign, BinOp, Constant, Mod, Assert, parse, fix_missing_locations,
+    copy_location)
 import os
 import sys
 import platform
@@ -1167,10 +1170,6 @@ class SymPyTests:
         return self._reporter.finish()
 
     def _enhance_asserts(self, source):
-        from ast import (NodeTransformer, Compare, Name, Store, Load, Tuple,
-            Assign, BinOp, Constant, Mod, Assert, parse, fix_missing_locations,
-            copy_location)
-
         ops = {"Eq": '==', "NotEq": '!=', "Lt": '<', "LtE": '<=',
                 "Gt": '>', "GtE": '>=', "Is": 'is', "IsNot": 'is not',
                 "In": 'in', "NotIn": 'not in'}
