@@ -77,6 +77,29 @@ def test_ordinal_canonical():
     assert raises(ValueError, lambda: Ordinal(OmegaPower(0, 3), OmegaPower(0, 2)))
     assert raises(ValueError, lambda: Ordinal(OmegaPower(0, 1), OmegaPower(1, 1)))
 
+
+def test_fundamental_sequence():
+    assert OmegaPower(0, 1).fundamental_sequence(3) is ord0
+    assert OmegaPower(0, 3).fundamental_sequence(3) == OmegaPower(0, 2)
+    assert omega.fundamental_sequence(3) == Ordinal.convert(3)
+    assert OmegaPower(2, 1).fundamental_sequence(3) == OmegaPower(1, 3)
+    assert OmegaPower(omega + 1, 1).fundamental_sequence(0) is ord0
+    assert OmegaPower(omega + 1, 1).fundamental_sequence(3) == OmegaPower(omega, 3)
+    assert OmegaPower(omega, 1).fundamental_sequence(3) == OmegaPower(3, 1)
+    assert OmegaPower(omega, 2).fundamental_sequence(3) == \
+        Ordinal(OmegaPower(omega, 1), OmegaPower(3, 1))
+    assert OmegaPower(1, 2).fundamental_sequence(3) == \
+        Ordinal(OmegaPower(1, 1), OmegaPower(0, 3))
+    assert Ordinal(OmegaPower(2, 1), OmegaPower(0, 3)).fundamental_sequence(3) == \
+        Ordinal(OmegaPower(2, 1), OmegaPower(0, 2))
+    assert Ordinal(OmegaPower(2, 1), OmegaPower(1, 2)).fundamental_sequence(3) == \
+        Ordinal(OmegaPower(2, 1), OmegaPower(1, 1), OmegaPower(0, 3))
+    assert Ordinal(OmegaPower(1, 1), OmegaPower(0, 1)).fundamental_sequence(0) == \
+        Ordinal(OmegaPower(1, 1))
+    assert Ordinal(OmegaPower(0, 1)).fundamental_sequence(0) is ord0
+    assert raises(ValueError, lambda: OmegaPower(1, 1).fundamental_sequence(-1))
+    assert raises(ValueError, lambda: Ordinal(OmegaPower(1, 1), OmegaPower(0, 1)).fundamental_sequence(-1))
+
 def test_31288_f10():
     if omega == 1 + omega:
         assert hash(omega) == hash(1 + omega)

@@ -53,6 +53,51 @@ class OmegaPower(Basic):
         else:
             return bool(self.exp < other.exp)
 
+    def fundamental_sequence(self, index: int) -> OmegaPower | Ordinal:
+        r"""
+        Returns the fundamental sequence evaluated at ``index``.
+
+        The usual definition of the fundamental sequence is extended to limit ordinals
+        as[1]:
+        .. math::
+            0[n] := 0
+            (\alpha + 1)[n] := \alpha
+            (\omega^\alpha \cdot (\beta + 1))[n] := \omega^\alpha \cdot \beta + \omega^{\alpha[n]}
+                \quad \text{if } \alpha \text{ is a limit ordinal}
+            (\omega^\alpha \cdot (\beta + 1))[n] := \omega^\alpha \cdot \beta + \omega^{\alpha_0} \cdot n
+                \quad \text{if } \alpha = \alpha_0 + 1
+
+        References
+        ==========
+        .. [1] W. Buchholz, A. Cichon, and A. Weiermann, "A Uniform Approach to
+           Fundamental Sequences and Hierarchies", *Mathematical Logic Quarterly*,
+           40 (1994), 273-286. https://doi.org/10.1002/malq.19940400212
+        """
+        if index < 0:
+            raise ValueError("index must be non-negative")
+
+        exp = self.exp
+        mult = int(self.mult)
+
+        if exp == ord0:
+            if mult == 1:
+                return ord0
+            return OmegaPower(ord0, mult - 1)
+
+        if mult > 1:
+            head = OmegaPower(exp, mult - 1)
+            tail = OmegaPower(exp, 1).fundamental_sequence(index)
+            return Ordinal(head) + (tail if isinstance(tail, Ordinal) else Ordinal(tail))
+
+        if exp.is_successor_ordinal:
+            if index == 0:
+                return ord0
+            predecessor = Ordinal(*exp.terms[:-1]) + \
+                Ordinal.convert(exp.trailing_term.mult.p -1)
+            return OmegaPower(predecessor, index)
+
+        return OmegaPower(exp.fundamental_sequence(index), 1)
+
 
 class Ordinal(Basic):
     """
@@ -292,6 +337,27 @@ class Ordinal(Basic):
                 return NotImplemented
         return other._pow(self)
 
+    def fundamental_sequence(self, index: int) -> Ordinal:
+        """
+        Returns the fundamental sequence evaluated at ``index``.
+
+        The fundamental sequence of an ordinal is equal to the leading terms
+        plus the fundamental sequence of the trailing term evaluated at
+        ``index``.
+        """
+        if index < 0:
+            raise ValueError("index must be non-negative")
+        tail = self.trailing_term.fundamental_sequence(index)
+
+        tail = self.trailing_term.fundamental_sequence(index)
+        leading = self.terms[:-1]
+
+        if tail is ord0:
+            return Ordinal(*leading) if leading else ord0
+
+        tail_terms = tail.terms if isinstance(tail, Ordinal) else (tail,)
+        return Ordinal(*leading, *tail_terms)
+
 
 class OrdinalZero(Ordinal):
     """The ordinal zero.
@@ -308,6 +374,11 @@ class OrdinalZero(Ordinal):
     @property
     def trailing_term(self) -> OmegaPower:
         raise ValueError("OrdinalZero has no trailing term")
+
+    def fundamental_sequence(self, index: int) -> OrdinalZero:
+        if index < 0:
+            raise ValueError("index must be non-negative")
+        return self
 
 
 def OrdinalOmega():
