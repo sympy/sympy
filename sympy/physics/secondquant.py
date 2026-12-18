@@ -1927,7 +1927,7 @@ class NO(Expr):
         1
         >>> NO(F(i)*F(a)).has_q_creators
         -1
-        >>> NO(Fd(i)*F(a)).has_q_creators           #doctest: +SKIP
+        >>> NO(F(a)*Fd(i)).has_q_creators
         0
 
         """
