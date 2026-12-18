@@ -1,6 +1,7 @@
 """Tests for tools for solving inequalities and systems of inequalities. """
 from __future__ import annotations
 
+from sympy.calculus.util import continuous_domain
 from sympy.concrete.summations import Sum
 from sympy.core.function import Function
 from sympy.core.numbers import I, Rational, oo, pi
@@ -538,3 +539,21 @@ def test_solve_univariate_inequality_random_symbol():
 
     assert solve_univariate_inequality(Z > 1, Z, relational=False) == expected
     assert (Z > 1).as_set() == expected
+
+
+def test_issue_31846():
+    sin_dom = continuous_domain(1/sin(x)**2, x, S.Reals)
+    cos_dom = continuous_domain(1/cos(x)**2, x, S.Reals)
+
+    sol = solveset(1/sin(x)**2 >= 1, x, S.Reals)
+    assert sol.dummy_eq(sin_dom)
+    assert 0 not in sol
+    assert pi not in sol
+    assert pi/2 in sol
+
+    assert solveset(1/sin(x)**2 > 0, x, S.Reals).dummy_eq(sin_dom)
+    assert solveset(-1/sin(x)**2 <= -1, x, S.Reals).dummy_eq(sin_dom)
+    assert solveset(-1/sin(x)**2 < 0, x, S.Reals).dummy_eq(sin_dom)
+    assert solveset(1/cos(x)**2 >= 1, x, S.Reals).dummy_eq(cos_dom)
+    assert solve_univariate_inequality(
+        1/sin(x)**2 >= 1, x, relational=False, continuous=True) == S.Reals

@@ -566,13 +566,13 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
             rel = expr.rel_op
             if rel in ('<', '<='):
                 if expr.func(frange.sup, 0):
-                    rv = domain
+                    rv = domain if continuous else continuous_domain(e, gen, domain)
                 elif not expr.func(frange.inf, 0):
                     rv = S.EmptySet
 
             elif rel in ('>', '>='):
                 if expr.func(frange.inf, 0):
-                    rv = domain
+                    rv = domain if continuous else continuous_domain(e, gen, domain)
                 elif not expr.func(frange.sup, 0):
                     rv = S.EmptySet
 
