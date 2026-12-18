@@ -1318,6 +1318,15 @@ def test_sympyissue_22986():
     assert limit(acosh(1 + 1/x)*sqrt(x), x, oo) == sqrt(2)
 
 
+def test_issue_22893():
+    a, b, c = symbols('a b c', positive=True)
+    e = (a*exp(-a*x) + b*exp(-b*x))*exp(b*x)
+    raises(NotImplementedError, lambda: limit(e, x, oo))
+    assert limit(e.subs(a, b + c), x, oo) == b
+    assert limit(e.subs(b, a + c), x, oo) == oo
+    assert limit(e.subs(a, b), x, oo) == 2*b
+
+
 def test_issue_23231():
     f = (2**x - 2**(-x))/(2**x + 2**(-x))
     assert limit(f, x, -oo) == -1
