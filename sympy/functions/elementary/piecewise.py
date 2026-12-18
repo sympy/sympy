@@ -3,19 +3,21 @@ from typing import TYPE_CHECKING, overload
 
 from sympy.core import S, diff, Tuple, Dummy, Mul
 from sympy.core.basic import Basic, as_Basic
-from sympy.core.function import DefinedFunction
+from sympy.core.function import DefinedFunction, Lambda
 from sympy.core.numbers import Rational, NumberSymbol, _illegal
 from sympy.core.parameters import global_parameters
 from sympy.core.relational import (Lt, Gt, Eq, Ne, Relational,
     _canonical, _canonical_coeff)
 from sympy.core.sorting import ordered
 from sympy.functions.elementary.miscellaneous import Max, Min
-from sympy.logic.boolalg import (And, Boolean, distribute_and_over_or, Not,
-    true, false, Or, ITE, simplify_logic, to_cnf, distribute_or_over_and)
+from sympy.logic.boolalg import (And, Boolean, BooleanFunction,
+    distribute_and_over_or, Not, true, false, Or, ITE, simplify_logic,
+    to_cnf, distribute_or_over_and)
 from sympy.utilities.iterables import uniq, sift, common_prefix
 from sympy.utilities.misc import filldedent, func_name
 
 from itertools import product
+import sys
 
 if TYPE_CHECKING:
     from sympy.core.expr import Expr
@@ -1085,28 +1087,205 @@ def piecewise_fold(expr: Basic | T, evaluate: bool | None = True) -> Basic | T:
     Piecewise
     piecewise_exclusive
     """
+    return _piecewise_fold(expr, evaluate=evaluate)
+
+
+def _is_opaque_fold_scope(node: Basic) -> bool:
+    """Return True if piecewise_fold must not lift Piecewise out of node."""
+    if getattr(node, 'bound_symbols', None):
+        return True
+    from sympy.concrete.expr_with_limits import ExprWithLimits
+    from sympy.integrals.transforms import IntegralTransform
+    from sympy.series.sequences import SeqBase
+    from sympy.series.series_class import SeriesBase
+    from sympy.sets.fancysets import ImageSet
+
+    if isinstance(node, (ExprWithLimits, ImageSet, IntegralTransform, Lambda, SeqBase, SeriesBase)):
+        return True
+    if 'sympy.stats.symbolic_probability' in sys.modules:
+        from sympy.stats.symbolic_probability import (
+            CentralMoment,
+            Covariance,
+            Expectation,
+            Moment,
+            Probability,
+            Variance,
+        )
+        if isinstance(node, (CentralMoment, Covariance, Expectation, Moment, Probability, Variance)):
+            return True
+    if 'sympy.geometry.curve' in sys.modules:
+        from sympy.geometry.curve import Curve
+        if isinstance(node, Curve):
+            return True
+    if 'sympy.stats.rv' in sys.modules:
+        from sympy.stats.rv import Density
+        if isinstance(node, Density):
+            return True
+    return False
+
+
+def _iter_unbound_piecewise(node: Basic):
+    if not isinstance(node, Basic) or not node.has(Piecewise):
+        return
+    if isinstance(node, Piecewise):
+        yield node
+    elif _is_opaque_fold_scope(node):
+        return
+    for arg in node.args:
+        yield from _iter_unbound_piecewise(arg)
+
+
+def _has_unbound_piecewise(node: Basic) -> bool:
+    return next(_iter_unbound_piecewise(node), None) is not None
+
+
+_MAX_FOLD_COMBINATIONS = 64
+
+
+def _is_unsat_cond(cond: Boolean, _depth: int = 2) -> bool:
+    if cond == false:
+        return True
+    if cond == true or not isinstance(cond, And):
+        return False
+    args = cond.args
+    pos: set[Basic] = set()
+    neg: set[Basic] = set()
+    for arg in args:
+        if isinstance(arg, Not):
+            neg.add(arg.args[0])
+        else:
+            pos.add(arg)
+    if pos & neg:
+        return True
+    for n in neg:
+        if isinstance(n, And) and set(n.args).issubset(pos):
+            return True
+    eq_subs: dict[Basic, Basic] = {}
+    for arg in args:
+        if isinstance(arg, Eq):
+            if arg.lhs.is_Symbol:
+                eq_subs[arg.lhs] = arg.rhs
+            elif arg.rhs.is_Symbol:
+                eq_subs[arg.rhs] = arg.lhs
+    if eq_subs:
+        for sym, val in eq_subs.items():
+            for arg in args:
+                if not isinstance(arg, Relational) or not arg.has(sym):
+                    continue
+                if isinstance(arg, Eq) and (
+                    arg.lhs == sym and arg.rhs == val or
+                    arg.rhs == sym and arg.lhs == val
+                ):
+                    continue
+                if isinstance(arg, (Eq, Ne)):
+                    lhs_poly = getattr(arg.lhs, 'is_polynomial', None)
+                    rhs_poly = getattr(arg.rhs, 'is_polynomial', None)
+                    if (
+                        arg.lhs == sym
+                        or arg.rhs == sym
+                        or (
+                            lhs_poly is not None
+                            and rhs_poly is not None
+                            and lhs_poly(sym)
+                            and rhs_poly(sym)
+                        )
+                    ):
+                        if arg.subs(sym, val) == false:
+                            return True
+                elif val.is_extended_real and (
+                    (arg.lhs == sym and arg.rhs.is_extended_real) or
+                    (arg.rhs == sym and arg.lhs.is_extended_real)
+                ):
+                    if arg.subs(sym, val) == false:
+                        return True
+    real_bounds: dict[Basic, list[Relational]] = {}
+    for arg in args:
+        if isinstance(arg, Relational) and len(arg.free_symbols) == 1:
+            sym = next(iter(arg.free_symbols))
+            if sym.is_real and (
+                (arg.lhs == sym and not arg.rhs.has(sym) and arg.rhs.is_extended_real) or
+                (arg.rhs == sym and not arg.lhs.has(sym) and arg.lhs.is_extended_real) or
+                (
+                    isinstance(arg, (Eq, Ne))
+                    and (lhs_poly := getattr(arg.lhs, 'is_polynomial', None)) is not None
+                    and (rhs_poly := getattr(arg.rhs, 'is_polynomial', None)) is not None
+                    and lhs_poly(sym)
+                    and rhs_poly(sym)
+                )
+            ):
+                real_bounds.setdefault(sym, []).append(arg)
+    for bounds in real_bounds.values():
+        if len(bounds) < 2:
+            continue
+        domain = bounds[0].as_set()
+        for bound in bounds[1:]:
+            domain = domain.intersect(bound.as_set())
+            if domain is S.EmptySet:
+                return True
+    if _depth > 0:
+        for i, arg in enumerate(args):
+            if isinstance(arg, Or):
+                other = args[:i] + args[i + 1:]
+                if all(_is_unsat_cond(And(*other, disj), _depth - 1) for disj in arg.args):
+                    return True
+            elif isinstance(arg, Not) and isinstance(arg.args[0], And):
+                other = args[:i] + args[i + 1:]
+                if all(_is_unsat_cond(And(*other, Not(sub)), _depth - 1) for sub in arg.args[0].args):
+                    return True
+    return False
+
+
+def _piecewise_fold(
+    expr: Basic | T,
+    evaluate: bool | None = True,
+    protect_bound: bool = False,
+    cond: Boolean = true,
+) -> Basic | T:
     if not isinstance(expr, Basic) or not expr.has(Piecewise):
+        return expr
+    if protect_bound and _is_opaque_fold_scope(expr):
         return expr
 
     new_args: list[tuple[Basic, Boolean]] = []
     if isinstance(expr, Piecewise):
+        remaining_cond: Boolean = cond
         for pair in expr.args:
             e: Basic = pair.expr
             c: Boolean = pair.cond
+            branch_cond = And(remaining_cond, c) if protect_bound else c
+            if protect_bound and _is_unsat_cond(branch_cond):
+                continue
             if not isinstance(e, Piecewise):
-                e = piecewise_fold(e)
+                e = _piecewise_fold(e, protect_bound=protect_bound, cond=branch_cond)
             # we don't keep Piecewise in condition because
             # it has to be checked to see that it's complete
             # and we convert it to ITE at that time
-            assert not c.has(Piecewise)  # pragma: no cover
+            assert not (_has_unbound_piecewise(c) if protect_bound else c.has(Piecewise))  # pragma: no cover
             if isinstance(c, ITE):
                 c = c.to_nnf()
                 c = simplify_logic(c, form='cnf')
             if isinstance(e, Piecewise):
-                new_args.extend([(piecewise_fold(p.expr), And(p.cond, c))
-                    for p in e.args])
+                inner_remaining: Boolean = branch_cond
+                for inner_pair in e.args:
+                    inner_cond = And(inner_remaining, inner_pair.cond) if protect_bound else inner_pair.cond
+                    if protect_bound and _is_unsat_cond(inner_cond):
+                        continue
+                    new_args.append((
+                        _piecewise_fold(inner_pair.expr, protect_bound=protect_bound, cond=inner_cond),
+                        And(inner_pair.cond, c)))
+                    if protect_bound:
+                        inner_remaining = And(inner_remaining, Not(inner_pair.cond))
+                        if _is_unsat_cond(inner_remaining):
+                            break
+                if (protect_bound and e.args and e.args[-1].cond != True
+                        and not _is_unsat_cond(inner_remaining)):
+                    new_args.append((S.NaN, c))
             else:
                 new_args.append((e, c))
+            if protect_bound:
+                remaining_cond = And(remaining_cond, Not(c))
+                if _is_unsat_cond(remaining_cond):
+                    break
     else:
         # Given
         #     P1 = Piecewise((e11, c1), (e12, c2), A)
@@ -1155,25 +1334,65 @@ def piecewise_fold(expr: Basic | T, evaluate: bool | None = True) -> Basic | T:
         else:
             args = list(expr.args)
         # fold
-        folded: list[Basic] = list(map(piecewise_fold, args))
+        folded: list[Basic] = [
+            _piecewise_fold(a, protect_bound=protect_bound, cond=cond) for a in args]
+        if protect_bound and not any(isinstance(i, Piecewise) for i in folded):
+            if all(a is b for a, b in zip(folded, args)):
+                return expr
+            return expr.func(*folded)
+        def _fold_pairs(item: Basic) -> list[tuple[Basic, Boolean]]:
+            if isinstance(item, Piecewise):
+                pairs: list[tuple[Basic, Boolean]] = [(pair.expr, pair.cond) for pair in item.args]
+                if protect_bound and item.args and item.args[-1].cond != True:
+                    pairs.append((S.NaN, true))
+                if protect_bound:
+                    kept: list[tuple[Basic, Boolean]] = []
+                    local_remaining: Boolean = true
+                    remaining: Boolean = cond
+                    for pe, pc in pairs:
+                        if _is_unsat_cond(And(remaining, pc)):
+                            continue
+                        excl_pc = And(local_remaining, pc)
+                        kept.append((pe, excl_pc))
+                        local_remaining = And(local_remaining, Not(pc))
+                        remaining = And(remaining, Not(pc))
+                        if _is_unsat_cond(remaining):
+                            break
+                    return kept
+                return pairs
+            return [(item, true)]
+        pair_lists = [_fold_pairs(i) for i in folded]
+        if protect_bound:
+            n_combos = 1
+            for pair_list in pair_lists:
+                n_combos *= len(pair_list)
+                if n_combos > _MAX_FOLD_COMBINATIONS:
+                    return expr.func(*folded)
         exprs: tuple[Basic, ...]
         conds: tuple[Boolean, ...]
-        for ec in product(*[
-                (i.args if isinstance(i, Piecewise) else
-                 [(i, true)]) for i in folded]):
+        for ec in product(*pair_lists):
             exprs, conds = zip(*ec)
-            new_args.append((expr.func(*exprs), And(*conds)))
+            combined_cond = And(*conds)
+            if protect_bound and _is_unsat_cond(And(cond, combined_cond)):
+                continue
+            new_args.append((expr.func(*exprs), combined_cond))
 
     if evaluate is None:
         # don't return duplicate conditions, otherwise don't evaluate
         new_args = list(reversed([(e, c) for c, e in {
             c: e for e, c in reversed(new_args)}.items()]))
+    if protect_bound and not new_args:
+        return S.NaN
     rv: Basic = Piecewise(*new_args, evaluate=evaluate)
     if (evaluate is None and isinstance(rv, Piecewise) and len(rv.args) == 1
             and rv.args[0].cond == True):
         return rv.args[0].expr
-    if any(s.expr.has(Piecewise) for p in rv.atoms(Piecewise) for s in p.args):
-        return piecewise_fold(rv)
+    if protect_bound:
+        if rv != expr and any(_has_unbound_piecewise(s.expr)
+                for p in _iter_unbound_piecewise(rv) for s in p.args):
+            return _piecewise_fold(rv, protect_bound=True, cond=cond)
+    elif any(s.expr.has(Piecewise) for p in rv.atoms(Piecewise) for s in p.args):
+        return _piecewise_fold(rv)
     return rv
 
 
@@ -1223,14 +1442,54 @@ def _clip(A, B, k):
     return p
 
 
+def _implied_real_syms(cond: Basic) -> set[Basic]:
+    if isinstance(cond, Relational) and not isinstance(cond, (Eq, Ne)):
+        syms = set()
+        if cond.lhs.is_Symbol and cond.rhs.is_extended_real:
+            syms.add(cond.lhs)
+        if cond.rhs.is_Symbol and cond.lhs.is_extended_real:
+            syms.add(cond.rhs)
+        return syms
+    if isinstance(cond, And):
+        syms = set()
+        for arg in cond.args:
+            syms |= _implied_real_syms(arg)
+        return syms
+    if isinstance(cond, Or):
+        if not cond.args:
+            return set()
+        syms = _implied_real_syms(cond.args[0])
+        for arg in cond.args[1:]:
+            syms &= _implied_real_syms(arg)
+            if not syms:
+                break
+        return syms
+    return set()
+
+
+def _has_unsafe_univariate_bool(cond: Basic, real_cond_syms: set[Basic]) -> bool:
+    for bf in cond.atoms(BooleanFunction):
+        free = bf.free_symbols
+        if len(free) == 1:
+            sym = next(iter(free))
+            if not getattr(sym, 'is_extended_real', False) and sym not in real_cond_syms:
+                return True
+    return False
+
+
 def piecewise_simplify_arguments(expr, **kwargs):
+    return _piecewise_simplify_arguments(expr, **kwargs)
+
+
+def _piecewise_simplify_arguments(expr, _real_cond_syms=None, **kwargs):
     from sympy.simplify.simplify import simplify
 
     # simplify conditions
     f1 = expr.args[0].cond.free_symbols
     args = None
-    if len(f1) == 1 and not expr.atoms(Eq):
-        x = f1.pop()
+    x = next(iter(f1)) if len(f1) == 1 else None
+    if (x is not None and not expr.atoms(Eq) and
+            (_real_cond_syms is None or x.is_extended_real or x in _real_cond_syms)):
         # this won't return intervals involving Eq
         # and it won't handle symbols treated as
         # booleans
@@ -1299,27 +1558,53 @@ def piecewise_simplify_arguments(expr, **kwargs):
         args = list(expr.args)
         for i in range(len(args)):
             e, c  = args[i]
-            if isinstance(c, Basic):
+            if isinstance(c, Basic) and (
+                    _real_cond_syms is None or
+                    not _has_unsafe_univariate_bool(c, _real_cond_syms)):
                 c = simplify(c, **kwargs)
             args[i] = (e, c)
 
+    # prune unreachable branches before evaluating branch expressions
+    pruned = []
+    for e, c in args:
+        if c == False:
+            continue
+        pruned.append((e, c))
+        if c == True:
+            break
+    if not pruned:
+        return Undefined
+    args = pruned
+
     # simplify expressions
     doit = kwargs.pop('doit', None)
+    doit_flag = bool(doit)
+    real_cond_syms = set()
+    if doit_flag and args and isinstance(args[0][1], Basic):
+        real_cond_syms = _implied_real_syms(args[0][1])
+    folded = False
     for i in range(len(args)):
         e, c  = args[i]
         if isinstance(e, Basic):
-            # Skip doit to avoid growth at every call for some integrals
-            # and sums, see sympy/sympy#17165
-            newe = simplify(e, doit=False, **kwargs)
+            newe = simplify(e, doit=doit_flag, **kwargs)
             if newe != e:
                 e = newe
+                if doit_flag and _has_unbound_piecewise(e):
+                    folded = True
         args[i] = (e, c)
+
+    rv = Piecewise(*args)
+    if folded:
+        rv = _piecewise_fold(rv, protect_bound=True)
+        if isinstance(rv, Piecewise):
+            rv = _piecewise_simplify_arguments(
+                rv, _real_cond_syms=real_cond_syms, doit=False, **kwargs)
 
     # restore kwargs flag
     if doit is not None:
         kwargs['doit'] = doit
 
-    return Piecewise(*args)
+    return rv
 
 
 def _piecewise_collapse_arguments(_args):
