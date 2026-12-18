@@ -890,6 +890,9 @@ def sum_add(self, other, method=0):
         args = Mul.make_args(val)
         sumv = next(x for x in args if isinstance(x, Sum))
         constant = Mul(*[x for x in args if x != sumv])
+        bound_vars = {lim[0] for lim in sumv.limits}
+        if constant.free_symbols & bound_vars:
+            return val
         return Sum(constant * sumv.function, *sumv.limits)
 
     if isinstance(self, Mul):
