@@ -703,6 +703,18 @@ def test_Piecewise():
     assert simplify(Piecewise((e1, x < e2), (e3, True))) == \
         Piecewise((s1, x < s2), (s3, True))
 
+    xr, tr = symbols('xr tr', real=True)
+    nr = Symbol('nr', integer=True, positive=True)
+    q = Piecewise((tr, xr < 0), (tr**2, True))
+    assert simplify(1 + Integral(q, (tr, 0, 1)), doit=False) == 1 + Integral(q, (tr, 0, 1))
+    assert simplify(2*Integral(q, (tr, 0, 1)), doit=False) == 2*Integral(q, (tr, 0, 1))
+    assert simplify(sin(xr)**2 + cos(xr)**2 + Integral(q, (tr, 0, 1)), doit=False) == (
+        1 + Integral(q, (tr, 0, 1)))
+    assert simplify(1 + Sum(q, (tr, 0, nr)), doit=False) == 1 + Sum(q, (tr, 0, nr))
+    q_trig = Piecewise((sin(tr)**2 + cos(tr)**2, tr < 0), (2, True))
+    assert simplify(1 + Integral(q_trig, (tr, 0, 1)), doit=False) == (
+        1 + Integral(Piecewise((1, tr < 0), (2, True)), (tr, 0, 1)))
+
 
 def test_polymorphism():
     class A(Basic):

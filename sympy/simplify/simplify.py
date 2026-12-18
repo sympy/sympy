@@ -26,7 +26,8 @@ from sympy.functions.elementary.complexes import unpolarify, Abs, sign
 from sympy.functions.elementary.exponential import ExpBase
 from sympy.functions.elementary.hyperbolic import HyperbolicFunction
 from sympy.functions.elementary.integers import ceiling
-from sympy.functions.elementary.piecewise import (Piecewise, piecewise_fold,
+from sympy.functions.elementary.piecewise import (Piecewise, _piecewise_fold,
+                                                  piecewise_fold,
                                                   piecewise_simplify)
 from sympy.functions.elementary.trigonometric import TrigonometricFunction
 from sympy.functions.special.bessel import (BesselBase, besselj, besseli,
@@ -703,19 +704,19 @@ def simplify(expr, ratio=1.7, measure=count_ops, rational=False, inverse=False, 
     # Deal with Piecewise separately to avoid recursive growth of expressions
     if expr.has(Piecewise):
         # Fold into a single Piecewise
-        expr = piecewise_fold(expr)
+        expr = _piecewise_fold(expr, protect_bound=True)
         # Apply doit, if doit=True
         expr = done(expr)
         # Still a Piecewise?
         if expr.has(Piecewise):
             # Fold into a single Piecewise, in case doit lead to some
             # expressions being Piecewise
-            expr = piecewise_fold(expr)
+            expr = _piecewise_fold(expr, protect_bound=True)
             # kroneckersimp also affects Piecewise
             if expr.has(KroneckerDelta):
                 expr = kroneckersimp(expr)
             # Still a Piecewise?
-            if expr.has(Piecewise):
+            if isinstance(expr, Piecewise):
                 # Do not apply doit on the segments as it has already
                 # been done above, but simplify
                 expr = piecewise_simplify(expr, deep=True, doit=False)
@@ -726,6 +727,11 @@ def simplify(expr, ratio=1.7, measure=count_ops, rational=False, inverse=False, 
                     # As all expressions have been simplified above with the
                     # complete simplify, nothing more needs to be done here
                     return expr
+            elif expr.has(Piecewise):
+                expr = expr.replace(
+                    lambda p: isinstance(p, Piecewise),
+                    lambda p: piecewise_simplify(p, deep=True, doit=False),
+                )
 
     # hyperexpand automatically only works on hypergeometric terms
     # Do this after the Piecewise part to avoid recursive expansion

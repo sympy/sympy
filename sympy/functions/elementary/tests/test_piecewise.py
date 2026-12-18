@@ -4,7 +4,7 @@ from sympy.core.add import Add
 from sympy.core.basic import Basic
 from sympy.core.containers import Tuple
 from sympy.core.expr import unchanged
-from sympy.core.function import (Function, diff, expand)
+from sympy.core.function import (Derivative, Function, Lambda, Subs, diff, expand)
 from sympy.core.mul import Mul
 from sympy.core.mod import Mod
 from sympy.core.numbers import (Float, I, Rational, oo, pi, zoo)
@@ -12,21 +12,33 @@ from sympy.core.relational import (Eq, Ge, Gt, Ne)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.combinatorial.factorials import factorial
-from sympy.functions.elementary.complexes import (Abs, adjoint, arg, conjugate, im, re, transpose)
+from sympy.functions.elementary.complexes import (Abs, adjoint, arg, conjugate, im, re, sign, transpose)
 from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.miscellaneous import (Max, Min, sqrt)
 from sympy.functions.elementary.piecewise import (Piecewise,
-    piecewise_fold, piecewise_exclusive, Undefined, ExprCondPair)
+    _is_unsat_cond, _piecewise_fold, piecewise_fold, piecewise_exclusive,
+    Undefined, ExprCondPair)
 from sympy.functions.elementary.trigonometric import (cos, sin)
 from sympy.functions.special.delta_functions import (DiracDelta, Heaviside)
+from sympy.functions.special.gamma_functions import gamma
+from sympy.functions.special.polynomials import assoc_legendre
+from sympy.geometry.curve import Curve
 from sympy.functions.special.tensor_functions import KroneckerDelta
 from sympy.integrals.integrals import (Integral, integrate)
+from sympy.integrals.transforms import FourierTransform
 from sympy.logic.boolalg import (And, ITE, Not, Or)
+from sympy.matrices.expressions import FunctionMatrix, ZeroMatrix
 from sympy.matrices.expressions.matexpr import MatrixSymbol
+from sympy.matrices.immutable import ImmutableMatrix
 from sympy.printing import srepr
+from sympy.series.limits import Limit
+from sympy.series.sequences import SeqFormula
 from sympy.sets.contains import Contains
-from sympy.sets.sets import Interval
+from sympy.sets.fancysets import ImageSet
+from sympy.sets.sets import FiniteSet, Interval, Union
+from sympy.simplify.simplify import simplify
 from sympy.solvers.solvers import solve
+from sympy.stats import Covariance, Expectation, Normal, Variance
 from sympy.testing.pytest import XFAIL, raises, slow
 from sympy.utilities.lambdify import lambdify
 
@@ -567,6 +579,483 @@ def test_piecewise_simplify():
         (nan, x <= 0), (L/2 - x, L > x), (nan, True))
     assert p.subs(L, y).simplify() == Piecewise(
         (nan, x <= 0), (-x + y/2, x < Max(0, y)), (0, x < y), (nan, True))
+
+    o = Symbol('o')
+    p_int = Piecewise(
+        (Integral(1, (o, 0)) - Integral(1, (o, x)), x < 0),
+        (Integral(1, x) - Integral(1, (o, 0)), True),
+    )
+    assert simplify(p_int) == Piecewise((-x, x < 0), (x, True))
+    assert p_int.simplify() == Piecewise((-x, x < 0), (x, True))
+    assert simplify(p_int, doit=False) == p_int
+
+    k = Symbol('k', integer=True)
+    p_sum = Piecewise((0, x < 0), (y*Sum((x/y)**k, (k, -1, oo)), True))
+    p_sum_simp = p_sum.simplify()
+    assert p_sum_simp == Piecewise(
+        (0, x < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+    assert p_sum_simp.simplify() == p_sum_simp
+
+    xr, t = Symbol('x', real=True), Symbol('t', real=True)
+    f_bound = Piecewise((sin(t)**2 + cos(t)**2, t < 0), (2, True))
+    p_bound_int = Piecewise((Integral(f_bound, (t, -1, 1)), xr < 0), (0, True))
+    p_bound_int_simp = simplify(p_bound_int)
+    assert p_bound_int_simp == Piecewise(
+        (Integral(Piecewise((1, t < 0), (2, True)), (t, -1, 1)), xr < 0),
+        (0, True),
+    )
+    assert p_bound_int_simp.subs(xr, -1).doit() == 3
+
+    p_bound_lam = Piecewise((Lambda(t, f_bound), xr < 0), (Lambda(t, 0), True))
+    assert simplify(p_bound_lam) == Piecewise(
+        (Lambda(t, Piecewise((1, t < 0), (2, True))), xr < 0),
+        (Lambda(t, 0), True),
+    )
+
+    yr = Symbol('y', real=True)
+    u = Piecewise((sin(yr)**2 + cos(yr)**2, yr < 0), (2, True))
+    p_bound_lam0 = Piecewise((Lambda((), u), xr < 0), (Lambda((), 0), True))
+    p_bound_lam0_simp = simplify(p_bound_lam0)
+    assert p_bound_lam0_simp == Piecewise(
+        (Lambda((), Piecewise((1, yr < 0), (2, True))), xr < 0),
+        (Lambda((), 0), True),
+    )
+    assert p_bound_lam0_simp.subs(xr, -1)() == Piecewise((1, yr < 0), (2, True))
+
+    p_bound_lam0_mixed = Piecewise(
+        (Lambda((), u), xr < 0),
+        (y*Sum((x/y)**k, (k, -1, oo)), True),
+    )
+    assert simplify(p_bound_lam0_mixed) == Piecewise(
+        (Lambda((), Piecewise((1, yr < 0), (2, True))), xr < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+
+    img_bound = ImageSet(Lambda(t, f_bound), S.Integers)
+    p_bound_union = Piecewise(
+        (Union(img_bound, FiniteSet(y)), xr < 0),
+        (S.EmptySet, True),
+    )
+    assert simplify(p_bound_union) == Piecewise(
+        (Union(ImageSet(Lambda(t, Piecewise((1, t < 0), (2, True))), S.Integers), FiniteSet(y)), xr < 0),
+        (S.EmptySet, True),
+    )
+
+    p_bound_union_mixed = Piecewise(
+        (Union(img_bound, FiniteSet(y)), xr < 0),
+        (y*Sum((x/y)**k, (k, -1, oo)), True),
+    )
+    assert simplify(p_bound_union_mixed) == Piecewise(
+        (Union(ImageSet(Lambda(t, Piecewise((1, t < 0), (2, True))), S.Integers), FiniteSet(y)), xr < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+
+    i, j = Symbol('i', real=True), Symbol('j', real=True)
+    fmat = FunctionMatrix(
+        2, 2, Lambda((i, j), Piecewise((sin(i)**2 + cos(i)**2, i < j), (0, True))))
+    p_fmat = Piecewise((fmat, xr < 0), (ZeroMatrix(2, 2), True))
+    assert simplify(p_fmat) == Piecewise(
+        (FunctionMatrix(2, 2, Lambda((i, j), Piecewise((1, i < j), (0, True)))), xr < 0),
+        (ZeroMatrix(2, 2), True),
+    )
+
+    p_fmat_mixed = Piecewise((fmat, xr < 0), (y*Sum((x/y)**k, (k, -1, oo)), True))
+    assert simplify(p_fmat_mixed) == Piecewise(
+        (FunctionMatrix(2, 2, Lambda((i, j), Piecewise((1, i < j), (0, True)))), xr < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+
+    f_nested = Piecewise(
+        (Piecewise((sin(t)**2 + cos(t)**2, t < -1), (2, True)), t < 0),
+        (3, True),
+    )
+    p_nested_mixed = Piecewise(
+        (Integral(f_nested, (t, -1, 1)), xr < 0),
+        (y*Sum((x/y)**k, (k, -1, oo)), True),
+    )
+    assert simplify(p_nested_mixed) == Piecewise(
+        (Integral(Piecewise((1, t < -1), (2, t < 0), (3, True)), (t, -1, 1)), xr < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+
+    n_seq = Symbol('n', integer=True)
+    fn_seq = Piecewise((sin(n_seq)**2 + cos(n_seq)**2, n_seq < 0), (2, True))
+    p_seq_mixed = Piecewise(
+        (SeqFormula(fn_seq, (n_seq, -1, 5)), xr < 0),
+        (y*Sum((x/y)**k, (k, -1, oo)), True),
+    )
+    assert simplify(p_seq_mixed) == Piecewise(
+        (SeqFormula(Piecewise((1, n_seq < 0), (2, True)), (n_seq, -1, 5)), xr < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+
+    s_tr = Symbol('s', real=True)
+    p_ft_mixed = Piecewise(
+        (FourierTransform(f_bound, t, s_tr), xr < 0),
+        (y*Sum((x/y)**k, (k, -1, oo)), True),
+    )
+    assert simplify(p_ft_mixed) == Piecewise(
+        (FourierTransform(Piecewise((1, t < 0), (2, True)), t, s_tr), xr < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+
+    f_indef = Piecewise((sin(t)**2 + cos(t)**2, t < 1), (2, True))
+    p_indef = Piecewise((Integral(f_indef, t), xr < 0), (0, True))
+    p_indef_simp = simplify(p_indef)
+    assert p_indef_simp == Piecewise(
+        (Integral(Piecewise((1, t < 1), (2, True)), t), xr < 0),
+        (0, True),
+    )
+    assert p_indef_simp.subs(xr, -1).doit().subs(t, 2) == 3
+
+    zc = Symbol('z')
+    p_complex = Piecewise(
+        (1 + Sum(zc**k, (k, 0, oo)), Eq(sin(t)**2 + cos(t)**2, 1, evaluate=False)),
+        (0, True),
+    )
+    p_complex_simp = simplify(p_complex)
+    assert p_complex_simp == Piecewise(
+        ((zc - 2)/(zc - 1), Abs(zc) < 1),
+        (Sum(zc**k, (k, 0, oo)) + 1, True),
+    )
+    assert expand(p_complex_simp.subs(zc, I/2)) == Rational(9, 5) + Rational(2, 5)*I
+
+    p_complex_ne = Piecewise(
+        (1 + Integral(exp(zc*t), (t, 0, 1)), Eq(sin(xr)**2 + cos(xr)**2, 1, evaluate=False)),
+        (0, True),
+    )
+    p_complex_ne_simp = simplify(p_complex_ne)
+    assert p_complex_ne_simp == Piecewise(
+        ((zc + exp(zc) - 1)/zc, Ne(zc, 0)),
+        (2, True),
+    )
+    assert expand(p_complex_ne_simp.subs(zc, I)) == 1 - I*exp(I) + I
+
+    p_complex_ne_dead = Piecewise(
+        (1 + Integral(exp(zc*t), (t, 0, 1)), Eq(sin(xr)**2 + cos(xr)**2, 1, evaluate=False)),
+        (1, zc < 5),
+    )
+    p_complex_ne_dead_simp = simplify(p_complex_ne_dead)
+    assert p_complex_ne_dead_simp == Piecewise(
+        ((zc + exp(zc) - 1)/zc, Ne(zc, 0)),
+        (2, True),
+    )
+    assert expand(p_complex_ne_dead_simp.subs(zc, I)) == 1 - I*exp(I) + I
+
+    p_complex_abs = Piecewise(
+        (1 + Sum(zc**k, (k, 0, oo)),
+         (Abs(zc) < 2) & Eq(sin(t)**2 + cos(t)**2, 1, evaluate=False)),
+        (0, True),
+    )
+    p_complex_abs_simp = simplify(p_complex_abs)
+    assert p_complex_abs_simp == Piecewise(
+        ((zc - 2)/(zc - 1), (Abs(zc) < 1) & (Abs(zc) < 2)),
+        (Sum(zc**k, (k, 0, oo)) + 1, Abs(zc) < 2),
+        (0, True),
+    )
+    assert expand(p_complex_abs_simp.subs(zc, I/2)) == Rational(9, 5) + Rational(2, 5)*I
+
+    p_complex_abs_branch_real = Piecewise(
+        (1 + Sum(zc**k, (k, 0, oo)),
+         (Abs(zc) < 2) & Eq(sin(t)**2 + cos(t)**2, 1, evaluate=False)),
+        (0, zc < 5),
+        (3, True),
+    )
+    p_complex_abs_branch_real_simp = simplify(p_complex_abs_branch_real)
+    assert p_complex_abs_branch_real_simp == Piecewise(
+        ((zc - 2)/(zc - 1), (Abs(zc) < 1) & (Abs(zc) < 2)),
+        (Sum(zc**k, (k, 0, oo)) + 1, Abs(zc) < 2),
+        (0, zc < 5),
+        (3, True),
+    )
+    assert expand(p_complex_abs_branch_real_simp.subs(zc, I/2)) == Rational(9, 5) + Rational(2, 5)*I
+
+    p_complex_abs_branch_real_partial = Piecewise(
+        (1 + Sum(zc**k, (k, 0, oo)),
+         (Abs(zc) < 2) & Eq(sin(t)**2 + cos(t)**2, 1, evaluate=False)),
+        (0, zc < 5),
+    )
+    p_complex_abs_branch_real_partial_simp = simplify(p_complex_abs_branch_real_partial)
+    assert p_complex_abs_branch_real_partial_simp == Piecewise(
+        ((zc - 2)/(zc - 1), (Abs(zc) < 1) & (Abs(zc) < 2)),
+        (Sum(zc**k, (k, 0, oo)) + 1, Abs(zc) < 2),
+        (0, zc < 5),
+    )
+    assert expand(p_complex_abs_branch_real_partial_simp.subs(zc, I/2)) == Rational(9, 5) + Rational(2, 5)*I
+
+    p_unreachable = Piecewise(
+        (0, Eq(sin(xr)**2 + cos(xr)**2, 1, evaluate=False)),
+        (Limit(xr/Abs(xr), xr, 0, dir='+-'), True),
+        evaluate=False,
+    )
+    assert simplify(p_unreachable) == 0
+
+    p_false_branch = Piecewise(
+        (Limit(xr/Abs(xr), xr, 0, dir='+-'), Eq(sin(xr)**2 + cos(xr)**2, 0, evaluate=False)),
+        (1, True),
+        evaluate=False,
+    )
+    assert simplify(p_false_branch) == 1
+
+    p_all_false = Piecewise(
+        (Limit(xr/Abs(xr), xr, 0, dir='+-'), Eq(sin(xr)**2 + cos(xr)**2, 0, evaluate=False)),
+        evaluate=False,
+    )
+    assert simplify(p_all_false) is S.NaN
+
+    fn_u = Function('f')
+    p_collapse = Piecewise((fn_u(gamma(u)), xr < 0), (0, True))
+    assert simplify(p_collapse) == Piecewise((fn_u(1), xr < 0), (0, True))
+
+    X_rv = Normal('X_rv', 0, 1)
+    u_rv = Piecewise((sin(X_rv)**2 + cos(X_rv)**2, X_rv < 0), (2, True))
+    p_var = Piecewise((Variance(u_rv), xr < 0), (0, True))
+    p_var_simp = simplify(p_var)
+    assert p_var_simp == Piecewise(
+        (Variance(Piecewise((1, X_rv < 0), (2, True))), xr < 0),
+        (0, True),
+    )
+    assert p_var_simp.subs(xr, -1).rewrite(Expectation).doit() == Rational(1, 4)
+
+    p_cov_mixed = Piecewise(
+        (Covariance(u_rv, X_rv), xr < 0),
+        (y*Sum((x/y)**k, (k, -1, oo)), True),
+    )
+    assert simplify(p_cov_mixed) == Piecewise(
+        (Covariance(Piecewise((1, X_rv < 0), (2, True)), X_rv), xr < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+
+    q_part = Piecewise((y + 1, Eq(y, 0)))
+    p_part = Piecewise((q_part, xr < 0), (0, True))
+    p_part_simp = simplify(p_part)
+    assert p_part_simp == Piecewise(
+        (1, Eq(y, 0) & (xr < 0)),
+        (nan, xr < 0),
+        (0, True),
+    )
+    assert p_part_simp.subs({xr: -1, y: 1}) is S.NaN
+    assert p_part_simp.subs({xr: -1, y: 0}) == 1
+    assert p_part_simp.subs({xr: 1, y: 1}) == 0
+
+    p_part_mat = Piecewise(
+        (ImmutableMatrix([[q_part, 7]]), xr < 0),
+        (ZeroMatrix(1, 2), True),
+    )
+    p_part_mat_simp = simplify(p_part_mat)
+    assert p_part_mat_simp == Piecewise(
+        (ImmutableMatrix([[1, 7]]), Eq(y, 0) & (xr < 0)),
+        (ImmutableMatrix([[nan, 7]]), xr < 0),
+        (ZeroMatrix(1, 2), True),
+    )
+    assert p_part_mat_simp.subs({xr: -1, y: 1}) == ImmutableMatrix([[nan, 7]])
+    assert p_part_mat_simp.subs({xr: -1, y: 0}) == ImmutableMatrix([[1, 7]])
+    assert p_part_mat_simp.subs({xr: 1, y: 1}) == ZeroMatrix(1, 2)
+
+    q_max = Piecewise((sin(xr)**2 + cos(xr)**2, xr < 0), (I, True))
+    p_max_unreach = Piecewise((Max(0, q_max), xr < 0), (0, True))
+    assert simplify(p_max_unreach) == Piecewise((1, xr < 0), (0, True))
+
+    q_top = Piecewise((I, xr < 0), (sin(xr)**2 + cos(xr)**2, True))
+    p_top_unreach = Piecewise((0, xr < 0), (Max(0, q_top), True))
+    assert simplify(p_top_unreach) == Piecewise((0, xr < 0), (1, True))
+
+    q_eq_ne = Piecewise((I, Ne(xr, 1)), (sin(xr)**2 + cos(xr)**2, True))
+    p_eq_ne = Piecewise((Max(0, q_eq_ne), Eq(xr, 1)), (0, True))
+    assert simplify(p_eq_ne) == Piecewise((1, Eq(xr, 1)), (0, True))
+
+    q_implied = Piecewise((sin(xr)**2 + cos(xr)**2, xr < 1), (I, True))
+    p_implied = Piecewise((Max(0, q_implied), xr < 0), (0, True))
+    assert simplify(p_implied) == Piecewise((1, xr < 0), (0, True))
+
+    q_eq_lt_gt = Piecewise((I, xr < 0), (I, xr > 0), (sin(xr)**2 + cos(xr)**2, True))
+    p_eq_lt_gt = Piecewise((Max(0, q_eq_lt_gt), Eq(xr, 0)), (0, True))
+    assert simplify(p_eq_lt_gt) == Piecewise((1, Eq(xr, 0)), (0, True))
+
+    p_two_var_part = Piecewise(
+        (ImmutableMatrix([[Piecewise((sin(xr)**2 + cos(xr)**2, xr < 1)), Piecewise((2, y > 0))]]), (xr < 0) & (y < 0)),
+        (ZeroMatrix(1, 2), True),
+    )
+    assert simplify(p_two_var_part) == Piecewise(
+        (ImmutableMatrix([[1, nan]]), (xr < 0) & (y < 0)),
+        (ZeroMatrix(1, 2), True),
+    )
+
+    b_flag = Symbol('b_flag', bool=True)
+    p_bool_neg = Piecewise((0, b_flag), (Max(0, Piecewise((I, b_flag), (sin(xr)**2 + cos(xr)**2, True))), True))
+    assert simplify(p_bool_neg) == Piecewise((0, b_flag), (1, True))
+
+    p_bool_and_neg = Piecewise(
+        (0, b_flag & (xr < 0)),
+        (Max(0, Piecewise((I, b_flag & (xr < 0)), (sin(xr)**2 + cos(xr)**2, True))), True),
+    )
+    assert simplify(p_bool_and_neg) == Piecewise((0, b_flag & (xr < 0)), (1, True))
+
+    xe = Symbol('xe', extended_real=True)
+    assert _is_unsat_cond(And(Eq(xe, oo), xe > 0)) is False
+    p_inf_eq = Piecewise(
+        (Piecewise((sin(y)**2 + cos(y)**2, Eq(xe, oo)), (2, True)), xe > 0),
+        (0, True),
+    )
+    p_inf_eq_fold = _piecewise_fold(p_inf_eq, protect_bound=True)
+    assert p_inf_eq_fold.subs(xe, oo) == sin(y)**2 + cos(y)**2
+    assert p_inf_eq_fold.subs(xe, 1) == 2
+
+    t = Symbol('t', real=True)
+    q_excl = Piecewise((sin(t)**2 + cos(t)**2, t < 0), (2, True))
+    p_excl = Piecewise((assoc_legendre(q_excl, q_excl, y), xr < 0), (0, True))
+    assert simplify(p_excl) == Piecewise(
+        (assoc_legendre(1, 1, y), (t < 0) & (xr < 0)),
+        (assoc_legendre(2, 2, y), xr < 0),
+        (0, True),
+    )
+
+    q_eq_t = Piecewise((sin(t)**2 + cos(t)**2, Eq(t, 0)), (2, True))
+    q_eq_t2 = Piecewise((sin(t)**2 + cos(t)**2, Eq(t**2, 0)), (2, True))
+    p_eq_comp = Piecewise((assoc_legendre(q_eq_t, q_eq_t2, y), xr < 0), (0, True))
+    assert simplify(p_eq_comp) == Piecewise(
+        (assoc_legendre(1, 1, y), Eq(t, 0) & (xr < 0)),
+        (assoc_legendre(2, 2, y), (xr < 0) & Ne(t, 0) & Ne(t**2, 0)),
+        (0, True),
+    )
+
+    k_int = Symbol('k_int', integer=True)
+    n_pos = Symbol('n_pos', integer=True, positive=True)
+    p_subs_sum = Piecewise((1 + Subs(1 + Sum(t**k_int, (k_int, 0, n_pos)), t, 0), xr < 0), (0, True))
+    p_subs_sum_simp = simplify(p_subs_sum)
+    assert p_subs_sum_simp == Piecewise((3, xr < 0), (0, True))
+
+    u_curve = Piecewise((sin(t)**2 + cos(t)**2, t < 0), (2, True))
+    p_curve = Piecewise((Curve((t, u_curve), (t, -1, 1)), xr < 0), (S.EmptySet, True))
+    p_curve_simp = simplify(p_curve)
+    assert isinstance(p_curve_simp.subs(xr, -1), Curve)
+    assert p_curve_simp.subs(xr, -1).arbitrary_point() is not None
+
+    syms_m = [Symbol(f'm_{i}', real=True) for i in range(20)]
+    mat_big = ImmutableMatrix([[
+        Piecewise((sin(s)**2 + cos(s)**2 if i == 0 else 1, s < 0), (2, True))
+        for i, s in enumerate(syms_m)
+    ]])
+    p_mat_big = Piecewise((mat_big, xr < 0), (ZeroMatrix(1, 20), True))
+    p_mat_big_simp = simplify(p_mat_big)
+    assert isinstance(p_mat_big_simp, Piecewise)
+    assert isinstance(p_mat_big_simp.args[0].expr, ImmutableMatrix)
+
+    q_lvl3 = Piecewise((I, xr < 0), (I, xr > 1), (sin(xr)**2 + cos(xr)**2, True))
+    q_lvl2 = Piecewise((0, xr < 0), (Max(0, q_lvl3), xr <= 1), (2, True))
+    p_lvl1 = Piecewise((q_lvl2, xr >= 0), (3, True))
+    assert simplify(p_lvl1) == Piecewise((1, (xr >= 0) & (xr <= 1)), (2, xr > 1), (3, True))
+
+    a_real, b_real = symbols('a_real b_real', real=True)
+    p_lim_sign = Piecewise((Limit(a_real*sign(t), t, 0, dir='+-'), Eq(a_real, 0)), (0, True))
+    assert simplify(p_lim_sign) == 0
+
+    p_lim_abs = Piecewise((Limit(a_real*t/Abs(t), t, 0, dir='+-'), Eq(a_real, 0)), (0, True))
+    assert simplify(p_lim_abs) == 0
+
+    p_lim_abs_other = Piecewise((Limit(a_real*t/Abs(t), t, 0, dir='+-'), Eq(a_real, 0)), (1, True))
+    assert simplify(p_lim_abs_other) == Piecewise((0, Eq(a_real, 0)), (1, True))
+
+    p_lim_abs_unrestricted = Piecewise((Limit(a*t/Abs(t), t, 0, dir='+-'), Eq(a, 0)), (1, True))
+    assert simplify(p_lim_abs_unrestricted) == Piecewise((0, Eq(a, 0)), (1, True))
+
+    p_lim_heaviside = Piecewise((Limit(a_real*Heaviside(t), t, 0, dir='+-'), Eq(a_real, 0) & (y > 0)), (1, True))
+    assert simplify(p_lim_heaviside) == Piecewise((0, Eq(a_real, 0) & (y > 0)), (1, True))
+
+    p_lim_inv = Piecewise((Limit(a_real/t, t, 0, dir='+-'), Eq(a_real, 0)), (1, True))
+    assert simplify(p_lim_inv) == Piecewise((0, Eq(a_real, 0)), (1, True))
+
+    p_lim_chain = Piecewise((Limit(a_real*t/Abs(t), t, 0, dir='+-'), Eq(a_real, b_real) & Eq(b_real, 0)), (1, True))
+    assert simplify(p_lim_chain) == Piecewise((0, Eq(a_real, 0) & Eq(b_real, 0)), (1, True))
+
+    p_lim_doit_false = Piecewise((Limit(a_real*t/Abs(t), t, 0, dir='+-'), Eq(a_real, 0)), (1, True))
+    assert simplify(p_lim_doit_false, doit=False) == Piecewise((Limit(0, t, 0, dir='+-'), Eq(a_real, 0)), (1, True))
+
+    p_int_zero = Piecewise((Integral(a_real*t, (t, 0, oo)), Eq(a_real, 0)), (1, True))
+    assert simplify(p_int_zero) == Piecewise((0, Eq(a_real, 0)), (1, True))
+
+    p_lim_bad = Piecewise((Limit(a_real*t/Abs(t), t, 0, dir='+-'), Eq(a_real, 2)), (0, True))
+    raises(ValueError, lambda: simplify(p_lim_bad))
+
+    f_eq = Function('f')
+    p_self_eq = Piecewise((a_real, Eq(a_real, f_eq(a_real))), (0, True))
+    assert simplify(p_self_eq) == Piecewise((f_eq(a_real), Eq(a_real, f_eq(a_real))), (0, True))
+
+    p_self_eq_fold = Piecewise((a_real*t*Sum(t**k_int, (k_int, 0, n_pos)), Eq(a_real, f_eq(a_real))), (0, True))
+    p_self_eq_fold_simp = simplify(p_self_eq_fold)
+    assert p_self_eq_fold_simp.args[0].expr == (n_pos + 1)*f_eq(a_real)
+    assert p_self_eq_fold_simp.subs(t, 1) == Piecewise(((n_pos + 1)*f_eq(a_real), Eq(a_real, f_eq(a_real))), (0, True))
+
+    g_eq = Function('g')
+    h_eq = Function('h')
+    p_fn_self_fold = Piecewise(
+        (f_eq(a_real)*t*Sum(t**k_int, (k_int, 0, n_pos)), Eq(f_eq(a_real), g_eq(f_eq(a_real)))),
+        (0, True),
+    )
+    assert simplify(p_fn_self_fold).args[0].expr == (n_pos + 1)*g_eq(f_eq(a_real))
+
+    d1 = Derivative(f_eq(a_real), a_real)
+    d2 = Derivative(f_eq(a_real), a_real, 2)
+    p_deriv_self_fold = Piecewise(
+        (d1*t*Sum(t**k_int, (k_int, 0, n_pos)), Eq(d1, g_eq(d1))),
+        (0, True),
+    )
+    assert simplify(p_deriv_self_fold).args[0].expr == (n_pos + 1)*g_eq(d1)
+
+    p_deriv2_self_fold = Piecewise(
+        (d1*t*Sum(t**k_int, (k_int, 0, n_pos)), Eq(d1, d2)),
+        (0, True),
+    )
+    assert simplify(p_deriv2_self_fold).args[0].expr == (n_pos + 1)*d2
+
+    p_fn_self_sum_new_eq = Piecewise(
+        (f_eq(a_real)*Sum(a_real**k_int, (k_int, 0, n_pos)), Eq(f_eq(a_real), g_eq(f_eq(a_real)))),
+        (0, True),
+    )
+    p_fn_self_sum_new_eq_simp = simplify(p_fn_self_sum_new_eq)
+    assert p_fn_self_sum_new_eq_simp.args[0].expr == (n_pos + 1)*g_eq(f_eq(1))
+    assert p_fn_self_sum_new_eq_simp.args[1].expr == (a_real**(n_pos + 1) - 1)*g_eq(f_eq(a_real))/(a_real - 1)
+
+    p_b0_b1_fold = Piecewise(
+        (t*Sum(t**k_int, (k_int, 0, n_pos)), xr < 0),
+        (f_eq(b_real), Eq(f_eq(b_real), g_eq(f_eq(b_real)))),
+        (0, True),
+    )
+    assert simplify(p_b0_b1_fold).args[2].expr == g_eq(f_eq(b_real))
+
+    p_cyc_fold = Piecewise(
+        (f_eq(a_real)*t*Sum(t**k_int, (k_int, 0, n_pos)),
+         Eq(f_eq(a_real), g_eq(b_real)) & Eq(g_eq(b_real), h_eq(f_eq(a_real)))),
+        (0, True),
+    )
+    assert simplify(p_cyc_fold).args[0].expr == (n_pos + 1)*h_eq(g_eq(b_real))
+
+    u_cplx = Piecewise((1, t < 0), (2, True))
+    z_unr = Symbol('z_unr')
+    p_cplx_sum = Piecewise((gamma(u_cplx) + Sum(z_unr**k_int, (k_int, 0, oo)), xr < 0), (0, True))
+    assert simplify(p_cplx_sum).subs({xr: -1, z_unr: I/2}) == (I/2 - 2)/(I/2 - 1)
+
+    p_cplx_int = Piecewise((gamma(u_cplx) + Integral(exp(z_unr*t), (t, 0, 1)), xr < 0), (0, True))
+    assert simplify(p_cplx_int).subs({xr: -1, z_unr: I}) == (I + exp(I) - 1)/I
+
+    p_cplx_branch1 = Piecewise((0, xr < 0), (gamma(u_cplx) + Sum(z_unr**k_int, (k_int, 0, oo)), True))
+    assert simplify(p_cplx_branch1).subs({xr: 1, z_unr: I/2}) == (I/2 - 2)/(I/2 - 1)
+
+    p_lim_nested_unsat = Piecewise(
+        (Limit(a_real*t/Abs(t), t, 0, dir='+-'), And(Eq(a_real, 0), Eq(a_real, 1))),
+        (0, True),
+    )
+    assert simplify(p_lim_nested_unsat) == 0
 
 
 def test_piecewise_solve():
