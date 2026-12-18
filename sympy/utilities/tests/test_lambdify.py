@@ -1461,7 +1461,7 @@ def test_scipy_loggamma_negative_real_axis():
         assert abs(f(complex(v)) - expected) < 1e-12
     assert abs(f(2 + 1j) - complex(loggamma(2 + I).evalf())) < 1e-12
 
-    
+
 def test_scipy_fns():
     if not scipy:
         skip("scipy not installed")
