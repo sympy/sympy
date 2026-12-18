@@ -1266,6 +1266,8 @@ def test_PowerSeriesElement_basics():
     assert (QQ(2) * x) == x * QQ(2)
     assert (QQ(1) / (1 + x)) == 1 / (1 + x)
     assert ((1 + x) / QQ(3)) == (1 + x) / QQ(3)
+    assert hash(x + 1) == hash(1 + x)
+    assert len({x + 1, 1 + x}) == 1
 
     assert (2 + x + 3 * x**2).as_expr() == 2 + _x + 3 * _x**2
     assert (0 + 3 * x**2).as_expr() == 3 * _x**2
