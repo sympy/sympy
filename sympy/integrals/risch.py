@@ -1660,14 +1660,22 @@ def integrate_hyperexponential(a, d, DE, z=None, conds='piecewise'):
 
     qas = qa.as_expr().subs(s)
     qds = qd.as_expr().subs(s)
-    if conds == 'piecewise' and DE.x not in qds.free_symbols:
-        # We have to be careful if the exponent is S.Zero!
-
-        # XXX: Does qd = 0 always necessarily correspond to the exponential
-        # equaling 1?
+    if conds == 'piecewise' and DE.x not in qds.free_symbols and not qds.is_nonzero:
+        # When qds == 0, the exponential's derivative vanishes so exp(u(x))
+        # reduces to a constant exp(u(0)) rather than necessarily 1.
+        u = DE.extargs[DE.level] if DE.extargs is not None else None
+        if u is None and DE.Tfuncs:
+            tfunc = DE.Tfuncs[DE.level](DE.x)
+            if isinstance(tfunc, exp):
+                u = tfunc.args[0]
+        u_poly = u.subs(s).as_poly(DE.x) if u is not None else None
+        t_val = exp(u_poly.eval(0)) if u_poly is not None else S.One
+        s_const = [(z, t_val**-1), (DE.t, t_val)] + [
+            (sym, val) for sym, val in s[1:] if sym != DE.t
+        ]
         ret += Piecewise(
                 (qas/qds, Ne(qds, 0)),
-                (integrate((p - i).subs(DE.t, 1).subs(s), DE.x), True)
+                (integrate((p - i).subs(s_const), DE.x), True)
             )
     else:
         ret += qas/qds
