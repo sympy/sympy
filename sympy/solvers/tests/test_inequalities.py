@@ -12,7 +12,7 @@ from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.exponential import exp, log
 from sympy.functions.elementary.miscellaneous import root, sqrt
 from sympy.functions.elementary.piecewise import Piecewise
-from sympy.functions.elementary.trigonometric import cos, sin, tan
+from sympy.functions.elementary.trigonometric import acot, cos, sin, tan
 from sympy.integrals.integrals import Integral
 from sympy.logic.boolalg import And, Or
 from sympy.polys.polytools import Poly, PurePoly
@@ -557,3 +557,7 @@ def test_issue_31846():
     assert solveset(1/cos(x)**2 >= 1, x, S.Reals).dummy_eq(cos_dom)
     assert solve_univariate_inequality(
         1/sin(x)**2 >= 1, x, relational=False, continuous=True) == S.Reals
+    # Defined points at jump discontinuities must be preserved
+    assert solveset(acot(1 - cos(x)) >= 0, x, S.Reals) == S.Reals
+    assert solveset(acot(1 - cos(x)) > 0, x, S.Reals) == S.Reals
+    assert solveset(acot(1 - cos(x)) >= 0, x, Interval(0, 4*pi)) == Interval(0, 4*pi)

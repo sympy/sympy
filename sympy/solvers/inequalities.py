@@ -8,7 +8,8 @@ from sympy.core import sympify
 from sympy.core.exprtools import factor_terms
 from sympy.core.relational import Relational, Eq, Ne
 from sympy.core.symbol import Symbol, Dummy
-from sympy.sets.sets import Interval, FiniteSet, Union, Intersection
+from sympy.sets.fancysets import ImageSet
+from sympy.sets.sets import Complement, Interval, FiniteSet, Union, Intersection
 from sympy.core.singleton import S
 from sympy.core.function import expand_mul
 from sympy.functions.elementary.complexes import Abs
@@ -563,16 +564,61 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
         elif period is not None:
             frange = function_range(e, gen, domain)
 
+            def _defined_domain():
+                if continuous:
+                    return domain
+                try:
+                    cd = continuous_domain(e, gen, domain)
+                except NotImplementedError:
+                    return None
+                if cd == domain:
+                    return domain
+                excluded = (cd.args[1] if isinstance(cd, Complement) and cd.args[0] == domain
+                            else domain - cd)
+
+                def _holds(pt):
+                    v = e.subs(gen, pt)
+                    if not (v.is_extended_real and v.is_finite):
+                        return False
+                    try:
+                        return expr.func(v, 0) is S.true
+                    except TypeError:
+                        return False
+
+                pieces = excluded.args if isinstance(excluded, Union) else (excluded,)
+                still_excluded = []
+                for piece in pieces:
+                    if isinstance(piece, FiniteSet):
+                        bad = [pt for pt in piece if not _holds(pt)]
+                        if bad:
+                            still_excluded.append(FiniteSet(*bad))
+                    elif (isinstance(piece, ImageSet)
+                          and piece.base_sets == (S.Integers,)
+                          and len(piece.lamda.variables) == 1):
+                        n = piece.lamda.variables[0]
+                        step = (piece.lamda(n + 1) - piece.lamda(n)).simplify()
+                        if (step / period).is_integer:
+                            if not _holds(piece.lamda(0)):
+                                still_excluded.append(piece)
+                        else:
+                            still_excluded.append(piece)
+                    else:
+                        still_excluded.append(piece)
+
+                if not still_excluded:
+                    return domain
+                return Complement(domain, Union(*still_excluded))
+
             rel = expr.rel_op
             if rel in ('<', '<='):
                 if expr.func(frange.sup, 0):
-                    rv = domain if continuous else continuous_domain(e, gen, domain)
+                    rv = _defined_domain()
                 elif not expr.func(frange.inf, 0):
                     rv = S.EmptySet
 
             elif rel in ('>', '>='):
                 if expr.func(frange.inf, 0):
-                    rv = domain if continuous else continuous_domain(e, gen, domain)
+                    rv = _defined_domain()
                 elif not expr.func(frange.sup, 0):
                     rv = S.EmptySet
 
