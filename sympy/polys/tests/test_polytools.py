@@ -3220,6 +3220,24 @@ def test_count_roots():
     raises(PolynomialError, lambda: count_roots(1))
 
 
+def test_count_roots_irrational_bounds():
+    # Bounds that are exact real numbers but not rationals (issue 21301)
+    assert Poly(x - 1, x).count_roots(0, sqrt(2)) == 1
+    assert Poly(x - 1, x).count_roots(0, pi) == 1
+    assert Poly(x - 2, x).count_roots(0, sqrt(2)) == 0
+
+    # A bound that is itself a root is included in the interval
+    assert Poly(x**2 - 2, x).count_roots(0, sqrt(2)) == 1
+    assert Poly(x**2 - 2, x).count_roots(sqrt(2), 2) == 1
+    assert Poly(x**2 - 2, x).count_roots(-sqrt(2), sqrt(2)) == 2
+    assert Poly(x**2 - 2, x).count_roots(sqrt(2), sqrt(2)) == 1
+
+    # A root just outside the bracket must not be counted
+    assert Poly(x**2 - 3, x).count_roots(sqrt(2), sqrt(3)) == 1
+    assert Poly(x**2 - 2, x).count_roots(sqrt(3), 2) == 0
+    assert count_roots(x**3 - x, -pi, pi) == 3
+
+
 def test_count_roots_extension():
 
     p1 = Poly(sqrt(2)*x**2 - 2, x, extension=True)
