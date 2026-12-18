@@ -8,6 +8,7 @@ from sympy.core.sorting import ordered
 from sympy.core.symbol import (Dummy, symbols)
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.matrices.dense import Matrix
+from sympy.matrices.immutable import ImmutableMatrix
 from sympy.combinatorics import RGS_enum, RGS_unrank, Permutation
 from sympy.utilities.iterables import (
     _partition, _set_partitions, binary_partitions, bracelets, capture,
@@ -746,6 +747,19 @@ def test_uniq():
         [([1], 2, 2), (2, [1], 2), (2, 2, [1])]
     assert list(uniq([2, 3, 2, 4, [2], [1], [2], [3], [1]])) == \
         [2, 3, 4, [2], [1], [3]]
+    assert list(uniq([1, [2], 1])) == [1, [2]]
+    assert list(uniq([[1], 2, [1], 2])) == [[1], 2]
+    assert list(uniq(iter([1, [2], 1, [2]]))) == [1, [2]]
+    assert list(uniq([{1}, frozenset({1})])) == [{1}]
+    assert list(uniq([frozenset({1}), {1}])) == [frozenset({1})]
+    assert list(uniq([Matrix([1]), ImmutableMatrix([1])])) == [Matrix([1])]
+    assert list(uniq([ImmutableMatrix([1]), Matrix([1])])) == [ImmutableMatrix([1])]
+
+    def gen():
+        yield 1
+        yield 1 + 'a'
+    raises(TypeError, lambda: list(uniq(gen())))
+    raises(TypeError, lambda: list(uniq(5)))
     f = [1]
     raises(RuntimeError, lambda: [f.remove(i) for i in uniq(f)])
     f = [[1]]
