@@ -2087,22 +2087,19 @@ def uniq(seq, result=None):
         # an iterator can't be changed
         if n is not None and len(seq) != n:
             raise RuntimeError('sequence changed size during iteration')
-    try:
-        seen = set()
-        result = result or []
-        for i, s in enumerate(seq):
-            if not (s in seen or seen.add(s)):
-                yield s
-                check()
-    except TypeError:
-        if s not in result:
-            yield s
-            check()
+    seen = set()
+    result = result or []
+    for s in seq:
+        try:
+            if s in seen:
+                continue
+            seen.add(s)
+        except TypeError:
+            if s in result:
+                continue
             result.append(s)
-        if hasattr(seq, '__getitem__'):
-            yield from uniq(seq[i + 1:], result)
-        else:
-            yield from uniq(seq, result)
+        yield s
+        check()
 
 
 def generate_bell(n):
