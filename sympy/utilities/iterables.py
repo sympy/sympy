@@ -2091,13 +2091,15 @@ def uniq(seq, result=None):
     result = result or []
     for s in seq:
         try:
-            if s in seen:
-                continue
-            seen.add(s)
+            hash(s)
         except TypeError:
-            if s in result:
+            if s in result or any(t is s or t == s for t in seen):
                 continue
             result.append(s)
+        else:
+            if s in seen or s in result:
+                continue
+            seen.add(s)
         yield s
         check()
 

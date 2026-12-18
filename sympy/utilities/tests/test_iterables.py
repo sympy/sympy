@@ -8,6 +8,7 @@ from sympy.core.sorting import ordered
 from sympy.core.symbol import (Dummy, symbols)
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.matrices.dense import Matrix
+from sympy.matrices.immutable import ImmutableMatrix
 from sympy.combinatorics import RGS_enum, RGS_unrank, Permutation
 from sympy.utilities.iterables import (
     _partition, _set_partitions, binary_partitions, bracelets, capture,
@@ -746,6 +747,10 @@ def test_uniq():
     assert list(uniq([1, [2], 1])) == [1, [2]]
     assert list(uniq([[1], 2, [1], 2])) == [[1], 2]
     assert list(uniq(iter([1, [2], 1, [2]]))) == [1, [2]]
+    assert list(uniq([{1}, frozenset({1})])) == [{1}]
+    assert list(uniq([frozenset({1}), {1}])) == [frozenset({1})]
+    assert list(uniq([Matrix([1]), ImmutableMatrix([1])])) == [Matrix([1])]
+    assert list(uniq([ImmutableMatrix([1]), Matrix([1])])) == [ImmutableMatrix([1])]
 
     def gen():
         yield 1
