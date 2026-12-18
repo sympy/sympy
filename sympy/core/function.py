@@ -2486,8 +2486,11 @@ class Subs(Expr):
 
     @property
     def free_symbols(self):
-        return (self.expr.free_symbols - set(self.variables) |
-            set(self.point.free_symbols))
+        free = set(self.expr.free_symbols)
+        for v, p in zip(self.variables, self.point):
+            free.discard(v)
+            free.update(p.free_symbols)
+        return free
 
     @property
     def expr_free_symbols(self):
@@ -2514,14 +2517,42 @@ class Subs(Expr):
         return super().__hash__()
 
     def _hashable_content(self):
-        # Include substitution metadata to distinguish Subs objects that may otherwise have identical canonicalized expressions.
+        # Dependent substitutions cannot be reordered, and compound
+        # patterns can acquire matches after an earlier substitution.
+        variables = self.variables
+        if len(variables) > 1 and (
+            any(not v.is_Symbol for v in variables) or
+            any(p.free_symbols.intersection(variables[i + 1:])
+                for i, p in enumerate(self.point[:-1]))
+        ):
+            return (1,) + self.args
 
         return (
-            self._expr.xreplace(self.canonical_variables),
+            0, self._expr.xreplace(self.canonical_variables),
             len(self.variables),
             tuple(sorted(self.point, key=default_sort_key)),
         ) + tuple(ordered([(v, p) for v, p in
             zip(self.variables, self.point) if not self.expr.has(v)]))
+
+    def _freshen_bound_symbols(self, *, for_traversal=False):
+        # A compound substitution pattern can acquire new matches after
+        # an earlier substitution. Only mask it for structural traversal.
+        if not for_traversal and any(not v.is_Symbol for v in self.variables):
+            return self, {}
+
+        variables = tuple(
+            Dummy(getattr(v, 'name', None), commutative=v.is_commutative)
+            for v in self.variables
+        )
+        # Later substitutions bind occurrences in earlier points, but not
+        # in their own points.
+        later = {}
+        points = []
+        for v, d, p in reversed(list(zip(self.variables, variables, self.point))):
+            points.append(p.xreplace(later))
+            later[v] = d
+        return self.func(self.expr.xreplace(later), variables,
+                         points[::-1]), dict(zip(variables, self.variables))
 
     def _eval_subs(self, old, new):
         # Subs doit will do the variables in order; the semantics

@@ -1372,7 +1372,7 @@ def TR15(rv, max=4, pow=False):
 
         e = rv.exp
         if e % 2 == 1:
-            return TR15(rv.base**(e + 1))/rv.base
+            return TR15(rv.base**(e + 1), max=max, pow=pow)/rv.base
 
         ia = 1/rv
         a = _TR56(ia, sin, cot, lambda x: 1 + x, max=max, pow=pow)
@@ -1405,7 +1405,7 @@ def TR16(rv, max=4, pow=False):
 
         e = rv.exp
         if e % 2 == 1:
-            return TR15(rv.base**(e + 1))/rv.base
+            return TR16(rv.base**(e + 1), max=max, pow=pow)/rv.base
 
         ia = 1/rv
         a = _TR56(ia, cos, tan, lambda x: 1 + x, max=max, pow=pow)
@@ -2025,7 +2025,7 @@ def _osbornei(e, d):
         if not isinstance(rv, (TrigonometricFunction, HyperbolicFunction)):
             return rv
         if isinstance(rv, HyperbolicFunction):
-            a = rv.args[0].xreplace({d: I})
+            a = rv.args[0].xreplace({d: -I})
             return rv.func(a)
         const, x = rv.args[0].as_independent(d, as_Add=True)
         a = x.xreplace({d: S.One}) + const*I
@@ -2087,7 +2087,7 @@ def hyper_as_trig(rv):
     d = Dummy()
 
     return _osborne(masked, d), lambda x: collect(signsimp(
-        _osbornei(x, d).xreplace(dict(reps))), S.ImaginaryUnit)
+        _osbornei(x, d).xreplace({d: -I}).xreplace(dict(reps))), I)
 
 
 def sincos_to_sum(expr):

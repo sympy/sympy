@@ -259,7 +259,7 @@ class LatexPrinter(Printer):
         If the parenthesize_super option is set, protect with parentheses, else
         wrap in braces.
         """
-        if "^" in s:
+        if "^" in s or "'" in s:
             if self._settings['parenthesize_super']:
                 return self._add_parens(s)
             else:
@@ -681,7 +681,7 @@ class LatexPrinter(Printer):
             elif self._settings['fold_frac_powers'] and q != 1:
                 base = self.parenthesize(expr.base, PRECEDENCE['Pow'])
                 # issue #12886: add parentheses for superscripts raised to powers
-                if expr.base.is_Symbol:
+                if expr.base.is_Symbol or (expr.base.is_Float and not expr.base.is_negative):
                     base = self.parenthesize_super(base)
                 if expr.base.is_Function:
                     return self._print(expr.base, exp="%s/%s" % (p, q))
@@ -1986,6 +1986,9 @@ class LatexPrinter(Printer):
         def block(content, ncols):
             return block_str.replace('%COLS%', 'c'*ncols) % content
 
+        if 0 in expr.shape:
+            return block("", 0)
+
         level_str: list[list[str]] = [[] for i in range(expr.ndim + 1)]
         shape_ranges = [list(range(i)) for i in expr.shape]
         for outer_i in itertools.product(*shape_ranges):
@@ -2898,10 +2901,16 @@ class LatexPrinter(Printer):
     def _print_Quaternion(self, expr):
         # TODO: This expression is potentially confusing,
         # shall we print it as `Quaternion( ... )`?
-        s = [self.parenthesize(i, PRECEDENCE["Mul"], strict=True)
-             for i in expr.args]
-        a = [s[0]] + [i+" "+j for i, j in zip(s[1:], "ijk")]
-        return " + ".join(a)
+        tex = ""
+        for c, unit in zip(expr.args, ("", " i", " j", " k")):
+            neg = c.could_extract_minus_sign()
+            term = self.parenthesize(-c if neg else c, PRECEDENCE["Mul"],
+                                     strict=True) + unit
+            if tex:
+                tex += (" - " if neg else " + ") + term
+            else:
+                tex = ("- " if neg else "") + term
+        return tex
 
     def _print_QuotientRing(self, R):
         # TODO nicer fractions for few generators...
@@ -3039,6 +3048,8 @@ class LatexPrinter(Printer):
 
     def _print_mpq(self, expr):
         return str(expr)
+
+    _print_PythonMPQ = _print_mpq
 
     def _print_fmpz(self, expr):
         return str(expr)

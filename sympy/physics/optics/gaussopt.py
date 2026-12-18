@@ -42,15 +42,16 @@ __all__ = [
 ]
 
 
+from sympy.external.mpmath import prec_to_dps
+
 from sympy.core.expr import Expr
-from sympy.core.numbers import (I, pi)
+from sympy.core.numbers import (Float, I, Rational, pi)
 from sympy.core.sympify import sympify
-from sympy.functions.elementary.complexes import (im, re)
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import atan2
 from sympy.matrices.dense import Matrix, MutableDenseMatrix
-from sympy.polys.rationaltools import together
-from sympy.utilities.misc import filldedent
+from sympy.polys.polytools import cancel
+from sympy.utilities.misc import as_int, filldedent
 
 ###
 # A, B, C, D matrices
@@ -133,13 +134,102 @@ class RayTransferMatrix(MutableDenseMatrix):
         elif isinstance(other, GeometricRay):
             return GeometricRay(Matrix(self)*Matrix(other))
         elif isinstance(other, BeamParameter):
-            temp = Matrix(self)*Matrix(((other.q,), (1,)))
-            q = (temp[0]/temp[1]).expand(complex=True)
-            return BeamParameter(other.wavelen,
-                                 together(re(q)),
-                                 z_r=together(im(q)))
+            return self.apply_beam(other)
         else:
             return Matrix.__mul__(self, other)
+
+    def apply_beam(self, beam, *, ndig=None):
+        """Transform a Gaussian beam with exact intermediate arithmetic.
+
+        Parameters
+        ==========
+
+        beam : BeamParameter
+            Incident beam.
+        ndig : int or None, optional
+            By default, exact matrix entries and beam coordinates give
+            exact results. If any contain Floats, their stored values are
+            rationalized and the results are evaluated at the highest
+            decimal precision among those Floats. Multiplication by a beam
+            uses this default.
+            A positive integer rounds Float inputs to that many digits
+            before rationalization and evaluates the results to that
+            precision, even for exact inputs.
+            Wavelength is retained unchanged. The refractive index is
+            divided by the determinant of the ray transfer matrix, as
+            implied by the optical invariant in the height-angle convention.
+            A unit determinant leaves the index unchanged. Otherwise, Float
+            atoms in the incident index are rationalized just as matrix
+            entries are. The index is evaluated at the requested precision,
+            or at the highest precision of the Floats in the matrix and
+            incident index, independently of the beam coordinates. If both
+            the matrix and index are exact, the new index remains exact.
+            Physical admissibility is not checked.
+            Requested precision does not recover accuracy lost in the inputs.
+
+        Examples
+        ========
+
+        >>> from sympy.physics.optics import BeamParameter, ThinLens
+        >>> p = BeamParameter(1, 1, z_r=2)
+        >>> (ThinLens(2)*p).q
+        -6/5 + 8*I/5
+        >>> ThinLens(2).apply_beam(p, ndig=3).q
+        -1.2 + 1.6*I
+        """
+        if ndig is not None:
+            ndig = as_int(ndig)
+            if ndig < 1:
+                raise ValueError('ndig must be positive')
+        n_dig = ndig
+        vals = [*self, beam.z, beam.z_r]
+        matrix_floats = set().union(*(v.atoms(Float) for v in self))
+        floats = matrix_floats | beam.z.atoms(Float) | beam.z_r.atoms(Float)
+        if floats:
+            if ndig is None:
+                ndig = max(prec_to_dps(f._prec) for f in floats)
+                reps = {f: Rational(f) for f in floats}
+            else:
+                reps = {f: Rational(f.evalf(ndig)) for f in floats}
+            vals = [v.xreplace(reps) for v in vals]
+        A, B, C, D, z, r = vals
+        det = A*D - B*C
+        den = None
+        if all(v.is_real for v in vals):
+            # Use a common denominator for the real and imaginary parts of q.
+            a, dz = z.as_numer_denom()
+            b, dr = r.as_numer_denom()
+            if dz == dr:
+                d = dz
+            else:
+                a, b, d = a*dr, b*dz, dz*dr
+            v = C*a + D*d
+            t = C*b
+            den = v**2 + t**2
+        if den is None or den.is_zero is True:
+            q = z + I*r
+            rp, ip = ((A*q + B)/(C*q + D)).expand(complex=True).as_real_imag()
+        else:
+            # Real and imaginary parts of (A*q + B)/(C*q + D).
+            u = A*a + B*d
+            rp = (u*v + (A*b)*t)/den
+            ip = b*d*det/den
+        rp, ip = cancel(rp), cancel(ip)
+        n = beam.n
+        if det != 1:
+            n_floats = n.atoms(Float)
+            if n_floats:
+                n = n.xreplace({f: Rational(f if n_dig is None else f.evalf(n_dig))
+                                for f in n_floats})
+            n = cancel(n/det)
+            n_floats |= matrix_floats
+            if n_floats:
+                if n_dig is None:
+                    n_dig = max(prec_to_dps(f._prec) for f in n_floats)
+                n = n.evalf(n_dig)
+        if ndig is not None:
+            rp, ip = rp.evalf(ndig), ip.evalf(ndig)
+        return BeamParameter(beam.wavelen, rp, z_r=ip, n=n)
 
     @property
     def A(self):

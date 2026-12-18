@@ -773,8 +773,13 @@ def _is_function_class_equation(func_class, f, symbol):
 
 def _solve_as_rational(f, symbol, domain):
     """ solve rational functions"""
+    original_f = f
     f = together(_mexpand(f, recursive=True), deep=True)
     g, h = fraction(f)
+    if g.is_zero:
+        excluded = Union(*[_solveset(d, symbol, domain)
+                           for d in denoms(original_f, symbol)])
+        return domain - excluded
     if not h.has(symbol):
         try:
             return _solve_as_poly(g, symbol, domain)
@@ -957,8 +962,8 @@ def _solve_trig1(f, symbol, domain):
 def _solve_trig2(f, symbol, domain):
     """Secondary helper to solve trigonometric equations,
     called when first helper fails """
-    f = trigsimp(f)
     f_original = f
+    f = trigsimp(f)
     trig_functions = f.atoms(sin, cos, tan, sec, cot, csc)
     trig_arguments = [e.args[0] for e in trig_functions]
     denominators = []
@@ -1006,15 +1011,20 @@ def _solve_trig2(f, symbol, domain):
         return ConditionSet(symbol, Eq(f_original, 0), domain)
     solns = solveset(g, y, S.Reals) - solveset(h, y, S.Reals)
 
-    if isinstance(solns, FiniteSet):
-        result = Union(*[invert_real(tan(symbol/mu), s, symbol)[1]
-                       for s in solns])
-        dsol = invert_real(tan(symbol/mu), oo, symbol)[1]
-        if degree(h) > degree(g):                   # If degree(denom)>degree(num) then there
-            result = Union(result, dsol)            # would be another sol at Lim(denom-->oo)
+    if isinstance(solns, FiniteSet) or solns is S.EmptySet:
+        result = Union(*[
+            invert_real(tan(symbol/mu), s, symbol)[1]
+            for s in solns
+        ])
+        if (degree(h) > degree(g) and
+                domain_check(f_original, symbol, mu*pi/2)):
+            # The transformed rational function vanishes at tangent
+            # infinity. Include these points only if the original
+            # expression is defined there.
+            n = Dummy('n', integer=True)
+            dsol = imageset(n, mu*pi*n + mu*pi/2, S.Integers)
+            result = Union(result, dsol)
         return Intersection(result, domain)
-    elif solns is S.EmptySet:
-        return S.EmptySet
     else:
         return ConditionSet(symbol, Eq(f_original, 0), S.Reals)
 
@@ -1024,6 +1034,8 @@ def _solve_as_poly(f, symbol, domain=S.Complexes):
     Solve the equation using polynomial techniques if it already is a
     polynomial equation or, with a change of variables, can be made so.
     """
+    if f.is_zero:
+        return domain
     result = None
     if f.is_polynomial(symbol):
         solns = roots(f, symbol, cubics=True, quartics=True,

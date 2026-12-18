@@ -60,6 +60,36 @@ def test_gosper_sum():
         + 1/(gamma(a)*gamma(b))
 
 
+def test_gosper_sum_removable_endpoint():
+    n = Symbol('n', integer=True, positive=True)
+    assert gosper_sum(k*(n - k), (k, 1, n)) == n*(n - 1)*(n + 1)/6
+    f = 2*n**2 + 2*n - k*(2*n + 2)
+    assert gosper_sum(f, (k, 1, n)) == n*(n - 1)*(n + 1)
+    f = (n + 1)**2 - n**2 - 2*k - 1
+    assert gosper_sum(f, (k, 1, n)) == n*(n - 1)
+    f = ((n + 1)**2 - n**2 - 2*k - 1)*2**(a*k)
+    assert gosper_sum(f, (k, 0, n)).subs({n: 1, a: 2}) == 2
+
+
+def test_gosper_sum_removable_endpoint_repeated_roots():
+    n = Symbol('n', integer=True, nonnegative=True)
+    assert gosper_sum((k - n)**2, (k, 0, n)) == n*(n + 1)*(2*n + 1)/6
+    assert gosper_sum(k**2*(n - k)**2, (k, 0, n)) == (
+        n*(n - 1)*(n + 1)*(n**2 + 1)/30)
+    assert gosper_sum((k - n)*(k - n + 1), (k, 0, n)) == (
+        n*(n - 1)*(n + 1)/3)
+    f = 2**k*(k - n)*(k - n + 1)*(k - n + 2)
+    assert gosper_sum(f, (k, 0, n)) == -12*2**n + n**3 + 3*n**2 + 8*n + 12
+
+
+def test_gosper_sum_removable_endpoint_factorial():
+    n = Symbol('n', integer=True, nonnegative=True)
+    f = (k - n)*(k*n - 1)*factorial(k)
+    r = gosper_sum(f, (k, 0, n))
+    assert r == n**2 - n*factorial(n) + n - factorial(n) + 1
+    assert r.subs(n, 0) == 0
+
+
 def test_gosper_sum_indefinite():
     assert gosper_sum(k, k) == k*(k - 1)/2
     assert gosper_sum(k**2, k) == k*(k - 1)*(2*k - 1)/6

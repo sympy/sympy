@@ -1,5 +1,5 @@
 from __future__ import annotations
-from sympy.assumptions.ask import Q
+from sympy import Q, ask
 from sympy.core.basic import Basic
 from sympy.core.expr import Expr
 from sympy.core.mul import Mul
@@ -49,3 +49,56 @@ def test_exactlyonearg():
         Or((Q.positive(x) | Q.negative(x)) &
         ~(Q.positive(y) | Q.negative(y)), (Q.positive(y) | Q.negative(y)) &
         ~(Q.positive(x) | Q.negative(x)))
+
+
+def test_mul_one_imaginary_two_real():
+    x, y, z = symbols('x y z')
+    expr = x * y * z
+
+    # Test all three possible positions of the imaginary variable
+    for imaginary, real1, real2 in [
+        (x, y, z),
+        (y, x, z),
+        (z, x, y),
+    ]:
+        assumptions = (
+            Q.imaginary(imaginary) &
+            Q.real(real1) &
+            Q.real(real2) &
+            ~Q.zero(x) &
+            ~Q.zero(y) &
+            ~Q.zero(z)
+        )
+
+        assert ask(Q.imaginary(expr), assumptions) is True
+
+
+def test_mul_two_imaginary_one_real():
+    x, y, z = symbols('x y z')
+    expr = x * y * z
+
+    assumptions = (
+        Q.imaginary(x) &
+        Q.imaginary(y) &
+        Q.real(z) &
+        ~Q.zero(x) &
+        ~Q.zero(y) &
+        ~Q.zero(z)
+    )
+
+    # The product must not be incorrectly inferred as imaginary
+    assert ask(Q.imaginary(expr), assumptions) is not True
+
+
+def test_mul_all_real():
+    x, y, z = symbols('x y z')
+    expr = x * y * z
+
+    assumptions = (
+        Q.real(x) &
+        Q.real(y) &
+        Q.real(z)
+    )
+
+    assert ask(Q.real(expr), assumptions) is True
+    assert ask(Q.imaginary(expr), assumptions) is False
