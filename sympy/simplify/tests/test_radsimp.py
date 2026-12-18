@@ -19,7 +19,7 @@ from sympy.simplify.radsimp import (collect, collect_const, fraction, radsimp, r
 from sympy.core.expr import unchanged
 from sympy.core.mul import _unevaluated_Mul as umul
 from sympy.simplify.radsimp import (_unevaluated_Add,
-    collect_sqrt, fraction_expand, collect_abs)
+    collect_sqrt, fraction_expand, collect_abs, split_surds)
 from sympy.testing.pytest import raises
 
 
@@ -526,3 +526,27 @@ def test_issue_19719():
 def test_issue_21355():
     assert radsimp(1/(x + sqrt(x**2))) == 1/(x + sqrt(x**2))
     assert radsimp(1/(x - sqrt(x**2))) == 1/(x - sqrt(x**2))
+
+
+def test_issue_25323():
+    d = I + sqrt(2) + sqrt(6) + sqrt(10) + sqrt(7)
+    assert radsimp(1/d) == 1/d
+    n, den = fraction(radsimp(1/d, max_terms=5))
+    assert den == 1426326
+    assert (n*d).expand() == den
+
+    d2 = 1 + I + sqrt(2) + sqrt(3) + sqrt(5)
+    n2, den2 = fraction(radsimp(1/d2))
+    assert den2 == 25202
+    assert (n2*d2).expand() == den2
+
+    d3 = 1 + I*sqrt(2) + sqrt(3) + sqrt(5) + sqrt(7)
+    n3, den3 = fraction(radsimp(1/d3))
+    assert den3 == 1219058
+    assert (n3*d3).expand() == den3
+
+    assert split_surds(1 + I) == (-1, 1, 1)
+    assert split_surds(sqrt(2) + I*sqrt(2) + sqrt(3)) == (2, 1 + I, sqrt(3))
+    assert split_surds(16*I*sqrt(35) + 48*I*sqrt(7) + 92) == (
+        35, 48*sqrt(5)*I/5 + 16*I, 92)
+    raises(ValueError, lambda: split_surds(x + y))

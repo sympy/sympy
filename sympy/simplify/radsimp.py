@@ -1031,7 +1031,7 @@ def radsimp(expr, symbolic=True, max_terms=4):
 def rad_rationalize(num, den):
     """
     Rationalize ``num/den`` by removing square roots in the denominator;
-    num and den are sum of terms whose squares are positive rationals.
+    num and den are sum of terms whose squares are rationals.
 
     Examples
     ========
@@ -1176,40 +1176,64 @@ expand_fraction = fraction_expand
 
 def split_surds(expr):
     """
-    Split an expression with terms whose squares are positive rationals
+    Split an expression with terms whose squares are rationals
     into a sum of terms whose surds squared have gcd equal to g
     and a sum of terms with surds squared prime with g.
 
     Examples
     ========
 
-    >>> from sympy import sqrt
+    >>> from sympy import I, sqrt
     >>> from sympy.simplify.radsimp import split_surds
     >>> split_surds(3*sqrt(3) + sqrt(5)/7 + sqrt(6) + sqrt(10) + sqrt(15))
     (3, sqrt(2) + sqrt(5) + 3, sqrt(10) + sqrt(5)/7)
+    >>> split_surds(1 + I)
+    (-1, 1, 1)
     """
     args = sorted(expr.args, key=default_sort_key)
-    coeff_muls = [x.as_coeff_Mul() for x in args]
-    surds = [x[1]**2 for x in coeff_muls if x[1].is_Pow]
-    surds.sort(key=default_sort_key)
+    coeff_muls = []
+    for x in args:
+        c, s = x.as_coeff_Mul()
+        has_i = False
+        if s is S.ImaginaryUnit:
+            has_i = True
+            s = S.One
+        elif s.is_Mul and S.ImaginaryUnit in s.args:
+            has_i = True
+            s = Mul(*[a for a in s.args if a is not S.ImaginaryUnit])
+        coeff_muls.append((c, s, has_i))
+
+    surds = sorted(
+        {s.base for _, s, _ in coeff_muls if s.is_Pow and s.exp == S.Half},
+        key=default_sort_key,
+    )
+    if not surds:
+        a1v = [c*s for c, s, has_i in coeff_muls if has_i]
+        if not a1v:
+            raise ValueError("Expression has no surds to split")
+        a2v = [c*s for c, s, has_i in coeff_muls if not has_i]
+        return -S.One, Add(*a1v), Add(*a2v)
+
     g, b1, b2 = _split_gcd(*surds)
     g2 = g
     if not b2 and len(b1) >= 2:
         b1n = [x/g for x in b1]
         b1n = [x for x in b1n if x != 1]
         # only a common factor has been factored; split again
-        g1, b1n, b2 = _split_gcd(*b1n)
-        g2 = g*g1
+        if b1n:
+            g1, b1n, b2 = _split_gcd(*b1n)
+            g2 = g*g1
     a1v, a2v = [], []
-    for c, s in coeff_muls:
+    for c, s, has_i in coeff_muls:
+        coeff = c*S.ImaginaryUnit if has_i else c
         if s.is_Pow and s.exp == S.Half:
             s1 = s.base
             if s1 in b1:
-                a1v.append(c*sqrt(s1/g2))
+                a1v.append(coeff*sqrt(s1/g2))
             else:
-                a2v.append(c*s)
+                a2v.append(coeff*s)
         else:
-            a2v.append(c*s)
+            a2v.append(coeff*s)
     a = Add(*a1v)
     b = Add(*a2v)
     return g2, a, b
