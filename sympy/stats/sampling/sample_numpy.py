@@ -1,15 +1,11 @@
 from __future__ import annotations
 from functools import singledispatch
 
-from sympy.external import import_module
 from sympy.stats.crv_types import BetaDistribution, ChiSquaredDistribution, ExponentialDistribution, GammaDistribution, \
     LogNormalDistribution, NormalDistribution, ParetoDistribution, UniformDistribution, FDistributionDistribution, GumbelDistribution, LaplaceDistribution, \
     LogisticDistribution, RayleighDistribution, TriangularDistribution
 from sympy.stats.drv_types import GeometricDistribution, PoissonDistribution, ZetaDistribution
 from sympy.stats.frv_types import BinomialDistribution, HypergeometricDistribution
-
-
-numpy = import_module('numpy')
 
 
 @singledispatch
@@ -43,7 +39,9 @@ def _(dist: GammaDistribution, size, rand_state):
 
 @do_sample_numpy.register(GumbelDistribution)
 def _(dist: GumbelDistribution, size, rand_state):
-    return rand_state.gumbel(loc = float(dist.mu), scale = float(dist.beta), size=size)
+    if dist.minimum:
+        return -rand_state.gumbel(loc=-float(dist.mu), scale=float(dist.beta), size=size)
+    return rand_state.gumbel(loc=float(dist.mu), scale=float(dist.beta), size=size)
 
 @do_sample_numpy.register(LaplaceDistribution)
 def _(dist: LaplaceDistribution, size, rand_state):
@@ -67,11 +65,11 @@ def _(dist: RayleighDistribution, size, rand_state):
 
 @do_sample_numpy.register(ParetoDistribution)
 def _(dist: ParetoDistribution, size, rand_state):
-    return (numpy.random.pareto(a=float(dist.alpha), size=size) + 1) * float(dist.xm)
+    return (rand_state.pareto(a=float(dist.alpha), size=size) + 1) * float(dist.xm)
 
 @do_sample_numpy.register(TriangularDistribution)
 def _(dist: TriangularDistribution, size, rand_state):
-    return rand_state.triangular(left = float(dist.a), mode = float(dist.b), right = float(dist.c), size=size)
+    return rand_state.triangular(left=float(dist.a), mode=float(dist.c), right=float(dist.b), size=size)
 
 @do_sample_numpy.register(UniformDistribution)
 def _(dist: UniformDistribution, size, rand_state):
@@ -103,4 +101,4 @@ def _(dist: BinomialDistribution, size, rand_state):
 
 @do_sample_numpy.register(HypergeometricDistribution)
 def _(dist: HypergeometricDistribution, size, rand_state):
-    return rand_state.hypergeometric(ngood = int(dist.N), nbad = int(dist.m), nsample = int(dist.n), size=size)
+    return rand_state.hypergeometric(ngood=int(dist.m), nbad=int(dist.N - dist.m), nsample=int(dist.n), size=size)
