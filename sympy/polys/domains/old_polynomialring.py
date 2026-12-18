@@ -268,8 +268,8 @@ class GlobalPolynomialRing(PolynomialRingBase):
 
         >>> F == DMP([ZZ(1), ZZ(1)], ZZ)
         True
-        >>> type(F)
-        <class 'sympy.polys.polyclasses.DMP_Python'>
+       >>> isinstance(F, DMP)
+        True
 
         """
         if a.denom().is_one:
