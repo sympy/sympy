@@ -2278,6 +2278,10 @@ def test_gcd():
     assert gcd(f, g, x) == h
     assert lcm(f, g, x) == r
 
+    # A Python int or string generator used to raise AttributeError.
+    assert gcd(0, 0, 0) == 0
+    assert gcd(f, g, 'x') == h
+
     assert cofactors(f, g, (x,)) == (h, s, t)
     assert gcd(f, g, (x,)) == h
     assert lcm(f, g, (x,)) == r
