@@ -1805,7 +1805,7 @@ def _zero_product_core(expr, symbols):
     return Mul(*keep)
 
 
-def _retry_system(exprs, symbols, **flags):
+def _retry_system(exprs, symbols, dens, **flags):
     """Rebuild a failed subsystem without inverting the input equations."""
     from sympy.solvers.solveset import solveset
 
@@ -1836,20 +1836,24 @@ def _retry_system(exprs, symbols, **flags):
             break
 
     remaining = []
-    for e in pending:
+    for original, e in zip(exprs, pending):
         if not e.has(*free):
             e = simplify(e)
             if e.is_zero is False:
                 return False, []
             if e.is_zero is True:
                 continue
+            # A residual parameter constraint from an original polynomial
+            # cannot be treated as an unconditional solution.
+            if e.free_symbols and original.is_polynomial(*symbols):
+                return False, []
         remaining.append(e)
     pending[:] = remaining
 
     # Intersect complete one-variable solution sets before selecting a
     # branch. An unresolved intersection does not prove inconsistency.
     for s in list(free):
-        group = [e for e in pending if e.free_symbols == {s}]
+        group = [e for e in pending if e.free_symbols.intersection(free) == {s}]
         if len(group) < 2:
             continue
         domain = S.Reals if s.is_real else S.Complexes
@@ -1893,6 +1897,8 @@ def _retry_system(exprs, symbols, **flags):
     if flags.get('check', True):
         answers = [r for r in answers if not any(
             checksol(eq, r, **flags) is False for eq in exprs)]
+        answers = [r for r in answers if not any(
+            _reject_by_denominator(d, r, **flags) for d in dens)]
     return False, answers
 
 
@@ -1994,8 +2000,8 @@ def _solve_system(exprs, symbols, **flags):
             else:
                 result = solve_linear_system(matrix, *symbols, **flags)
             if result is None:
-                if retry:
-                    return _retry_system(exprs, symbols, **flags)
+                if retry and any(not e.is_polynomial(*symbols) for e in exprs):
+                    return _retry_system(exprs, symbols, dens, **flags)
                 return False, []
             result = [result] if result else []
             if failed:
@@ -2039,7 +2045,7 @@ def _solve_system(exprs, symbols, **flags):
                     result = solve_poly_system(polys, *symbols)
                     if result is None:
                         if retry:
-                            return _retry_system(exprs, symbols, **flags)
+                            return _retry_system(exprs, symbols, dens, **flags)
                         return False, []
                     if result:
                         solved_syms = symbols

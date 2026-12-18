@@ -2850,3 +2850,19 @@ def test_retry_affine_and_periodic():
     n, = family[w].free_symbols
     assert n.is_integer and family[w] == 2*pi*I*(2*n + 1)
     assert family[z] == 3*family[w]
+
+
+def test_retry_constraints():
+    x, y, a, b = symbols('x y a b', real=True)
+    linear = [x - exp(a), x - exp(b)]
+    assert solve(linear, x, dict=True) == []
+    assert solve(linear + [y*exp(x)], (x, y), dict=True) == []
+
+    z = Symbol('z')
+    p = Symbol('p', positive=True)
+    pair = [exp(z) - 1, exp(z/2) + 1]
+    root = 2*pi*I
+    assert solve(pair + [p*(z - root)*exp(z)], z, dict=True) == [{z: root}]
+    fixed = pair + [x, z - root]
+    assert solve(fixed + [x/(x + z - root)], (x, z), dict=True) == []
+    assert solve(fixed + [x/(x + z)], (x, z), dict=True) == [{x: 0, z: root}]
