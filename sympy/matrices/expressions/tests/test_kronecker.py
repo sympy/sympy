@@ -1,6 +1,9 @@
 from __future__ import annotations
 from sympy.core.mod import Mod
-from sympy.core.numbers import I
+from sympy.core.numbers import I, Integer
+from sympy.core.parameters import evaluate
+from sympy.core.singleton import S
+from sympy.functions.elementary.trigonometric import sin
 from sympy.core.symbol import symbols
 from sympy.functions.elementary.integers import floor
 from sympy.matrices.dense import (Matrix, eye)
@@ -334,3 +337,15 @@ def test_KroneckerProduct_power():
     # Identity and ZeroMatrix combinations
     assert KroneckerProduct(Identity(n), Identity(m))**2 == Identity(n*m)
     assert KroneckerProduct(ZeroMatrix(n, n), A)**2 == ZeroMatrix(n**2, n**2)
+
+
+def test_kronecker_product_evaluate_false():
+    # gh-25616: kronecker_product called under evaluate(False) must not
+    # corrupt the entries of the result.
+    with evaluate(False):
+        A = Matrix([[sin(Integer(i)*Integer(j)*S.Pi/Integer(3))
+                     for i in range(1, 3)] for j in range(1, 3)])
+        B2 = kronecker_product(A, A)
+    B1 = kronecker_product(A, A)
+    assert B2.evalf() == B1.evalf()
+    assert B2.doit() == B1
