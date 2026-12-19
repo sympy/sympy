@@ -906,15 +906,20 @@ def test_evalf_mul_infinity_sign():
 
     assert Mul(0, oo, evaluate=False).evalf() == nan
 
-    # Additional edge cases
     assert Mul(oo, oo, evaluate=False).evalf() == oo
     assert Mul(-oo, oo, evaluate=False).evalf() == -oo
     assert Mul(-1, zoo, evaluate=False).evalf() == zoo
-    # Complex finite factors
     assert Mul(1 + I, oo, evaluate=False).evalf() == oo
     assert Mul(1 + I, -oo, evaluate=False).evalf() == -oo
     assert Mul(Float(1) + I*Float(1), oo, evaluate=False).evalf() == oo
     assert Mul(Rational(1, 2) + I, oo, evaluate=False).evalf() == oo
+    assert Mul(I, I, oo, evaluate=False).evalf() == -oo
+    assert Mul(-1, I, I, oo, evaluate=False).evalf() == oo
+    assert Mul(I, -I, -oo, evaluate=False).evalf() == -oo
+    assert Mul(1 + I, -1 + I, oo, evaluate=False).evalf() == -oo
+    assert Mul(1 + I, 1 - I, -oo, evaluate=False).evalf() == -oo
+    assert Mul(1 + I, I, 1 + I, oo, evaluate=False).evalf() == -oo
+    assert Mul(Float(1) + I, Float(-1) + I, oo, evaluate=False).evalf() == -oo
 
 
 def test_issue_31034():

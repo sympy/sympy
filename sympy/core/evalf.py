@@ -699,6 +699,7 @@ def evalf_mul(v: 'Mul', prec: int, options: OPT_DICT) -> TMP_RES:
     special: list[tuple[int, int, int, int]] = []
     has_complex_infinity = False
     negative = False
+    phase_factors = []
     from .numbers import Float
     for arg in flat_factors:
         result = evalf(arg, working_prec, options)
@@ -709,13 +710,17 @@ def evalf_mul(v: 'Mul', prec: int, options: OPT_DICT) -> TMP_RES:
         if result[0] is None:
             if result[1] is None:
                 has_zero = True
+            else:
+                phase_factors.append((fzero, result[1]))
             continue
         num = Float._new(result[0], 1)
         if num is S.NaN:
             return fnan, None, prec, None
         if num.is_infinite:
             special.append(result[0])
-        elif result[1] is None and result[0][0]:
+        elif result[1] is not None and result[1] != fzero:
+            phase_factors.append((result[0], result[1]))
+        elif result[0][0]:
             negative = not negative
     if special or has_complex_infinity:
         if has_zero:
@@ -724,7 +729,19 @@ def evalf_mul(v: 'Mul', prec: int, options: OPT_DICT) -> TMP_RES:
         if has_complex_infinity:
             return S.ComplexInfinity
 
+        # The positive denominator of coeff and the magnitudes of real
+        # factors do not affect the sign of a real product.
+        phase_re, phase_im = from_int(coeff.a), from_int(coeff.b)
+        for wre, wim in phase_factors:
+            real_product = mpf_mul(phase_re, wre, prec)
+            imag_product = mpf_mul(phase_im, wim, prec)
+            cross_re = mpf_mul(phase_re, wim, prec)
+            cross_im = mpf_mul(phase_im, wre, prec)
+            phase_re = mpf_add(real_product, mpf_neg(imag_product), prec)
+            phase_im = mpf_add(cross_re, cross_im, prec)
         negative_sign = negative
+        if phase_im == fzero and phase_re[0]:
+            negative_sign = not negative_sign
         for s in special:
             if s[0]:
                 negative_sign = not negative_sign
