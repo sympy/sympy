@@ -1218,8 +1218,16 @@ def test_issue_14111():
     assert Sum(1/log(log(n)), (n, 22, oo)).is_convergent() is S.false
 
 
+@XFAIL
 def test_issue_14484():
-    assert Sum(sin(n)/log(log(n)), (n, 22, oo)).is_convergent() is S.false
+    # Converges by Dirichlet's test; Sum(sin(n), ...) partial sums are not yet closed-form.
+    assert Sum(sin(n)/log(log(n)), (n, 22, oo)).is_convergent() is S.true
+
+
+def test_issue_31848():
+    assert Sum(atan(n + 1) - atan(n), (n, 1, oo)).is_convergent() is S.true
+    assert Sum(exp(n**Rational(-3, 2)) - 1, (n, 1, oo)).is_convergent() is S.true
+    assert Sum(exp(1/n) - 1, (n, 1, oo)).is_convergent() is S.false
 
 
 def test_issue_14640():
