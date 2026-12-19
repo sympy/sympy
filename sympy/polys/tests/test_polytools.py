@@ -1746,6 +1746,22 @@ def test_Poly_eval():
     raises(ValueError, lambda: Poly(x*y + y, x, y).eval((6, 7, 8)))
     raises(DomainError, lambda: Poly(x + 1, domain='ZZ').eval(S.Half, auto=False))
 
+    # issue 31859: extra dict key after all generators should raise PolynomialError
+    raises(PolynomialError, lambda: Poly(x, x).eval({x: 1, z: 3}))
+    raises(PolynomialError, lambda: Poly(x, x).eval({z: 3, x: 1}))
+    raises(PolynomialError, lambda: Poly(x, x).eval({x: 1, 'x': 2}))
+    raises(PolynomialError, lambda: Poly(x*y, x, y).eval({x: 1, y: 2, z: 3}))
+
+    # issue 31860: auto=False should be honored for dict, tuple, and list inputs
+    p_zz = Poly(x*y, x, y, domain='ZZ')
+    raises(DomainError, lambda: p_zz.eval({x: sqrt(2)}, auto=False))
+    raises(DomainError, lambda: p_zz.eval({x: 2, y: sqrt(2)}, auto=False))
+    raises(DomainError, lambda: p_zz.eval((sqrt(2),), auto=False))
+    raises(DomainError, lambda: p_zz.eval([sqrt(2)], auto=False))
+    assert p_zz.eval({x: 2, y: 3}, auto=False) == 6
+    assert p_zz.eval((2, 3), auto=False) == 6
+    assert p_zz.eval([2, 3], auto=False) == 6
+
     # issue 6344
     alpha = Symbol('alpha')
     result = (2*alpha*z - 2*alpha + z**2 + 3)/(z**2 - 2*z + 1)
