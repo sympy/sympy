@@ -3025,7 +3025,7 @@ class LieGroup(SingleODESolver):
         except NotImplementedError:
             eqsol = []
 
-        desols = []
+        desols: list[Equality] = []
         for s in eqsol:
             sol = _ode_lie_group(s, func, order, match=self.r3)
             if sol:
