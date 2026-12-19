@@ -805,16 +805,43 @@ def _denominator_exclusions(expr, symbol, domain):
     """Return the set of points in ``domain`` that make a free denominator
     of ``expr`` zero."""
     if isinstance(expr, Piecewise):
-        try:
-            pairs = expr.as_expr_set_pairs(domain)
-        except (NotImplementedError, ValueError):
-            pairs = None
-        if pairs is not None:
-            excluded = S.EmptySet
-            for subexpr, in_set in pairs:
-                excluded = Union(excluded, _denominator_exclusions(
-                    subexpr, symbol, in_set))
-            return excluded
+        conds = [c for (_, c) in expr.args]
+        all_univariate = all((c == True) or
+                             (getattr(c, 'free_symbols', set()) <= {symbol})
+                             for c in conds)
+        if all_univariate:
+            try:
+                pairs = expr.as_expr_set_pairs(domain)
+            except (NotImplementedError, ValueError):
+                pairs = None
+            if pairs is not None:
+                excluded = S.EmptySet
+                for subexpr, in_set in pairs:
+                    excluded = Union(excluded, _denominator_exclusions(
+                        subexpr, symbol, in_set))
+                return excluded
+        # Conditions may involve parameters or several variables.  Preserve
+        # them as guards instead of misreading them as intervals for symbol.
+        excluded = S.EmptySet
+        previous = []
+        for branch_expr, cond in expr.args:
+            if previous:
+                if cond == True:
+                    active = And(*[~p for p in previous])
+                else:
+                    active = And(cond, *[~p for p in previous])
+            else:
+                active = cond
+            branch_excluded = _denominator_exclusions(
+                branch_expr, symbol, domain)
+            if active != True:
+                branch_excluded = ConditionSet(symbol, active,
+                                              branch_excluded)
+            excluded = Union(excluded, branch_excluded)
+            if cond == True:
+                break
+            previous.append(cond)
+        return excluded
     dens = _free_denoms(expr, symbol)
     if not dens:
         return S.EmptySet

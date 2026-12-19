@@ -685,6 +685,8 @@ def test_solve_rational():
     assert solveset(pw, x, S.Reals) == S.Reals
     pw2 = Piecewise((((x + 1)**2 - x**2 - 2*x - 1)/(x - 1), x < 0), (0, True))
     assert solveset(pw2, x, S.Reals) == S.Reals
+    pw3 = Piecewise((((x + 1)**2 - x**2 - 2*x - 1)/(x - 1), (x < 0) & (y < 0)), (0, True))
+    assert solveset(pw3, x, S.Reals) == S.Reals
 
 
 def test_issue_23254():
