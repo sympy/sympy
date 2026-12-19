@@ -412,6 +412,13 @@ def test_issue_25942():
 
 def test_function_range_acot():
     assert function_range(acot(x), x, S.Reals) == Union(Interval.Lopen(0, pi/2), Interval.open(-pi/2, 0))
+    # issue 31856: defined values at jump discontinuities should not be omitted
+    assert function_range(log(x) + acot(x - 1), x, Interval(-1, 1)) == Union(
+        FiniteSet(pi/2), Interval.open(-oo, -pi/2))
+    assert function_range(sqrt(x) + acot(sqrt(x)), x, Interval(-1, 1)) == Interval(
+        pi/2, pi/4 + 1)
+    assert function_range(log(x) + acot(x), x, Interval(-1, 1)) == Interval(-oo, pi/4)
+    assert function_range(sqrt(x - 2)*sqrt(x - 1), x, Interval(0, 3)) == Interval(0, sqrt(2))
 
 def test_issue_30386():
     x = Symbol('x')
