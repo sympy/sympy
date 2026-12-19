@@ -193,9 +193,32 @@ class Ideal(IntegerPowerable):
 
         That is, if ``self`` is the ideal `I`, compute the set
         `I : J^\infty = \{x \in R | xJ^n \subset I \text{ for some } n\}`.
+
+        Examples
+        ========
+
+        >>> from sympy.abc import x, y
+        >>> from sympy import QQ
+        >>> R = QQ.old_poly_ring(x, y)
+        >>> R.ideal(x**3*y).saturate(R.ideal(x))
+        <y>
+        >>> R.ideal(x**2, x*y).saturate(R.ideal(x, y)) == R.ideal(x)
+        True
+
+        See Also
+        ========
+
+        quotient
+
         """
-        raise NotImplementedError
-        # Note this can be implemented using repeated quotient
+        self._check_ideal(J)
+        curr = self
+        # The ascending chain stabilizes because the ring is Noetherian.
+        while True:
+            nxt = curr.quotient(J)
+            if nxt == curr:
+                return nxt
+            curr = nxt
 
     def union(self, J):
         """

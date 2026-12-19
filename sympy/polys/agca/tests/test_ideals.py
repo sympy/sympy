@@ -1,7 +1,8 @@
 """Test ideals.py code."""
 from __future__ import annotations
 
-from sympy.polys import QQ, ilex
+from sympy.core.symbol import symbols
+from sympy.polys import GF, QQ, ilex
 from sympy.abc import x, y, z
 from sympy.testing.pytest import raises
 
@@ -55,6 +56,8 @@ def test_exceptions():
     raises(ValueError, lambda: I + J)
     raises(ValueError, lambda: I * J)
     raises(ValueError, lambda: I.union(J))
+    raises(ValueError, lambda: I.saturate(x))
+    raises(ValueError, lambda: I.saturate(J))
     assert (I == J) is False
     assert I != J
 
@@ -129,6 +132,101 @@ def test_quotient():
     # SCA, example 1.8.13
     R = QQ.old_poly_ring(x, y, z)
     assert R.ideal(x, y).quotient(R.ideal(y**2, z)) == R.ideal(x, y)
+
+
+def test_saturate():
+    R = QQ.old_poly_ring(x, y)
+
+    assert R.ideal(x*y).saturate(R.ideal(x)) == R.ideal(y)
+    assert R.ideal(x**3*y).saturate(R.ideal(x)) == R.ideal(y)
+    assert R.ideal(x*y, x*(x - 1)).saturate(R.ideal(x)) == R.ideal(y, x - 1)
+
+    assert R.ideal(x*y).saturate(R.ideal(x, y)) == R.ideal(x*y)
+    assert R.ideal(x*y).saturate(R.ideal(x*y)) == R.ideal(1)
+    assert R.ideal(x**2, x*y).saturate(R.ideal(x, y)) == R.ideal(x)
+    assert R.ideal(x**2, x*y).saturate(R.ideal(x, 0)) == R.ideal(1)
+
+    assert R.ideal(x).saturate(R.ideal(0)) == R.ideal(1)
+    assert R.ideal(x).saturate(R.ideal()) == R.ideal(1)
+    assert R.ideal(x).saturate(R.ideal(1)) == R.ideal(x)
+    assert R.ideal(0).saturate(R.ideal(x)) == R.ideal(0)
+    assert R.ideal().saturate(R.ideal(x)) == R.ideal()
+    assert R.ideal(1).saturate(R.ideal(x)) == R.ideal(1)
+    assert R.ideal(0).saturate(R.ideal(0)) == R.ideal(1)
+    assert R.ideal(0).saturate(R.ideal()) == R.ideal(1)
+
+    I = R.ideal(x**2*y, x*y**2, x**2*y**2)
+    J = R.ideal(x, x + y, y)
+    I_gens_before = list(I.gens)
+    J_gens_before = list(J.gens)
+    S = I.saturate(J)
+    assert S == R.ideal(x*y)
+    assert S.saturate(J) == S
+    assert list(I.gens) == I_gens_before
+    assert list(J.gens) == J_gens_before
+
+    R3 = QQ.old_poly_ring(x, y, z)
+    I_geom = R3.ideal(x*(y**2 - x**3), x*z)
+    assert I_geom.saturate(R3.ideal(x)) == R3.ideal(y**2 - x**3, z)
+    assert I_geom.saturate(R3.ideal(x, y)) == I_geom
+    I_emb = R3.ideal(x*(y**2 - x**3), y*(y**2 - x**3), x*z, y*z)
+    assert I_emb.saturate(R3.ideal(x, y)) == R3.ideal(y**2 - x**3, z)
+
+    assert R.ideal(
+        (x**2 + y**2 - 1)*(x - y),
+        (x**2 + y**2 - 1)*(x + y - 2),
+    ).saturate(R.ideal(x - y, x + y - 2)) == R.ideal(x**2 + y**2 - 1)
+    assert (
+        R3.ideal(x**8*y + x**5*z**2, x**6*y**2).saturate(R3.ideal(x))
+        == R3.ideal(y**2, y*z**2, z**4, x**3*y + z**2)
+    )
+    assert R3.ideal((x + y)**4*(x - z), (x + y)**3*(y - z**2)).saturate(
+        R3.ideal(x + y)) == R3.ideal(x - z, z**2 - y)
+
+    # M2, Saturation/saturate5.m2: saturate(J, x_1)
+    x1, x2, x3, x4, x5 = symbols('x1 x2 x3 x4 x5')
+    R5 = QQ.old_poly_ring(x1, x2, x3, x4, x5)
+    J5 = R5.ideal(-x2**3 + x1**2*x3, x1**3*x4 - x2**4, x1**4*x5 - x2**5)
+    assert J5.saturate(R5.ideal(x1)) == R5.ideal(
+        x1*x4 - x2*x3,
+        x1*x5 - x2*x4,
+        x2*x5 - x3**2,
+        x3*x5 - x4**2,
+        x2**3 - x1**2*x3,
+    )
+
+    # M2, Saturation/saturate-test.m2 (Leslie Roberts): saturate(P, a)
+    u, v, a, c = symbols('u v a c')
+    R_lr = QQ.old_poly_ring(u, v, a, c)
+    P_lr = R_lr.ideal(v**3 - u**3*a**3, u*v**2 - c**2*a**4)
+    Q_lr = P_lr.saturate(R_lr.ideal(a))
+    assert Q_lr == Q_lr.quotient(R_lr.ideal(a))
+    assert Q_lr == R_lr.ideal(
+        u**4 - v*a*c**2,
+        a**4*c**2 - u*v**2,
+        u**3*a**3 - v**3,
+    )
+
+    # M2, Saturation/saturate-test.m2: (d^2, d*f, f^2) : (d, f)^inf
+    d, f, w = symbols('d f w')
+    R6 = QQ.old_poly_ring(d, f, x, y, z, w)
+    assert R6.ideal(d**2, d*f, f**2).saturate(R6.ideal(d, f)) == R6.ideal(1)
+
+    assert (
+        R.ideal(x*y*(1 + x), y**2).saturate(R.ideal(x))
+        == R.ideal(y*(1 + x), y**2)
+    )
+    Rl = QQ.old_poly_ring(x, y, order=ilex)
+    assert Rl.ideal(x*y*(1 + x), y**2).saturate(Rl.ideal(x)) == Rl.ideal(y)
+    assert Rl.ideal(x**2*(1 + x), x*y).saturate(Rl.ideal(x)) == Rl.ideal(1)
+
+
+def test_saturate_finite_field():
+    R = GF(5).old_poly_ring(x, y)
+
+    assert R.ideal(x**3*y).saturate(R.ideal(x)) == R.ideal(y)
+    assert R.ideal(x**2, x*y).saturate(R.ideal(x, y)) == R.ideal(x)
+    assert R.ideal(x**5 + y**5).saturate(R.ideal(x + y)) == R.ideal(1)
 
 
 def test_reduction():
