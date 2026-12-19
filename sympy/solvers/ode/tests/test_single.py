@@ -674,6 +674,7 @@ def test_1st_autonomous_explicit_dep_rejects():
     assert '1st_autonomous_explicit_dep' not in classify_ode(f(x).diff(x)**2, f(x))
     assert '1st_autonomous_explicit_dep' not in classify_ode(f(x) - 1, f(x))
     assert '1st_autonomous_explicit_dep' not in classify_ode(f(x).diff(x, 2) - f(x), f(x))
+    assert '1st_autonomous_explicit_dep' not in classify_ode(Abs(f(x).diff(x)) - f(x), f(x))
     eq_exp = exp(f(x).diff(x)) - f(x)
     sol_exp = dsolve(eq_exp, f(x))
     assert all(res[0] is True for res in checkodesol(eq_exp, sol_exp, f(x), solve_for_func=False))
@@ -687,38 +688,18 @@ def test_1st_autonomous_explicit_dep_rejects():
     assert all(res[0] is True for res in checkodesol(eq_exp2, sol_exp2, f(x), solve_for_func=False))
 
 
-def test_1st_autonomous_explicit_dep_abs_slope():
-    eq_abs = f(x).diff(x)**2 + Abs(f(x).diff(x)) - f(x)
-    sol_abs = dsolve(eq_abs, f(x), hint='1st_autonomous_explicit_dep')
-    assert sol_abs == [
-        Eq(f(x), (LambertW(2*exp(x - C1)) + 2)*LambertW(2*exp(x - C1))/4),
-        Eq(f(x), (LambertW(2*exp(C1 - x)) + 2)*LambertW(2*exp(C1 - x))/4),
-        Eq(f(x), S.Zero),
-    ]
-    for s in sol_abs[:-1]:
-        rhs = s.rhs.subs(C1, 0)
-        res = (rhs.diff(x)**2 + Abs(rhs.diff(x)) - rhs).subs(x, -2).evalf()
-        assert abs(res) < 1e-12
-
-
-def test_1st_autonomous_explicit_dep_log_abs_slope():
-    eq_log_abs = f(x).diff(x)**2 + log(Abs(f(x).diff(x))) - f(x)
-    sol_log_abs = dsolve(eq_log_abs, f(x), hint='1st_autonomous_explicit_dep', simplify=False)
-    assert len(sol_log_abs) == 2
-    for s in sol_log_abs:
-        rhs = s.rhs.subs(C1, 0)
-        res = (rhs.diff(x)**2 + log(Abs(rhs.diff(x))) - rhs).subs(x, 0).evalf()
-        assert abs(res) < 1e-12
-
-    eq_exp_abs = 20*(Abs(f(x).diff(x)) - 1)*exp(Abs(f(x).diff(x))) - f(x)
-    sol_exp_abs = dsolve(eq_exp_abs, f(x), hint='1st_autonomous_explicit_dep')
-    assert len(sol_exp_abs) == 3
-    assert Eq(f(x), -20) in sol_exp_abs
-
+def test_1st_autonomous_explicit_dep_fallback_and_const_abs():
     ar = Symbol('a', real=True)
     eq_const_abs = exp(f(x).diff(x)) + Abs(ar) - f(x)
     sol_const_abs = dsolve(eq_const_abs, f(x))
     assert all(res[0] is True for res in checkodesol(eq_const_abs, sol_const_abs, f(x), solve_for_func=False))
+
+
+@slow
+def test_1st_autonomous_explicit_dep_sextic_fallback():
+    sol_sextic = dsolve(5*f(x).diff(x)**6 + 3*f(x).diff(x)**2 - f(x), f(x), hint='1st_autonomous_explicit_dep')
+    assert len(sol_sextic) == 7
+    assert Eq(f(x), S.Zero) in sol_sextic
 
 
 def test_1st_autonomous_explicit_dep_assumptions():

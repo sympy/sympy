@@ -703,6 +703,14 @@ def _helper_simplify(eq, hint, match, simplify=True, ics=None, **kwargs):
         if len(rv) == 1:
             rv = rv[0]
     if ics and 'power_series' not in hint:
+        if isinstance(solvefunc, SingleODESolver) and hasattr(solvefunc, '_solve_ics'):
+            ic_sols = solvefunc._solve_ics(ics)
+            if ic_sols is not None:
+                if simplify and len(ic_sols) > 1:
+                    ic_sols = _remove_redundant_solutions(eq, ic_sols, order, func.args[0])
+                if len(ic_sols) == 1:
+                    return ic_sols[0]
+                return ic_sols
         rv1 = []
         if not isinstance(rv, list):
             rv = [rv]

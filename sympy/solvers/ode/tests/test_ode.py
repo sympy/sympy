@@ -1218,3 +1218,18 @@ def test_issue_31841():
 def test_lambertw_special_case_removal():
     eq = (f(x) - LambertW(x))*(x*(1 + f(x))*f(x).diff(x) - f(x))
     assert dsolve(eq, f(x)) == Eq(f(x), LambertW(C1*x))
+
+
+def test_1st_autonomous_explicit_dep_ics_quintic():
+    p = f(x).diff(x)
+    sol_q = dsolve(p**5 + p - f(x), f(x), ics={f(0): 2})
+    assert abs(sol_q.rhs.subs(x, 0).evalf() - 2) < 1e-12
+    assert checkodesol(p**5 + p - f(x), sol_q, f(x)) == (True, 0)
+
+
+def test_1st_autonomous_explicit_dep_ics_quadratic():
+    p = f(x).diff(x)
+    sol_quad = dsolve(p**2 + p - f(x), f(x), ics={f(0): 0})
+    assert len(sol_quad) == 2
+    assert Eq(f(x), S.Zero) in sol_quad
+    assert any(s.has(LambertW(-2*exp(x - 2), -1)) for s in sol_quad)

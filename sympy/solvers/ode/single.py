@@ -27,7 +27,6 @@ from sympy.simplify import collect, separatevars, logcombine, posify # type: ign
 from sympy.simplify.simplify import simplify
 from sympy.utilities import numbered_symbols
 from sympy.solvers.solvers import solve
-from sympy.solvers.solveset import solveset
 from sympy.solvers.deutils import ode_order, _preprocess
 from sympy.polys.matrices.linsolve import _lin_eq2dict
 from sympy.polys.solvers import PolyNonlinearError
@@ -3036,7 +3035,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             if not uv.has(u, Integral, CRootOf)
         ]
 
-    def _solve_parametric_relation(self, Ip, F, p_sym, C_sym, *, positive_only=False):
+    def _solve_parametric_relation(self, Ip, F, p_sym, C_sym):
         x = self.ode_problem.sym
         p_sols = []
         has_log_p = Ip.has(log(p_sym))
@@ -3050,8 +3049,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 p_sols.extend(self._solve_for_u(expr_u, u, C_sym, x, k))
 
             if (
-                not positive_only
-                and p_sols
+                p_sols
                 and not F.has(log(p_sym))
                 and self._has_only_integer_powers(F, p_sym)
                 and self._has_only_integer_powers(stripped, p_sym)
@@ -3071,7 +3069,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             if not ps.has(p_sym, Integral, CRootOf):
                 p_sols.append(ps)
 
-        if not positive_only and has_log_p and not F.has(log(p_sym)) and self._has_only_integer_powers(F, p_sym):
+        if has_log_p and not F.has(log(p_sym)) and self._has_only_integer_powers(F, p_sym):
             q = Dummy('q', positive=True)
             Ip_neg = Ip.subs(log(p_sym), log(q)).subs(p_sym, -q)
             if self._has_only_integer_powers(Ip, p_sym) and not Ip_neg.has(p_sym) and Ip_neg != Ip.subs(p_sym, q):
@@ -3081,34 +3079,6 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                         p_sols.append(-qs)
 
         return p_sols
-
-    @staticmethod
-    def _is_valid_positive_branch_root(ps, x, C_sym):
-        rx = Dummy('x', real=True)
-        rc = Dummy('C1', real=True)
-        ps_real = ps.subs({x: rx, C_sym: rc})
-        if ps_real.is_real is False or ps_real.is_nonpositive is True:
-            return False
-        if ps_real.is_positive is True:
-            return True
-        w_subs = {}
-        for w in ps_real.atoms(LambertW):
-            if len(w.args) == 1:
-                if w.args[0].is_real is False:
-                    return False
-                if w.args[0].is_positive is True:
-                    w_subs[w] = Dummy('w', positive=True)
-        if w_subs:
-            reduced = ps_real.subs(w_subs)
-            if reduced.is_nonpositive is True:
-                return False
-            if reduced.is_positive is True:
-                return True
-        if ps_real.free_symbols <= {rx, rc}:
-            pos_domain = solveset(ps_real.subs(rc, S.Zero) > 0, rx, S.Reals)
-            if pos_domain is S.EmptySet:
-                return False
-        return True
 
     @staticmethod
     def _has_slope_dependent_sign(expr, p_sym):
@@ -3148,6 +3118,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             F for F in F_branches
             if not F.has(y_sym, Integral, CRootOf, LambertW)
             and p_sym in F.free_symbols
+            and not self._has_slope_dependent_sign(F, p_sym)
             and not diff(F, p_sym).is_zero
         ]
         if not valid_branches:
@@ -3157,6 +3128,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         self._y_sym = y_sym
         self._eq_yp = eq_yp
         self._F_branches = valid_branches
+        self._branch_parametric_data = []
         return True
 
     def _solve_direct_p_fallback(self, F, p_sym, y_sym, fx, x, C1):
@@ -3181,6 +3153,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         C_sym = Dummy('C1')
         (C1,) = self.ode_problem.get_numbered_constants(num=1)
         solutions = []
+        self._branch_parametric_data = []
 
         def _append_eq(lhs_expr, rhs_expr):
             candidate = Eq(lhs_expr, rhs_expr)
@@ -3188,48 +3161,36 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 solutions.append(candidate)
 
         for F in self._F_branches:
-            if self._has_slope_dependent_sign(F, p_sym):
-                sign_branches = (
-                    (S.One, Dummy('p', positive=True)),
-                    (S.NegativeOne, Dummy('q', positive=True)),
-                )
-                for sign_val, p_branch in sign_branches:
-                    F_branch = F.subs(p_sym, sign_val * p_branch)
-                    Fp_branch = diff(F_branch, p_branch)
-                    if Fp_branch.is_zero:
-                        continue
-                    Ip_branch = integrate(sign_val * Fp_branch / p_branch, p_branch)
-                    if Ip_branch.has(Integral):
-                        continue
-                    b_sols = self._solve_parametric_relation(
-                        Ip_branch, F_branch, p_branch, C_sym, positive_only=True
-                    )
-                    for ps in b_sols:
-                        if self._is_valid_positive_branch_root(ps, x, C_sym):
-                            _append_eq(fx, F_branch.subs(p_branch, ps).subs(C_sym, C1))
-            else:
-                Fp = diff(F, p_sym)
-                if Fp.is_zero:
-                    continue
-                Ip = integrate(Fp / p_sym, p_sym)
-                p_sols = []
-                if not Ip.has(Integral):
-                    try:
-                        p_sols = self._solve_parametric_relation(Ip, F, p_sym, C_sym)
-                    except NotImplementedError:
-                        fallback = self._solve_direct_p_fallback(F, p_sym, y_sym, fx, x, C1)
-                        if not fallback:
-                            raise
-                        for sol in fallback:
-                            if sol not in solutions:
-                                solutions.append(sol)
-                else:
+            Fp = diff(F, p_sym)
+            if Fp.is_zero:
+                continue
+            Ip = integrate(Fp / p_sym, p_sym)
+            p_sols = []
+            if not Ip.has(Integral):
+                try:
+                    p_sols = self._solve_parametric_relation(Ip, F, p_sym, C_sym)
+                except NotImplementedError:
+                    fallback = self._solve_direct_p_fallback(F, p_sym, y_sym, fx, x, C1)
+                    if not fallback:
+                        raise
+                    for sol in fallback:
+                        if sol not in solutions:
+                            solutions.append(sol)
+                if not p_sols and not solutions:
                     fallback = self._solve_direct_p_fallback(F, p_sym, y_sym, fx, x, C1)
                     for sol in fallback:
                         if sol not in solutions:
                             solutions.append(sol)
-                for ps in p_sols:
-                    _append_eq(fx, F.subs(p_sym, ps).subs(C_sym, C1))
+            else:
+                fallback = self._solve_direct_p_fallback(F, p_sym, y_sym, fx, x, C1)
+                for sol in fallback:
+                    if sol not in solutions:
+                        solutions.append(sol)
+
+            if p_sols:
+                self._branch_parametric_data.append((F, Ip, p_sols, C_sym))
+            for ps in p_sols:
+                _append_eq(fx, F.subs(p_sym, ps).subs(C_sym, C1))
 
             F0 = F.subs(p_sym, S.Zero)
             if not F0.has(nan, oo, -oo, zoo):
@@ -3242,6 +3203,76 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 f"The given ODE {self.ode_problem.eq} cannot be solved by the {self.hint} method"
             )
         return solutions
+
+    def _solve_ics(self, ics):
+        if not self._branch_parametric_data or len(ics) != 1:
+            return None
+        fx = self.ode_problem.func
+        x = self.ode_problem.sym
+        (ic_lhs, y0), = ics.items()
+        if not isinstance(ic_lhs, AppliedUndef) or ic_lhs.func != fx.func or len(ic_lhs.args) != 1:
+            return None
+        x0 = ic_lhs.args[0]
+        if x0.has(fx):
+            return None
+
+        eq = self.ode_problem.eq_preprocessed
+        df = fx.diff(x)
+        p_sym = self._p_sym
+        results = []
+
+        for F, Ip, p_sols, C_sym in self._branch_parametric_data:
+            try:
+                p0_list = solve(F - y0, p_sym)
+            except NotImplementedError:
+                continue
+            for p0 in p0_list:
+                if p0.is_real is False:
+                    continue
+                if p0.is_number:
+                    _, im_p0 = p0.evalf().as_real_imag()
+                    if im_p0.is_Number and abs(im_p0) >= 1e-12:
+                        continue
+                if p0.is_zero:
+                    F0 = F.subs(p_sym, S.Zero)
+                    if not F0.has(nan, oo, -oo, zoo):
+                        res = eq.subs(df, S.Zero).subs(fx, F0)
+                        if res.is_zero or simplify(res).is_zero:
+                            cand = Eq(fx, F0)
+                            if isinstance(cand, Equality) and cand not in results:
+                                results.append(cand)
+                    continue
+
+                C1_val = x0 - Ip.subs(p_sym, p0)
+                if C1_val.has(nan, oo, -oo, zoo):
+                    continue
+
+                for ps in p_sols:
+                    ps_cands = [ps]
+                    if ps.has(LambertW):
+                        ps_neg_branch = ps.replace(
+                            lambda w: isinstance(w, LambertW) and len(w.args) == 1,
+                            lambda w: LambertW(w.args[0], S.NegativeOne),
+                        )
+                        if ps_neg_branch != ps:
+                            ps_cands.append(ps_neg_branch)
+                    for ps_cand in ps_cands:
+                        p_at_x0 = ps_cand.subs({x: x0, C_sym: C1_val})
+                        diff_p = p_at_x0 - p0
+                        matched = False
+                        if diff_p.is_zero or simplify(diff_p).is_zero:
+                            matched = True
+                        elif diff_p.is_number:
+                            val = diff_p.evalf()
+                            if val.is_number and abs(val) < 1e-10:
+                                matched = True
+                        if matched:
+                            cand = Eq(fx, F.subs(p_sym, ps_cand).subs(C_sym, C1_val))
+                            if isinstance(cand, Equality) and cand not in results:
+                                results.append(cand)
+                            break
+
+        return results or None
 
 
 class LieGroup(SingleODESolver):
