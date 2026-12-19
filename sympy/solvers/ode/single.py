@@ -27,6 +27,7 @@ from sympy.simplify import collect, separatevars, logcombine, posify # type: ign
 from sympy.simplify.simplify import simplify
 from sympy.utilities import numbered_symbols
 from sympy.solvers.solvers import solve
+from sympy.solvers.solveset import solveset
 from sympy.solvers.deutils import ode_order, _preprocess
 from sympy.polys.matrices.linsolve import _lin_eq2dict
 from sympy.polys.solvers import PolyNonlinearError
@@ -3104,18 +3105,17 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             if reduced.is_positive is True:
                 return True
         if ps_real.free_symbols <= {rx, rc}:
-            saw_real = False
-            for xv, cv in ((0, 0), (1, 0), (-1, 0), (0, 1), (3, 0), (-3, 0), (10, 0), (-10, 0)):
-                val = ps_real.subs({rx: xv, rc: cv}).evalf()
-                if val.is_number:
-                    re_v, im_v = val.as_real_imag()
-                    if im_v.is_Number and abs(im_v) < 1e-12 and re_v.is_Number:
-                        saw_real = True
-                        if re_v > 1e-12:
-                            return True
-            if saw_real:
+            pos_domain = solveset(ps_real.subs(rc, S.Zero) > 0, rx, S.Reals)
+            if pos_domain is S.EmptySet:
                 return False
         return True
+
+    @staticmethod
+    def _has_slope_dependent_sign(expr, p_sym):
+        return any(
+            atom.has(p_sym)
+            for atom in expr.atoms(Abs, sign, re, im, complex_arg, conjugate, Piecewise)
+        )
 
     def _matches(self):
         eq = self.ode_problem.eq_preprocessed
@@ -3188,7 +3188,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 solutions.append(candidate)
 
         for F in self._F_branches:
-            if F.has(Abs, sign, re, im, complex_arg, conjugate, Piecewise):
+            if self._has_slope_dependent_sign(F, p_sym):
                 sign_branches = (
                     (S.One, Dummy('p', positive=True)),
                     (S.NegativeOne, Dummy('q', positive=True)),

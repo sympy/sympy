@@ -710,6 +710,16 @@ def test_1st_autonomous_explicit_dep_log_abs_slope():
         res = (rhs.diff(x)**2 + log(Abs(rhs.diff(x))) - rhs).subs(x, 0).evalf()
         assert abs(res) < 1e-12
 
+    eq_exp_abs = 20*(Abs(f(x).diff(x)) - 1)*exp(Abs(f(x).diff(x))) - f(x)
+    sol_exp_abs = dsolve(eq_exp_abs, f(x), hint='1st_autonomous_explicit_dep')
+    assert len(sol_exp_abs) == 3
+    assert Eq(f(x), -20) in sol_exp_abs
+
+    ar = Symbol('a', real=True)
+    eq_const_abs = exp(f(x).diff(x)) + Abs(ar) - f(x)
+    sol_const_abs = dsolve(eq_const_abs, f(x))
+    assert all(res[0] is True for res in checkodesol(eq_const_abs, sol_const_abs, f(x), solve_for_func=False))
+
 
 def test_1st_autonomous_explicit_dep_assumptions():
     fp = Function('f', positive=True)
