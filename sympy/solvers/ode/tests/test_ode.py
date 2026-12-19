@@ -1213,3 +1213,8 @@ def test_issue_31841():
     ]
     assert sol == expected
     assert checkodesol(eq, sol) == [(True, 0), (True, 0), (True, 0)]
+
+
+def test_lambertw_special_case_removal():
+    eq = (f(x) - LambertW(x))*(x*(1 + f(x))*f(x).diff(x) - f(x))
+    assert dsolve(eq, f(x)) == Eq(f(x), LambertW(C1*x))

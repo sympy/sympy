@@ -664,14 +664,38 @@ def test_1st_autonomous_explicit_dep():
     _ode_solver_test(_get_examples_ode_sol_1st_autonomous_explicit_dep)
 
 
+@slow
+def test_slow_examples_1st_autonomous_explicit_dep():
+    _ode_solver_test(_get_examples_ode_sol_1st_autonomous_explicit_dep, run_slow_test=True)
+
+
 def test_1st_autonomous_explicit_dep_rejects():
-    # Non-autonomous ODEs, equations missing f(x), constant F(y'), and
-    # non-invertible integrals should not match.
     assert '1st_autonomous_explicit_dep' not in classify_ode(f(x).diff(x)**2 + x - f(x), f(x))
     assert '1st_autonomous_explicit_dep' not in classify_ode(f(x).diff(x)**2, f(x))
     assert '1st_autonomous_explicit_dep' not in classify_ode(f(x) - 1, f(x))
-    assert '1st_autonomous_explicit_dep' not in classify_ode(exp(f(x).diff(x)) - f(x), f(x))
     assert '1st_autonomous_explicit_dep' not in classify_ode(f(x).diff(x, 2) - f(x), f(x))
+    raises(NotImplementedError, lambda: dsolve(exp(f(x).diff(x)) - f(x), f(x), hint='1st_autonomous_explicit_dep'))
+
+
+def test_1st_autonomous_explicit_dep_abs_slope():
+    eq_abs = f(x).diff(x)**2 + Abs(f(x).diff(x)) - f(x)
+    sol_abs = dsolve(eq_abs, f(x), hint='1st_autonomous_explicit_dep')
+    assert sol_abs == [
+        Eq(f(x), (LambertW(2*exp(x - C1)) + 2)*LambertW(2*exp(x - C1))/4),
+        Eq(f(x), (LambertW(2*exp(C1 - x)) + 2)*LambertW(2*exp(C1 - x))/4),
+        Eq(f(x), S.Zero),
+    ]
+    for s in sol_abs[:-1]:
+        rhs = s.rhs.subs(C1, 0)
+        res = (rhs.diff(x)**2 + Abs(rhs.diff(x)) - rhs).subs(x, -2).evalf()
+        assert abs(res) < 1e-12
+
+
+def test_1st_autonomous_explicit_dep_assumptions():
+    fp = Function('f', positive=True)
+    sol_pos = dsolve(fp(x).diff(x)**5 + fp(x).diff(x) - fp(x), fp(x), hint='1st_autonomous_explicit_dep')
+    assert len(sol_pos) == 2
+    assert all(isinstance(s, Eq) for s in sol_pos)
 
 
 @_add_example_keys
@@ -2177,6 +2201,7 @@ def _get_examples_ode_sol_1st_autonomous_explicit_dep():
                     Eq(f(x), S(5)**(S(3)/4)*(-LambertW(5*exp(4*x - 4*C1)) - 5)*LambertW(5*exp(4*x - 4*C1))**(S(1)/4)/25),
                     Eq(f(x), S.Zero),
                 ],
+                'slow': True,
             },
             '1st_autonomous_explicit_dep_02': {
                 'eq': f(x).diff(x)**4 + f(x).diff(x) - f(x),
@@ -2185,6 +2210,7 @@ def _get_examples_ode_sol_1st_autonomous_explicit_dep():
                     Eq(f(x), S(2)**(S(1)/3)*(-LambertW(-4*exp(3*x - 3*C1)))**(S(1)/3)*(-LambertW(-4*exp(3*x - 3*C1)) - 4)/8),
                     Eq(f(x), S.Zero),
                 ],
+                'slow': True,
             },
             '1st_autonomous_explicit_dep_03': {
                 'eq': f(x).diff(x)**2 + f(x).diff(x) - f(x),
@@ -2193,6 +2219,7 @@ def _get_examples_ode_sol_1st_autonomous_explicit_dep():
                     Eq(f(x), (LambertW(-2*exp(x - C1)) + 2)*LambertW(-2*exp(x - C1))/4),
                     Eq(f(x), S.Zero),
                 ],
+                'slow': True,
             },
             '1st_autonomous_explicit_dep_04': {
                 'eq': f(x).diff(x)**2 - f(x),
@@ -2214,6 +2241,7 @@ def _get_examples_ode_sol_1st_autonomous_explicit_dep():
                     Eq(f(x), sqrt(3)*b*sqrt(b*LambertW(3*a*exp(S(2)/b*(x - C1))/b)/a)*(-LambertW(3*a*exp(S(2)/b*(x - C1))/b) - 3)/9),
                     Eq(f(x), S.Zero),
                 ],
+                'slow': True,
             },
         },
     }

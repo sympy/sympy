@@ -15,7 +15,10 @@ from sympy.core.numbers import nan, oo, zoo
 from sympy.core.relational import Equality, Eq
 from sympy.core.symbol import Symbol, Dummy, Wild
 from sympy.core.mul import Mul
-from sympy.functions import exp, tan, log, sqrt, besselj, bessely, cbrt, airyai, airybi, Abs, LambertW
+from sympy.functions import (
+    exp, tan, log, sqrt, besselj, bessely, cbrt, airyai, airybi,
+    Abs, LambertW, sign, re, im, arg as complex_arg, conjugate, Piecewise,
+)
 from sympy.integrals import Integral, integrate
 from sympy.polys import Poly
 from sympy.polys.polytools import cancel, factor, factor_list, degree
@@ -3024,17 +3027,14 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         )
 
     def _solve_for_u(self, expr_u, u, C_sym, x, power):
-        try:
-            u_sols = solve(C_sym + expr_u - x, u)
-        except NotImplementedError:
-            return []
+        u_sols = solve(C_sym + expr_u - x, u)
         return [
             uv**(S.One / power)
             for uv in u_sols
             if not uv.has(u, Integral, CRootOf)
         ]
 
-    def _solve_parametric_relation(self, Ip, F, p_sym, C_sym):
+    def _solve_parametric_relation(self, Ip, F, p_sym, C_sym, *, positive_only=False):
         x = self.ode_problem.sym
         p_sols = []
         has_log_p = Ip.has(log(p_sym))
@@ -3048,7 +3048,8 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 p_sols.extend(self._solve_for_u(expr_u, u, C_sym, x, k))
 
             if (
-                p_sols
+                not positive_only
+                and p_sols
                 and not F.has(log(p_sym))
                 and self._has_only_integer_powers(F, p_sym)
                 and self._has_only_integer_powers(stripped, p_sym)
@@ -3063,27 +3064,39 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                         p_sols.extend(-ps for ps in self._solve_for_u(expr_u_neg, u, C_sym, x, k))
             return p_sols
 
-        try:
-            raw_psols = solve(C_sym + Ip - x, p_sym)
-        except NotImplementedError:
-            raw_psols = []
+        raw_psols = solve(C_sym + Ip - x, p_sym)
         for ps in raw_psols:
             if not ps.has(p_sym, Integral, CRootOf):
                 p_sols.append(ps)
 
-        if has_log_p and not F.has(log(p_sym)) and self._has_only_integer_powers(F, p_sym):
+        if not positive_only and has_log_p and not F.has(log(p_sym)) and self._has_only_integer_powers(F, p_sym):
             q = Dummy('q', positive=True)
             Ip_neg = Ip.subs(log(p_sym), log(q)).subs(p_sym, -q)
             if self._has_only_integer_powers(Ip, p_sym) and not Ip_neg.has(p_sym) and Ip_neg != Ip.subs(p_sym, q):
-                try:
-                    q_sols = solve(C_sym + Ip_neg - x, q)
-                except NotImplementedError:
-                    q_sols = []
+                q_sols = solve(C_sym + Ip_neg - x, q)
                 for qs in q_sols:
                     if not qs.has(q, Integral, CRootOf):
                         p_sols.append(-qs)
 
         return p_sols
+
+    @staticmethod
+    def _is_valid_positive_branch_root(ps, x, C_sym):
+        rx = Dummy('x', real=True)
+        rc = Dummy('C1', real=True)
+        ps_real = ps.subs({x: rx, C_sym: rc})
+        if ps_real.is_real is False or ps_real.is_nonpositive is True:
+            return False
+        w_subs = {}
+        for w in ps_real.atoms(LambertW):
+            if len(w.args) == 1:
+                if w.args[0].is_real is False:
+                    return False
+                if w.args[0].is_positive is True:
+                    w_subs[w] = Dummy('w', positive=True)
+        if w_subs and ps_real.subs(w_subs).is_nonpositive is True:
+            return False
+        return True
 
     def _matches(self):
         eq = self.ode_problem.eq_preprocessed
@@ -3092,7 +3105,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         df = fx.diff(x)
 
         y_sym = Dummy('y')
-        p_sym = Dummy('p', positive=True)
+        p_sym = Dummy('p')
         eq_yp = eq.subs(df, p_sym).subs(fx, y_sym)
 
         if eq_yp.has(fx, x) or y_sym not in eq_yp.free_symbols or p_sym not in eq_yp.free_symbols:
@@ -3112,42 +3125,77 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 return False
             F_branches = [-rhs / coeff]
 
+        valid_branches = [
+            F for F in F_branches
+            if not F.has(y_sym, Integral, CRootOf, LambertW)
+            and p_sym in F.free_symbols
+            and not diff(F, p_sym).is_zero
+        ]
+        if not valid_branches:
+            return False
+
+        self._p_sym = p_sym
+        self._y_sym = y_sym
+        self._eq_yp = eq_yp
+        self._F_branches = valid_branches
+        return True
+
+    def _get_general_solution(self, *, simplify_flag: bool = True):
+        eq = self.ode_problem.eq_preprocessed
+        fx = self.ode_problem.func
+        x = self.ode_problem.sym
+        df = fx.diff(x)
+        p_sym = self._p_sym
         C_sym = Dummy('C1')
         (C1,) = self.ode_problem.get_numbered_constants(num=1)
         solutions = []
 
-        for F in F_branches:
-            if F.has(y_sym, Integral, CRootOf, LambertW) or p_sym not in F.free_symbols:
-                continue
-            Fp = diff(F, p_sym)
-            if Fp.is_zero:
-                continue
-            Ip = integrate(Fp / p_sym, p_sym)
-            if Ip.has(Integral):
-                continue
+        def _append_eq(lhs_expr, rhs_expr):
+            candidate = Eq(lhs_expr, rhs_expr)
+            if isinstance(candidate, Equality) and candidate not in solutions:
+                solutions.append(candidate)
 
-            p_sols = self._solve_parametric_relation(Ip, F, p_sym, C_sym)
-            if not p_sols:
-                continue
-
-            for ps in p_sols:
-                ysol = Eq(fx, F.subs(p_sym, ps).subs(C_sym, C1))
-                if ysol not in solutions:
-                    solutions.append(ysol)
+        for F in self._F_branches:
+            if F.has(Abs, sign, re, im, complex_arg, conjugate, Piecewise):
+                sign_branches = (
+                    (S.One, Dummy('p', positive=True)),
+                    (S.NegativeOne, Dummy('q', positive=True)),
+                )
+                for sign_val, p_branch in sign_branches:
+                    F_branch = F.subs(p_sym, sign_val * p_branch)
+                    Fp_branch = diff(F_branch, p_branch)
+                    if Fp_branch.is_zero:
+                        continue
+                    Ip_branch = integrate(sign_val * Fp_branch / p_branch, p_branch)
+                    if Ip_branch.has(Integral):
+                        continue
+                    b_sols = self._solve_parametric_relation(
+                        Ip_branch, F_branch, p_branch, C_sym, positive_only=True
+                    )
+                    for ps in b_sols:
+                        if self._is_valid_positive_branch_root(ps, x, C_sym):
+                            _append_eq(fx, F_branch.subs(p_branch, ps).subs(C_sym, C1))
+            else:
+                Fp = diff(F, p_sym)
+                if Fp.is_zero:
+                    continue
+                Ip = integrate(Fp / p_sym, p_sym)
+                if not Ip.has(Integral):
+                    p_sols = self._solve_parametric_relation(Ip, F, p_sym, C_sym)
+                    for ps in p_sols:
+                        _append_eq(fx, F.subs(p_sym, ps).subs(C_sym, C1))
 
             F0 = F.subs(p_sym, S.Zero)
             if not F0.has(nan, oo, -oo, zoo):
                 res = eq.subs(df, S.Zero).subs(fx, F0)
                 if res.is_zero or simplify(res).is_zero:
-                    c_sol = Eq(fx, F0)
-                    if c_sol not in solutions:
-                        solutions.append(c_sol)
+                    _append_eq(fx, F0)
 
-        self._solutions = solutions
-        return bool(solutions)
-
-    def _get_general_solution(self, *, simplify_flag: bool = True):
-        return list(self._solutions)
+        if not solutions:
+            raise NotImplementedError(
+                f"The given ODE {self.ode_problem.eq} cannot be solved by the {self.hint} method"
+            )
+        return solutions
 
 
 class LieGroup(SingleODESolver):
