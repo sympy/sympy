@@ -302,7 +302,7 @@ def match_riccati(eq, f, x):
 
     # There must be an f(x).diff(x) term.
     # eq must be an Add object since we are using the expanded
-    # equation and it must have atleast 2 terms (b2 != 0)
+    # equation and it must have at least 2 terms (b2 != 0)
     if cf != 0 and isinstance(eq, Add):
 
         # Divide all coefficients by the coefficient of f(x).diff(x)
@@ -794,7 +794,7 @@ def get_gen_sol_from_part_sol(part_sols, a, x):
 def solve_riccati(fx, x, b0, b1, b2, gensol=False):
     """
     The main function that gives particular/general
-    solutions to Riccati ODEs that have atleast 1
+    solutions to Riccati ODEs that have at least 1
     rational particular solution.
     """
     # Step 1 : Convert to Normal Form
