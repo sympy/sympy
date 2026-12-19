@@ -2332,6 +2332,25 @@ __________ __________      \n\
     assert pretty(expr) == ascii_str
     assert upretty(expr) == unicode_str
 
+    expr = Product(k + 1, (k, 1, n))
+    unicode_str = \
+"""\
+  n          \n\
+─┬─┬─        \n\
+ │ │  (k + 1)\n\
+ │ │         \n\
+k = 1        """
+    ascii_str = \
+"""\
+  n          \n\
+_____        \n\
+ | |  (k + 1)\n\
+ | |         \n\
+k = 1        """
+    assert pretty(expr) == ascii_str
+    assert upretty(expr) == unicode_str
+    assert pretty(expr) != pretty(Product(k, (k, 1, n)) + 1)
+
 
 def test_pretty_Lambda():
     # S.IdentityFunction is a special case
