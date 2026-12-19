@@ -3088,6 +3088,8 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         ps_real = ps.subs({x: rx, C_sym: rc})
         if ps_real.is_real is False or ps_real.is_nonpositive is True:
             return False
+        if ps_real.is_positive is True:
+            return True
         w_subs = {}
         for w in ps_real.atoms(LambertW):
             if len(w.args) == 1:
@@ -3095,8 +3097,24 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                     return False
                 if w.args[0].is_positive is True:
                     w_subs[w] = Dummy('w', positive=True)
-        if w_subs and ps_real.subs(w_subs).is_nonpositive is True:
-            return False
+        if w_subs:
+            reduced = ps_real.subs(w_subs)
+            if reduced.is_nonpositive is True:
+                return False
+            if reduced.is_positive is True:
+                return True
+        if ps_real.free_symbols <= {rx, rc}:
+            saw_real = False
+            for xv, cv in ((0, 0), (1, 0), (-1, 0), (0, 1), (3, 0), (-3, 0), (10, 0), (-10, 0)):
+                val = ps_real.subs({rx: xv, rc: cv}).evalf()
+                if val.is_number:
+                    re_v, im_v = val.as_real_imag()
+                    if im_v.is_Number and abs(im_v) < 1e-12 and re_v.is_Number:
+                        saw_real = True
+                        if re_v > 1e-12:
+                            return True
+            if saw_real:
+                return False
         return True
 
     def _matches(self):
@@ -3142,18 +3160,13 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         return True
 
     def _solve_direct_p_fallback(self, F, p_sym, y_sym, fx, x, C1):
-        try:
-            p_of_y = solve(F - y_sym, p_sym, simplify=False)
-        except NotImplementedError:
-            return []
+        p_of_y = solve(F - y_sym, p_sym, simplify=False)
         fallback_sols = []
         for g in p_of_y:
             if g.has(p_sym, Integral, CRootOf) or g.is_zero:
                 continue
-            int_dy = integrate(S.One / g, y_sym)
-            if int_dy.has(Integral):
-                continue
-            cand = Eq(C1 + x - int_dy.subs(y_sym, fx), S.Zero)
+            int_dy = integrate(S.One / g, (y_sym, fx))
+            cand = Eq(C1 + x - int_dy, S.Zero)
             if isinstance(cand, Equality) and cand not in fallback_sols:
                 fallback_sols.append(cand)
         return fallback_sols

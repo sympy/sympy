@@ -679,8 +679,12 @@ def test_1st_autonomous_explicit_dep_rejects():
     assert all(res[0] is True for res in checkodesol(eq_exp, sol_exp, f(x), solve_for_func=False))
     raises(
         NotImplementedError,
-        lambda: dsolve(exp(f(x).diff(x)) + f(x).diff(x) - f(x), f(x), hint='1st_autonomous_explicit_dep'),
+        lambda: dsolve(f(x).diff(x) + exp(exp(f(x).diff(x))) - f(x), f(x), hint='1st_autonomous_explicit_dep'),
     )
+    eq_exp2 = exp(exp(f(x).diff(x))) - f(x)
+    sol_exp2 = dsolve(eq_exp2, f(x))
+    assert any(s.has(Integral) for s in (sol_exp2 if isinstance(sol_exp2, list) else [sol_exp2]))
+    assert all(res[0] is True for res in checkodesol(eq_exp2, sol_exp2, f(x), solve_for_func=False))
 
 
 def test_1st_autonomous_explicit_dep_abs_slope():
@@ -694,6 +698,16 @@ def test_1st_autonomous_explicit_dep_abs_slope():
     for s in sol_abs[:-1]:
         rhs = s.rhs.subs(C1, 0)
         res = (rhs.diff(x)**2 + Abs(rhs.diff(x)) - rhs).subs(x, -2).evalf()
+        assert abs(res) < 1e-12
+
+
+def test_1st_autonomous_explicit_dep_log_abs_slope():
+    eq_log_abs = f(x).diff(x)**2 + log(Abs(f(x).diff(x))) - f(x)
+    sol_log_abs = dsolve(eq_log_abs, f(x), hint='1st_autonomous_explicit_dep', simplify=False)
+    assert len(sol_log_abs) == 2
+    for s in sol_log_abs:
+        rhs = s.rhs.subs(C1, 0)
+        res = (rhs.diff(x)**2 + log(Abs(rhs.diff(x))) - rhs).subs(x, 0).evalf()
         assert abs(res) < 1e-12
 
 
