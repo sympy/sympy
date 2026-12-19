@@ -1640,3 +1640,11 @@ def test_piecewise__eval_is_meromorphic():
     assert f.is_meromorphic(x, 2) == True
     assert f.is_meromorphic(x, Symbol('a')) is None
     assert f.is_meromorphic(x, Symbol('a', real=True)) is None
+
+def test_piecewise_nested_matrix_arg():
+    from sympy.matrices.immutable import ImmutableMatrix
+    x = Symbol("x")
+    f = Function("f", real=True)
+    inner = Piecewise((1, f(ImmutableMatrix([x])) >= 0), (0, True))
+    result = Piecewise((0, inner > 0), (1, True))
+    assert result == Piecewise((0, f(ImmutableMatrix([x])) >= 0), (1, True))
