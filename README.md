@@ -1,7 +1,11 @@
 # Chalk
 
-If you write `2x + 5 = 15` on paper, you probably already know what you
-want to find. Chalk makes the same guess and solves for x.
+Chalk lets you type math the way you’d write it on paper. Enter an equation
+like `2x + 5 = 15` and Chalk solves for `x`. If you already know the value
+of another variable, include it on the same line.
+
+You can use Chalk in a terminal or import it into a Python project.
+[SymPy](https://www.sympy.org/) handles the calculations.
 
 ```text
 chalk> 2x + 5 = 15
