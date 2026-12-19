@@ -3982,20 +3982,17 @@ class DomainMatrix(Generic[Er]):
         Parameters
         ==========
 
-        A, B: DomainMatrix
-            to check equality
+        A : DomainMatrix
+            Matrix to compare.
+        B : object
+            Object to compare with A.
 
         Returns
         =======
 
-        Boolean
-            True for equal, else False
-
-        Raises
-        ======
-
-        NotImplementedError
-            If B is not a DomainMatrix
+        bool or NotImplementedType
+            True if equal, False if unequal, or NotImplemented
+            if B is not a DomainMatrix.
 
         Examples
         ========
@@ -4014,7 +4011,7 @@ class DomainMatrix(Generic[Er]):
         False
 
         """
-        if not isinstance(A, type(B)):
+        if not isinstance(B, DomainMatrix):
             return NotImplemented
         return A.domain == B.domain and A.rep == B.rep
 
