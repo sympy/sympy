@@ -33,7 +33,7 @@ from sympy.external.gmpy import gcd as number_gcd, lcm as number_lcm
 from sympy.polys.matrices.linsolve import _linear_eq_to_dict
 from sympy.polys.polyroots import UnsolvableFactorError
 from sympy.simplify.simplify import simplify, fraction, trigsimp, nsimplify
-from sympy.simplify import powdenest, logcombine
+from sympy.simplify import powdenest, logcombine, denom
 from sympy.functions import (log, tan, cot, sin, cos, sec, csc, exp,
                              acos, asin, atan, acot, acsc, asec,
                              piecewise_fold, Piecewise)
@@ -771,15 +771,93 @@ def _is_function_class_equation(func_class, f, symbol):
         return False
 
 
+def _free_denoms(expr, symbol):
+    """Return denominators containing free occurrences of ``symbol``.
+
+    Bound occurrences such as the integration variable in an ``Integral`` are
+    ignored.
+    """
+    if not expr.has_free(symbol):
+        return set()
+    dens = set()
+    if isinstance(expr, Expr):
+        den = denom(expr)
+        if den is not S.One:
+            dens.update(Mul.make_args(den))
+    for subexpr in expr.args:
+        dens.update(_free_denoms(subexpr, symbol))
+    return dens
+
+
+def _exclude_denominator_zeros(expr, symbol, domain):
+    """Return ``domain`` with the zeros of the (free) denominators of
+    ``expr`` removed.  For a ``Piecewise`` expression the denominators of
+    each branch are only excluded on that branch's active domain, so an
+    inactive branch cannot remove points from the result.
+    """
+    excluded = _denominator_exclusions(expr, symbol, domain)
+    if excluded is S.EmptySet:
+        return domain
+    return domain - excluded
+
+
+def _denominator_exclusions(expr, symbol, domain):
+    """Return the set of points in ``domain`` that make a free denominator
+    of ``expr`` zero."""
+    if isinstance(expr, Piecewise):
+        conds = [c for (_, c) in expr.args]
+        all_univariate = all((c == True) or
+                             (getattr(c, 'free_symbols', set()) <= {symbol})
+                             for c in conds)
+        if all_univariate:
+            try:
+                pairs = expr.as_expr_set_pairs(domain)
+            except (NotImplementedError, ValueError):
+                pairs = None
+            if pairs is not None:
+                excluded = S.EmptySet
+                for subexpr, in_set in pairs:
+                    excluded = Union(excluded, _denominator_exclusions(
+                        subexpr, symbol, in_set))
+                return excluded
+        # Conditions may involve parameters or several variables.  Preserve
+        # them as guards instead of misreading them as intervals for symbol.
+        excluded = S.EmptySet
+        previous = []
+        for branch_expr, cond in expr.args:
+            if previous:
+                if cond == True:
+                    active = And(*[~p for p in previous])
+                else:
+                    active = And(cond, *[~p for p in previous])
+            else:
+                active = cond
+            branch_excluded = _denominator_exclusions(
+                branch_expr, symbol, domain)
+            if active != True:
+                branch_excluded = ConditionSet(symbol, active,
+                                              branch_excluded)
+            excluded = Union(excluded, branch_excluded)
+            if cond == True:
+                break
+            previous.append(cond)
+        return excluded
+    dens = _free_denoms(expr, symbol)
+    if not dens:
+        return S.EmptySet
+    return Union(*[_solveset(d, symbol, domain) for d in dens])
+
+
 def _solve_as_rational(f, symbol, domain):
     """ solve rational functions"""
     original_f = f
     f = together(_mexpand(f, recursive=True), deep=True)
     g, h = fraction(f)
-    if g.is_zero:
-        excluded = Union(*[_solveset(d, symbol, domain)
-                           for d in denoms(original_f, symbol)])
-        return domain - excluded
+    if g.is_zero or (g.is_zero is None and g.expand().is_zero):
+        # together() can cancel a denominator whose numerator simplifies to
+        # zero only after expansion; exclude the zeros of the original
+        # denominators before cancellation.
+        return _exclude_denominator_zeros(original_f, symbol, domain)
     if not h.has(symbol):
         try:
             return _solve_as_poly(g, symbol, domain)
@@ -1296,7 +1374,7 @@ def _solveset(f, symbol, domain, _check=False):
     # for ordinary equations, expansion can settle independence immediately
     # without needing to solve further
     if expanded.is_zero:
-        return domain
+        return _exclude_denominator_zeros(orig_f, symbol, domain)
     elif not expanded.has(symbol):
         return S.EmptySet
     elif f.is_Mul and all(_is_finite_with_finite_vars(m, domain)
