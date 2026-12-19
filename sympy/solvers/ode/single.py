@@ -23,7 +23,8 @@ from sympy.integrals import Integral, integrate
 from sympy.polys import Poly
 from sympy.polys.polytools import cancel, factor, factor_list, degree
 from sympy.polys.rootoftools import CRootOf
-from sympy.simplify import collect, simplify, separatevars, logcombine, posify # type: ignore
+from sympy.simplify import collect, separatevars, logcombine, posify # type: ignore
+from sympy.simplify.simplify import simplify
 from sympy.utilities import numbered_symbols
 from sympy.solvers.solvers import solve
 from sympy.solvers.deutils import ode_order, _preprocess
