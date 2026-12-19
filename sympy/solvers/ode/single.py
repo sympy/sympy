@@ -3029,7 +3029,9 @@ class LieGroup(SingleODESolver):
         for s in eqsol:
             sol = _ode_lie_group(s, func, order, match=self.r3)
             if sol:
-                desols.extend(sol)
+                # a solution lost by division, like f = 0, can solve more
+                # than one of the branches; list it once
+                desols.extend(i for i in sol if i not in desols)
 
         if desols == []:
             raise NotImplementedError("The given ODE " + str(eq) + " cannot be solved by"
