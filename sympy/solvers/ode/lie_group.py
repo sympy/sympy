@@ -61,6 +61,7 @@ def _ode_lie_group_try_heuristic(eq, heuristic, func, match, inf):
     y = match['y']
     h = match['h']
     tempsol = []
+    tempsol_lost = []
     if not inf:
         try:
             inf = infinitesimals(eq, hint=heuristic, func=func, order=1, match=match)
@@ -97,6 +98,10 @@ def _ode_lie_group_try_heuristic(eq, heuristic, func, match, inf):
             num = simplify(scoord.diff(x) + scoord.diff(y)*h)
             denom = simplify(rcoord.diff(x) + rcoord.diff(y)*h)
             if num and denom:
+                # Solving ds/dr = num/denom by separation of variables divides
+                # by num and denom, so solutions on which either vanishes are
+                # not part of the general solution. Recover them here.
+                lost = _lie_group_lost_solutions(eq, func, y, h, [denom, num])
                 diffeq = simplify((num/denom).subs([(x, xsub), (y, ysub)]))
                 sep = separatevars(diffeq, symbols=[r, s], dict=True)
                 if sep:
@@ -108,8 +113,13 @@ def _ode_lie_group_try_heuristic(eq, heuristic, func, match, inf):
                         sdeq = solve(deq, y)
                     except NotImplementedError:
                         tempsol.append(deq)
+                        tempsol_lost.extend(sol for sol in lost if sol not in tempsol_lost)
                     else:
-                        return [Eq(f(x), sol) for sol in sdeq]
+                        sols = [Eq(f(x), sol) for sol in sdeq]
+                        if not sols:
+                            # nothing found: let the caller try the next heuristic
+                            return sols
+                        return sols + [sol for sol in lost if sol not in sols]
 
 
             elif denom: # (ds/dr) is zero which means s is constant
@@ -120,8 +130,52 @@ def _ode_lie_group_try_heuristic(eq, heuristic, func, match, inf):
 
     # If nothing works, return solution as it is, without solving for y
     if tempsol:
-        return [Eq(sol.subs(y, f(x)), 0) for sol in tempsol]
+        return [Eq(sol.subs(y, f(x)), 0) for sol in tempsol] + tempsol_lost
     return None
+
+
+def _lie_group_lost_solutions(eq, func, y, h, exprs):
+    r"""
+    Return the solutions ``func = g(x)`` of ``eq`` on which one of ``exprs``
+    vanishes.
+
+    In canonical coordinates `r(x, y)` and `s(x, y)` the ODE `y' = h(x, y)`
+    becomes `ds/dr = (s_x + s_y h)/(r_x + r_y h)`, which is solved by
+    separating the variables. That divides by the numerator and the
+    denominator, so a solution curve on which either of them is zero (for
+    example a curve `r = r_0` on which `dr/dx = r_x + r_y h` vanishes) is lost.
+    The candidates are the roots of ``exprs`` in ``y``; each one is kept only
+    if it satisfies the ODE.
+
+    Examples
+    ========
+
+    >>> from sympy import Eq, Function, sqrt, symbols
+    >>> from sympy.solvers.ode.lie_group import _lie_group_lost_solutions
+    >>> x, y = symbols('x y')
+    >>> f = Function('f')
+    >>> ode = Eq(f(x).diff(x), sqrt(x - f(x)))
+    >>> _lie_group_lost_solutions(ode, f(x), y, sqrt(x - y), [1 - sqrt(x - y)])
+    [Eq(f(x), x - 1)]
+
+    """
+    from sympy.solvers.ode.subscheck import checkodesol
+
+    lost = []
+    for expr in exprs:
+        try:
+            roots = solve(expr, y)
+        except NotImplementedError:
+            continue
+        for root in roots:
+            if root.has(y, S.ComplexInfinity, S.NaN):
+                continue
+            sol = Eq(func, root)
+            if sol in lost:
+                continue
+            if checkodesol(eq, sol, func)[0] is True:
+                lost.append(sol)
+    return lost
 
 
 def _ode_lie_group( s, func, order, match):

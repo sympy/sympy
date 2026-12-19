@@ -2470,7 +2470,7 @@ def _get_examples_ode_sol_lie_group():
 
     'lie_group_22': {
         'eq': f(x).diff(x)**2 - f(x)**3,
-        'sol': [Eq(f(x), 4/(C1**2 + 2*C1*x + x**2))],
+        'sol': [Eq(f(x), 4/(C1**2 + 2*C1*x + x**2)), Eq(f(x), 0)],
     },
 
     'lie_group_23': {
@@ -2480,7 +2480,7 @@ def _get_examples_ode_sol_lie_group():
 
     'lie_group_24': {
         'eq': f(x).diff(x)**2 - f(x)**3,
-        'sol': [Eq(f(x), 4/(C1**2 + 2*C1*x + x**2))],
+        'sol': [Eq(f(x), 4/(C1**2 + 2*C1*x + x**2)), Eq(f(x), 0)],
     },
 
     # This is from issue: https://github.com/sympy/sympy/issues/7093
