@@ -243,7 +243,7 @@ from sympy.core.traversal import bottom_up, preorder_traversal
 
 from sympy.logic.boolalg import (BooleanAtom, BooleanTrue,
                                 BooleanFalse)
-from sympy.functions import exp, log, sqrt
+from sympy.functions import exp, LambertW, log, sqrt
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.integrals.integrals import Integral
 from sympy.polys import (Poly, terms_gcd, PolynomialError, lcm)
@@ -289,6 +289,7 @@ allhints = (
     "almost_linear",
     "linear_coefficients",
     "separable_reduced",
+    "1st_autonomous_explicit_dep",
     "1st_power_series",
     "lie_group",
     "nth_linear_constant_coeff_homogeneous",
@@ -2764,6 +2765,11 @@ def _is_special_case_of(soln1, soln2, eq, order, var):
     # In case the solution is in implicit form we subtract the sides
     soln1 = soln1.rhs - soln1.lhs
     soln2 = soln2.rhs - soln2.lhs
+
+    if soln1 == soln2:
+        return True
+    if soln1.has(LambertW) and soln2.has(LambertW):
+        return False
 
     # Work for the series solution
     if soln1.has(Order) and soln2.has(Order):

@@ -10,14 +10,16 @@ from sympy.core import Add, S, Pow, Rational
 from sympy.core.cache import cached_property
 from sympy.core.exprtools import factor_terms
 from sympy.core.function import AppliedUndef, Derivative, diff, DefinedFunction, Function, expand, Subs, _mexpand
-from sympy.core.numbers import zoo
+from sympy.core.intfunc import igcd, ilcm
+from sympy.core.numbers import nan, oo, zoo
 from sympy.core.relational import Equality, Eq
 from sympy.core.symbol import Symbol, Dummy, Wild
 from sympy.core.mul import Mul
-from sympy.functions import exp, tan, log, sqrt, besselj, bessely, cbrt, airyai, airybi, Abs
-from sympy.integrals import Integral
+from sympy.functions import exp, tan, log, sqrt, besselj, bessely, cbrt, airyai, airybi, Abs, LambertW
+from sympy.integrals import Integral, integrate
 from sympy.polys import Poly
 from sympy.polys.polytools import cancel, factor, factor_list, degree
+from sympy.polys.rootoftools import CRootOf
 from sympy.simplify import collect, simplify, separatevars, logcombine, posify # type: ignore
 from sympy.utilities import numbered_symbols
 from sympy.solvers.solvers import solve
@@ -2933,6 +2935,221 @@ class SecondLinearAiry(SingleODESolver):
         return [Eq(f(x), C1*airyai(arg) + C2*airybi(arg))]
 
 
+class FirstAutonomousExplicitDep(SingleODESolver):
+    r"""
+    Solves first-order autonomous ODEs of the form :math:`y = F(y')`.
+
+    Treating :math:`p = y'` as a parameter and differentiating
+    :math:`y = F(p)` with respect to :math:`x` yields
+
+    .. math:: p = F'(p) \frac{dp}{dx},
+
+    which gives either the constant solution :math:`y = F(0)` (when
+    :math:`p = 0` is defined and satisfies the equation) or the separable
+    parametric relation
+
+    .. math:: x = C_1 + \int \frac{F'(p)}{p} \, dp, \qquad y = F(p).
+
+    When the integral evaluates and can be inverted for :math:`p` in closed
+    form, :math:`p` is eliminated to obtain explicit solutions in :math:`x`.
+
+    Examples
+    ========
+
+    >>> from sympy import Function, dsolve
+    >>> from sympy.abc import x
+    >>> y = Function('y')
+    >>> dsolve(y(x).diff(x)**5 + y(x).diff(x) - y(x), hint='1st_autonomous_explicit_dep')
+    [Eq(y(x), 5**(3/4)*(LambertW(5*exp(4*x - 4*C1)) + 5)*LambertW(5*exp(4*x - 4*C1))**(1/4)/25), Eq(y(x), 5**(3/4)*(-LambertW(5*exp(4*x - 4*C1)) - 5)*LambertW(5*exp(4*x - 4*C1))**(1/4)/25), Eq(y(x), 0)]
+
+    References
+    ==========
+
+    - A. D. Polyanin and V. F. Zaitsev, "Handbook of Exact Solutions for
+      Ordinary Differential Equations", 2nd ed., Chapman & Hall/CRC, 2003.
+    """
+    hint = "1st_autonomous_explicit_dep"
+    has_integral = False
+    order = [1]
+
+    @staticmethod
+    def _extract_power_sub(expr, p):
+        log_marker = Dummy('logp')
+        stripped = expr.subs(log(p), log_marker)
+        if not stripped.has(p):
+            return None
+
+        exps = []
+        stack = [stripped]
+        seen = set()
+        while stack:
+            cur = stack.pop()
+            if cur in seen or not cur.has(p):
+                continue
+            seen.add(cur)
+            if cur == p:
+                exps.append(S.One)
+            elif isinstance(cur, Pow) and cur.base == p:
+                if not cur.exp.is_Rational:
+                    return None
+                exps.append(cur.exp)
+            elif cur.is_Add or cur.is_Mul or isinstance(cur, Pow):
+                if isinstance(cur, Pow) and cur.exp.has(p):
+                    return None
+                stack.extend(cur.args)
+            else:
+                return None
+
+        if not exps:
+            return None
+
+        common_den = 1
+        for exp_val in exps:
+            common_den = ilcm(common_den, exp_val.q)
+        common_num = 0
+        for exp_val in exps:
+            common_num = igcd(common_num, abs(exp_val.p) * (common_den // exp_val.q))
+        k = Rational(common_num, common_den)
+        if all(exp_val < 0 for exp_val in exps):
+            k = -k
+        if k == 1:
+            return None
+        return k, log_marker, stripped
+
+    @staticmethod
+    def _has_only_integer_powers(expr, p):
+        return not any(
+            isinstance(pw, Pow) and pw.base == p and not pw.exp.is_Integer
+            for pw in expr.atoms(Pow)
+        )
+
+    def _solve_for_u(self, expr_u, u, C_sym, x, power):
+        try:
+            u_sols = solve(C_sym + expr_u - x, u)
+        except NotImplementedError:
+            return []
+        return [
+            uv**(S.One / power)
+            for uv in u_sols
+            if not uv.has(u, Integral, CRootOf)
+        ]
+
+    def _solve_parametric_relation(self, Ip, F, p_sym, C_sym):
+        x = self.ode_problem.sym
+        p_sols = []
+        has_log_p = Ip.has(log(p_sym))
+        sub_info = self._extract_power_sub(Ip, p_sym) if has_log_p else None
+
+        if sub_info is not None:
+            k, log_marker, stripped = sub_info
+            u = Dummy('u', positive=True)
+            expr_u = stripped.subs(p_sym, u**(S.One / k)).subs(log_marker, log(u) / k)
+            if not expr_u.has(p_sym):
+                p_sols.extend(self._solve_for_u(expr_u, u, C_sym, x, k))
+
+            if (
+                p_sols
+                and not F.has(log(p_sym))
+                and self._has_only_integer_powers(F, p_sym)
+                and self._has_only_integer_powers(stripped, p_sym)
+            ):
+                q = Dummy('q', positive=True)
+                Ip_neg_stripped = stripped.subs(p_sym, -q)
+                if Ip_neg_stripped == stripped.subs(p_sym, q):
+                    p_sols.extend(-ps for ps in list(p_sols))
+                else:
+                    expr_u_neg = Ip_neg_stripped.subs(q, u**(S.One / k)).subs(log_marker, log(u) / k)
+                    if not expr_u_neg.has(q):
+                        p_sols.extend(-ps for ps in self._solve_for_u(expr_u_neg, u, C_sym, x, k))
+            return p_sols
+
+        try:
+            raw_psols = solve(C_sym + Ip - x, p_sym)
+        except NotImplementedError:
+            raw_psols = []
+        for ps in raw_psols:
+            if not ps.has(p_sym, Integral, CRootOf):
+                p_sols.append(ps)
+
+        if has_log_p and not F.has(log(p_sym)) and self._has_only_integer_powers(F, p_sym):
+            q = Dummy('q', positive=True)
+            Ip_neg = Ip.subs(log(p_sym), log(q)).subs(p_sym, -q)
+            if self._has_only_integer_powers(Ip, p_sym) and not Ip_neg.has(p_sym) and Ip_neg != Ip.subs(p_sym, q):
+                try:
+                    q_sols = solve(C_sym + Ip_neg - x, q)
+                except NotImplementedError:
+                    q_sols = []
+                for qs in q_sols:
+                    if not qs.has(q, Integral, CRootOf):
+                        p_sols.append(-qs)
+
+        return p_sols
+
+    def _matches(self):
+        eq = self.ode_problem.eq_preprocessed
+        fx = self.ode_problem.func
+        x = self.ode_problem.sym
+        df = fx.diff(x)
+
+        y_sym = Dummy('y')
+        p_sym = Dummy('p', positive=True)
+        eq_yp = eq.subs(df, p_sym).subs(fx, y_sym)
+
+        if eq_yp.has(fx, x) or y_sym not in eq_yp.free_symbols or p_sym not in eq_yp.free_symbols:
+            return False
+
+        # Avoid invoking nonlinear solve on equations already linear in y.
+        try:
+            rhs, lhs_terms = _lin_eq2dict(eq_yp, {y_sym})
+        except PolyNonlinearError:
+            try:
+                F_branches = solve(eq_yp, y_sym, simplify=False)
+            except NotImplementedError:
+                return False
+        else:
+            coeff = lhs_terms.get(y_sym, S.Zero)
+            if coeff.is_zero or coeff.has(y_sym) or rhs.has(y_sym):
+                return False
+            F_branches = [-rhs / coeff]
+
+        C_sym = Dummy('C1')
+        (C1,) = self.ode_problem.get_numbered_constants(num=1)
+        solutions = []
+
+        for F in F_branches:
+            if F.has(y_sym, Integral, CRootOf, LambertW) or p_sym not in F.free_symbols:
+                continue
+            Fp = diff(F, p_sym)
+            if Fp.is_zero:
+                continue
+            Ip = integrate(Fp / p_sym, p_sym)
+            if Ip.has(Integral):
+                continue
+
+            p_sols = self._solve_parametric_relation(Ip, F, p_sym, C_sym)
+            if not p_sols:
+                continue
+
+            for ps in p_sols:
+                ysol = Eq(fx, F.subs(p_sym, ps).subs(C_sym, C1))
+                if ysol not in solutions:
+                    solutions.append(ysol)
+
+            F0 = F.subs(p_sym, S.Zero)
+            if not F0.has(nan, oo, -oo, zoo):
+                res = eq.subs(df, S.Zero).subs(fx, F0)
+                if res.is_zero or simplify(res).is_zero:
+                    c_sol = Eq(fx, F0)
+                    if c_sol not in solutions:
+                        solutions.append(c_sol)
+
+        self._solutions = solutions
+        return bool(solutions)
+
+    def _get_general_solution(self, *, simplify_flag: bool = True):
+        return list(self._solutions)
+
+
 class LieGroup(SingleODESolver):
     r"""
     This hint implements the Lie group method of solving first order differential
@@ -3055,6 +3272,7 @@ solver_map = {
     'almost_linear': AlmostLinear,
     'linear_coefficients': LinearCoefficients,
     'separable_reduced': SeparableReduced,
+    '1st_autonomous_explicit_dep': FirstAutonomousExplicitDep,
     'nth_linear_constant_coeff_variation_of_parameters': NthLinearConstantCoeffVariationOfParameters,
     'nth_linear_euler_eq_nonhomogeneous_variation_of_parameters': NthLinearEulerEqNonhomogeneousVariationOfParameters,
     'Liouville': Liouville,

@@ -6,7 +6,7 @@ from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.special.bessel import besselj, bessely
 from sympy.functions.elementary.complexes import (im, re)
-from sympy.functions.elementary.exponential import (exp, log)
+from sympy.functions.elementary.exponential import (LambertW, exp, log)
 from sympy.functions.elementary.hyperbolic import acosh
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import (atan2, cos, sin, tan)
@@ -1199,3 +1199,17 @@ def test_issue_29827():
 
     ode = Eq(Derivative(f(x), x), f(x)*(1 - f(x)))
     assert dsolve(ode, f(x), ics={f(0): 0}) == Eq(f(x), 0)
+
+
+def test_issue_31841():
+    p = f(x).diff(x)
+    eq = p**5 + p - f(x)
+    assert classify_ode(eq, f(x)) == ('1st_autonomous_explicit_dep', 'lie_group')
+    sol = dsolve(eq, f(x))
+    expected = [
+        Eq(f(x), S(5)**(S(3)/4)*(LambertW(5*exp(4*x - 4*C1)) + 5)*LambertW(5*exp(4*x - 4*C1))**(S(1)/4)/25),
+        Eq(f(x), S(5)**(S(3)/4)*(-LambertW(5*exp(4*x - 4*C1)) - 5)*LambertW(5*exp(4*x - 4*C1))**(S(1)/4)/25),
+        Eq(f(x), S.Zero),
+    ]
+    assert sol == expected
+    assert checkodesol(eq, sol) == [(True, 0), (True, 0), (True, 0)]
