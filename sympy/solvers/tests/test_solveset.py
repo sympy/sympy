@@ -681,6 +681,9 @@ def test_solve_rational():
     c = Integral(1/x, (x, 1, 2))
     assert solveset_real(c*(x**2 - 1)/(x - 1) - c*x - c, x) == \
         S.Reals - FiniteSet(1)
+    c = Integral(x, (x, 1, 2))
+    p = (x + 1)**2 - x**2 - 2*x - 1
+    assert solveset(p/c, x, S.Reals) == S.Reals
     pw = Piecewise(((x + 1)**2 - x**2 - 2*x - 1, x < 0), (0, True))
     assert solveset(pw, x, S.Reals) == S.Reals
     pw2 = Piecewise((((x + 1)**2 - x**2 - 2*x - 1)/(x - 1), x < 0), (0, True))
@@ -889,6 +892,11 @@ def test_solveset_complex_rational():
         FiniteSet(1, I)
     assert solveset_complex((x**2 - x)/(x - 1) - x, x) == \
         S.Complexes - FiniteSet(1)
+    p = (x + 1)**2 - x**2 - 2*x - 1
+    assert solveset(Piecewise((0, Eq(x, I)), (p/(x - I), True)),
+                    x, S.Complexes) == S.Complexes
+    assert solveset(Piecewise((p/(x - I), Eq(x, I)), (0, True)),
+                    x, S.Complexes) == S.Complexes - FiniteSet(I)
 
     assert solveset_complex((x - y**3)/((y**2)*sqrt(1 - y**2)), x) == \
         FiniteSet(y**3)

@@ -783,7 +783,7 @@ def _free_denoms(expr, symbol):
     if isinstance(expr, Expr):
         den = denom(expr)
         if den is not S.One:
-            dens.update(Mul.make_args(den))
+            dens.update(d for d in Mul.make_args(den) if d.has_free(symbol))
     for subexpr in expr.args:
         dens.update(_free_denoms(subexpr, symbol))
     return dens
@@ -809,7 +809,7 @@ def _denominator_exclusions(expr, symbol, domain):
         all_univariate = all((c == True) or
                              (getattr(c, 'free_symbols', set()) <= {symbol})
                              for c in conds)
-        if all_univariate:
+        if all_univariate and domain.is_subset(S.Reals) is True:
             try:
                 pairs = expr.as_expr_set_pairs(domain)
             except (NotImplementedError, ValueError):
