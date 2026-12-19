@@ -1085,7 +1085,43 @@ def piecewise_fold(expr: Basic | T, evaluate: bool | None = True) -> Basic | T:
     Piecewise
     piecewise_exclusive
     """
+    return _piecewise_fold(expr, evaluate=evaluate)
+
+
+def _is_bound_scope(node: Basic) -> bool:
+    if getattr(node, 'bound_symbols', None):
+        return True
+    from sympy.concrete.expr_with_limits import ExprWithLimits
+    from sympy.integrals.transforms import IntegralTransform
+    from sympy.series.sequences import SeqBase
+    from sympy.sets.fancysets import ImageSet
+
+    return isinstance(node, (ExprWithLimits, ImageSet, IntegralTransform, SeqBase))
+
+
+def _iter_unbound_piecewise(node: Basic):
+    if not isinstance(node, Basic) or not node.has(Piecewise):
+        return
+    if isinstance(node, Piecewise):
+        yield node
+    elif _is_bound_scope(node):
+        return
+    for arg in node.args:
+        yield from _iter_unbound_piecewise(arg)
+
+
+def _has_unbound_piecewise(node: Basic) -> bool:
+    return next(_iter_unbound_piecewise(node), None) is not None
+
+
+def _piecewise_fold(
+    expr: Basic | T,
+    evaluate: bool | None = True,
+    protect_bound: bool = False,
+) -> Basic | T:
     if not isinstance(expr, Basic) or not expr.has(Piecewise):
+        return expr
+    if protect_bound and _is_bound_scope(expr):
         return expr
 
     new_args: list[tuple[Basic, Boolean]] = []
@@ -1094,7 +1130,7 @@ def piecewise_fold(expr: Basic | T, evaluate: bool | None = True) -> Basic | T:
             e: Basic = pair.expr
             c: Boolean = pair.cond
             if not isinstance(e, Piecewise):
-                e = piecewise_fold(e)
+                e = _piecewise_fold(e, protect_bound=protect_bound)
             # we don't keep Piecewise in condition because
             # it has to be checked to see that it's complete
             # and we convert it to ITE at that time
@@ -1103,7 +1139,9 @@ def piecewise_fold(expr: Basic | T, evaluate: bool | None = True) -> Basic | T:
                 c = c.to_nnf()
                 c = simplify_logic(c, form='cnf')
             if isinstance(e, Piecewise):
-                new_args.extend([(piecewise_fold(p.expr), And(p.cond, c))
+                new_args.extend([(
+                    _piecewise_fold(p.expr, protect_bound=protect_bound),
+                    And(p.cond, c))
                     for p in e.args])
             else:
                 new_args.append((e, c))
@@ -1155,7 +1193,12 @@ def piecewise_fold(expr: Basic | T, evaluate: bool | None = True) -> Basic | T:
         else:
             args = list(expr.args)
         # fold
-        folded: list[Basic] = list(map(piecewise_fold, args))
+        folded: list[Basic] = [
+            _piecewise_fold(a, protect_bound=protect_bound) for a in args]
+        if protect_bound and not any(isinstance(i, Piecewise) for i in folded):
+            if all(a is b for a, b in zip(folded, args)):
+                return expr
+            return expr.func(*folded)
         exprs: tuple[Basic, ...]
         conds: tuple[Boolean, ...]
         for ec in product(*[
@@ -1172,8 +1215,12 @@ def piecewise_fold(expr: Basic | T, evaluate: bool | None = True) -> Basic | T:
     if (evaluate is None and isinstance(rv, Piecewise) and len(rv.args) == 1
             and rv.args[0].cond == True):
         return rv.args[0].expr
-    if any(s.expr.has(Piecewise) for p in rv.atoms(Piecewise) for s in p.args):
-        return piecewise_fold(rv)
+    if protect_bound:
+        if any(_has_unbound_piecewise(s.expr)
+                for p in _iter_unbound_piecewise(rv) for s in p.args):
+            return _piecewise_fold(rv, protect_bound=True)
+    elif any(s.expr.has(Piecewise) for p in rv.atoms(Piecewise) for s in p.args):
+        return _piecewise_fold(rv)
     return rv
 
 
@@ -1231,70 +1278,73 @@ def piecewise_simplify_arguments(expr, **kwargs):
     args = None
     if len(f1) == 1 and not expr.atoms(Eq):
         x = f1.pop()
-        # this won't return intervals involving Eq
-        # and it won't handle symbols treated as
-        # booleans
-        ok, abe_ = expr._intervals(x, err_on_Eq=True)
-        def include(c, x, a):
-            "return True if c.subs(x, a) is True, else False"
-            try:
-                return c.subs(x, a) == True
-            except TypeError:
-                return False
-        if ok:
-            args = []
-            covered = S.EmptySet
-            from sympy.sets.sets import Interval
-            for a, b, e, i in abe_:
-                c = expr.args[i].cond
-                incl_a = include(c, x, a)
-                incl_b = include(c, x, b)
-                iv = Interval(a, b, not incl_a, not incl_b)
-                cset = iv - covered
-                if not cset:
-                    continue
+        from sympy.functions.elementary.complexes import Abs, arg, conjugate, im, re
+        if x.is_extended_real or not any(
+                c.has(Abs, re, im, arg, conjugate) for _, c in expr.args):
+            # this won't return intervals involving Eq
+            # and it won't handle symbols treated as
+            # booleans
+            ok, abe_ = expr._intervals(x, err_on_Eq=True)
+            def include(c, x, a):
+                "return True if c.subs(x, a) is True, else False"
                 try:
-                    a = cset.inf
-                except NotImplementedError:
-                    pass # continue with the given `a`
-                else:
+                    return c.subs(x, a) == True
+                except TypeError:
+                    return False
+            if ok:
+                args = []
+                covered = S.EmptySet
+                from sympy.sets.sets import Interval
+                for a, b, e, i in abe_:
+                    c = expr.args[i].cond
                     incl_a = include(c, x, a)
-                if incl_a and incl_b:
-                    if a.is_infinite and b.is_infinite:
-                        c = S.true
-                    elif b.is_infinite:
-                        c = (x > a) if a in covered else (x >= a)
-                    elif a.is_infinite:
-                        c = (x <= b)
-                    elif a in covered:
-                        c = And(a < x, x <= b)
+                    incl_b = include(c, x, b)
+                    iv = Interval(a, b, not incl_a, not incl_b)
+                    cset = iv - covered
+                    if not cset:
+                        continue
+                    try:
+                        a = cset.inf
+                    except NotImplementedError:
+                        pass # continue with the given `a`
                     else:
-                        c = And(a <= x, x <= b)
-                elif incl_a:
-                    if a.is_infinite:
-                        c = (x < b)
-                    elif a in covered:
-                        c = And(a < x, x < b)
+                        incl_a = include(c, x, a)
+                    if incl_a and incl_b:
+                        if a.is_infinite and b.is_infinite:
+                            c = S.true
+                        elif b.is_infinite:
+                            c = (x > a) if a in covered else (x >= a)
+                        elif a.is_infinite:
+                            c = (x <= b)
+                        elif a in covered:
+                            c = And(a < x, x <= b)
+                        else:
+                            c = And(a <= x, x <= b)
+                    elif incl_a:
+                        if a.is_infinite:
+                            c = (x < b)
+                        elif a in covered:
+                            c = And(a < x, x < b)
+                        else:
+                            c = And(a <= x, x < b)
+                    elif incl_b:
+                        if b.is_infinite:
+                            c = (x > a)
+                        else:
+                            c = And(a < x, x <= b)
                     else:
-                        c = And(a <= x, x < b)
-                elif incl_b:
-                    if b.is_infinite:
-                        c = (x > a)
-                    else:
-                        c = And(a < x, x <= b)
-                else:
-                    if a in covered:
-                        c = (x < b)
-                    else:
-                        c = And(a < x, x < b)
-                covered |= iv
-                if a is S.NegativeInfinity and incl_a:
-                    covered |= {S.NegativeInfinity}
-                if b is S.Infinity and incl_b:
-                    covered |= {S.Infinity}
-                args.append((e, c))
-            if not S.Reals.is_subset(covered):
-                args.append((Undefined, True))
+                        if a in covered:
+                            c = (x < b)
+                        else:
+                            c = And(a < x, x < b)
+                    covered |= iv
+                    if a is S.NegativeInfinity and incl_a:
+                        covered |= {S.NegativeInfinity}
+                    if b is S.Infinity and incl_b:
+                        covered |= {S.Infinity}
+                    args.append((e, c))
+                if not S.Reals.is_subset(covered):
+                    args.append((Undefined, True))
     if args is None:
         args = list(expr.args)
         for i in range(len(args)):
@@ -1305,21 +1355,29 @@ def piecewise_simplify_arguments(expr, **kwargs):
 
     # simplify expressions
     doit = kwargs.pop('doit', None)
+    doit_flag = bool(doit)
+    folded = False
     for i in range(len(args)):
         e, c  = args[i]
         if isinstance(e, Basic):
-            # Skip doit to avoid growth at every call for some integrals
-            # and sums, see sympy/sympy#17165
-            newe = simplify(e, doit=False, **kwargs)
+            newe = simplify(e, doit=doit_flag, **kwargs)
             if newe != e:
                 e = newe
+                if doit_flag and _has_unbound_piecewise(e):
+                    folded = True
         args[i] = (e, c)
+
+    rv = Piecewise(*args)
+    if folded:
+        rv = _piecewise_fold(rv, protect_bound=True)
+        if isinstance(rv, Piecewise):
+            rv = piecewise_simplify_arguments(rv, doit=False, **kwargs)
 
     # restore kwargs flag
     if doit is not None:
         kwargs['doit'] = doit
 
-    return Piecewise(*args)
+    return rv
 
 
 def _piecewise_collapse_arguments(_args):

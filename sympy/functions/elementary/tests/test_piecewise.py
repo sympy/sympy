@@ -4,7 +4,7 @@ from sympy.core.add import Add
 from sympy.core.basic import Basic
 from sympy.core.containers import Tuple
 from sympy.core.expr import unchanged
-from sympy.core.function import (Function, diff, expand)
+from sympy.core.function import (Function, Lambda, diff, expand)
 from sympy.core.mul import Mul
 from sympy.core.mod import Mod
 from sympy.core.numbers import (Float, I, Rational, oo, pi, zoo)
@@ -19,13 +19,19 @@ from sympy.functions.elementary.piecewise import (Piecewise,
     piecewise_fold, piecewise_exclusive, Undefined, ExprCondPair)
 from sympy.functions.elementary.trigonometric import (cos, sin)
 from sympy.functions.special.delta_functions import (DiracDelta, Heaviside)
+from sympy.functions.special.gamma_functions import gamma
 from sympy.functions.special.tensor_functions import KroneckerDelta
 from sympy.integrals.integrals import (Integral, integrate)
+from sympy.integrals.transforms import FourierTransform
 from sympy.logic.boolalg import (And, ITE, Not, Or)
+from sympy.matrices.expressions import FunctionMatrix, ZeroMatrix
 from sympy.matrices.expressions.matexpr import MatrixSymbol
 from sympy.printing import srepr
+from sympy.series.sequences import SeqFormula
 from sympy.sets.contains import Contains
-from sympy.sets.sets import Interval
+from sympy.sets.fancysets import ImageSet
+from sympy.sets.sets import FiniteSet, Interval, Union
+from sympy.simplify.simplify import simplify
 from sympy.solvers.solvers import solve
 from sympy.testing.pytest import raises, slow
 from sympy.utilities.lambdify import lambdify
@@ -567,6 +573,142 @@ def test_piecewise_simplify():
         (nan, x <= 0), (L/2 - x, L > x), (nan, True))
     assert p.subs(L, y).simplify() == Piecewise(
         (nan, x <= 0), (-x + y/2, x < Max(0, y)), (0, x < y), (nan, True))
+
+    o = Symbol('o')
+    p_int = Piecewise(
+        (Integral(1, (o, 0)) - Integral(1, (o, x)), x < 0),
+        (Integral(1, x) - Integral(1, (o, 0)), True),
+    )
+    assert simplify(p_int) == Piecewise((-x, x < 0), (x, True))
+    assert p_int.simplify() == Piecewise((-x, x < 0), (x, True))
+    assert simplify(p_int, doit=False) == p_int
+
+    k = Symbol('k', integer=True)
+    p_sum = Piecewise((0, x < 0), (y*Sum((x/y)**k, (k, -1, oo)), True))
+    p_sum_simp = p_sum.simplify()
+    assert p_sum_simp == Piecewise(
+        (0, x < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+    assert p_sum_simp.simplify() == p_sum_simp
+
+    xr, t = Symbol('x', real=True), Symbol('t', real=True)
+    f_bound = Piecewise((sin(t)**2 + cos(t)**2, t < 0), (2, True))
+    p_bound_int = Piecewise((Integral(f_bound, (t, -1, 1)), xr < 0), (0, True))
+    p_bound_int_simp = simplify(p_bound_int)
+    assert p_bound_int_simp == Piecewise(
+        (Integral(Piecewise((1, t < 0), (2, True)), (t, -1, 1)), xr < 0),
+        (0, True),
+    )
+    assert p_bound_int_simp.subs(xr, -1).doit() == 3
+
+    p_bound_lam = Piecewise((Lambda(t, f_bound), xr < 0), (Lambda(t, 0), True))
+    assert simplify(p_bound_lam) == Piecewise(
+        (Lambda(t, Piecewise((1, t < 0), (2, True))), xr < 0),
+        (Lambda(t, 0), True),
+    )
+
+    img_bound = ImageSet(Lambda(t, f_bound), S.Integers)
+    p_bound_union = Piecewise(
+        (Union(img_bound, FiniteSet(y)), xr < 0),
+        (S.EmptySet, True),
+    )
+    assert simplify(p_bound_union) == Piecewise(
+        (Union(ImageSet(Lambda(t, Piecewise((1, t < 0), (2, True))), S.Integers), FiniteSet(y)), xr < 0),
+        (S.EmptySet, True),
+    )
+
+    p_bound_union_mixed = Piecewise(
+        (Union(img_bound, FiniteSet(y)), xr < 0),
+        (y*Sum((x/y)**k, (k, -1, oo)), True),
+    )
+    assert simplify(p_bound_union_mixed) == Piecewise(
+        (Union(ImageSet(Lambda(t, Piecewise((1, t < 0), (2, True))), S.Integers), FiniteSet(y)), xr < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+
+    i, j = Symbol('i', real=True), Symbol('j', real=True)
+    fmat = FunctionMatrix(
+        2, 2, Lambda((i, j), Piecewise((sin(i)**2 + cos(i)**2, i < j), (0, True))))
+    p_fmat = Piecewise((fmat, xr < 0), (ZeroMatrix(2, 2), True))
+    assert simplify(p_fmat) == Piecewise(
+        (FunctionMatrix(2, 2, Lambda((i, j), Piecewise((1, i < j), (0, True)))), xr < 0),
+        (ZeroMatrix(2, 2), True),
+    )
+
+    p_fmat_mixed = Piecewise((fmat, xr < 0), (y*Sum((x/y)**k, (k, -1, oo)), True))
+    assert simplify(p_fmat_mixed) == Piecewise(
+        (FunctionMatrix(2, 2, Lambda((i, j), Piecewise((1, i < j), (0, True)))), xr < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+
+    f_nested = Piecewise(
+        (Piecewise((sin(t)**2 + cos(t)**2, t < -1), (2, True)), t < 0),
+        (3, True),
+    )
+    p_nested_mixed = Piecewise(
+        (Integral(f_nested, (t, -1, 1)), xr < 0),
+        (y*Sum((x/y)**k, (k, -1, oo)), True),
+    )
+    assert simplify(p_nested_mixed) == Piecewise(
+        (Integral(Piecewise((1, t < -1), (2, t < 0), (3, True)), (t, -1, 1)), xr < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+
+    n_seq = Symbol('n', integer=True)
+    fn_seq = Piecewise((sin(n_seq)**2 + cos(n_seq)**2, n_seq < 0), (2, True))
+    p_seq_mixed = Piecewise(
+        (SeqFormula(fn_seq, (n_seq, -1, 5)), xr < 0),
+        (y*Sum((x/y)**k, (k, -1, oo)), True),
+    )
+    assert simplify(p_seq_mixed) == Piecewise(
+        (SeqFormula(Piecewise((1, n_seq < 0), (2, True)), (n_seq, -1, 5)), xr < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+
+    s_tr = Symbol('s', real=True)
+    p_ft_mixed = Piecewise(
+        (FourierTransform(f_bound, t, s_tr), xr < 0),
+        (y*Sum((x/y)**k, (k, -1, oo)), True),
+    )
+    assert simplify(p_ft_mixed) == Piecewise(
+        (FourierTransform(Piecewise((1, t < 0), (2, True)), t, s_tr), xr < 0),
+        (-y**3/(x*(x - y)), Abs(x/y) < 1),
+        (y*Sum(x**k/y**k, (k, -1, oo)), True),
+    )
+
+    f_indef = Piecewise((sin(t)**2 + cos(t)**2, t < 1), (2, True))
+    p_indef = Piecewise((Integral(f_indef, t), xr < 0), (0, True))
+    p_indef_simp = simplify(p_indef)
+    assert p_indef_simp == Piecewise(
+        (Integral(Piecewise((1, t < 1), (2, True)), t), xr < 0),
+        (0, True),
+    )
+    assert p_indef_simp.subs(xr, -1).doit().subs(t, 2) == 3
+
+    zc = Symbol('z')
+    p_complex = Piecewise(
+        (1 + Sum(zc**k, (k, 0, oo)), Eq(sin(t)**2 + cos(t)**2, 1, evaluate=False)),
+        (0, True),
+    )
+    p_complex_simp = simplify(p_complex)
+    assert p_complex_simp == Piecewise(
+        ((zc - 2)/(zc - 1), Abs(zc) < 1),
+        (Sum(zc**k, (k, 0, oo)) + 1, True),
+    )
+    assert expand(p_complex_simp.subs(zc, I/2)) == Rational(9, 5) + Rational(2, 5)*I
+    assert p_complex_simp.simplify() == p_complex_simp
+
+    fn_u = Function('f')
+    yr = Symbol('y', real=True)
+    u = Piecewise((sin(yr)**2 + cos(yr)**2, yr < 0), (2, True))
+    p_collapse = Piecewise((fn_u(gamma(u)), xr < 0), (0, True))
+    assert simplify(p_collapse) == Piecewise((fn_u(1), xr < 0), (0, True))
 
 
 def test_piecewise_solve():
