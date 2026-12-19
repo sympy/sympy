@@ -2499,7 +2499,10 @@ class Poly(Basic):
                 mapping = x
 
                 for gen, value in mapping.items():
-                    f = f.eval(gen, value)
+                    if not isinstance(f, Poly):
+                        raise PolynomialError(
+                            "a valid generator expected, got %s" % gen)
+                    f = f.eval(gen, value, auto=auto)
 
                 return f
             elif isinstance(x, (tuple, list)):
@@ -2509,7 +2512,7 @@ class Poly(Basic):
                     raise ValueError("too many values provided")
 
                 for gen, value in zip(f.gens, values):
-                    f = f.eval(gen, value)
+                    f = f.eval(gen, value, auto=auto)
 
                 return f
             else:
