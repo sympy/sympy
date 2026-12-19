@@ -299,10 +299,10 @@ def test_is_convex():
     assert is_convex(8*x**2 - 2*y**2, x, y) == False
 
 
-@XFAIL
 def test_is_convex_periodic():
-    # solve_univariate_inequality cannot solve -cos(x) < 0
-    assert is_convex(cos(x) + cos(y), x) == False
+    # Ideally this would return False but it fails since
+    # solve_univariate_inequality cannot handle an inequality like -cos(x) > 0
+    raises(NotImplementedError, lambda: is_convex(cos(x) + cos(y), x))
 
 
 def test_stationary_points():
