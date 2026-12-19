@@ -1,6 +1,7 @@
 """Tests for tools for solving inequalities and systems of inequalities. """
 from __future__ import annotations
 
+from sympy.calculus.util import continuous_domain
 from sympy.concrete.summations import Sum
 from sympy.core.function import Function
 from sympy.core.numbers import I, Rational, oo, pi
@@ -11,7 +12,7 @@ from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.exponential import exp, log
 from sympy.functions.elementary.miscellaneous import root, sqrt
 from sympy.functions.elementary.piecewise import Piecewise
-from sympy.functions.elementary.trigonometric import cos, sin, tan
+from sympy.functions.elementary.trigonometric import acot, cos, sin, tan
 from sympy.integrals.integrals import Integral
 from sympy.logic.boolalg import And, Or
 from sympy.polys.polytools import Poly, PurePoly
@@ -538,3 +539,33 @@ def test_solve_univariate_inequality_random_symbol():
 
     assert solve_univariate_inequality(Z > 1, Z, relational=False) == expected
     assert (Z > 1).as_set() == expected
+
+
+def test_issue_31846():
+    sin_dom = continuous_domain(1/sin(x)**2, x, S.Reals)
+    cos_dom = continuous_domain(1/cos(x)**2, x, S.Reals)
+
+    sol = solveset(1/sin(x)**2 >= 1, x, S.Reals)
+    assert sol.dummy_eq(sin_dom)
+    assert 0 not in sol
+    assert pi not in sol
+    assert pi/2 in sol
+
+    assert solveset(1/sin(x)**2 > 0, x, S.Reals).dummy_eq(sin_dom)
+    assert solveset(-1/sin(x)**2 <= -1, x, S.Reals).dummy_eq(sin_dom)
+    assert solveset(-1/sin(x)**2 < 0, x, S.Reals).dummy_eq(sin_dom)
+    assert solveset(1/cos(x)**2 >= 1, x, S.Reals).dummy_eq(cos_dom)
+    assert solve_univariate_inequality(
+        1/sin(x)**2 >= 1, x, relational=False, continuous=True) == S.Reals
+    # Defined points at jump discontinuities must be preserved
+    assert solveset(acot(1 - cos(x)) >= 0, x, S.Reals) == S.Reals
+    assert solveset(acot(1 - cos(x)) > 0, x, S.Reals) == S.Reals
+    assert solveset(acot(1 - cos(x)) >= 0, x, Interval(0, 4*pi)) == Interval(0, 4*pi)
+    assert solveset(acot(sin(cos(x))**2) >= 0, x, S.Reals) == S.Reals
+    assert solveset(acot(sin(x)**2) >= 0, x, S.Reals) == S.Reals
+    r = Symbol('r', real=True)
+    assert solve_univariate_inequality(
+        Ge(acot(sin(r)**2), 0, evaluate=False), r, relational=False) == S.Reals
+    assert solveset(acot(1 - cos(cos(x))) >= 0, x, S.Reals) == S.Reals
+    assert solveset(acot(1 - cos(cos(x))) > 0, x, S.Reals) == S.Reals
+    assert solveset(acot(1 - sin(cos(x))) > 0, x, S.Reals) == S.Reals

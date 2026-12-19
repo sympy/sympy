@@ -2,8 +2,8 @@
 from __future__ import annotations
 import itertools
 
-from sympy.calculus.util import (continuous_domain, periodicity,
-    function_range)
+from sympy.calculus.util import (continuous_domain, _continuous_domain,
+    periodicity, function_range)
 from sympy.core import sympify
 from sympy.core.exprtools import factor_terms
 from sympy.core.relational import Relational, Eq, Ne
@@ -563,16 +563,24 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
         elif period is not None:
             frange = function_range(e, gen, domain)
 
+            def _defined_domain():
+                if continuous:
+                    return domain
+                try:
+                    return _continuous_domain(e, gen, domain, exclude_jumps=False)
+                except NotImplementedError:
+                    return None
+
             rel = expr.rel_op
             if rel in ('<', '<='):
                 if expr.func(frange.sup, 0):
-                    rv = domain
+                    rv = _defined_domain()
                 elif not expr.func(frange.inf, 0):
                     rv = S.EmptySet
 
             elif rel in ('>', '>='):
                 if expr.func(frange.inf, 0):
-                    rv = domain
+                    rv = _defined_domain()
                 elif not expr.func(frange.sup, 0):
                     rv = S.EmptySet
 

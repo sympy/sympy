@@ -76,6 +76,10 @@ def continuous_domain(f, symbol, domain):
         has not yet been developed.
 
     """
+    return _continuous_domain(f, symbol, domain, exclude_jumps=True)
+
+
+def _continuous_domain(f, symbol, domain, exclude_jumps=True):
     from sympy.solvers.inequalities import solve_univariate_inequality
 
     if not domain.is_subset(S.Reals):
@@ -138,7 +142,7 @@ def continuous_domain(f, symbol, domain):
             cont_domain = Intersection(constraint_set, cont_domain)
         # XXX: the discontinuities below could be factored out in
         # a new "discontinuities()".
-        elif atom.func == acot:
+        elif exclude_jumps and atom.func == acot:
             from sympy.solvers.solveset import solveset_real
             # Sympy's acot() has a step discontinuity at 0. Since it's
             # neither an essential singularity nor a pole, singularities()
@@ -147,7 +151,7 @@ def continuous_domain(f, symbol, domain):
             cont_domain -= solveset_real(atom.args[0], symbol)
             # Note that the above may introduce spurious discontinuities, e.g.
             # for abs(acot(x)) at 0.
-        elif atom.func == frac:
+        elif exclude_jumps and atom.func == frac:
             from sympy.solvers.solveset import solveset_real
             r = function_range(atom.args[0], symbol, domain)
             r = Intersection(r, S.Integers)
