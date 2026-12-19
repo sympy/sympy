@@ -3220,11 +3220,13 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         df = fx.diff(x)
         p_sym = self._p_sym
         results = []
+        solve_err = None
 
         for F, Ip, p_sols, C_sym in self._branch_parametric_data:
             try:
                 p0_list = solve(F - y0, p_sym)
-            except NotImplementedError:
+            except NotImplementedError as exc:
+                solve_err = exc
                 continue
             for p0 in p0_list:
                 if p0.is_real is False:
@@ -3241,7 +3243,6 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                             cand = Eq(fx, F0)
                             if isinstance(cand, Equality) and cand not in results:
                                 results.append(cand)
-                    continue
 
                 C1_val = x0 - Ip.subs(p_sym, p0)
                 if C1_val.has(nan, oo, -oo, zoo):
@@ -3260,18 +3261,23 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                         p_at_x0 = ps_cand.subs({x: x0, C_sym: C1_val})
                         diff_p = p_at_x0 - p0
                         matched = False
+                        y_rhs = F.subs(p_sym, ps_cand).subs(C_sym, C1_val)
                         if diff_p.is_zero or simplify(diff_p).is_zero:
                             matched = True
-                        elif diff_p.is_number:
+                        elif diff_p.is_zero is not False and diff_p.is_number:
                             val = diff_p.evalf()
                             if val.is_number and abs(val) < 1e-10:
-                                matched = True
+                                y_diff = y_rhs.subs(x, x0) - y0
+                                if y_diff.is_zero or (y_diff.is_number and abs(y_diff.evalf()) < 1e-10):
+                                    matched = True
                         if matched:
-                            cand = Eq(fx, F.subs(p_sym, ps_cand).subs(C_sym, C1_val))
+                            cand = Eq(fx, y_rhs)
                             if isinstance(cand, Equality) and cand not in results:
                                 results.append(cand)
                             break
 
+        if not results and solve_err is not None:
+            raise solve_err
         return results or None
 
 

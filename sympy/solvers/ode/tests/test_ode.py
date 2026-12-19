@@ -1233,3 +1233,6 @@ def test_1st_autonomous_explicit_dep_ics_quadratic():
     assert len(sol_quad) == 2
     assert Eq(f(x), S.Zero) in sol_quad
     assert any(s.has(LambertW(-2*exp(x - 2), -1)) for s in sol_quad)
+
+    sol_par = dsolve(p**2 - f(x), f(x), hint='1st_autonomous_explicit_dep', ics={f(0): 0})
+    assert set(sol_par) == {Eq(f(x), x**2/4), Eq(f(x), S.Zero)}
