@@ -10,6 +10,7 @@ from sympy.core.function import Derivative
 from sympy.core.numbers import pi
 from sympy.core.singleton import S
 from sympy.functions import acos, conjugate, KroneckerDelta, Piecewise, sign, sqrt, Min, Max, cot, acsch, asec, coth, sec, log, sin, cos, tan, asin, atan, sinh, cosh, tanh, asinh, acosh, atanh
+from sympy.functions.combinatorial.numbers import bernoulli, euler
 from sympy.functions.elementary.trigonometric import atan2
 from sympy.logic import And, Or
 from sympy.matrices import SparseMatrix, MatrixSymbol, Identity
@@ -152,6 +153,10 @@ def test_MpmathPrinter():
     assert p.doprint(loggamma(x)) == 'mpmath.loggamma(x)'
     assert p.doprint(log2(x)**2) == '(mpmath.log(x)/mpmath.log(2))**2'
     assert p.doprint(1/log2(x)) == '1/(mpmath.log(x)/mpmath.log(2))'
+    assert p.doprint(bernoulli(x)) == 'mpmath.bernpoly(x, 1)'
+    assert p.doprint(bernoulli(x, y)) == 'mpmath.bernpoly(x, y)'
+    assert p.doprint(euler(x)) == 'mpmath.eulernum(x)'
+    assert p.doprint(euler(x, y)) == 'mpmath.eulerpoly(x, y)'
 
 
 def test_NumPyPrinter():

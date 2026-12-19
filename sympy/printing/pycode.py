@@ -881,6 +881,21 @@ class MpmathPrinter(PythonCodePrinter):
             self._print(e.args[0]),
             self._print(e.args[1]))
 
+    def _print_bernoulli(self, e):
+        n = e.args[0]
+        x = e.args[1] if len(e.args) > 1 else S.One
+        return '{}({}, {})'.format(
+            self._module_format('mpmath.bernpoly'),
+            self._print(n), self._print(x))
+
+    def _print_euler(self, e):
+        if len(e.args) == 1:
+            return '{}({})'.format(
+                self._module_format('mpmath.eulernum'), self._print(e.args[0]))
+        return '{}({}, {})'.format(
+            self._module_format('mpmath.eulerpoly'),
+            self._print(e.args[0]), self._print(e.args[1]))
+
     def _print_log2(self, e):
         return '({0}({1})/{0}(2))'.format(
             self._module_format('mpmath.log'), self._print(e.args[0]))

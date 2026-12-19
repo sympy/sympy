@@ -16,7 +16,7 @@ from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, symbols)
 from sympy.functions.combinatorial.factorials import (RisingFactorial, factorial)
-from sympy.functions.combinatorial.numbers import bernoulli, harmonic
+from sympy.functions.combinatorial.numbers import bernoulli, euler, harmonic
 from sympy.functions.elementary.complexes import Abs, sign
 from sympy.functions.elementary.exponential import exp, log
 from sympy.functions.elementary.hyperbolic import asinh,acosh,atanh
@@ -239,6 +239,21 @@ def test_mpmath_log2_precedence():
             expected = (logarithm, logarithm**2, 1/logarithm, value/logarithm)
             for function, result in zip(functions, expected):
                 assert mpmath.almosteq(function(value), result)
+
+
+def test_mpmath_bernoulli_euler():
+    bern = lambdify(x, bernoulli(x), 'mpmath')
+    bernp = lambdify((x, y), bernoulli(x, y), 'mpmath')
+    eul = lambdify(x, euler(x), 'mpmath')
+    eulp = lambdify((x, y), euler(x, y), 'mpmath')
+    assert bern(1) == 0.5
+    assert eul(4) == 5
+    v = mpmath.mpf(1)/3
+    for n in range(8):
+        assert mpmath.almosteq(bern(n), bernoulli(n).evalf())
+        assert mpmath.almosteq(eul(n), euler(n).evalf())
+        assert mpmath.almosteq(bernp(n, v), bernoulli(n, v).evalf())
+        assert mpmath.almosteq(eulp(n, v), euler(n, v).evalf())
 
 
 @conserve_mpmath_dps
