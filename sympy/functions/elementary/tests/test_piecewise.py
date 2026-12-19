@@ -23,6 +23,7 @@ from sympy.functions.special.tensor_functions import KroneckerDelta
 from sympy.integrals.integrals import (Integral, integrate)
 from sympy.logic.boolalg import (And, ITE, Not, Or)
 from sympy.matrices.expressions.matexpr import MatrixSymbol
+from sympy.matrices.immutable import ImmutableMatrix
 from sympy.printing import srepr
 from sympy.sets.contains import Contains
 from sympy.sets.sets import Interval
@@ -1642,7 +1643,6 @@ def test_piecewise__eval_is_meromorphic():
     assert f.is_meromorphic(x, Symbol('a', real=True)) is None
 
 def test_piecewise_nested_matrix_arg():
-    from sympy.matrices.immutable import ImmutableMatrix
     x = Symbol("x")
     f = Function("f", real=True)
     inner = Piecewise((1, f(ImmutableMatrix([x])) >= 0), (0, True))
