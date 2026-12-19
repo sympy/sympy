@@ -506,7 +506,7 @@ class PrettyPrinter(Printer):
         func = expr.term
         pretty_func = self._print(func)
 
-        if func.is_Add:  # add parens
+        if func.is_Add:
             pretty_func = prettyForm(*pretty_func.parens())
 
         horizontal_chr = xobj('_', 1)
