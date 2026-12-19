@@ -882,6 +882,8 @@ class MpmathPrinter(PythonCodePrinter):
             self._print(e.args[1]))
 
     def _print_bernoulli(self, e):
+        if 'bernoulli' in self.known_functions:
+            return self._print_Function(e)
         n = e.args[0]
         x = e.args[1] if len(e.args) > 1 else S.One
         return '{}({}, {})'.format(
@@ -889,6 +891,8 @@ class MpmathPrinter(PythonCodePrinter):
             self._print(n), self._print(x))
 
     def _print_euler(self, e):
+        if 'euler' in self.known_functions:
+            return self._print_Function(e)
         if len(e.args) == 1:
             return '{}({})'.format(
                 self._module_format('mpmath.eulernum'), self._print(e.args[0]))

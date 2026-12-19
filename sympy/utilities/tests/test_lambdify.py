@@ -255,6 +255,10 @@ def test_mpmath_bernoulli_euler():
         assert mpmath.almosteq(bernp(n, v), bernoulli(n, v).evalf())
         assert mpmath.almosteq(eulp(n, v), euler(n, v).evalf())
 
+    funcs = {'bernoulli': lambda *args: 42, 'euler': lambda *args: 43}
+    assert lambdify(x, bernoulli(x), [funcs, 'mpmath'])(3) == 42
+    assert lambdify((x, y), euler(x, y), [funcs, 'mpmath'])(3, v) == 43
+
 
 @conserve_mpmath_dps
 def test_mpmath_precision():

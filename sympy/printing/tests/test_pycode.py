@@ -158,6 +158,10 @@ def test_MpmathPrinter():
     assert p.doprint(euler(x)) == 'mpmath.eulernum(x)'
     assert p.doprint(euler(x, y)) == 'mpmath.eulerpoly(x, y)'
 
+    p = MpmathPrinter({'user_functions': {'bernoulli': 'myb', 'euler': 'mye'}})
+    assert p.doprint(bernoulli(x, y)) == 'myb(x, y)'
+    assert p.doprint(euler(x)) == 'mye(x)'
+
 
 def test_NumPyPrinter():
     from sympy.core.function import Lambda
