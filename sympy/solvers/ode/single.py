@@ -3141,12 +3141,30 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         self._F_branches = valid_branches
         return True
 
+    def _solve_direct_p_fallback(self, F, p_sym, y_sym, fx, x, C1):
+        try:
+            p_of_y = solve(F - y_sym, p_sym, simplify=False)
+        except NotImplementedError:
+            return []
+        fallback_sols = []
+        for g in p_of_y:
+            if g.has(p_sym, Integral, CRootOf) or g.is_zero:
+                continue
+            int_dy = integrate(S.One / g, y_sym)
+            if int_dy.has(Integral):
+                continue
+            cand = Eq(C1 + x - int_dy.subs(y_sym, fx), S.Zero)
+            if isinstance(cand, Equality) and cand not in fallback_sols:
+                fallback_sols.append(cand)
+        return fallback_sols
+
     def _get_general_solution(self, *, simplify_flag: bool = True):
         eq = self.ode_problem.eq_preprocessed
         fx = self.ode_problem.func
         x = self.ode_problem.sym
         df = fx.diff(x)
         p_sym = self._p_sym
+        y_sym = self._y_sym
         C_sym = Dummy('C1')
         (C1,) = self.ode_problem.get_numbered_constants(num=1)
         solutions = []
@@ -3181,10 +3199,24 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 if Fp.is_zero:
                     continue
                 Ip = integrate(Fp / p_sym, p_sym)
+                p_sols = []
                 if not Ip.has(Integral):
-                    p_sols = self._solve_parametric_relation(Ip, F, p_sym, C_sym)
-                    for ps in p_sols:
-                        _append_eq(fx, F.subs(p_sym, ps).subs(C_sym, C1))
+                    try:
+                        p_sols = self._solve_parametric_relation(Ip, F, p_sym, C_sym)
+                    except NotImplementedError:
+                        fallback = self._solve_direct_p_fallback(F, p_sym, y_sym, fx, x, C1)
+                        if not fallback:
+                            raise
+                        for sol in fallback:
+                            if sol not in solutions:
+                                solutions.append(sol)
+                else:
+                    fallback = self._solve_direct_p_fallback(F, p_sym, y_sym, fx, x, C1)
+                    for sol in fallback:
+                        if sol not in solutions:
+                            solutions.append(sol)
+                for ps in p_sols:
+                    _append_eq(fx, F.subs(p_sym, ps).subs(C_sym, C1))
 
             F0 = F.subs(p_sym, S.Zero)
             if not F0.has(nan, oo, -oo, zoo):

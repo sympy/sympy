@@ -674,7 +674,13 @@ def test_1st_autonomous_explicit_dep_rejects():
     assert '1st_autonomous_explicit_dep' not in classify_ode(f(x).diff(x)**2, f(x))
     assert '1st_autonomous_explicit_dep' not in classify_ode(f(x) - 1, f(x))
     assert '1st_autonomous_explicit_dep' not in classify_ode(f(x).diff(x, 2) - f(x), f(x))
-    raises(NotImplementedError, lambda: dsolve(exp(f(x).diff(x)) - f(x), f(x), hint='1st_autonomous_explicit_dep'))
+    eq_exp = exp(f(x).diff(x)) - f(x)
+    sol_exp = dsolve(eq_exp, f(x))
+    assert all(res[0] is True for res in checkodesol(eq_exp, sol_exp, f(x), solve_for_func=False))
+    raises(
+        NotImplementedError,
+        lambda: dsolve(exp(f(x).diff(x)) + f(x).diff(x) - f(x), f(x), hint='1st_autonomous_explicit_dep'),
+    )
 
 
 def test_1st_autonomous_explicit_dep_abs_slope():
