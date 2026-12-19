@@ -456,13 +456,22 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
         The target inequality
     gen : Symbol
         The variable for which the inequality is solved
-    relational : bool
-        A Relational type output is expected or not
+    relational : bool, optional
+        Whether to return a Boolean expression (default) or a Set.
     domain : Set
-        The domain over which the equation is solved
-    continuous: bool
+        The domain over which the inequality is solved
+    continuous : bool
         True if expr is known to be continuous over the given domain
         (and so continuous_domain() does not need to be called on it)
+
+    Returns
+    =======
+
+    Boolean or Set
+        The solution of the inequality in the given domain if it could be
+        solved. If ``relational`` is True (default), return a Boolean
+        expression describing the solution. Otherwise, return the set of all
+        values of ``gen`` that satisfy the inequality.
 
     Raises
     ======

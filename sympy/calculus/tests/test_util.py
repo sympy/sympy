@@ -301,6 +301,7 @@ def test_is_convex():
 
 @XFAIL
 def test_is_convex_periodic():
+    # solve_univariate_inequality cannot solve -cos(x) < 0
     assert is_convex(cos(x) + cos(y), x) == False
 
 
