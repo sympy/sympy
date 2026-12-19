@@ -1,3 +1,77 @@
+# Chalk
+
+If you write `2x + 5 = 15` on paper, you probably already know what you
+want to find. Chalk makes the same guess and solves for x.
+
+```text
+chalk> 2x + 5 = 15
+[5]
+chalk> x² + y = 10, y = 6
+[-2, 2]
+```
+
+The brackets hold the answers. The second problem has two because both
+−2 and 2 give you 4 when you square them.
+
+## Try it on your computer
+
+You'll need Git and Python 3.10 or newer. Open a terminal and run these
+commands one at a time.
+
+```sh
+git clone --branch chalk-python https://github.com/nnvrx10/Chalk.git
+cd Chalk
+git fetch https://github.com/sympy/sympy.git tag sympy-1.14.0
+python -m pip install mpmath lark
+python -m sympy.parsing.chalk
+```
+
+When you see `chalk>`, type a problem and press Enter. You can leave
+the quotes and the prompt out. Type `quit` when you're done.
+
+| Try typing | Answer |
+| --- | --- |
+| `what is 3 times 7` | `21` |
+| `½ + ¾` | `5/4` |
+| `√(9` | `3` |
+| `2x + y = 10, y = 6, ?x` | `[2]` |
+| `area under x^2 from 0 to 5` | `125/3` |
+
+No ² key? Write `x^2` or `x**2`. If there are several letters in a
+problem, use `?x` to say which one you're after. You can put that first,
+too. Try `?x: y = 6, 2x + y = 10`.
+
+Chalk understands a few common phrases. For a word problem, you'll still
+need to write down the math. If you mean x times y, write `x*y`.
+Chalk reads `xy` as one name.
+
+## Using Chalk in Python
+
+```python
+from sympy.parsing.chalk import chalk, parse_chalk
+
+answers, explanation = chalk("x² + y = 10, y = 6", explain=True)
+print(answers)      # [-2, 2]
+print(explanation)  # Substituted y = 6, then solved x^2 + y = 10 for x
+print(parse_chalk("2x = 4"))  # Eq(2*x, 4)
+```
+
+The explanation tells you how Chalk read the question. It leaves out
+the individual algebra steps. Use `parse_chalk` when you want to work
+with the equation yourself.
+
+To run the tests, install `pytest` and `hypothesis` and run
+`python -m pytest sympy/parsing/chalk/tests/test_chalk.py`.
+
+## License
+
+The [Chalk code](sympy/parsing/chalk) and its documentation are available
+under the [MIT license](LICENSE-CHALK.txt). This repository is a fork of
+SymPy, which keeps its [BSD license](LICENSE). The original SymPy README
+follows below.
+
+---
+
 # SymPy
 
 [![pypi version](https://img.shields.io/pypi/v/sympy.svg)](https://pypi.python.org/pypi/sympy)

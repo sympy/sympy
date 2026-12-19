@@ -9,7 +9,7 @@ description = "Computer algebra system (CAS) in Python"
 readme = "README.md"
 authors = [{name = "SymPy development team", email = "sympy@googlegroups.com"}]
 license = "BSD-3-Clause AND MIT"
-license-files = ["LICENSE", "LICENSES_BUNDLED.txt"]
+license-files = ["LICENSE", "LICENSES_BUNDLED.txt", "LICENSE-CHALK.txt"]
 keywords = ["Math", "CAS"]
 # Keep in sync with sympy/__init__.py.
 requires-python = ">=3.10"
@@ -60,6 +60,7 @@ namespaces = false
     "test-examples/pydy-example-repo/*.py",
     "test-examples/README.txt",
 ]
+"sympy.parsing.chalk" = ["grammar.lark"]
 "sympy.parsing.latex" = ["*.txt", "*.g4", "lark/grammar/*.lark"]
 "sympy.parsing.smtlib" = ["lark/grammar/*.lark"]
 "sympy.plotting.tests" = ["test_region_*.png"]

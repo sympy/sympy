@@ -1,0 +1,24 @@
+?start: sum (REL sum)+ -> relation
+      | sum
+REL: "<=" | ">=" | "!=" | "==" | "=" | "<" | ">"
+?sum: sum "+" product -> add
+    | sum "-" product -> sub
+    | product
+?product: product "*" unary -> mul
+        | product "/" unary -> div
+        | product power -> mul
+        | unary
+?unary: "-" unary -> neg
+      | "+" unary -> positive
+      | power
+?power: atom "^" unary -> power
+      | atom
+?atom: NUMBER -> number
+     | NAME -> name
+     | "(" sum ")"
+     | "sqrt" atom -> root
+     | "abs" "(" sum ")" -> absolute
+NAME: /[^\W\d_]+/
+%import common.NUMBER
+%import common.WS
+%ignore WS
