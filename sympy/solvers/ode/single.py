@@ -3110,6 +3110,15 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         try:
             rhs, lhs_terms = _lin_eq2dict(eq_yp, {y_sym})
         except PolyNonlinearError:
+            num = eq_yp.as_numer_denom()[0]
+            if num.is_polynomial(y_sym):
+                content = Poly(num, y_sym).content()
+                if content.has(p_sym) and solve(content, p_sym):
+                    return False
+            else:
+                indep, _ = num.as_independent(y_sym, as_Add=False)
+                if indep.has(p_sym) and solve(indep, p_sym):
+                    return False
             try:
                 F_branches = solve(eq_yp, y_sym, simplify=False)
             except NotImplementedError:
@@ -3119,11 +3128,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             if coeff.is_zero or coeff.has(y_sym) or rhs.has(y_sym):
                 return False
             if coeff.has(p_sym):
-                try:
-                    coeff_roots = solve(coeff, p_sym)
-                except NotImplementedError:
-                    return False
-                for p_root in coeff_roots:
+                for p_root in solve(coeff, p_sym):
                     if not p_root.has(p_sym):
                         rhs_at_root = rhs.subs(p_sym, p_root)
                         if rhs_at_root.is_zero or simplify(rhs_at_root).is_zero:

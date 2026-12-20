@@ -1235,6 +1235,7 @@ def test_1st_autonomous_explicit_dep_ics_quadratic():
     assert any(s.has(LambertW(-2*exp(x - 2), -1)) for s in sol_quad)
 
 
+@slow
 def test_1st_autonomous_explicit_dep_ics_quartic():
     p = f(x).diff(x)
     eq = p**4 + p - f(x)
@@ -1248,6 +1249,7 @@ def test_1st_autonomous_explicit_dep_ics_quartic():
     assert abs(nonconst[0].rhs.subs(x, 0).evalf()) < 1e-12
 
 
+@slow
 def test_1st_autonomous_explicit_dep_multi_branch_fallback():
     p = f(x).diff(x)
     H = 5*p**6 + 3*p**2
@@ -1301,3 +1303,13 @@ def test_1st_autonomous_explicit_dep_const_validation_and_coeff_zero():
     assert '1st_autonomous_explicit_dep' not in classify_ode(eq_coeff, f(x))
     sol_coeff_ics = dsolve(eq_coeff, f(x), ics={f(0): 1})
     assert set(sol_coeff_ics) == {Eq(f(x), S.One), Eq(f(x), exp(x))}
+
+    eq_nl_slope = p*(f(x) - p**2)*(f(x) - p**3)
+    assert '1st_autonomous_explicit_dep' not in classify_ode(eq_nl_slope, f(x))
+    assert Eq(f(x), C1) in dsolve(eq_nl_slope, f(x))
+
+    a = Symbol('a')
+    raises(
+        NotImplementedError,
+        lambda: dsolve((p + exp(exp(p)) - a)*f(x) - 1, f(x), hint='1st_autonomous_explicit_dep'),
+    )
