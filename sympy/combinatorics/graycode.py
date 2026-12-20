@@ -51,8 +51,8 @@ class GrayCode(Basic):
     """
 
     _skip = False
-    _current = 0
-    _rank = None
+    _current: str | int = 0
+    _rank: int | None = None
 
     def __new__(cls: type[GrayCode], n: Integer | int, *args: Any, **kw_args: Any) -> GrayCode:
         """
@@ -104,7 +104,7 @@ class GrayCode(Basic):
                 raise ValueError('Gray code rank must be a positive integer, '
                 'not %i' % kw_args["rank"])
             rank = int(kw_args["rank"]) % (2**n)
-        obj_args = (n, Integer(rank)) if rank else (n,)
+        obj_args: tuple[Integer, ...] = (n, Integer(rank)) if rank else (n,)
         obj = Basic.__new__(cls, *obj_args)
         obj._rank = rank
         obj._current = obj.unrank(n, rank) if rank else 0
