@@ -498,3 +498,11 @@ def test_deltasummation_mul_add_x_kd_add_y_kd():
 
 def test_extract_delta():
     raises(ValueError, lambda: _extract_delta(KD(i, j) + KD(k, l), i))
+
+
+def test_deltasummation_integrality():
+    assert ds(KD(2*k, 1), (k, 0, 3)) == 0
+    res = ds(KD(2*k, x), (k, 0, 3))
+    assert [res.subs(x, v) for v in (-2, 0, 1, 2, 5, 6, 8)] == [0, 1, 0, 1, 0, 1, 0]
+    res_inf = ds(KD(2*k, x), (k, -oo, oo))
+    assert [res_inf.subs(x, v) for v in (-2, -1, 0, 1, 2)] == [1, 0, 1, 0, 1]

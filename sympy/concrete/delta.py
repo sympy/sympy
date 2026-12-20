@@ -10,7 +10,8 @@ References
 from __future__ import annotations
 from .products import product
 from .summations import Sum, summation
-from sympy.core import Add, Mul, S, Dummy
+from sympy.core import Add, Mul, S, Dummy, Eq, Mod
+from sympy.logic.boolalg import And
 from sympy.core.cache import cacheit
 from sympy.core.sorting import default_sort_key
 from sympy.functions import KroneckerDelta, Piecewise, piecewise_fold
@@ -320,9 +321,18 @@ def deltasummation(f, limit, no_piecewise=False):
     elif len(solns) != 1:
         return Sum(f, limit)
     value = solns[0]
-    if no_piecewise:
+    if value.is_integer is False:
+        return S.Zero
+    if value.is_integer is None:
+        int_cond = Eq(Mod(value, 1), 0)
+        if no_piecewise:
+            return Piecewise((expr.subs(x, value), int_cond), (S.Zero, True))
+        cond = And(Interval(*limit[1:3]).as_relational(value), int_cond)
+    elif no_piecewise:
         return expr.subs(x, value)
+    else:
+        cond = Interval(*limit[1:3]).as_relational(value)
     return Piecewise(
-        (expr.subs(x, value), Interval(*limit[1:3]).as_relational(value)),
+        (expr.subs(x, value), cond),
         (S.Zero, True)
     )
