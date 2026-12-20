@@ -569,3 +569,11 @@ def test_issue_31799():
         axis, angle = Quaternion(a, 0, 0, 0).to_axis_angle()
         assert axis == (1, 0, 0)
         assert cos(angle) == 1
+
+def test_to_axis_angle_complex_null_vector(): #extenstion of issue_31799
+    q = Quaternion(1, 1, I, 0, real_field=False)
+
+    axis, angle = q.to_axis_angle()
+
+    assert angle == 0
+    assert axis != (S.One, S.Zero, S.Zero)
