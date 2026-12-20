@@ -455,7 +455,11 @@ def _split_mul(f, x):
                 c, t = a.base.as_coeff_mul(x)
                 if t != (x,):
                     c, t = expand_mul(a.base).as_coeff_mul(x)
-                if t == (x,):
+                if t == (x,) and (
+                    a.exp.is_integer
+                    or x.is_positive
+                    or c.is_positive is not False
+                ):
                     po *= x**a.exp
                     fac *= unpolarify(polarify(c**a.exp, subs=False))
                     continue
@@ -1666,10 +1670,23 @@ def meijerint_indefinite(f, x):
     f = sympify(f)
     results = []
     for a in sorted(_find_splitting_points(f, x) | {S.Zero}, key=default_sort_key):
-        res = _meijerint_indefinite_1(f.subs(x, x + a), x)
+        if a == S.Zero:
+            res = _meijerint_indefinite_1(f, x)
+        else:
+            shifted = x - a
+            if shifted.is_positive:
+                u = _dummy('x', 'meijerint-indefinite', f, positive=True)
+            elif shifted.is_negative:
+                u = _dummy('x', 'meijerint-indefinite', f, negative=True)
+            elif shifted.is_real:
+                u = _dummy('x', 'meijerint-indefinite', f, real=True)
+            else:
+                u = _dummy('x', 'meijerint-indefinite', f)
+            res = _meijerint_indefinite_1(f.subs(x, u + a), u)
+            if res:
+                res = res.subs(u, shifted)
         if not res:
             continue
-        res = res.subs(x, x - a)
         if _has(res, hyper, meijerg):
             results.append(res)
         else:

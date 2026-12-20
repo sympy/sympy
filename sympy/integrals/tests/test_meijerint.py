@@ -9,6 +9,7 @@ from sympy.functions.elementary.hyperbolic import cosh, acosh, sinh
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise, piecewise_fold
 from sympy.functions.elementary.trigonometric import (cos, sin, sinc, asin)
+from sympy.functions.special.beta_functions import beta
 from sympy.functions.special.error_functions import (erf, erfc)
 from sympy.functions.special.gamma_functions import (gamma, polygamma)
 from sympy.functions.special.hyper import (hyper, meijerg)
@@ -796,6 +797,32 @@ def test_pr_23583():
 # 25786
 def test_integrate_function_of_square_over_negatives():
     assert integrate(exp(-x**2), (x,-5,0), meijerg=True) == sqrt(pi)/2 * erf(5)
+
+
+def test_issue_29751():
+    cases = [
+        (x**Rational(1, 3)*(1 - x)**Rational(1, 2), (x, 0, 1),
+         beta(Rational(4, 3), Rational(3, 2))),
+        (x**(-Rational(3, 4))*(1 - x)**(-Rational(1, 2)), (x, 0, 1),
+         beta(Rational(1, 4), Rational(1, 2))),
+        ((x - 1)**Rational(1, 3)*(2 - x)**Rational(1, 2), (x, 1, 2),
+         beta(Rational(4, 3), Rational(3, 2))),
+        ((1 + x)**Rational(1, 3)*(-x)**Rational(1, 2), (x, -1, 0),
+         beta(Rational(4, 3), Rational(3, 2))),
+        (x**Rational(1, 3)*(1 - 2*x)**Rational(1, 2), (x, 0, Rational(1, 2)),
+         Rational(1, 2)**Rational(4, 3)*beta(Rational(4, 3), Rational(3, 2))),
+    ]
+    for integrand, limits, expected in cases:
+        res = integrate(integrand, limits)
+        assert abs(complex(res.evalf(15)) - complex(expected.evalf(15))) < 1e-12
+
+    # Indefinite antiderivative must match the integrand on (0, 1) without a sign flip
+    f = x**Rational(1, 3)*sqrt(1 - x)
+    anti = meijerint_indefinite(f, x)
+    h = Rational(1, 10**6)
+    deriv_est = (anti.subs(x, S.Half + h) - anti.subs(x, S.Half - h))/(2*h)
+    assert abs(complex(deriv_est.evalf(15)) - complex(f.subs(x, S.Half).evalf(15))) < 1e-8
+
 
 
 def test_issue_25949():
