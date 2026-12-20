@@ -2057,6 +2057,14 @@ def _solve_system(exprs, symbols, **flags):
     if check and not linear:
         result = [r for r in result
             if not any(checksol(e, r, **flags) is False for e in exprs)]
+    elif check:
+        # Inversion can introduce extraneous roots even when the transformed
+        # system is linear, so check the original non-polynomial equations
+        # and reject candidates with a known nonzero residual.
+        to_check = [e for e in exprs if not e.is_polynomial(*symbols)]
+        if to_check:
+            result = [r for r in result
+                if not any(e.subs(r).is_zero is False for e in to_check)]
 
     result = [r for r in result if r]
     return linear, result

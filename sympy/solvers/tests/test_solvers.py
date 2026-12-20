@@ -2803,3 +2803,20 @@ def test_issue_25849():
     eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
         - c**2/(48*d + 48*c) + c/48)
     assert solve([x*a - x*b, eq], x) == {x: 0}
+
+
+def test_issue_31880():
+    # Inversion can introduce extraneous roots even when the transformed
+    # system is linear, so candidates must still be checked.
+    x, y = symbols('x y', real=True)
+    assert solve([sqrt(x + y) + 2, x - y], (x, y)) == []
+    assert solve([atan(x + y) - pi, x - y], (x, y)) == []
+    assert solve([sqrt(x + y) - 2, x - y], (x, y)) == {x: 2, y: 2}
+    assert solve([atan(x + y), x - y], (x, y)) == {x: 0, y: 0}
+
+
+def test_issue_31880_conditional():
+    x, y, a = symbols('x y a', real=True)
+    assert solve([sqrt(x + y) + sqrt(2)/10**12, x - y], (x, y)) == []
+    # Preserve the conditional candidate, which is valid for a <= 0.
+    assert solve([sqrt(x + y) + a, x - y], (x, y)) == {x: a**2/2, y: a**2/2}
