@@ -522,23 +522,24 @@ def ask(proposition, assumptions=True, context=global_assumptions):
 
     local_facts = _extract_all_facts(assump_cnf, args)
 
-    known_facts_cnf = get_all_known_facts()
+    if assump_cnf.clauses:
 
-    facts = CNF({
-        frozenset(
-            literal.rcall(arg)
-            for literal in clause
-        )
-        for arg in args
-        for clause in known_facts_cnf
-    })
+        known_facts_cnf = get_all_known_facts()
+        facts = CNF({
+            frozenset(
+                literal.rcall(arg)
+                for literal in clause
+            )
+            for arg in args
+            for clause in known_facts_cnf
+        })
 
-    enc_cnf = EncodedCNF()
-    enc_cnf.from_cnf(facts)
-    enc_cnf.add_from_cnf(assump_cnf)
+        enc_cnf = EncodedCNF()
+        enc_cnf.from_cnf(facts)
+        enc_cnf.add_from_cnf(assump_cnf)
 
-    if assump_cnf.clauses and satisfiable(enc_cnf) is False:
-        raise ValueError(f"inconsistent assumptions {assumptions}")
+        if satisfiable(enc_cnf) is False:
+            raise ValueError(f"inconsistent assumptions {assumptions}")
 
     # quick computation for single fact
     res = _ask_single_fact(key, local_facts)
