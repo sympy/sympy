@@ -777,6 +777,8 @@ def _free_denoms(expr, symbol):
     Bound occurrences such as the integration variable in an ``Integral`` are
     ignored.
     """
+    if hasattr(expr, "bound_symbols"):
+        expr = expr.as_dummy()
     if not expr.has_free(symbol):
         return set()
     dens = set()

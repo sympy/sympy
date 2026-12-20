@@ -684,6 +684,11 @@ def test_solve_rational():
     c = Integral(x, (x, 1, 2))
     p = (x + 1)**2 - x**2 - 2*x - 1
     assert solveset(p/c, x, S.Reals) == S.Reals
+    c = Integral(1/x, (x, 1, x + 2))
+    assert solveset(c*p, x, S.Reals).contains(0) is S.true
+    c = Integral(1/x, (x, 1, 1/y))
+    assert solveset(c*((y + 1)**2 - y**2 - 2*y - 1), y, S.Reals) == \
+        S.Reals - FiniteSet(0)
     pw = Piecewise(((x + 1)**2 - x**2 - 2*x - 1, x < 0), (0, True))
     assert solveset(pw, x, S.Reals) == S.Reals
     pw2 = Piecewise((((x + 1)**2 - x**2 - 2*x - 1)/(x - 1), x < 0), (0, True))
