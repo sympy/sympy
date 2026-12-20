@@ -290,7 +290,6 @@ def mrv(e, x):
             return mrv(e.exp.args[0], x)
         if e.exp.is_real is not True:
             from sympy.functions.elementary.complexes import Abs, arg, im as _im, re as _re
-            from sympy.functions.elementary.trigonometric import cos, sin
             re_exp, im_exp = e.exp.as_real_imag()
             if (
                 im_exp != 0
@@ -298,7 +297,8 @@ def mrv(e, x):
                 and not im_exp.has(_re, _im, arg, Abs)
                 and any(_.is_infinite for _ in Mul.make_args(limitinf(re_exp, x)))
             ):
-                return mrv(exp(re_exp)*(cos(im_exp) + I*sin(im_exp)), x)
+                s, expr = mrv(exp(re_exp), x)
+                return s, expr*exp(I*im_exp)
         # if a product has an infinite factor the result will be
         # infinite if there is no zero, otherwise NaN; here, we
         # consider the result infinite if any factor is infinite

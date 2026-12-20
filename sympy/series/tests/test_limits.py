@@ -1519,3 +1519,7 @@ def test_issue_31871():
     assert limit(Abs((1 + (-2)**x)/(1 + (Rational(3, 2)*I)**x)), x, oo) is oo
     assert limit(Abs(1 + (3*I)**x)/2**x, x, oo) is oo
     assert limit((1 + (-2)**x)/3**x, x, oo) == 0
+    y = (-2)**x
+    assert limit((1 + y)/(1 + I*y), x, oo) == -I
+    y = exp(x + I*exp(x**2))
+    assert limit((1 + y)/(1 + I*y), x, oo) == -I
