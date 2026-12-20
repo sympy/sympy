@@ -2063,8 +2063,17 @@ def _solve_system(exprs, symbols, **flags):
         # and reject candidates with a known nonzero residual.
         to_check = [e for e in exprs if not e.is_polynomial(*symbols)]
         if to_check:
-            result = [r for r in result
-                if not any(e.subs(r).is_zero is False for e in to_check)]
+            verified = []
+            for r in result:
+                for e in to_check:
+                    res = e.subs(r)
+                    if res.is_zero is False and not (
+                            res.is_number and res.has(Float)
+                            and checksol(e, r, **flags)):
+                        break
+                else:
+                    verified.append(r)
+            result = verified
 
     result = [r for r in result if r]
     return linear, result

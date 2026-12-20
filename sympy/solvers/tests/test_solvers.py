@@ -2820,3 +2820,10 @@ def test_issue_31880_conditional():
     assert solve([sqrt(x + y) + sqrt(2)/10**12, x - y], (x, y)) == []
     # Preserve the conditional candidate, which is valid for a <= 0.
     assert solve([sqrt(x + y) + a, x - y], (x, y)) == {x: a**2/2, y: a**2/2}
+
+
+def test_issue_31880_inexact():
+    sol = solve([log(x + y) - 0.1, x - y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert sol[x] == sol[y]
+    assert abs(sol[x] - 0.552585459037824) < 1e-12
