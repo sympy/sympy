@@ -866,13 +866,24 @@ class Range(Set):
                 #   e.g. Range(0, oo) or Range(0, -oo, -1)
                 # --------------------
                 if self.stop.is_infinite:
-                    # start and stop are not interdependent --
-                    # they only depend on step --so we use the
-                    # equivalent reversed values
-                    return self.reversed[
-                        stop if stop is None else -stop + 1:
-                        start if start is None else -start:
-                        step].reversed
+                    if (start is not None and start < 0) or (
+                            stop is not None and stop < 0):
+                        raise ValueError(ooslice)
+                    if start is None and step < 0:
+                        raise ValueError(ooslice)
+                    start_idx = 0 if start is None else start
+                    if stop is None:
+                        if step > 0:
+                            return Range(self[start_idx], self.stop, ss)
+                        n = start_idx // (-step) + 1
+                        end = start_idx + (n - 1)*step
+                        return Range(self[start_idx], self[end] + ss, ss)
+                    if (step > 0 and stop <= start_idx) or (
+                            step < 0 and stop >= start_idx):
+                        return Range(0)
+                    n = ceiling((stop - start_idx)/step)
+                    end = start_idx + (n - 1)*step
+                    return Range(self[start_idx], self[end] + ss, ss)
                 #---------------------
                 # handle infinite on the left
                 #   e.g. Range(oo, 0, -1) or Range(-oo, 0)
