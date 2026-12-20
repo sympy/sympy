@@ -1234,5 +1234,41 @@ def test_1st_autonomous_explicit_dep_ics_quadratic():
     assert Eq(f(x), S.Zero) in sol_quad
     assert any(s.has(LambertW(-2*exp(x - 2), -1)) for s in sol_quad)
 
+
+def test_1st_autonomous_explicit_dep_ics_quartic():
+    p = f(x).diff(x)
+    eq = p**4 + p - f(x)
+    sol_quartic = dsolve(eq, f(x), ics={f(0): 0})
+    assert len(sol_quartic) == 2
+    assert Eq(f(x), S.Zero) in sol_quartic
+    nonconst = [s for s in sol_quartic if s != Eq(f(x), S.Zero)]
+    assert len(nonconst) == 1
+    assert nonconst[0].has(LambertW(-4*exp(3*x - 4), -1))
+    assert checkodesol(eq, nonconst[0], f(x)) == (True, 0)
+    assert abs(nonconst[0].rhs.subs(x, 0).evalf()) < 1e-12
+
+
+def test_1st_autonomous_explicit_dep_multi_branch_fallback():
+    p = f(x).diff(x)
+    H = 5*p**6 + 3*p**2
+    sol = dsolve((f(x) - H)*(f(x) + H), f(x), hint='1st_autonomous_explicit_dep')
+    assert len(sol) == 13
+    assert Eq(f(x), S.Zero) in sol
+
+
+def test_1st_autonomous_explicit_dep_mixed_branch_ics():
+    p = f(x).diff(x)
+    sol = dsolve(
+        (f(x) - p**2)*(f(x) - exp(p)),
+        f(x),
+        hint='1st_autonomous_explicit_dep',
+        ics={f(0): 1},
+        simplify=False,
+    )
+    assert Eq(f(x), (x/2 - 1)**2) in sol
+    assert Eq(f(x), (x/2 + 1)**2) in sol
+    assert Eq(f(x), S.One) in sol
+    assert len(sol) == 3
+
     sol_par = dsolve(p**2 - f(x), f(x), hint='1st_autonomous_explicit_dep', ics={f(0): 0})
     assert set(sol_par) == {Eq(f(x), x**2/4), Eq(f(x), S.Zero)}

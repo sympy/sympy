@@ -3046,7 +3046,8 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             u = Dummy('u', positive=True)
             expr_u = stripped.subs(p_sym, u**(S.One / k)).subs(log_marker, log(u) / k)
             if not expr_u.has(p_sym):
-                p_sols.extend(self._solve_for_u(expr_u, u, C_sym, x, k))
+                for ps in self._solve_for_u(expr_u, u, C_sym, x, k):
+                    p_sols.append((ps, Ip))
 
             if (
                 p_sols
@@ -3056,27 +3057,32 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             ):
                 q = Dummy('q', positive=True)
                 Ip_neg_stripped = stripped.subs(p_sym, -q)
+                Ip_neg_branch = Ip.subs(log(p_sym), log(-p_sym))
                 if Ip_neg_stripped == stripped.subs(p_sym, q):
-                    p_sols.extend(-ps for ps in list(p_sols))
+                    p_sols.extend((-ps, Ip_neg_branch) for ps, _ in list(p_sols))
                 else:
                     expr_u_neg = Ip_neg_stripped.subs(q, u**(S.One / k)).subs(log_marker, log(u) / k)
                     if not expr_u_neg.has(q):
-                        p_sols.extend(-ps for ps in self._solve_for_u(expr_u_neg, u, C_sym, x, k))
+                        p_sols.extend(
+                            (-ps, Ip_neg_branch)
+                            for ps in self._solve_for_u(expr_u_neg, u, C_sym, x, k)
+                        )
             return p_sols
 
         raw_psols = solve(C_sym + Ip - x, p_sym)
         for ps in raw_psols:
             if not ps.has(p_sym, Integral, CRootOf):
-                p_sols.append(ps)
+                p_sols.append((ps, Ip))
 
         if has_log_p and not F.has(log(p_sym)) and self._has_only_integer_powers(F, p_sym):
             q = Dummy('q', positive=True)
             Ip_neg = Ip.subs(log(p_sym), log(q)).subs(p_sym, -q)
             if self._has_only_integer_powers(Ip, p_sym) and not Ip_neg.has(p_sym) and Ip_neg != Ip.subs(p_sym, q):
+                Ip_neg_branch = Ip.subs(log(p_sym), log(-p_sym))
                 q_sols = solve(C_sym + Ip_neg - x, q)
                 for qs in q_sols:
                     if not qs.has(q, Integral, CRootOf):
-                        p_sols.append(-qs)
+                        p_sols.append((-qs, Ip_neg_branch))
 
         return p_sols
 
@@ -3129,6 +3135,8 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         self._eq_yp = eq_yp
         self._F_branches = valid_branches
         self._branch_parametric_data = []
+        self._branch_fallback_data = []
+        self._has_unhandled_branches = False
         return True
 
     def _solve_direct_p_fallback(self, F, p_sym, y_sym, fx, x, C1):
@@ -3154,6 +3162,8 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         (C1,) = self.ode_problem.get_numbered_constants(num=1)
         solutions = []
         self._branch_parametric_data = []
+        self._branch_fallback_data = []
+        self._has_unhandled_branches = False
 
         def _append_eq(lhs_expr, rhs_expr):
             candidate = Eq(lhs_expr, rhs_expr)
@@ -3163,33 +3173,40 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         for F in self._F_branches:
             Fp = diff(F, p_sym)
             if Fp.is_zero:
+                self._has_unhandled_branches = True
                 continue
             Ip = integrate(Fp / p_sym, p_sym)
-            p_sols = []
+            p_sol_entries = []
+            branch_fallback_sols = []
             if not Ip.has(Integral):
                 try:
-                    p_sols = self._solve_parametric_relation(Ip, F, p_sym, C_sym)
+                    p_sol_entries = self._solve_parametric_relation(Ip, F, p_sym, C_sym)
                 except NotImplementedError:
                     fallback = self._solve_direct_p_fallback(F, p_sym, y_sym, fx, x, C1)
                     if not fallback:
                         raise
-                    for sol in fallback:
-                        if sol not in solutions:
-                            solutions.append(sol)
-                if not p_sols and not solutions:
-                    fallback = self._solve_direct_p_fallback(F, p_sym, y_sym, fx, x, C1)
-                    for sol in fallback:
-                        if sol not in solutions:
-                            solutions.append(sol)
+                    branch_fallback_sols.extend(fallback)
+                if not p_sol_entries and not branch_fallback_sols:
+                    branch_fallback_sols.extend(
+                        self._solve_direct_p_fallback(F, p_sym, y_sym, fx, x, C1)
+                    )
             else:
-                fallback = self._solve_direct_p_fallback(F, p_sym, y_sym, fx, x, C1)
-                for sol in fallback:
-                    if sol not in solutions:
-                        solutions.append(sol)
+                branch_fallback_sols.extend(
+                    self._solve_direct_p_fallback(F, p_sym, y_sym, fx, x, C1)
+                )
 
-            if p_sols:
-                self._branch_parametric_data.append((F, Ip, p_sols, C_sym))
-            for ps in p_sols:
+            for sol in branch_fallback_sols:
+                if sol not in solutions:
+                    solutions.append(sol)
+
+            if p_sol_entries:
+                self._branch_parametric_data.append((F, p_sol_entries, C_sym))
+            elif branch_fallback_sols:
+                self._branch_fallback_data.append((F, branch_fallback_sols, C1))
+            else:
+                self._has_unhandled_branches = True
+
+            for ps, _ in p_sol_entries:
                 _append_eq(fx, F.subs(p_sym, ps).subs(C_sym, C1))
 
             F0 = F.subs(p_sym, S.Zero)
@@ -3205,7 +3222,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         return solutions
 
     def _solve_ics(self, ics):
-        if not self._branch_parametric_data or len(ics) != 1:
+        if not self._branch_parametric_data or self._has_unhandled_branches or len(ics) != 1:
             return None
         fx = self.ode_problem.func
         x = self.ode_problem.sym
@@ -3222,7 +3239,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         results = []
         solve_err = None
 
-        for F, Ip, p_sols, C_sym in self._branch_parametric_data:
+        for F, p_sol_entries, C_sym in self._branch_parametric_data:
             try:
                 p0_list = solve(F - y0, p_sym)
             except NotImplementedError as exc:
@@ -3244,11 +3261,16 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                             if isinstance(cand, Equality) and cand not in results:
                                 results.append(cand)
 
-                C1_val = x0 - Ip.subs(p_sym, p0)
-                if C1_val.has(nan, oo, -oo, zoo):
-                    continue
-
-                for ps in p_sols:
+                c1_by_ip = {}
+                for ps, Ip_branch in p_sol_entries:
+                    if Ip_branch not in c1_by_ip:
+                        C1_val = x0 - Ip_branch.subs(p_sym, p0)
+                        c1_by_ip[Ip_branch] = (
+                            None if C1_val.has(nan, oo, -oo, zoo) else C1_val
+                        )
+                    C1_val = c1_by_ip[Ip_branch]
+                    if C1_val is None:
+                        continue
                     ps_cands = [ps]
                     if ps.has(LambertW):
                         ps_neg_branch = ps.replace(
@@ -3275,6 +3297,32 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                             if isinstance(cand, Equality) and cand not in results:
                                 results.append(cand)
                             break
+
+        for F, branch_fallback_sols, C1 in self._branch_fallback_data:
+            F0 = F.subs(p_sym, S.Zero)
+            if not F0.has(nan, oo, -oo, zoo):
+                y0_diff = F0 - y0
+                if y0_diff.is_zero or simplify(y0_diff).is_zero:
+                    res = eq.subs(df, S.Zero).subs(fx, F0)
+                    if res.is_zero or simplify(res).is_zero:
+                        cand = Eq(fx, F0)
+                        if isinstance(cand, Equality) and cand not in results:
+                            results.append(cand)
+            for fb_sol in branch_fallback_sols:
+                ic_eq = fb_sol.subs({x: x0, fx: y0})
+                if ic_eq.has(nan, oo, -oo, zoo):
+                    continue
+                try:
+                    c1_vals = solve(ic_eq, C1)
+                except NotImplementedError as exc:
+                    solve_err = exc
+                    continue
+                for c1_val in c1_vals:
+                    if c1_val.has(nan, oo, -oo, zoo, C1):
+                        continue
+                    cand = fb_sol.subs(C1, c1_val)
+                    if isinstance(cand, Equality) and cand not in results:
+                        results.append(cand)
 
         if not results and solve_err is not None:
             raise solve_err
