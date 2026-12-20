@@ -92,7 +92,7 @@ class GrayCode(Basic):
             if len(args) > 1 or int(args[0]) != args[0]:
                 raise ValueError('Gray code rank must be a positive integer, '
                 'not %s' % (args,))
-            rank = int(args[0]) % (2**n)
+            rank = int(args[0]) % (2**int(n))
         elif 'start' in kw_args:
             start = kw_args["start"]
             if len(start) > n:
@@ -103,7 +103,7 @@ class GrayCode(Basic):
             if int(kw_args["rank"]) != kw_args["rank"]:
                 raise ValueError('Gray code rank must be a positive integer, '
                 'not %i' % kw_args["rank"])
-            rank = int(kw_args["rank"]) % (2**n)
+            rank = int(kw_args["rank"]) % (2**int(n))
         obj_args: tuple[Integer, ...] = (n, Integer(rank)) if rank else (n,)
         obj = Basic.__new__(cls, *obj_args)
         obj._rank = rank
