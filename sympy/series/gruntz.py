@@ -420,6 +420,13 @@ def sign(e, x):
             return 0
         return sa * sign(b, x)
     elif isinstance(e, exp):
+        if e.exp.is_real is not True and e.exp.has(x):
+            from sympy.functions.elementary.complexes import Abs, arg, im as _im, re as _re
+            _, im_exp = e.exp.as_real_imag()
+            if im_exp != 0 and not im_exp.has(_re, _im, arg, Abs):
+                raise NotImplementedError(
+                    "Sign of complex exponential %s is not defined" % e
+                )
         return 1
     elif e.is_Pow:
         if e.base == S.Exp1:
