@@ -640,9 +640,9 @@ def ccode(expr, assign_to=None, standard='c99', **settings):
         ``MatrixSymbol``, or ``Indexed`` type. This is helpful in case of
         line-wrapping, or for expressions that generate multi-line statements.
     standard : str, optional
-        String specifying the standard. If your compiler supports a more modern
-        standard you may set this to 'c99' to allow the printer to use more math
-        functions. [default='c89'].
+        String specifying the C standard (``'c89'``, ``'c99'``, or ``'c11'``).
+        For older compilers that do not support C99 math functions you may set
+        this to ``'c89'``. [default='c99'].
     precision : integer, optional
         The precision for numbers such as pi [default=17].
     user_functions : dict, optional
@@ -910,13 +910,13 @@ def rust_code(expr, assign_to=None, **settings):
         ``MatrixSymbol``, or ``Indexed`` type. This is helpful in case of
         line-wrapping, or for expressions that generate multi-line statements.
     precision : integer, optional
-        The precision for numbers such as pi [default=15].
+        The precision for numbers such as pi [default=17].
     user_functions : dict, optional
         A dictionary where the keys are string representations of either
         ``FunctionClass`` or ``UndefinedFunction`` instances and the values
-        are their desired C string representations. Alternatively, the
+        are their desired Rust string representations. Alternatively, the
         dictionary value can be a list of tuples i.e. [(argument_test,
-        cfunction_string)].  See below for examples.
+        rust_function_string)].  See below for examples.
     dereference : iterable, optional
         An iterable of symbols that should be dereferenced in the printed code
         expression. These would be values passed by address to the function.
