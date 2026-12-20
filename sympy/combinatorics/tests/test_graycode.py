@@ -71,3 +71,11 @@ def test_live_issue_117():
     assert bin_to_gray('0101') == '0111'
     for bits in ('0100', '0101'):
         assert gray_to_bin(bin_to_gray(bits)) == bits
+
+
+def test_graycode_equality():
+    assert GrayCode(3) == GrayCode(3, start='000')
+    assert GrayCode(3, start='000') != GrayCode(3, start='100')
+    assert GrayCode(3, start='100') == GrayCode(3, rank=7)
+    assert hash(GrayCode(3, start='100')) == hash(GrayCode(3, rank=7))
+    assert len({GrayCode(3, start='000'), GrayCode(3, start='100'), GrayCode(3, rank=7)}) == 2

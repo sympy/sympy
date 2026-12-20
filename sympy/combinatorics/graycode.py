@@ -102,6 +102,16 @@ class GrayCode(Basic):
             obj._current = obj.unrank(n, obj._rank)
         return obj
 
+    def _hashable_content(self):
+        return (self.n, self.current)
+
+    def __eq__(self, other):
+        if isinstance(other, GrayCode):
+            return self.n == other.n and self.current == other.current
+        return NotImplemented
+
+    __hash__ = Basic.__hash__
+
     def next(self, delta: int = 1) -> GrayCode:
         """
         Returns the Gray code a distance ``delta`` (default = 1) from the
