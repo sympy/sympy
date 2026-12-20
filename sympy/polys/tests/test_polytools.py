@@ -2119,6 +2119,11 @@ def test_gcdex():
 
     assert half_gcdex(100, 2004) == (-20, 4)
     assert gcdex(100, 2004) == (-20, 1, 4)
+
+    # Integer-valued Floats are treated as integers (issue 5562),
+    # with Float results.
+    assert half_gcdex(62.0, 10) == (1.0, 2.0)
+    assert gcdex(62.0, 10) == (1.0, -6.0, 2.0)
     assert invert(3, 7) == 5
 
     raises(DomainError, lambda: half_gcdex(x + 1, 2*x + 1, auto=False))
@@ -2388,7 +2393,11 @@ def test_gcd_numbers_vs_polys():
     assert isinstance(gcd(3.0, 9.0), Float)
     assert isinstance(gcd(3.0*x, 9.0), Float)
 
-    assert gcd(3.0, 9.0) == 1.0
+    # Integer-valued Floats give the integer gcd as a Float
+    # (issue 5562); polynomial gcd over RR is unchanged.
+    assert gcd(3.0, 9.0) == 3.0
+    assert gcd(62.0, 10) == 2.0
+    assert gcd([62.0, 10, 4]) == 2.0
     assert gcd(3.0*x, 9.0) == 1.0
 
     # partial fix of 20597

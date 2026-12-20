@@ -20,7 +20,7 @@ from sympy.core.evalf import (
 from sympy.core.function import Derivative
 from sympy.core.mul import Mul, _keep_coeff
 from sympy.core.intfunc import ilcm
-from sympy.core.numbers import I, Integer, equal_valued, NegativeInfinity
+from sympy.core.numbers import I, Integer, Rational, equal_valued, NegativeInfinity
 from sympy.core.relational import Relational, Equality
 from sympy.core.symbol import Dummy, Symbol
 from sympy.core.sympify import sympify, _sympify
@@ -5525,6 +5525,35 @@ def exquo(f, g, *gens, **args):
         return q
 
 
+def _integer_valued_float_exprs(exprs):
+    """Convert integer-valued Floats to Integers for numeric gcd/gcdex.
+
+    Returns ``(converted_exprs, had_float)`` if every expression is an
+    Integer, a Rational, or an integer-valued Float, and ``None``
+    otherwise.  Without this, ``construct_domain`` selects the field
+    ``RR`` for e.g. ``(62.0, 10)``, where every nonzero element is a
+    unit and the gcd is trivially ``1.0`` instead of ``2.0``.
+    """
+    converted = []
+    had_float = False
+    for expr in exprs:
+        expr = sympify(expr)
+        if expr.is_Float:
+            # Float.is_integer is None, so check the exact value.
+            rational = Rational(expr)
+            if not rational.is_Integer:
+                return None
+            had_float = True
+            converted.append(rational)
+        elif expr.is_Integer or expr.is_Rational:
+            converted.append(expr)
+        else:
+            return None
+    if not had_float:
+        return None
+    return converted, had_float
+
+
 @public
 def half_gcdex(f, g, *gens, **args):
     """
@@ -5555,14 +5584,19 @@ def half_gcdex(f, g, *gens, **args):
     try:
         (F, G), opt = parallel_poly_from_expr((f, g), *gens, **args)
     except PolificationFailed as exc:
-        domain, (a, b) = construct_domain(exc.exprs)
+        converted = _integer_valued_float_exprs(exc.exprs)
+        exprs = converted[0] if converted else exc.exprs
+        domain, (a, b) = construct_domain(exprs)
 
         try:
             s, h = domain.half_gcdex(a, b)
         except NotImplementedError:
             raise ComputationFailed('half_gcdex', 2, exc)
         else:
-            return domain.to_sympy(s), domain.to_sympy(h)
+            s, h = domain.to_sympy(s), domain.to_sympy(h)
+            if converted:
+                s, h = s.evalf(), h.evalf()
+            return s, h
 
     s, h = F.half_gcdex(G, auto=opt.auto)
 
@@ -5797,14 +5831,20 @@ def gcdex(f, g, *gens, **args):
     try:
         (F, G), opt = parallel_poly_from_expr((f, g), *gens, **args)
     except PolificationFailed as exc:
-        domain, (a, b) = construct_domain(exc.exprs)
+        converted = _integer_valued_float_exprs(exc.exprs)
+        exprs = converted[0] if converted else exc.exprs
+        domain, (a, b) = construct_domain(exprs)
 
         try:
             s, t, h = domain.gcdex(a, b)
         except NotImplementedError:
             raise ComputationFailed('gcdex', 2, exc)
         else:
-            return domain.to_sympy(s), domain.to_sympy(t), domain.to_sympy(h)
+            s, t, h = (domain.to_sympy(s), domain.to_sympy(t),
+                       domain.to_sympy(h))
+            if converted:
+                s, t, h = s.evalf(), t.evalf(), h.evalf()
+            return s, t, h
 
     s, t, h = F.gcdex(G, auto=opt.auto)
 
@@ -6023,6 +6063,9 @@ def gcd_list(seq, *gens, **args):
 
     def try_non_polynomial_gcd(seq):
         if not gens and not args:
+            converted = _integer_valued_float_exprs(seq)
+            if converted:
+                seq = converted[0]
             domain, numbers = construct_domain(seq)
 
             if not numbers:
@@ -6036,7 +6079,8 @@ def gcd_list(seq, *gens, **args):
                     if domain.is_one(result):
                         break
 
-                return domain.to_sympy(result)
+                result = domain.to_sympy(result)
+                return result.evalf() if converted else result
 
         return None
 
@@ -6126,12 +6170,16 @@ def gcd(f, g=None, *gens, **args):
                 return abs(a/frc.as_numer_denom()[0])
 
     except PolificationFailed as exc:
-        domain, (a, b) = construct_domain(exc.exprs)
+        converted = _integer_valued_float_exprs(exc.exprs)
+        exprs = converted[0] if converted else exc.exprs
+        domain, (a, b) = construct_domain(exprs)
 
         try:
-            return domain.to_sympy(domain.gcd(a, b))
+            result = domain.to_sympy(domain.gcd(a, b))
         except NotImplementedError:
             raise ComputationFailed('gcd', 2, exc)
+        else:
+            return result.evalf() if converted else result
 
     result = F.gcd(G)
 
