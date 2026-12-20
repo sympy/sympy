@@ -821,8 +821,10 @@ class Float(Number):
             return S.NegativeInfinity
         elif isinstance(num, float) and math.isnan(num):
             return S.NaN
-        elif isinstance(num, (SYMPY_INTS, Integer)):
+        elif isinstance(num, bool):
             num = str(int(num))
+        elif isinstance(num, (SYMPY_INTS, Integer)):
+            num = str(num)
         elif num is S.Infinity or num is S.NegativeInfinity or num is S.NaN:
             return num
         elif _is_numpy_instance(num):  # support for numpy datatypes
