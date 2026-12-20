@@ -533,6 +533,8 @@ def test_Float():
     assert Float((0, int(0), -123)) == Float(0)
     assert Float((0, int(0), -456)) == Float(0)
     assert Float((1, int(0), -789)) == Float(0)
+    assert Float(True) == Float(1)
+    assert Float(False) == Float(0)
 
     raises(ValueError, lambda: Float((0, 7, 1, 3), ''))
 
