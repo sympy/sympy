@@ -1510,3 +1510,12 @@ def test_issue_30568():
     assert limit(Max(x, sin(x)), x, 0) == 0
     assert limit(Min(exp(x), exp(2*x)), x, oo) == oo
     assert limit(Max(1/x, 1/x**2), x, oo) == 0
+
+
+def test_issue_31871():
+    x = Symbol('x', real=True)
+    assert limit(Abs((1 + (-2)**x)/(1 + (3*I)**x)), x, oo) == 0
+    assert limit(Abs((1 + (-2)**x)/(1 + (2*I)**x)), x, oo) == 1
+    assert limit(Abs((1 + (-2)**x)/(1 + (Rational(3, 2)*I)**x)), x, oo) is oo
+    assert limit(Abs(1 + (3*I)**x)/2**x, x, oo) is oo
+    assert limit((1 + (-2)**x)/3**x, x, oo) == 0
