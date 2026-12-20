@@ -3118,6 +3118,16 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             coeff = lhs_terms.get(y_sym, S.Zero)
             if coeff.is_zero or coeff.has(y_sym) or rhs.has(y_sym):
                 return False
+            if coeff.has(p_sym):
+                try:
+                    coeff_roots = solve(coeff, p_sym)
+                except NotImplementedError:
+                    return False
+                for p_root in coeff_roots:
+                    if not p_root.has(p_sym):
+                        rhs_at_root = rhs.subs(p_sym, p_root)
+                        if rhs_at_root.is_zero or simplify(rhs_at_root).is_zero:
+                            return False
             F_branches = [-rhs / coeff]
 
         valid_branches = []
@@ -3156,11 +3166,18 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 fallback_sols.append(cand)
         return fallback_sols
 
-    def _get_general_solution(self, *, simplify_flag: bool = True):
+    def _is_valid_const_sol(self, F_const):
+        if F_const.has(nan, oo, -oo, zoo):
+            return False
         eq = self.ode_problem.eq_preprocessed
         fx = self.ode_problem.func
         x = self.ode_problem.sym
-        df = fx.diff(x)
+        res = eq.subs(fx.diff(x), S.Zero).subs(fx, F_const)
+        return bool(res.is_zero or simplify(res).is_zero)
+
+    def _get_general_solution(self, *, simplify_flag: bool = True):
+        fx = self.ode_problem.func
+        x = self.ode_problem.sym
         p_sym = self._p_sym
         y_sym = self._y_sym
         C_sym = Dummy('C1')
@@ -3224,13 +3241,12 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 _append_eq(fx, F.subs(p_sym, ps).subs(C_sym, C1))
 
             F0 = F.subs(p_sym, S.Zero)
-            if not F0.has(nan, oo, -oo, zoo):
-                res = eq.subs(df, S.Zero).subs(fx, F0)
-                if res.is_zero or simplify(res).is_zero:
-                    _append_eq(fx, F0)
+            if self._is_valid_const_sol(F0):
+                _append_eq(fx, F0)
 
         for F_const in self._const_branches:
-            _append_eq(fx, F_const)
+            if self._is_valid_const_sol(F_const):
+                _append_eq(fx, F_const)
 
         if not solutions:
             raise NotImplementedError(
@@ -3250,8 +3266,6 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         if x0.has(fx):
             return None
 
-        eq = self.ode_problem.eq_preprocessed
-        df = fx.diff(x)
         p_sym = self._p_sym
         results = []
         solve_err = None
@@ -3271,12 +3285,10 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                         continue
                 if p0.is_zero:
                     F0 = F.subs(p_sym, S.Zero)
-                    if not F0.has(nan, oo, -oo, zoo):
-                        res = eq.subs(df, S.Zero).subs(fx, F0)
-                        if res.is_zero or simplify(res).is_zero:
-                            cand = Eq(fx, F0)
-                            if isinstance(cand, Equality) and cand not in results:
-                                results.append(cand)
+                    if self._is_valid_const_sol(F0):
+                        cand = Eq(fx, F0)
+                        if isinstance(cand, Equality) and cand not in results:
+                            results.append(cand)
 
                 c1_by_ip = {}
                 for ps, Ip_branch in p_sol_entries:
@@ -3317,14 +3329,11 @@ class FirstAutonomousExplicitDep(SingleODESolver):
 
         for F, branch_fallback_sols, C1 in self._branch_fallback_data:
             F0 = F.subs(p_sym, S.Zero)
-            if not F0.has(nan, oo, -oo, zoo):
-                y0_diff = F0 - y0
-                if y0_diff.is_zero or simplify(y0_diff).is_zero:
-                    res = eq.subs(df, S.Zero).subs(fx, F0)
-                    if res.is_zero or simplify(res).is_zero:
-                        cand = Eq(fx, F0)
-                        if isinstance(cand, Equality) and cand not in results:
-                            results.append(cand)
+            y0_diff = F0 - y0
+            if self._is_valid_const_sol(F0) and (y0_diff.is_zero or simplify(y0_diff).is_zero):
+                cand = Eq(fx, F0)
+                if isinstance(cand, Equality) and cand not in results:
+                    results.append(cand)
             for fb_sol in branch_fallback_sols:
                 ic_eq = fb_sol.subs({x: x0, fx: y0})
                 if ic_eq.has(nan, oo, -oo, zoo):
@@ -3343,7 +3352,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
 
         for F_const in self._const_branches:
             y0_diff = F_const - y0
-            if y0_diff.is_zero or simplify(y0_diff).is_zero:
+            if self._is_valid_const_sol(F_const) and (y0_diff.is_zero or simplify(y0_diff).is_zero):
                 cand = Eq(fx, F_const)
                 if isinstance(cand, Equality) and cand not in results:
                     results.append(cand)

@@ -1287,3 +1287,17 @@ def test_1st_autonomous_explicit_dep_const_branch():
 
     sol_par = dsolve(p**2 - f(x), f(x), hint='1st_autonomous_explicit_dep', ics={f(0): 0})
     assert set(sol_par) == {Eq(f(x), x**2/4), Eq(f(x), S.Zero)}
+
+
+def test_1st_autonomous_explicit_dep_const_validation_and_coeff_zero():
+    p = f(x).diff(x)
+    eq_den = (f(x) - 1)*(f(x) - p**2)/p
+    sol_den = dsolve(eq_den, f(x), hint='1st_autonomous_explicit_dep')
+    assert sol_den == Eq(f(x), (C1 + x/2)**2)
+    sol_den_ics = dsolve(eq_den, f(x), hint='1st_autonomous_explicit_dep', ics={f(0): 1})
+    assert set(sol_den_ics) == {Eq(f(x), (x/2 - 1)**2), Eq(f(x), (x/2 + 1)**2)}
+
+    eq_coeff = p*f(x) - p**2
+    assert '1st_autonomous_explicit_dep' not in classify_ode(eq_coeff, f(x))
+    sol_coeff_ics = dsolve(eq_coeff, f(x), ics={f(0): 1})
+    assert set(sol_coeff_ics) == {Eq(f(x), S.One), Eq(f(x), exp(x))}
