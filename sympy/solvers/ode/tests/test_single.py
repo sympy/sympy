@@ -2219,6 +2219,7 @@ def _get_examples_ode_sol_1st_autonomous_explicit_dep():
                 'sol': [
                     Eq(f(x), S(2)**(S(1)/3)*(LambertW(4*exp(3*x - 3*C1)) + 4)*LambertW(4*exp(3*x - 3*C1))**(S(1)/3)/8),
                     Eq(f(x), S(2)**(S(1)/3)*(-LambertW(-4*exp(3*x - 3*C1)))**(S(1)/3)*(-LambertW(-4*exp(3*x - 3*C1)) - 4)/8),
+                    Eq(f(x), S(2)**(S(1)/3)*(-LambertW(-4*exp(3*x - 3*C1), -1))**(S(1)/3)*(-LambertW(-4*exp(3*x - 3*C1), -1) - 4)/8),
                     Eq(f(x), S.Zero),
                 ],
                 'slow': True,
@@ -2228,6 +2229,7 @@ def _get_examples_ode_sol_1st_autonomous_explicit_dep():
                 'sol': [
                     Eq(f(x), (LambertW(2*exp(x - C1)) + 2)*LambertW(2*exp(x - C1))/4),
                     Eq(f(x), (LambertW(-2*exp(x - C1)) + 2)*LambertW(-2*exp(x - C1))/4),
+                    Eq(f(x), (LambertW(-2*exp(x - C1), -1) + 2)*LambertW(-2*exp(x - C1), -1)/4),
                     Eq(f(x), S.Zero),
                 ],
                 'slow': True,

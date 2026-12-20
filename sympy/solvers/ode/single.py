@@ -3120,13 +3120,17 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 return False
             F_branches = [-rhs / coeff]
 
-        valid_branches = [
-            F for F in F_branches
-            if not F.has(y_sym, Integral, CRootOf, LambertW)
-            and p_sym in F.free_symbols
-            and not self._has_slope_dependent_sign(F, p_sym)
-            and not diff(F, p_sym).is_zero
-        ]
+        valid_branches = []
+        const_branches = []
+        for F in F_branches:
+            if F.has(y_sym, Integral, CRootOf, LambertW):
+                continue
+            if p_sym not in F.free_symbols:
+                if not F.has(nan, oo, -oo, zoo):
+                    const_branches.append(F)
+                continue
+            if not self._has_slope_dependent_sign(F, p_sym) and not diff(F, p_sym).is_zero:
+                valid_branches.append(F)
         if not valid_branches:
             return False
 
@@ -3134,6 +3138,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         self._y_sym = y_sym
         self._eq_yp = eq_yp
         self._F_branches = valid_branches
+        self._const_branches = const_branches
         self._branch_parametric_data = []
         self._branch_fallback_data = []
         self._has_unhandled_branches = False
@@ -3199,6 +3204,15 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 if sol not in solutions:
                     solutions.append(sol)
 
+            for ps, Ip_branch in list(p_sol_entries):
+                if ps.has(LambertW):
+                    ps_neg_branch = ps.replace(
+                        lambda w: isinstance(w, LambertW) and len(w.args) == 1 and w.args[0].could_extract_minus_sign(),
+                        lambda w: LambertW(w.args[0], S.NegativeOne),
+                    )
+                    if ps_neg_branch != ps and (ps_neg_branch, Ip_branch) not in p_sol_entries:
+                        p_sol_entries.append((ps_neg_branch, Ip_branch))
+
             if p_sol_entries:
                 self._branch_parametric_data.append((F, p_sol_entries, C_sym))
             elif branch_fallback_sols:
@@ -3214,6 +3228,9 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 res = eq.subs(df, S.Zero).subs(fx, F0)
                 if res.is_zero or simplify(res).is_zero:
                     _append_eq(fx, F0)
+
+        for F_const in self._const_branches:
+            _append_eq(fx, F_const)
 
         if not solutions:
             raise NotImplementedError(
@@ -3323,6 +3340,13 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                     cand = fb_sol.subs(C1, c1_val)
                     if isinstance(cand, Equality) and cand not in results:
                         results.append(cand)
+
+        for F_const in self._const_branches:
+            y0_diff = F_const - y0
+            if y0_diff.is_zero or simplify(y0_diff).is_zero:
+                cand = Eq(fx, F_const)
+                if isinstance(cand, Equality) and cand not in results:
+                    results.append(cand)
 
         if not results and solve_err is not None:
             raise solve_err

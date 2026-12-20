@@ -1270,5 +1270,20 @@ def test_1st_autonomous_explicit_dep_mixed_branch_ics():
     assert Eq(f(x), S.One) in sol
     assert len(sol) == 3
 
+
+def test_1st_autonomous_explicit_dep_const_branch():
+    p = f(x).diff(x)
+    eq = (f(x) - 1)*(f(x) - p**2)
+    sol = dsolve(eq, f(x), hint='1st_autonomous_explicit_dep')
+    assert Eq(f(x), S.One) in sol
+    assert Eq(f(x), S.Zero) in sol
+    assert Eq(f(x), (C1 + x/2)**2) in sol
+    assert len(sol) == 3
+    sol_ics = dsolve(eq, f(x), hint='1st_autonomous_explicit_dep', ics={f(0): 1})
+    assert Eq(f(x), S.One) in sol_ics
+    assert Eq(f(x), (x/2 - 1)**2) in sol_ics
+    assert Eq(f(x), (x/2 + 1)**2) in sol_ics
+    assert len(sol_ics) == 3
+
     sol_par = dsolve(p**2 - f(x), f(x), hint='1st_autonomous_explicit_dep', ics={f(0): 0})
     assert set(sol_par) == {Eq(f(x), x**2/4), Eq(f(x), S.Zero)}

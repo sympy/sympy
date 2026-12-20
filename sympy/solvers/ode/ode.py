@@ -2765,12 +2765,14 @@ def _has_distinct_lambertw_signs(soln1, soln2, eq, var):
 
     def _extract_sign_info(expr):
         w_subs = {}
+        branches = set()
         k_val = None
         k_sign = None
         all_real_k = True
         for w in expr.atoms(LambertW):
-            if len(w.args) != 1:
+            if len(w.args) not in (1, 2):
                 return None
+            branches.add(w.args[1] if len(w.args) == 2 else S.Zero)
             factors = Mul.make_args(w.args[0])
             exp_sum = S.Zero
             coeff_factors = []
@@ -2812,14 +2814,16 @@ def _has_distinct_lambertw_signs(soln1, soln2, eq, var):
                 sign_val = S.One
             elif re_part.is_negative is True:
                 sign_val = S.NegativeOne
-        return (sign_val, k_sign if all_real_k else None, k_val, list(w_subs.values()), reduced)
+        return (sign_val, k_sign if all_real_k else None, k_val, list(w_subs.values()), reduced, branches)
 
     info1 = _extract_sign_info(soln1.rhs)
     info2 = _extract_sign_info(soln2.rhs)
     if info1 is None or info2 is None:
         return False
-    sign1, k_sign1, k1, ws1, red1 = info1
-    sign2, k_sign2, k2, ws2, red2 = info2
+    sign1, k_sign1, k1, ws1, red1, branches1 = info1
+    sign2, k_sign2, k2, ws2, red2, branches2 = info2
+    if branches1 != branches2:
+        return True
     if sign1 is not None and sign2 is not None and k_sign1 == k_sign2 and sign1 == -sign2:
         return True
     if len(ws1) == 1 and len(ws2) == 1 and k1 is not False and k1 == k2:
