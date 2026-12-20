@@ -87,30 +87,28 @@ class GrayCode(Basic):
             raise ValueError(
                 'Gray code dimension must be a positive integer, not %i' % n)
         n = Integer(n)
-        args = (n,) + args
-        obj = Basic.__new__(cls, *args)
-        if 'start' in kw_args:
-            obj._current = kw_args["start"]
-            if len(obj._current) > n:
+        rank = 0
+        if args:
+            if len(args) > 1 or int(args[0]) != args[0]:
+                raise ValueError('Gray code rank must be a positive integer, '
+                'not %s' % (args,))
+            rank = int(args[0]) % (2**n)
+        elif 'start' in kw_args:
+            start = kw_args["start"]
+            if len(start) > n:
                 raise ValueError('Gray code start has length %i but '
-                'should not be greater than %i' % (len(obj._current), n))
+                'should not be greater than %i' % (len(start), n))
+            rank = int(gray_to_bin(start), 2)
         elif 'rank' in kw_args:
             if int(kw_args["rank"]) != kw_args["rank"]:
                 raise ValueError('Gray code rank must be a positive integer, '
                 'not %i' % kw_args["rank"])
-            obj._rank = int(kw_args["rank"]) % obj.selections
-            obj._current = obj.unrank(n, obj._rank)
+            rank = int(kw_args["rank"]) % (2**n)
+        obj_args = (n, Integer(rank)) if rank else (n,)
+        obj = Basic.__new__(cls, *obj_args)
+        obj._rank = rank
+        obj._current = obj.unrank(n, rank) if rank else 0
         return obj
-
-    def _hashable_content(self):
-        return (self.n, self.current)
-
-    def __eq__(self, other):
-        if isinstance(other, GrayCode):
-            return self.n == other.n and self.current == other.current
-        return NotImplemented
-
-    __hash__ = Basic.__hash__
 
     def next(self, delta: int = 1) -> GrayCode:
         """
