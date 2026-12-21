@@ -145,6 +145,8 @@ def linrec_coeffs(c, n):
     if n < k:
         return [S.Zero]*n + [S.One] + [S.Zero]*(k - n - 1)
 
+    c = [sympify(ci) for ci in c]
+
     # remove factors of x from the characteristic polynomial
     # (for sequences that have a finite number of exceptions before becoming linear-recurrent).
     t = 0
