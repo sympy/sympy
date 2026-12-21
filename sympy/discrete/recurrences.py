@@ -4,6 +4,8 @@ Recurrences
 from __future__ import annotations
 
 from sympy.core import S, sympify
+from sympy.polys.densearith import dup_sqr
+from sympy.polys.domains import EX
 from sympy.utilities.iterables import iterable
 from sympy.utilities.misc import as_int
 
