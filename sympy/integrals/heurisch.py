@@ -683,6 +683,10 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
         reducibles.update(fact for fact, mul in factors)
 
     def _integrate(field=None):
+        # Each attempt starts from the polynomial coefficients only; the log and
+        # atan coefficients of an attempt must not leak into a later one.
+        coeffs = list(poly_coeffs)
+
         atans = set()
         pairs = set()
 
@@ -729,12 +733,12 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
         # Note: the ordering matters here
         for poly, b in reversed(list(zip(ordered(irreducibles), B))):
             if poly.has(*active) and not (inactive and poly.has(*inactive)):
-                poly_coeffs.append(b)
+                coeffs.append(b)
                 log_part.append(b * log(poly))
 
         for poly, c in reversed(list(zip(ordered(atans), C))):
             if poly.has(*active) and not (inactive and poly.has(*inactive)):
-                poly_coeffs.append(c)
+                coeffs.append(c)
                 atan_part.append(c * poly)
 
         # TODO: Currently it's better to use symbolic expressions here instead
@@ -750,7 +754,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
         # that we have to determine. We can't use simply atoms() because log(3),
         # sqrt(y) and similar expressions can appear, leading to non-trivial
         # domains.
-        syms = set(poly_coeffs) | set(V)
+        syms = set(coeffs) | set(V)
         non_syms = set()
 
         def find_non_syms(expr):
@@ -773,7 +777,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
         else:
             ground, _ = construct_domain(non_syms, field=True)
 
-        coeff_ring = PolyRing(poly_coeffs, ground)
+        coeff_ring = PolyRing(coeffs, ground)
         # Inactive generators still constrain the coefficient equations.
         ring = PolyRing(V, coeff_ring)
         try:
@@ -786,7 +790,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
             return None
         else:
             return candidate.xreplace(solution).xreplace(
-                dict(zip(poly_coeffs, [S.Zero]*len(poly_coeffs))))
+                dict(zip(coeffs, [S.Zero]*len(coeffs))))
 
     if all(isinstance(_, Symbol) for _ in V):
         more_free = F.free_symbols - set(V)
