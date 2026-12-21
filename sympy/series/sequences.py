@@ -345,10 +345,9 @@ class SeqBase(Basic):
         x = [simplify(expand(t)) for t in self[:n]]
         lx = len(x)
 
-        if d is None:
-            r = lx//2
-        else:
-            r = min(d, lx//2)
+        r = lx//2
+        if d is not None:
+            r = min(d, r)
 
         s = [EX.from_sympy(a) for a in x]
         C, B = [EX.one], [EX.one]
