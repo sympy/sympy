@@ -48,6 +48,30 @@ def find_simple_recurrence_vector(l):
     >>> find_simple_recurrence_vector([fibonacci(k) for k in range(12)])
     [1, -1, -1]
 
+    This function can be used with sympy.discrete.recurrence.linrec to find
+    the $n$th term of a length-$k$ sequence with a recurrence of order $o$
+    efficiently (in $O(ko+o^2\\log n)$ time):
+
+    >>> from sympy.core.numbers import Rational
+    >>> from sympy.concrete.guess import find_simple_recurrence_vector
+    >>> from sympy.discrete.recurrences import linrec
+    >>>
+    >>> def guess_nth(values, n):
+    ...    q = find_simple_recurrence_vector(values)
+    ...    if q == [0]: raise ValueError("No recurrence found")
+    ...    coeffs = [Rational(-qi, q[0]) for qi in q[1:]]
+    ...    order = len(coeffs)
+    ...    offset = next(i for i, value in enumerate(values) if value)
+    ...    initial = values[offset:offset + order]
+    ...    return linrec(coeffs, initial, n - offset)
+    ...
+    >>> print(guess_nth([0,1,1,2,3,5,8],10))
+    55
+    >>> # https://oeis.org/A000008
+    >>> print(guess_nth([1,1,2,2,3,4,5,6,7,8,11,12,15,16,19,22,25,28,31,34,40,43,49,52,
+    ... 58,64,70,76,82,88,98,104,114,120,130,140,150,160,170,180,195,205], 10**10))
+    1666666671166666670500000001
+
     See Also
     ========
 
@@ -290,14 +314,17 @@ def guess_generating_function(v, X=Symbol('x'), types=['all'], maxsqrtn=2):
 
     # Ordinary Generating Function (ogf)
     if 'ogf' in types:
-        # Perform some convolutions of the sequence with itself
-        t = [1] + [0]*(len(v) - 1)
-        for d in range(max(1, maxsqrtn)):
-            t = [sum(t[n-i]*v[i] for i in range(n+1)) for n in range(len(v))]
-            g = guess_generating_function_rational(t, X=X)
-            if g:
-                result['ogf'] = g**Rational(1, d+1)
-                break
+        t = v[:]
+        g = guess_generating_function_rational(t, X=X)
+        if g:
+            result['ogf'] = g
+        else: # Perform some convolutions of the sequence with itself
+            for d in range(2, max(1, maxsqrtn)+1):
+                t = [sum(t[n-i]*v[i] for i in range(n+1)) for n in range(len(v))]
+                g = guess_generating_function_rational(t, X=X)
+                if g:
+                    result['ogf'] = g**Rational(1, d)
+                    break
 
     # Exponential Generating Function (egf)
     if 'egf' in types:
