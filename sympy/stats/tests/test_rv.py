@@ -439,3 +439,16 @@ def test_issue_20286():
     k = Dummy('k', integer = True)
     eq = Sum(Piecewise((-p**k*(1 - p)**(-k + n)*log(p**k*(1 - p)**(-k + n)*binomial(n, k))*binomial(n, k), (k >= 0) & (k <= n)), (nan, True)), (k, 0, n))
     assert eq.dummy_eq(H(B))
+
+def test_entropy_condition():
+    X = Exponential('X', 1)
+    assert H(X, X > 1) == 1
+    assert H(X, X > 1, b=2) == 1/log(2)
+
+    N_rv = Normal('N', 0, 1)
+    assert comp(H(N_rv, N_rv > 1).evalf(), 0.3404845262759, 1e-10)
+    assert comp(H(N_rv, N_rv > 1, b=2).evalf(), 0.491215337557669, 1e-10)
+
+    D = Die('D', 6)
+    assert H(D, D > 3) == log(3)
+    assert H(D, D > 3, b=2) == log(3, 2)
