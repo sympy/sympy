@@ -21,12 +21,12 @@ from .point import Point, Point3D
 from sympy.core.containers import OrderedSet
 from sympy.core.exprtools import factor_terms
 from sympy.core.function import Function, expand_mul
-from sympy.core.numbers import Float
+from sympy.core.numbers import Float, Rational
 from sympy.core.sorting import ordered
 from sympy.core.symbol import Symbol
 from sympy.core.singleton import S
 from sympy.external.mpmath import prec_to_dps
-from sympy.polys.polytools import cancel
+from sympy.polys.polytools import cancel, factor
 from sympy.utilities.iterables import is_sequence
 
 
@@ -301,26 +301,35 @@ def centroid(*args):
 
 
 def _original_points(points):
-    """Map rationalized points to the first input at each location."""
-    originals = {}
-    for p in points:
-        key = Point(*p.args, evaluate=True) if p.has(Float) else p
-        originals.setdefault(key, p)
-    return originals
+    """Map calculation points back to their original inputs."""
+    points = {p: p for p in points}
+    floats = {f for p in points for f in p.atoms(Float)}
+    if not floats:
+        return points
 
-
-def _squared_gap(a, b):
-    gap = a - b
-    if gap.is_Add:
-        # Keep squares nonnegative and give opposite gaps the same form.
-        if gap.could_extract_minus_sign():
-            gap = -gap
-        gap = factor_terms(gap)
-    return gap*gap
+    # Decimal spacing is meaningful for uniform float data. With mixed
+    # precision or exact fractions, compare the stored values instead.
+    replacements = {f: Rational(f) for f in floats}
+    if (len({f._prec for f in floats}) == 1 and
+            all(c.is_Float or c.is_Integer for p in points for c in p.args)):
+        decimals = {f: Rational(str(f)) for f in floats}
+        if all(Float(r, precision=f._prec) == f for f, r in decimals.items()):
+            replacements = decimals
+    originals = {p.xreplace(replacements): p for p in points}
+    return originals if len(originals) == len(points) else points
 
 
 def _distance_squared(p, q):
-    return _squared_gap(p.x, q.x) + _squared_gap(p.y, q.y)
+    dx, dy = p.x - q.x, p.y - q.y
+    return dx*dx + dy*dy
+
+
+def _distance_difference(a, b):
+    """Expose the sign of a difference of squares when needed."""
+    diff = a - b
+    if not diff.is_Rational and diff.is_positive is None:
+        return factor(diff)
+    return diff
 
 
 def closest_points(*args):
@@ -372,16 +381,21 @@ def closest_points(*args):
     left = 0
     box = deque([0, 1])
     for i in range(2, len(p)):
-        while left < i and _squared_gap(p[i].x, p[left].x) > best_dist_sq:
+        while left < i:
+            dx = p[i].x - p[left].x
+            # An undecidable horizontal bound must not discard a candidate.
+            if not _distance_difference(dx*dx, best_dist_sq).is_positive:
+                break
             box.popleft()
             left += 1
 
         for j in box:
             dist_sq = _distance_squared(p[i], p[j])
-            if dist_sq < best_dist_sq:
+            diff = _distance_difference(best_dist_sq, dist_sq)
+            if diff > 0:
                 best_dist_sq = dist_sq
                 rv = [(j, i)]
-            elif dist_sq == best_dist_sq:
+            elif diff == 0:
                 rv.append((j, i))
         box.append(i)
 
@@ -569,10 +583,11 @@ def farthest_points(*args):
     for pair in rotatingCalipers(originals):
         h, q = _ordered_points(pair)
         dist_sq = _distance_squared(h, q)
-        if dist_sq > diam_sq:
+        diff = _distance_difference(dist_sq, diam_sq)
+        if diff > 0:
             diam_sq = dist_sq
             rv = [(h, q)]
-        elif dist_sq == diam_sq:
+        elif diff == 0:
             rv.append((h, q))
 
     return {(originals[a], originals[b]) for a, b in rv}

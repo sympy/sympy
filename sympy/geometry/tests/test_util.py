@@ -200,6 +200,21 @@ def test_closest_points_symbolic_spacing():
     assert closest_points(a, b, c) == {(a, b), (b, c)}
 
 
+def test_closest_points_symbolic_ordering():
+    x = Symbol('x', positive=True)
+    a = Point(0, 0)
+    for b, c in [(Point(x, 0), Point(2*x + 1, 0)),
+                 (Point(0, x), Point(0, 2*x + 1)),
+                 (Point(x, x), Point(2*x + 1, 2*x + 1))]:
+        assert closest_points(a, b, c) == {(a, b)}
+
+
+def test_farthest_points_symbolic_ordering():
+    x = Symbol('x', positive=True)
+    a, b, c = Point(0, 0), Point(0, 1), Point(1, x + 1)
+    assert farthest_points(a, b, c) == {(a, c)}
+
+
 def test_farthest_points_symbolic_gap():
     x = Symbol('x', real=True)
     y = Symbol('y', real=True)
@@ -217,6 +232,25 @@ def test_farthest_points_unevaluated():
     b = Point(0.2, 0.3, evaluate=False)
     c = Point(0.3, 0.1, evaluate=False)
     assert farthest_points(a, b, c) == {(a, b), (b, c)}
+
+
+def test_distinct_unevaluated_points():
+    a = Point(S.One/3, 0)
+    b = Point(0.333333333333333, 0, evaluate=False)
+    c = Point(1, 0)
+    assert closest_points(a, b) == {(b, a)}
+    assert farthest_points(a, b) == {(b, a)}
+    assert closest_points(a, b, c) == {(b, a)}
+    assert farthest_points(a, b, c) == {(b, c)}
+
+    p = Point(0.1, 0, evaluate=False)
+    q = Point(0.10000000000000002, 0, evaluate=False)
+    assert closest_points(p, q, c) == {(p, q)}
+    assert farthest_points(p, q, c) == {(p, c)}
+
+    r = Point(S.One/10, 0)
+    assert closest_points(p, r, p) == {(r, p)}
+    assert farthest_points(p, r, p) == {(r, p)}
 
 
 def test_closest_and_farthest_points_nearly_equilateral():
