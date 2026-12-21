@@ -5,6 +5,7 @@ from sympy.core.numbers import (I, Rational, pi)
 from sympy.core.relational import Ne
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
+from sympy.functions.elementary.complexes import re
 from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
@@ -12,6 +13,7 @@ from sympy.functions.elementary.hyperbolic import tanh
 from sympy.functions.elementary.trigonometric import (atan, cot, sin, tan)
 from sympy.polys.polytools import (Poly, cancel, factor)
 from sympy.polys.rationaltools import together
+from sympy.integrals.integrals import integrate
 from sympy.integrals.risch import (gcdex_diophantine, frac_in, as_poly_1t,
     derivation, splitfactor, splitfactor_sqf, canonical_representation,
     hermite_reduce, polynomial_reduce, residue_reduce, residue_reduce_to_basic,
@@ -867,3 +869,41 @@ def test_issue_23948():
         *log(-x**2 - 2*x*log(x) - x + exp(x) - log(x)**2 + log(5))**2)
 
     assert risch_integrate(f, x) == F
+
+
+def test_issue_27280():
+    a, b, c = symbols('a b c')
+    t = symbols('t', real=True)
+
+    f = (b - a)*exp(t*re(b) + (1 - t)*re(a))
+    assert risch_integrate(f, t) == Piecewise(
+        ((a - b)*exp(t*re(b) + (1 - t)*re(a))/(re(a) - re(b)),
+            Ne(re(a) - re(b), 0)),
+        (t*(b*exp(re(a)) - a*exp(re(a))), True),
+    )
+    assert integrate(f, (t, 0, 1)) == Piecewise(
+        ((a - b)*exp(re(b))/(re(a) - re(b)) -
+            (a - b)*exp(re(a))/(re(a) - re(b)), Ne(re(a) - re(b), 0)),
+        (b*exp(re(a)) - a*exp(re(a)), True),
+    )
+
+    assert risch_integrate(exp(a*x + c), x) == Piecewise(
+        (exp(a*x + c)/a, Ne(a, 0)),
+        (x*exp(c), True),
+    )
+    res = risch_integrate(exp(a*x + c) + exp(-(a*x + c)), x)
+    assert res.args[0] == (
+        (a*exp(a*x + c) - a*exp(-a*x - c))/a**2, Ne(a**2, 0))
+    assert res.args[1][1] is S.true
+    assert res.args[1][0].expand() == x*exp(c) + x*exp(-c)
+
+    t0 = Symbol('t0')
+    DE = DifferentialExtension(extension={
+        'D': [Poly(1, x), Poly(a*t0, t0)],
+        'Tfuncs': [Lambda(x, exp(a*x + c))],
+    })
+    assert integrate_hyperexponential(Poly(t0, t0), Poly(1, t0), DE) == (
+        Piecewise((exp(a*x + c)/a, Ne(a, 0)), (x*exp(c), True)),
+        0,
+        True,
+    )
