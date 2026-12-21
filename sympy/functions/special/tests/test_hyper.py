@@ -134,6 +134,12 @@ def test_radius_of_convergence():
     m = symbols('m', integer=True)
     assert hyper((1, 1 - n), (-m,), z).radius_of_convergence == 1
 
+    # Shared non-positive integer parameters (issue #30708)
+    assert hyper([-1], [-1], z, evaluate=False).radius_of_convergence is oo
+    assert hyper([-2, -1], [-1, -2], z, evaluate=False).radius_of_convergence is oo
+    assert hyper([-2], [-1], z, evaluate=False).radius_of_convergence == 0
+    assert hyper([-1, -2], [-2], z, evaluate=False).radius_of_convergence is oo
+
 def test_meijer():
     raises(TypeError, lambda: meijerg(1, z))
     raises(TypeError, lambda: meijerg(((1,), (2,)), (3,), (4,), z))
