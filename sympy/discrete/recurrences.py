@@ -164,7 +164,7 @@ def linrec_coeffs(c, n):
         # multiplies by `x` if offset is 1) and reduces the above result of
         # length upto `2k` to `k` using the characteristic equation of the
         # recurrence given by, `x^k = c_0 x^{k-1} + c_1 x^{k-2} + \cdots + c_{k-1}`
-        w = list(reversed(dup_sqr(u[::-1], EX)))
+        w = [EX.to_sympy(a) for a in reversed(dup_sqr(u[::-1], EX))]
         w += [S.Zero]*(2*k - 1 - len(w))
 
         if offset:
