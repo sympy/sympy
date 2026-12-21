@@ -660,6 +660,13 @@ class FracElement(DomainElement, DefaultPrinting, CantSympify, Generic[Er]):
             x = x.to_poly()
             numer, denom = f.numer.evaluate(x, a), f.denom.evaluate(x, a)
 
+        domain = f.field.domain
+        if domain.of_type(numer):
+            if not denom:
+                raise ZeroDivisionError
+            K = domain.get_field()
+            return K.quo(K.convert(numer, domain), K.convert(denom, domain))
+
         field = numer.ring.to_field()
         return field.new(numer, denom)
 
