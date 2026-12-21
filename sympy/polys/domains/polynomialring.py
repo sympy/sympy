@@ -170,7 +170,10 @@ class PolynomialRing(
     def from_FractionField(K1, a, K0):
         """Convert a rational function to ``dtype``. """
         if K1.domain == K0:
-            return K1.ring.from_list([a])
+            # [a] is a dense constant only for one generator; a multivariate
+            # ring needs nested lists, and the ring constructor embeds a
+            # ground-domain element as a constant for any number of generators.
+            return K1(a)
 
         q, r = K0.numer(a).div(K0.denom(a))
 
