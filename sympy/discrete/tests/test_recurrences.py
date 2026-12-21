@@ -58,3 +58,12 @@ def test_linrec():
         11477135884896*x + 25999077948732*y + 41975630244216*z
     assert linrec(coeffs=[], init=[1, 1], n=20) == 0
     assert linrec(coeffs=[x, y, z], init=[1, 2, 3], n=2) == 3
+
+def test_linrec_coeffs_trailing_zeros():
+    # there is an exception for if these are present, that is possibly
+    # sensitive to breaking independently of the tests without them
+    assert linrec_coeffs([1, 2, 3, 0, 0], 5) == [0, 0, 3, 2, 1]
+    assert linrec_coeffs([1, 2, 3, 0, 0], 6) == [0, 0, 3, 5, 3]
+    assert linrec_coeffs([1, 2, 3, 0, 0], 7) == [0, 0, 9, 9, 8]
+    assert linrec_coeffs([0, 0, 0], 3) == [0, 0, 0]
+    assert linrec_coeffs([0, 0, 0], 2) == [0, 0, 1]
