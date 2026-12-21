@@ -2400,7 +2400,13 @@ def test_gcd_numbers_vs_polys():
     assert gcd([62.0, 10, 4]) == 2.0
     assert gcd(3.0*x, 9.0) == 1.0
     assert cofactors(62.0, 10) == (2.0, 31.0, 5.0)
+    assert cofactors(0.0, 0) == (0.0, 0.0, 0.0)
+    assert cofactors(0.0, 0.0) == (0.0, 0.0, 0.0)
     assert lcm(62.0, 10) == 310.0
+    # Compact Floats with enormous exponents stay in the RR domain
+    # instead of materialising an exact Rational with billions of bits.
+    assert gcd(Float((0, 1, -10**10, 1)), 1) == 1.0
+    assert gcd(Float((0, 1, 10**10, 1)), 2) == 1.0
     assert lcm_list([62.0, 10, 4]) == 620.0
     # Fractional Rationals stay in the RR domain.
     assert gcd(2.0, S.Half) == 1.0

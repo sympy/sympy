@@ -5541,7 +5541,20 @@ def _integer_valued_float_exprs(exprs):
     for expr in exprs:
         expr = sympify(expr)
         if expr.is_Float:
-            # Float.is_integer is None, so check the exact value.
+            if not expr.is_finite:
+                return None
+            # Float.is_integer is None, so check the exact value from
+            # the mantissa/exponent.  This rejects fractional Floats
+            # (and integer-valued Floats too large to materialise)
+            # before Rational(expr) allocates an exact numerator or
+            # denominator with an enormous number of bits, e.g. for
+            # Float((0, 1, -10**10, 1)).
+            _sign, man, expt, bc = expr._mpf_
+            if man:
+                if expt < 0 and (-expt >= bc or man % (1 << -expt)):
+                    return None
+                if expt > 0 and bc + expt > 1000000:
+                    return None
             rational = Rational(expr)
             if not rational.is_Integer:
                 return None
@@ -6034,6 +6047,9 @@ def cofactors(f, g, *gens, **args):
         (F, G), opt = parallel_poly_from_expr((f, g), *gens, **args)
     except PolificationFailed as exc:
         converted = _integer_valued_float_exprs(exc.exprs)
+        if converted and not any(converted[0]):
+            zero = Float(0, precision=converted[1])
+            return zero, zero, zero
         exprs = converted[0] if converted else exc.exprs
         domain, (a, b) = construct_domain(exprs)
 
