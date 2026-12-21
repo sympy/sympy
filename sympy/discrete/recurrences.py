@@ -137,20 +137,42 @@ def linrec_coeffs(c, n):
 
     k = len(c)
 
+    if not k:
+        return []
+
+    if n < k:
+        return [S.Zero]*n + [S.One] + [S.Zero]*(k - n - 1)
+
+    # remove factors of x from the characteristic polynomial
+    # (for sequences that have a finite number of exceptions before becoming linear-recurrent).
+    t = 0
+    while t < k and c[k - t - 1] == 0:
+        t += 1
+    c = c[:k-t]
+
+    if t:
+        if not c:
+            return [S.Zero]*k
+        return [S.Zero]*t + linrec_coeffs(c, n - t)
+
+    c = [(i, ci) for i, ci in enumerate(c) if ci]
+
     def _square_and_reduce(u, offset):
         # squares `(u_0 + u_1 x + u_2 x^2 + \cdots + u_{k-1} x^k)` (and
         # multiplies by `x` if offset is 1) and reduces the above result of
         # length upto `2k` to `k` using the characteristic equation of the
         # recurrence given by, `x^k = c_0 x^{k-1} + c_1 x^{k-2} + \cdots + c_{k-1}`
+        w = list(reversed(dup_sqr(u[::-1], EX)))
+        w += [S.Zero]*(2*k - 1 - len(w))
 
-        w = [S.Zero]*(2*len(u) - 1 + offset)
-        for i, p in enumerate(u):
-            for j, q in enumerate(u):
-                w[offset + i + j] += p*q
+        if offset:
+            w.insert(0, S.Zero)
 
         for j in range(len(w) - 1, k - 1, -1):
-            for i in range(k):
-                w[j - i - 1] += w[j]*c[i]
+            a = w[j]
+            if a:
+                for i, ci in c:
+                    w[j - i - 1] += a*ci
 
         return w[:k]
 
@@ -158,10 +180,8 @@ def linrec_coeffs(c, n):
         # computes the final coefficient list - `cf` corresponding to the
         # point at which recurrence is to be evalauted - `n`, such that,
         # `y(n) = cf_0 y(k-1) + cf_1 y(k-2) + \cdots + cf_{k-1} y(0)`
-
         if n < k:
             return [S.Zero]*n + [S.One] + [S.Zero]*(k - n - 1)
-        else:
-            return _square_and_reduce(_final_coeffs(n // 2), n % 2)
+        return _square_and_reduce(_final_coeffs(n // 2), n % 2)
 
     return _final_coeffs(n)
