@@ -376,8 +376,8 @@ class SeqBase(Basic):
                 # would be overfitting nonuniquely
                 # and unable to decrease via L=i+1-L line
                 break
-        if L == 0:
-            return [],None
+        if L == 0 or L > r:
+            return [], None
         # c[0] + c[1]*a[n-1] + ... + c[L]*a[n-L] = 0
         coeffs = [EX.to_sympy(-C[i]) if i < len(C) else S.Zero for i in range(1, L+1)]
         if gfvar is None:
