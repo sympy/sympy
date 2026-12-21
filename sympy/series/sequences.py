@@ -13,6 +13,7 @@ from sympy.core.sorting import ordered
 from sympy.core.symbol import Dummy, Symbol, Wild
 from sympy.core.sympify import sympify
 from sympy.polys import lcm, factor
+from sympy.polys.domains import EX
 from sympy.sets.sets import Interval, Intersection
 from sympy.tensor.indexed import Idx
 from sympy.utilities.iterables import flatten, is_sequence, iterable
@@ -340,7 +341,6 @@ class SeqBase(Basic):
         sympy.concrete.guess.find_simple_recurrence_vector: a version for numeric arguments instead of expressions.
         """
         from sympy.simplify import simplify
-        from sympy.polys.domains import EX
 
         x = [simplify(expand(t)) for t in self[:n]]
         lx = len(x)
