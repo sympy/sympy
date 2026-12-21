@@ -1142,6 +1142,15 @@ def test_series():
     assert i.nseries(x, n=8).removeO() == Add(*[next(e) for j in range(4)])
 
 
+def test_definite_integrals_periodic_abs():
+    r = Symbol('r', real=True)
+    assert integrate(Abs(cos(r)), (r, -pi/2, pi/2)) == 2  # issue 23223
+    assert integrate(Abs(sin(r)), (r, 0, 7*pi)) == 14  # issue 15402
+    assert integrate(Abs(sin(r)*cos(r)), (r, pi, 2*pi)) == 1  # issue 18384
+    assert integrate(Abs(cos(r))*sin(r), (r, -pi, pi)) == 0  # issue 21387
+    assert integrate(Abs(cos(r)), (r, -pi/2, 0)) == 1  # issue 27379
+
+
 def test_trig_nonelementary_integrals():
     x = Symbol('x')
     assert integrate((1 + sin(x))/x, x) == log(x) + Si(x)

@@ -361,6 +361,18 @@ def test_trig_inequalities():
     assert isolve(cos(x) > S.One, x, relational=False) == S.EmptySet
 
 
+def test_bounded_trig_inequalities():
+    assert isolve(2*cos(x) < 1, x, False, Interval(2*pi, 8*pi)) == Union(
+        Interval.open(7*pi/3, 11*pi/3),
+        Interval.open(13*pi/3, 17*pi/3),
+        Interval.open(19*pi/3, 23*pi/3))
+    assert isolve(cos(x) >= 0, x, False, Interval(-pi/2, 0)) == Interval(-pi/2, 0)
+    assert isolve(1/sin(x) > 0, x, False, Interval(0, 3*pi)) == Union(
+        Interval.open(0, pi), Interval.open(2*pi, 3*pi))
+    assert reduce_inequalities(
+        [2*cos(x) < 1, x > 2*pi, x < 4*pi], x).as_set() == Interval.open(7*pi/3, 11*pi/3)
+
+
 def test_issue_9954():
     assert isolve(x**2 >= 0, x, relational=False) == S.Reals
     assert isolve(x**2 >= 0, x, relational=True) == S.Reals.as_relational(x)
