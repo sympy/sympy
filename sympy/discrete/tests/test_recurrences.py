@@ -3,7 +3,7 @@ from sympy.core.numbers import Rational
 from sympy.functions.combinatorial.numbers import fibonacci
 from sympy.core import S, symbols
 from sympy.testing.pytest import raises
-from sympy.discrete.recurrences import linrec
+from sympy.discrete.recurrences import linrec_coeffs, linrec
 
 def test_linrec():
     assert linrec(coeffs=[1, 1], init=[1, 1], n=20) == 10946
