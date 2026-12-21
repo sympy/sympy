@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+from importlib import import_module
 from io import BytesIO
 from pathlib import Path
 from subprocess import CalledProcessError
@@ -12,6 +13,8 @@ from sympy.core.symbol import Symbol
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.printing.preview import _get_latex_main, preview
 from sympy.testing.pytest import raises
+
+preview_module = import_module("sympy.printing.preview")
 
 
 def test_preview():
@@ -122,9 +125,9 @@ def test_preview_context_pdf_mock():
     with tempfile.TemporaryDirectory() as tmpdir:
         tex_out = Path(tmpdir) / "out.tex"
         with (
-            patch("sympy.printing.preview.shutil.which", side_effect=fake_which),
-            patch(
-                "sympy.printing.preview._check_output_no_window",
+            patch.object(preview_module.shutil, "which", side_effect=fake_which),
+            patch.object(
+                preview_module, "_check_output_no_window",
                 side_effect=fake_check_output,
             ),
         ):
@@ -165,9 +168,9 @@ def test_preview_context_png_mock():
         return b""
 
     with (
-        patch("sympy.printing.preview.shutil.which", side_effect=fake_which),
-        patch(
-            "sympy.printing.preview._check_output_no_window",
+        patch.object(preview_module.shutil, "which", side_effect=fake_which),
+        patch.object(
+            preview_module, "_check_output_no_window",
             side_effect=fake_check_output,
         ),
     ):
@@ -190,7 +193,7 @@ def test_preview_context_errors_mock():
     x = Symbol('x')
     obj = BytesIO()
 
-    with patch("sympy.printing.preview.shutil.which", return_value=None):
+    with patch.object(preview_module.shutil, "which", return_value=None):
         raises(
             RuntimeError,
             lambda: preview(
@@ -203,8 +206,8 @@ def test_preview_context_errors_mock():
         return "/usr/bin/context" if cmd == "context" else None
 
     with (
-        patch("sympy.printing.preview.shutil.which", side_effect=fake_which),
-        patch("sympy.printing.preview._check_output_no_window", return_value=b""),
+        patch.object(preview_module.shutil, "which", side_effect=fake_which),
+        patch.object(preview_module, "_check_output_no_window", return_value=b""),
     ):
         raises(
             ValueError,
@@ -215,9 +218,9 @@ def test_preview_context_errors_mock():
         )
 
     with (
-        patch("sympy.printing.preview.shutil.which", side_effect=fake_which),
-        patch(
-            "sympy.printing.preview._check_output_no_window",
+        patch.object(preview_module.shutil, "which", side_effect=fake_which),
+        patch.object(
+            preview_module, "_check_output_no_window",
             side_effect=CalledProcessError(1, "context", output=b"TeX error"),
         ),
     ):
@@ -246,9 +249,9 @@ def test_preview_pdflatex_mock():
     with tempfile.TemporaryDirectory() as tmpdir:
         tex_out = Path(tmpdir) / "out.tex"
         with (
-            patch("sympy.printing.preview.shutil.which", side_effect=fake_which),
-            patch(
-                "sympy.printing.preview._check_output_no_window",
+            patch.object(preview_module.shutil, "which", side_effect=fake_which),
+            patch.object(
+                preview_module, "_check_output_no_window",
                 side_effect=fake_check_output,
             ),
         ):
