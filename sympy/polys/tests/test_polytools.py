@@ -2415,6 +2415,16 @@ def test_gcd_numbers_vs_polys():
     a = Float(10**20 + 2, 80)
     assert gcd_list([a]) == a
     assert gcd(a, 2)._prec == a._prec
+    # Large integer-valued Floats are restored without decimal
+    # formatting, which would exceed Python's int-to-string digit limit.
+    a = Float((0, 1, 20000, 1))
+    assert gcd_list([a]) == a
+    assert gcd(a, a) == a
+    assert lcm_list([a]) == a
+    assert lcm(a, a) == a
+    assert cofactors(a, a) == (a, 1.0, 1.0)
+    assert gcdex(a, a)[2] == a
+    assert half_gcdex(a, a)[1] == a
 
     # partial fix of 20597
     assert gcd(Mul(2, 3, evaluate=False), 2) == 2

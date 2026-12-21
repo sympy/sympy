@@ -5570,6 +5570,23 @@ def _integer_valued_float_exprs(exprs):
     return converted, precision
 
 
+def _float_from_integer(result, precision):
+    """Restore an Integer result as a Float without decimal formatting.
+
+    ``Float.__new__`` stringifies int/Integer input, which raises
+    ``ValueError`` for integers with more digits than Python's
+    int-to-string conversion limit.  Constructing the Float from the
+    binary MPF tuple instead rounds to ``precision`` bits exactly as
+    the decimal path does, for arbitrarily large integers.
+    """
+    if not isinstance(result, Integer):
+        return Float(result, precision=precision)
+    p = result.p
+    if p == 0:
+        return Float(0, precision=precision)
+    return Float((1 if p < 0 else 0, abs(p), 0), precision=precision)
+
+
 @public
 def half_gcdex(f, g, *gens, **args):
     """
@@ -5611,8 +5628,8 @@ def half_gcdex(f, g, *gens, **args):
         else:
             s, h = domain.to_sympy(s), domain.to_sympy(h)
             if converted:
-                s = Float(s, precision=converted[1])
-                h = Float(h, precision=converted[1])
+                s = _float_from_integer(s, converted[1])
+                h = _float_from_integer(h, converted[1])
             return s, h
 
     s, h = F.half_gcdex(G, auto=opt.auto)
@@ -5860,9 +5877,9 @@ def gcdex(f, g, *gens, **args):
             s, t, h = (domain.to_sympy(s), domain.to_sympy(t),
                        domain.to_sympy(h))
             if converted:
-                s, t, h = (Float(s, precision=converted[1]),
-                           Float(t, precision=converted[1]),
-                           Float(h, precision=converted[1]))
+                s, t, h = (_float_from_integer(s, converted[1]),
+                           _float_from_integer(t, converted[1]),
+                           _float_from_integer(h, converted[1]))
             return s, t, h
 
     s, t, h = F.gcdex(G, auto=opt.auto)
@@ -6061,9 +6078,9 @@ def cofactors(f, g, *gens, **args):
             h, cff, cfg = (domain.to_sympy(h), domain.to_sympy(cff),
                            domain.to_sympy(cfg))
             if converted:
-                h, cff, cfg = (Float(h, precision=converted[1]),
-                               Float(cff, precision=converted[1]),
-                               Float(cfg, precision=converted[1]))
+                h, cff, cfg = (_float_from_integer(h, converted[1]),
+                               _float_from_integer(cff, converted[1]),
+                               _float_from_integer(cfg, converted[1]))
             return h, cff, cfg
 
     h, cff, cfg = F.cofactors(G)
@@ -6110,7 +6127,7 @@ def gcd_list(seq, *gens, **args):
                         break
 
                 result = domain.to_sympy(result)
-                return (Float(result, precision=converted[1])
+                return (_float_from_integer(result, converted[1])
                         if converted else result)
 
         return None
@@ -6210,7 +6227,7 @@ def gcd(f, g=None, *gens, **args):
         except NotImplementedError:
             raise ComputationFailed('gcd', 2, exc)
         else:
-            return (Float(result, precision=converted[1])
+            return (_float_from_integer(result, converted[1])
                         if converted else result)
 
     result = F.gcd(G)
@@ -6254,7 +6271,7 @@ def lcm_list(seq, *gens, **args):
                     result = domain.lcm(result, number)
 
                 result = domain.to_sympy(result)
-                return (Float(result, precision=converted[1])
+                return (_float_from_integer(result, converted[1])
                         if converted else result)
 
         return None
@@ -6349,7 +6366,7 @@ def lcm(f, g=None, *gens, **args):
         except NotImplementedError:
             raise ComputationFailed('lcm', 2, exc)
         else:
-            return (Float(result, precision=converted[1])
+            return (_float_from_integer(result, converted[1])
                     if converted else result)
 
     result = F.lcm(G)
