@@ -159,13 +159,24 @@ def linrec_coeffs(c, n):
 
     c = [(i, ci) for i, ci in enumerate(c) if ci]
 
+    commutative = all(ci.is_commutative is True for _, ci in c)
+
     def _square_and_reduce(u, offset):
         # squares `(u_0 + u_1 x + u_2 x^2 + \cdots + u_{k-1} x^k)` (and
         # multiplies by `x` if offset is 1) and reduces the above result of
         # length upto `2k` to `k` using the characteristic equation of the
         # recurrence given by, `x^k = c_0 x^{k-1} + c_1 x^{k-2} + \cdots + c_{k-1}`
-        w = [EX.to_sympy(a) for a in reversed(dup_sqr(u[::-1], EX))]
-        w += [S.Zero]*(2*k - 1 - len(w))
+        if commutative:
+            w = [EX.to_sympy(a)
+                 for a in reversed(dup_sqr(u[::-1], EX))]
+            w += [S.Zero]*(2*len(u) - 1 - len(w))
+        else:
+            # Preserve the order of noncommutative cross-products.
+            w = [S.Zero]*(2*len(u) - 1)
+            for i, p in enumerate(u):
+                for j, q in enumerate(u):
+                    w[i + j] += p*q
+
 
         if offset:
             w.insert(0, S.Zero)
