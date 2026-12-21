@@ -20,7 +20,7 @@ from sympy.core.evalf import (
 from sympy.core.function import Derivative
 from sympy.core.mul import Mul, _keep_coeff
 from sympy.core.intfunc import ilcm
-from sympy.core.numbers import I, Integer, Rational, equal_valued, NegativeInfinity
+from sympy.core.numbers import Float, I, Integer, Rational, equal_valued, NegativeInfinity
 from sympy.core.relational import Relational, Equality
 from sympy.core.symbol import Dummy, Symbol
 from sympy.core.sympify import sympify, _sympify
@@ -5528,14 +5528,16 @@ def exquo(f, g, *gens, **args):
 def _integer_valued_float_exprs(exprs):
     """Convert integer-valued Floats to Integers for numeric gcd/gcdex.
 
-    Returns ``(converted_exprs, had_float)`` if every expression is an
-    Integer, a Rational, or an integer-valued Float, and ``None``
-    otherwise.  Without this, ``construct_domain`` selects the field
-    ``RR`` for e.g. ``(62.0, 10)``, where every nonzero element is a
-    unit and the gcd is trivially ``1.0`` instead of ``2.0``.
+    Returns ``(converted_exprs, precision)`` if every expression is an
+    Integer or an integer-valued Float, and ``None`` otherwise, where
+    ``precision`` is the maximum precision of the Float inputs.
+    Without this, ``construct_domain`` selects the field ``RR`` for
+    e.g. ``(62.0, 10)``, where every nonzero element is a unit and
+    the gcd is trivially ``1.0`` instead of ``2.0``.  Fractional
+    Rationals are excluded so that results stay integer-valued.
     """
     converted = []
-    had_float = False
+    precision = None
     for expr in exprs:
         expr = sympify(expr)
         if expr.is_Float:
@@ -5543,15 +5545,16 @@ def _integer_valued_float_exprs(exprs):
             rational = Rational(expr)
             if not rational.is_Integer:
                 return None
-            had_float = True
+            if precision is None or expr._prec > precision:
+                precision = expr._prec
             converted.append(rational)
-        elif expr.is_Integer or expr.is_Rational:
+        elif expr.is_Integer:
             converted.append(expr)
         else:
             return None
-    if not had_float:
+    if precision is None:
         return None
-    return converted, had_float
+    return converted, precision
 
 
 @public
@@ -5595,7 +5598,8 @@ def half_gcdex(f, g, *gens, **args):
         else:
             s, h = domain.to_sympy(s), domain.to_sympy(h)
             if converted:
-                s, h = s.evalf(), h.evalf()
+                s = Float(s, precision=converted[1])
+                h = Float(h, precision=converted[1])
             return s, h
 
     s, h = F.half_gcdex(G, auto=opt.auto)
@@ -5843,7 +5847,9 @@ def gcdex(f, g, *gens, **args):
             s, t, h = (domain.to_sympy(s), domain.to_sympy(t),
                        domain.to_sympy(h))
             if converted:
-                s, t, h = s.evalf(), t.evalf(), h.evalf()
+                s, t, h = (Float(s, precision=converted[1]),
+                           Float(t, precision=converted[1]),
+                           Float(h, precision=converted[1]))
             return s, t, h
 
     s, t, h = F.gcdex(G, auto=opt.auto)
@@ -6027,14 +6033,22 @@ def cofactors(f, g, *gens, **args):
     try:
         (F, G), opt = parallel_poly_from_expr((f, g), *gens, **args)
     except PolificationFailed as exc:
-        domain, (a, b) = construct_domain(exc.exprs)
+        converted = _integer_valued_float_exprs(exc.exprs)
+        exprs = converted[0] if converted else exc.exprs
+        domain, (a, b) = construct_domain(exprs)
 
         try:
             h, cff, cfg = domain.cofactors(a, b)
         except NotImplementedError:
             raise ComputationFailed('cofactors', 2, exc)
         else:
-            return domain.to_sympy(h), domain.to_sympy(cff), domain.to_sympy(cfg)
+            h, cff, cfg = (domain.to_sympy(h), domain.to_sympy(cff),
+                           domain.to_sympy(cfg))
+            if converted:
+                h, cff, cfg = (Float(h, precision=converted[1]),
+                               Float(cff, precision=converted[1]),
+                               Float(cfg, precision=converted[1]))
+            return h, cff, cfg
 
     h, cff, cfg = F.cofactors(G)
 
@@ -6080,7 +6094,8 @@ def gcd_list(seq, *gens, **args):
                         break
 
                 result = domain.to_sympy(result)
-                return result.evalf() if converted else result
+                return (Float(result, precision=converted[1])
+                        if converted else result)
 
         return None
 
@@ -6179,7 +6194,8 @@ def gcd(f, g=None, *gens, **args):
         except NotImplementedError:
             raise ComputationFailed('gcd', 2, exc)
         else:
-            return result.evalf() if converted else result
+            return (Float(result, precision=converted[1])
+                        if converted else result)
 
     result = F.gcd(G)
 
@@ -6208,6 +6224,9 @@ def lcm_list(seq, *gens, **args):
 
     def try_non_polynomial_lcm(seq) -> Expr | None:
         if not gens and not args:
+            converted = _integer_valued_float_exprs(seq)
+            if converted:
+                seq = converted[0]
             domain, numbers = construct_domain(seq)
 
             if not numbers:
@@ -6218,7 +6237,9 @@ def lcm_list(seq, *gens, **args):
                 for number in numbers:
                     result = domain.lcm(result, number)
 
-                return domain.to_sympy(result)
+                result = domain.to_sympy(result)
+                return (Float(result, precision=converted[1])
+                        if converted else result)
 
         return None
 
@@ -6303,12 +6324,17 @@ def lcm(f, g=None, *gens, **args):
                 return a*frc.as_numer_denom()[1]
 
     except PolificationFailed as exc:
-        domain, (a, b) = construct_domain(exc.exprs)
+        converted = _integer_valued_float_exprs(exc.exprs)
+        exprs = converted[0] if converted else exc.exprs
+        domain, (a, b) = construct_domain(exprs)
 
         try:
-            return domain.to_sympy(domain.lcm(a, b))
+            result = domain.to_sympy(domain.lcm(a, b))
         except NotImplementedError:
             raise ComputationFailed('lcm', 2, exc)
+        else:
+            return (Float(result, precision=converted[1])
+                    if converted else result)
 
     result = F.lcm(G)
 

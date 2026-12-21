@@ -2394,11 +2394,21 @@ def test_gcd_numbers_vs_polys():
     assert isinstance(gcd(3.0*x, 9.0), Float)
 
     # Integer-valued Floats give the integer gcd as a Float
-    # (issue 5562); polynomial gcd over RR is unchanged.
+    # (issue 5562). Polynomial gcd over RR gives 1.0.
     assert gcd(3.0, 9.0) == 3.0
     assert gcd(62.0, 10) == 2.0
     assert gcd([62.0, 10, 4]) == 2.0
     assert gcd(3.0*x, 9.0) == 1.0
+    assert cofactors(62.0, 10) == (2.0, 31.0, 5.0)
+    assert lcm(62.0, 10) == 310.0
+    assert lcm_list([62.0, 10, 4]) == 620.0
+    # Fractional Rationals stay in the RR domain.
+    assert gcd(2.0, S.Half) == 1.0
+    assert gcd_list([2.0, S.Half, S.Half]) == 1.0
+    # Float precision is preserved in the results.
+    a = Float(10**20 + 2, 80)
+    assert gcd_list([a]) == a
+    assert gcd(a, 2)._prec == a._prec
 
     # partial fix of 20597
     assert gcd(Mul(2, 3, evaluate=False), 2) == 2

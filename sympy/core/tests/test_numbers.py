@@ -1644,9 +1644,9 @@ def test_Rational_gcd_lcm_cofactors():
     assert Integer(4).cofactors(Integer(2)) == \
         (Integer(2), Integer(2), Integer(1))
 
-    assert Integer(4).gcd(Float(2.0)) == Float(1.0)
-    assert Integer(4).lcm(Float(2.0)) == Float(8.0)
-    assert Integer(4).cofactors(Float(2.0)) == (Float(1.0), Float(4.0), Float(2.0))
+    assert Integer(4).gcd(Float(2.0)) == Float(2.0)
+    assert Integer(4).lcm(Float(2.0)) == Float(4.0)
+    assert Integer(4).cofactors(Float(2.0)) == (Float(2.0), Float(2.0), Float(1.0))
 
     assert S.Half.gcd(Float(2.0)) == Float(1.0)
     assert S.Half.lcm(Float(2.0)) == Float(1.0)
@@ -1655,9 +1655,9 @@ def test_Rational_gcd_lcm_cofactors():
 
 
 def test_Float_gcd_lcm_cofactors():
-    assert Float(2.0).gcd(Integer(4)) == Float(1.0)
-    assert Float(2.0).lcm(Integer(4)) == Float(8.0)
-    assert Float(2.0).cofactors(Integer(4)) == (Float(1.0), Float(2.0), Float(4.0))
+    assert Float(2.0).gcd(Integer(4)) == Float(2.0)
+    assert Float(2.0).lcm(Integer(4)) == Float(4.0)
+    assert Float(2.0).cofactors(Integer(4)) == (Float(2.0), Float(1.0), Float(2.0))
 
     assert Float(2.0).gcd(S.Half) == Float(1.0)
     assert Float(2.0).lcm(S.Half) == Float(1.0)
