@@ -224,14 +224,24 @@ def test_farthest_points_symbolic_gap():
 
 def test_closest_points_unevaluated():
     a, b, c = [Point(x, 0.2, evaluate=False) for x in (0.1, 0.2, 0.3)]
-    assert closest_points(a, b, c) == {(a, b), (b, c)}
+    expected = {(a, b), (b, c)}
+    assert closest_points(a, b, c) == expected
+    for d in (Point(S.Half, 10), Point(Float('0.5', 40), 10, evaluate=False),
+              Point(0.10000000000000002, 10, evaluate=False)):
+        assert closest_points(a, b, c, d) == expected
+        assert closest_points(d, c, b, a, a) == expected
 
 
 def test_farthest_points_unevaluated():
     a = Point(0.1, 0.1, evaluate=False)
     b = Point(0.2, 0.3, evaluate=False)
     c = Point(0.3, 0.1, evaluate=False)
-    assert farthest_points(a, b, c) == {(a, b), (b, c)}
+    expected = {(a, b), (b, c)}
+    assert farthest_points(a, b, c) == expected
+    for d in (Point(S.One/5, S.One/5), Point(Float('0.2', 40), 0.2, evaluate=False),
+              Point(0.20000000000000004, 0.2, evaluate=False)):
+        assert farthest_points(a, b, c, d) == expected
+        assert farthest_points(d, c, b, a, a) == expected
 
 
 def test_distinct_unevaluated_points():
@@ -251,6 +261,29 @@ def test_distinct_unevaluated_points():
     r = Point(S.One/10, 0)
     assert closest_points(p, r, p) == {(r, p)}
     assert farthest_points(p, r, p) == {(r, p)}
+
+
+def test_coincident_unevaluated_points():
+    a = Point(S.One/10, 0)
+    b = Point(0.1, 0, evaluate=False)
+    c = Point(S.Half, 0)
+    d = Point(0.5, 0, evaluate=False)
+    for points in [(a, b, c, d), (d, c, b, a, b)]:
+        assert closest_points(*points) == {(a, b), (c, d)}
+        assert farthest_points(*points) == {(a, c), (a, d), (b, c), (b, d)}
+
+    p = Point(0.5, 0, 1, evaluate=False)
+    q = Point(S.Half, 0, 1)
+    raises(ValueError, lambda: farthest_points(p, q))
+
+
+def test_unevaluated_points_extreme_scales():
+    a = Point(0, 0)
+    for step in (Float('1e-5000', 30), Float('1e5000', 30)):
+        b = Point(step, 0, evaluate=False)
+        c = Point(2*step, 0, evaluate=False)
+        assert closest_points(a, b, c) == {(a, b), (b, c)}
+        assert farthest_points(a, b, c) == {(a, c)}
 
 
 def test_closest_and_farthest_points_nearly_equilateral():

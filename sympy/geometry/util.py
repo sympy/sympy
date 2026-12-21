@@ -13,6 +13,8 @@ are_similar
 from __future__ import annotations
 
 from collections import deque
+from functools import cmp_to_key
+from itertools import combinations, product
 
 from sympy import nsimplify
 from .entity import GeometryEntity
@@ -301,22 +303,31 @@ def centroid(*args):
 
 
 def _original_points(points):
-    """Map calculation points back to their original inputs."""
-    points = {p: p for p in points}
-    floats = {f for p in points for f in p.atoms(Float)}
-    if not floats:
-        return points
+    """Group distinct input points by their coordinates for distance calculations."""
+    points = dict.fromkeys(points)
+    replacements = {}
+    for f in {f for p in points for f in p.atoms(Float)}:
+        # Use the decimal value only if it round-trips at this Float's precision.
+        decimal = str(f)
+        if Float(decimal, precision=f._prec) == f:
+            replacements[f] = Rational(decimal)
+        else:
+            replacements[f] = Rational(f)
 
-    # Decimal spacing is meaningful for uniform float data. With mixed
-    # precision or exact fractions, compare the stored values instead.
-    replacements = {f: Rational(f) for f in floats}
-    if (len({f._prec for f in floats}) == 1 and
-            all(c.is_Float or c.is_Integer for p in points for c in p.args)):
-        decimals = {f: Rational(str(f)) for f in floats}
-        if all(Float(r, precision=f._prec) == f for f, r in decimals.items()):
-            replacements = decimals
-    originals = {p.xreplace(replacements): p for p in points}
-    return originals if len(originals) == len(points) else points
+    originals = {}
+    for p in points:
+        originals.setdefault(p.xreplace(replacements), []).append(p)
+    return originals
+
+
+def _coincident_pairs(originals):
+    """Return zero-distance pairs, breaking ties by structural order."""
+    pairs = set()
+    for group in originals.values():
+        if len(group) > 1:
+            group = sorted(group, key=cmp_to_key(Point.compare))
+            pairs.update(combinations(group, 2))
+    return pairs
 
 
 def _distance_squared(p, q):
@@ -349,6 +360,12 @@ def closest_points(*args):
     be ordered on the number line. If there are no ties then a single
     pair of Points will be in the set.
 
+    For points created with ``evaluate=False``, each Float is converted
+    to a rational using its decimal representation if that reproduces
+    the Float at its original precision. Otherwise its exact stored
+    value is used. Distinct inputs that map to the same location form
+    a pair at distance zero. The results contain the original points.
+
     Examples
     ========
 
@@ -368,6 +385,9 @@ def closest_points(*args):
 
     """
     originals = _original_points(Point(i, dim=2) for i in args)
+    coincident = _coincident_pairs(originals)
+    if coincident:
+        return coincident
     if len(originals) < 2:
         raise ValueError('At least 2 distinct points must be given.')
 
@@ -399,7 +419,7 @@ def closest_points(*args):
                 rv.append((j, i))
         box.append(i)
 
-    return {(originals[p[i]], originals[p[j]]) for i, j in rv}
+    return {(originals[p[i]][0], originals[p[j]][0]) for i, j in rv}
 
 
 def convex_hull(*args, polygon=True):
@@ -533,6 +553,9 @@ def farthest_points(*args):
     be ordered on the number line. If there are no ties then a single
     pair of Points will be in the set.
 
+    Unevaluated floating-point coordinates are handled as in
+    :func:`closest_points`. The returned pairs contain the original points.
+
     Examples
     ========
 
@@ -552,12 +575,8 @@ def farthest_points(*args):
 
     """
 
-    def rotatingCalipers(Points):
-        U, L = convex_hull(*Points, **{"polygon": False})
-
+    def rotatingCalipers(U, L):
         if L is None:
-            if isinstance(U, Point):
-                raise ValueError('At least two distinct points must be given.')
             yield U.args
         else:
             i = 0
@@ -578,9 +597,15 @@ def farthest_points(*args):
                     j -= 1
 
     originals = _original_points(Point(i) for i in args)
+    U, L = convex_hull(*originals, polygon=False)
+    if isinstance(U, Point):
+        coincident = _coincident_pairs(originals)
+        if coincident:
+            return coincident
+        raise ValueError('At least two distinct points must be given.')
     rv = []
     diam_sq = 0
-    for pair in rotatingCalipers(originals):
+    for pair in rotatingCalipers(U, L):
         h, q = _ordered_points(pair)
         dist_sq = _distance_squared(h, q)
         diff = _distance_difference(dist_sq, diam_sq)
@@ -590,7 +615,7 @@ def farthest_points(*args):
         elif diff == 0:
             rv.append((h, q))
 
-    return {(originals[a], originals[b]) for a, b in rv}
+    return {pair for a, b in rv for pair in product(originals[a], originals[b])}
 
 
 def idiff(eq, y, x, n=1):
