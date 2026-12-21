@@ -16,7 +16,9 @@ from sympy.functions.elementary.exponential import (LambertW, exp, exp_polar, lo
 from sympy.functions.elementary.hyperbolic import (acosh, asinh, cosh, coth, csch, sinh, tanh, sech)
 from sympy.functions.elementary.miscellaneous import (Max, Min, sqrt)
 from sympy.functions.elementary.piecewise import Piecewise
-from sympy.functions.elementary.trigonometric import (acos, asin, atan, cos, cot, sin, sinc, tan, sec)
+from sympy.functions.elementary.trigonometric import (
+    acos, asin, atan, cos, cot, csc, sin, sinc, tan, sec)
+from sympy.functions.special.beta_functions import beta
 from sympy.functions.special.delta_functions import DiracDelta, Heaviside
 from sympy.functions.special.error_functions import (Ci, Ei, Si, erf, erfc, erfi, fresnelc, li, expint)
 from sympy.functions.special.gamma_functions import (gamma, polygamma)
@@ -24,6 +26,7 @@ from sympy.functions.special.hyper import (hyper, meijerg)
 from sympy.functions.special.singularity_functions import SingularityFunction
 from sympy.functions.special.zeta_functions import lerchphi
 from sympy.integrals.integrals import integrate
+from sympy.integrals.trigonometry import beta_integrate
 from sympy.logic.boolalg import And
 from sympy.matrices.dense import Matrix
 from sympy.polys.polytools import (Poly, factor)
@@ -106,6 +109,77 @@ def test_improper_integral():
     assert integrate(log(x), (x, 0, 1)) == -1
     assert integrate(x**(-2), (x, 1, oo)) == 1
     assert integrate(1/(1 + exp(x)), (x, 0, oo)) == log(2)
+
+
+def test_wallis_definite_integrals():
+    assert integrate(sin(x)**Rational(-1, 2), (x, 0, pi/2)) == \
+        beta(Rational(1, 4), Rational(1, 2))/2
+    assert integrate(cos(x)**Rational(-1, 2), (x, 0, pi/2)) == \
+        beta(Rational(1, 2), Rational(1, 4))/2
+    assert integrate(sin(x)**Rational(1, 2), (x, 0, pi/2)) == \
+        beta(Rational(3, 4), Rational(1, 2))/2
+    assert integrate(sin(x)**I, (x, 0, pi/2)) == \
+        beta((1 + I)/2, S.Half)/2
+    assert integrate(sin(x)**3*cos(x)**2, (x, 0, pi/2)) == Rational(2, 15)
+    assert integrate(sin(x)**2, (x, 0, pi/2)) == pi/4
+    assert integrate(sin(x)**3*cos(x)**Rational(1, 2),
+                     (x, 0, pi/2)) == Rational(8, 21)
+    assert integrate(sin(x)**Rational(1, 2)*cos(x)**3,
+                     (x, 0, pi/2)) == Rational(8, 21)
+    assert integrate(sin(x)**Rational(3, 2)*cos(x)**Rational(3, 2),
+                     (x, 0, pi/2)) == beta(Rational(5, 4), Rational(5, 4))/2
+    assert integrate(c*sin(x)**Rational(-1, 2), (x, 0, pi/2)) == \
+        c*beta(Rational(1, 4), Rational(1, 2))/2
+
+    m, n = symbols('m n', positive=True)
+    scale = Symbol('scale', positive=True)
+    expected = c*beta((m + 1)/2, (n + 1)/2)/(2*scale)
+    assert integrate(c*sin(scale*x)**m*cos(scale*x)**n,
+                     (x, 0, pi/(2*scale))) == expected
+
+    assert integrate(sin(x)**Rational(1, 2), (x, pi/2, 0)) == \
+        -beta(Rational(3, 4), Rational(1, 2))/2
+    assert integrate(sin(x)**-1, (x, 0, pi/2)).is_infinite
+    assert integrate(sin(x)**-2*cos(x)**2, (x, 0, pi/2)).is_infinite
+    assert integrate(cos(x)**-1, (x, 0, pi/2)).is_infinite
+    assert integrate(sin(x)**2*cos(x)**-2, (x, 0, pi/2)).is_infinite
+
+
+def test_wallis_unknown_convergence():
+    m = Symbol('m')
+    integrand = sin(x)**m
+    condition = re(m) > -1
+    result = beta((m + 1)/2, S.Half)/2
+
+    assert integrate(integrand, (x, 0, pi/2)) == Piecewise(
+        (result, condition),
+        (Integral(integrand, (x, 0, pi/2)), True), evaluate=False)
+    assert integrate(integrand, (x, 0, pi/2), conds='separate') == \
+        (result, condition)
+    assert integrate(integrand, (x, 0, pi/2), conds='none') == result
+
+
+def test_wallis_rule_matching_and_hints(monkeypatch):
+    for integrand in (
+            tan(x), cot(x), sec(x), csc(x), x*sin(x), sin(x)**x,
+            sin(x)*cos(2*x), sin(x**2), oo*sin(x)):
+        assert beta_integrate(integrand, x, 0, pi/2) is None
+
+    integrand = sin(x)**Rational(-1, 2)
+    limits = (x, 0, pi/2)
+    manual = integrate(integrand, limits, manual=True)
+    meijerg_result = integrate(integrand, limits, meijerg=True)
+    heurisch_result = integrate(integrand, limits, heurisch=True)
+
+    def unexpected_call(*args):
+        raise AssertionError("Wallis rule called despite an explicit hint")
+
+    monkeypatch.setattr('sympy.integrals.integrals.beta_integrate',
+                        unexpected_call)
+    assert integrate(integrand, limits, manual=True) == manual
+    assert integrate(integrand, limits, meijerg=True) == meijerg_result
+    assert integrate(integrand, limits, heurisch=True) == heurisch_result
+    raises(ValueError, lambda: integrate(integrand, limits, risch=True))
 
 
 def test_constructor():
