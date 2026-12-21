@@ -162,7 +162,10 @@ def _(f, x):
 
 @_set_function.register(FunctionUnion, Range)
 def _(f, self):
-    if not self:
+    is_empty = self.is_empty
+    if is_empty is None:
+        return
+    if is_empty:
         return S.EmptySet
     if not isinstance(f.expr, Expr):
         return
