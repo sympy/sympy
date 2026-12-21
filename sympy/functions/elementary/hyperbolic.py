@@ -8,7 +8,7 @@ from sympy.core.numbers import I, pi, Rational
 from sympy.core.symbol import Dummy
 from sympy.functions.combinatorial.factorials import (binomial, factorial,
                                                       RisingFactorial)
-from sympy.functions.combinatorial.numbers import bernoulli, euler, nC
+from sympy.functions.combinatorial.numbers import bernoulli, euler
 from sympy.functions.elementary.complexes import Abs, im, re
 from sympy.functions.elementary.exponential import exp, log, match_real_imag
 from sympy.functions.elementary.integers import floor
