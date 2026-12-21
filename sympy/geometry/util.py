@@ -17,7 +17,7 @@ from collections import deque
 from sympy import nsimplify
 from .entity import GeometryEntity
 from .exceptions import GeometryError
-from .point import Point, Point2D, Point3D
+from .point import Point, Point3D
 from sympy.core.containers import OrderedSet
 from sympy.core.exprtools import factor_terms
 from sympy.core.function import Function, expand_mul
@@ -300,11 +300,22 @@ def centroid(*args):
         return c.func(*[i.simplify() for i in c.args])
 
 
+def _original_points(points):
+    """Map rationalized points to the first input at each location."""
+    originals = {}
+    for p in points:
+        key = Point(*p.args, evaluate=True) if p.has(Float) else p
+        originals.setdefault(key, p)
+    return originals
+
+
 def _squared_gap(a, b):
     gap = a - b
     if gap.is_Add:
-        # Keep symbolic gaps such as x + 1 and 2*x + 2 comparable.
-        return (gap**2).expand(deep=False)
+        # Keep squares nonnegative and give opposite gaps the same form.
+        if gap.could_extract_minus_sign():
+            gap = -gap
+        gap = factor_terms(gap)
     return gap*gap
 
 
@@ -347,12 +358,12 @@ def closest_points(*args):
         https://en.wikipedia.org/wiki/Sweep_line_algorithm
 
     """
-    p = [Point2D(i) for i in set(args)]
-    if len(p) < 2:
+    originals = _original_points(Point(i, dim=2) for i in args)
+    if len(originals) < 2:
         raise ValueError('At least 2 distinct points must be given.')
 
     try:
-        p.sort(key=lambda x: x.args)
+        p = sorted(originals, key=lambda x: x.args)
     except TypeError:
         raise ValueError("The points could not be sorted.")
 
@@ -374,7 +385,7 @@ def closest_points(*args):
                 rv.append((j, i))
         box.append(i)
 
-    return {tuple([p[i] for i in pair]) for pair in rv}
+    return {(originals[p[i]], originals[p[j]]) for i, j in rv}
 
 
 def convex_hull(*args, polygon=True):
@@ -552,10 +563,10 @@ def farthest_points(*args):
                 else:
                     j -= 1
 
-    points = [Point(i) for i in args]
+    originals = _original_points(Point(i) for i in args)
     rv = []
     diam_sq = 0
-    for pair in rotatingCalipers(points):
+    for pair in rotatingCalipers(originals):
         h, q = _ordered_points(pair)
         dist_sq = _distance_squared(h, q)
         if dist_sq > diam_sq:
@@ -564,7 +575,7 @@ def farthest_points(*args):
         elif dist_sq == diam_sq:
             rv.append((h, q))
 
-    return set(rv)
+    return {(originals[a], originals[b]) for a, b in rv}
 
 
 def idiff(eq, y, x, n=1):

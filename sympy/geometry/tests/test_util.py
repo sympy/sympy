@@ -200,6 +200,25 @@ def test_closest_points_symbolic_spacing():
     assert closest_points(a, b, c) == {(a, b), (b, c)}
 
 
+def test_farthest_points_symbolic_gap():
+    x = Symbol('x', real=True)
+    y = Symbol('y', real=True)
+    a, b = Point(0, 0), Point(1, x - y)
+    assert farthest_points(a, b) == {(a, b)}
+
+
+def test_closest_points_unevaluated():
+    a, b, c = [Point(x, 0.2, evaluate=False) for x in (0.1, 0.2, 0.3)]
+    assert closest_points(a, b, c) == {(a, b), (b, c)}
+
+
+def test_farthest_points_unevaluated():
+    a = Point(0.1, 0.1, evaluate=False)
+    b = Point(0.2, 0.3, evaluate=False)
+    c = Point(0.3, 0.1, evaluate=False)
+    assert farthest_points(a, b, c) == {(a, b), (b, c)}
+
+
 def test_closest_and_farthest_points_nearly_equilateral():
     a, b, c = Point(0, 0), Point(109552575, 189750626), Point(219105150, 0)
     assert a.distance(b)**2 == b.distance(c)**2 == a.distance(c)**2 + 1
