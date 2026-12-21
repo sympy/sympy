@@ -300,10 +300,16 @@ def centroid(*args):
         return c.func(*[i.simplify() for i in c.args])
 
 
+def _squared_gap(a, b):
+    gap = a - b
+    if gap.is_Add:
+        # Keep symbolic gaps such as x + 1 and 2*x + 2 comparable.
+        return (gap**2).expand(deep=False)
+    return gap*gap
+
+
 def _distance_squared(p, q):
-    dx = p.x - q.x
-    dy = p.y - q.y
-    return dx*dx + dy*dy
+    return _squared_gap(p.x, q.x) + _squared_gap(p.y, q.y)
 
 
 def closest_points(*args):
@@ -355,7 +361,7 @@ def closest_points(*args):
     left = 0
     box = deque([0, 1])
     for i in range(2, len(p)):
-        while left < i and (p[i].x - p[left].x)**2 > best_dist_sq:
+        while left < i and _squared_gap(p[i].x, p[left].x) > best_dist_sq:
             box.popleft()
             left += 1
 

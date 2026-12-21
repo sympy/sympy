@@ -194,6 +194,12 @@ def test_closest_points_rational_spacing():
         assert closest_points(a, b, c) == {(a, b), (b, c)}
 
 
+def test_closest_points_symbolic_spacing():
+    x = Symbol('x', positive=True)
+    a, b, c = Point(0, 0), Point(x + 1, 0), Point(2*x + 2, 0)
+    assert closest_points(a, b, c) == {(a, b), (b, c)}
+
+
 def test_closest_and_farthest_points_nearly_equilateral():
     a, b, c = Point(0, 0), Point(109552575, 189750626), Point(219105150, 0)
     assert a.distance(b)**2 == b.distance(c)**2 == a.distance(c)**2 + 1
