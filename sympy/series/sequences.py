@@ -334,47 +334,63 @@ class SeqBase(Basic):
         ([6, -5], (15 - 63*x)/((x - 1)*(5*x - 1)))
         >>> sequence(lucas(n)).find_linear_recurrence(15,gfvar=x)
         ([1, 1], (x - 2)/(x**2 + x - 1))
+
+        See Also
+        ========
+    
+        sympy.concrete.guess.find_simple_recurrence_vector: a version for numeric arguments instead of expressions.
         """
         from sympy.simplify import simplify
+        from sympy.polys.domains import EX
+
         x = [simplify(expand(t)) for t in self[:n]]
         lx = len(x)
+
         if d is None:
             r = lx//2
         else:
-            r = min(d,lx//2)
-        coeffs = []
-        for l in range(1, r+1):
-            l2 = 2*l
-            mlist = []
-            for k in range(l):
-                mlist.append(x[k:k+l])
-            m = Matrix(mlist)
-            if m.det() != 0:
-                y = simplify(m.LUsolve(Matrix(x[l:l2])))
-                if lx == l2:
-                    coeffs = flatten(y[::-1])
-                    break
-                mlist = []
-                for k in range(l,lx-l):
-                    mlist.append(x[k:k+l])
-                m = Matrix(mlist)
-                if m*y == Matrix(x[l2:]):
-                    coeffs = flatten(y[::-1])
-                    break
+            r = min(d, lx//2)
+
+        s = [EX.from_sympy(a) for a in x]
+        C, B = [EX.one], [EX.one]
+        L, m, b = 0, 1, EX.one
+        for i, ai in enumerate(s):
+            disc = ai # discrepancy at position i
+            for j in range(1, L + 1):
+                if j < len(C):
+                    disc += C[j]*s[i - j]
+            if not disc:
+                m += 1
+                continue
+            T = C[:]
+            factor = -disc/b
+            if len(C) < len(B) + m:
+                C.extend([EX.zero]*(len(B) + m - len(C)))
+            for j, bj in enumerate(B):
+                C[j + m] += factor*bj
+            if 2*L <= i:
+                L = i + 1 - L
+                B, b, m = T, disc, 1
+            else:
+                m += 1
+            if L > r:
+                # would be overfitting nonuniquely
+                # and unable to decrease via L=i+1-L line
+                break
+        if L == 0:
+            return [],None
+        # c[0] + c[1]*a[n-1] + ... + c[L]*a[n-L] = 0
+        coeffs = [EX.to_sympy(-C[i]) if i < len(C) else S.Zero for i in range(1, L+1)]
         if gfvar is None:
             return coeffs
-        else:
-            l = len(coeffs)
-            if l == 0:
-                return [], None
-            else:
-                n, d = x[l-1]*gfvar**(l-1), 1 - coeffs[l-1]*gfvar**l
-                for i in range(l-1):
-                    n += x[i]*gfvar**i
-                    for j in range(l-i-1):
-                        n -= coeffs[i]*x[j]*gfvar**(i+j+1)
-                    d -= coeffs[i]*gfvar**(i+1)
-                return coeffs, simplify(factor(n)/factor(d))
+        l = len(coeffs)
+        n, d = x[l-1]*gfvar**(l-1), 1 - coeffs[l-1]*gfvar**l
+        for i in range(l-1):
+            n += x[i]*gfvar**i
+            for j in range(l-i-1):
+                n -= coeffs[i]*x[j]*gfvar**(i+j+1)
+            d -= coeffs[i]*gfvar**(i+1)
+        return coeffs, simplify(factor(n)/factor(d))
 
 class EmptySequence(SeqBase, metaclass=Singleton):
     """Represents an empty sequence.
