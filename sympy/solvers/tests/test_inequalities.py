@@ -339,21 +339,23 @@ def test_solve_univariate_inequality():
 
 
 def test_trig_inequalities():
-    # all the inequalities are solved in a periodic interval.
-    assert isolve(sin(x) < S.Half, x, relational=False) == \
-        Union(Interval(0, pi/6, False, True), Interval.open(pi*Rational(5, 6), 2*pi))
-    assert isolve(sin(x) > S.Half, x, relational=False) == \
-        Interval(pi/6, pi*Rational(5, 6), True, True)
-    assert isolve(cos(x) < S.Zero, x, relational=False) == \
-        Interval(pi/2, pi*Rational(3, 2), True, True)
-    assert isolve(cos(x) >= S.Zero, x, relational=False) == \
-        Union(Interval(0, pi/2), Interval.Ropen(pi*Rational(3, 2), 2*pi))
+    domain = Interval.Ropen(0, 2*pi)
+    assert isolve(sin(x) < S.Half, x, False, domain) == Union(
+        Interval.Ropen(0, pi/6), Interval.open(5*pi/6, 2*pi))
+    assert isolve(sin(x) > S.Half, x, False, domain) == Interval.open(pi/6, 5*pi/6)
+    assert isolve(cos(x) < 0, x, False, domain) == Interval.open(pi/2, 3*pi/2)
+    assert isolve(cos(x) >= 0, x, False, domain) == Union(
+        Interval(0, pi/2), Interval.Ropen(3*pi/2, 2*pi))
+    assert isolve(tan(x) < 1, x, False, Interval.Ropen(0, pi)) == Union(
+        Interval.Ropen(0, pi/4), Interval.open(pi/2, pi))
+    assert isolve(sin(x) <= 0, x, False, domain) == Union(
+        FiniteSet(0), Interval.Ropen(pi, 2*pi))
 
-    assert isolve(tan(x) < S.One, x, relational=False) == \
-        Union(Interval.Ropen(0, pi/4), Interval.open(pi/2, pi))
-
-    assert isolve(sin(x) <= S.Zero, x, relational=False) == \
-        Union(FiniteSet(S.Zero), Interval.Ropen(pi, 2*pi))
+    for condition in (sin(x) < S.Half, sin(x) > S.Half, cos(x) < 0,
+                      cos(x) >= 0, tan(x) < 1, sin(x) <= 0, 1/sin(x) > 0):
+        raises(NotImplementedError, lambda: isolve(condition, x, False))
+    raises(NotImplementedError, lambda: isolve(sin(x) > 0, x, False, Interval(2*pi, oo)))
+    raises(NotImplementedError, lambda: reduce_inequalities([sin(x) > 0, x > 2*pi], x))
 
     assert isolve(sin(x) <= S.One, x, relational=False) == S.Reals
     assert isolve(cos(x) < S(-2), x, relational=False) == S.EmptySet

@@ -1150,6 +1150,12 @@ def test_definite_integrals_periodic_abs():
     assert integrate(Abs(cos(r))*sin(r), (r, -pi, pi)) == 0  # issue 21387
     assert integrate(Abs(cos(r)), (r, -pi/2, 0)) == 1  # issue 27379
 
+    a = Symbol('a', positive=True)
+    antiderivative = integrate(Abs(sin(r)), r)
+    assert antiderivative.has(Integral)
+    result = integrate(Abs(sin(r)), (r, 0, a))
+    assert result.subs(a, 7*pi).doit() == 14
+
 
 def test_trig_nonelementary_integrals():
     x = Symbol('x')

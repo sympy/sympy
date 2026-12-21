@@ -15,7 +15,7 @@ from sympy.functions.elementary.complexes import Abs
 from sympy.logic import And
 from sympy.polys import Poly, PolynomialError, parallel_poly_from_expr
 from sympy.polys.polyutils import _nsort
-from sympy.solvers.solveset import solvify, solveset
+from sympy.solvers.solveset import solveset
 from sympy.utilities.iterables import sift, iterable
 from sympy.utilities.misc import filldedent
 
@@ -462,9 +462,9 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     gen : Symbol
         The variable for which the inequality is solved
     relational : bool
-        A Relational type output is expected or not
+        Return a Boolean expression if True (default), or a set if False.
     domain : Set
-        The domain over which the equation is solved
+        The domain over which the inequality is solved
     continuous: bool
         True if expr is known to be continuous over the given domain
         (and so continuous_domain() does not need to be called on it)
@@ -473,8 +473,8 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     ======
 
     NotImplementedError
-        The solution of the inequality cannot be determined due to limitation
-        in :func:`sympy.solvers.solveset.solvify`.
+        The solution cannot be determined, for example when the zeros
+        or singularities cannot be expressed as a finite set.
 
     Notes
     =====
@@ -484,17 +484,15 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     ``lhs - rhs`` internally must still preserve the semantics of the original
     relation.
 
-    Currently, we cannot solve all the inequalities due to limitations in
-    :func:`sympy.solvers.solveset.solvify`. For trigonometric inequalities,
-    the solution over the reals may be restricted to a single period.
-    With a finite numeric interval as the domain, the inequality is
-    solved over that interval using :func:`sympy.solvers.solveset.solveset`
-    to find the critical points.
+    The result describes the solution in the requested domain. A periodic
+    inequality with infinitely many critical points may not be solvable over
+    all of the reals. Specify a finite numeric interval as the domain to
+    find the solution over one period or another bounded interval.
 
     See Also
     ========
 
-    sympy.solvers.solveset.solvify: solver returning solveset solutions with solve's output API
+    sympy.solvers.solveset.solveset
 
     Examples
     ========
@@ -512,8 +510,8 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     >>> solve_univariate_inequality(x**2 >= 4, x, False, domain)
     Interval(2, oo)
 
-    >>> solve_univariate_inequality(sin(x) > 0, x, relational=False)
-    Interval.open(0, pi)
+    >>> solve_univariate_inequality(sin(x) > 0, x, False, Interval(2*S.Pi, 4*S.Pi))
+    Interval.open(2*pi, 3*pi)
 
     """
     from sympy.solvers.solvers import denoms
@@ -573,7 +571,9 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
             frange = function_range(e, gen, domain)
 
             rel = expr.rel_op
-            if rel in ('<', '<='):
+            if rel == '==' and frange.contains(0) is S.false:
+                rv = S.EmptySet
+            elif rel in ('<', '<='):
                 if expr.func(frange.sup, 0):
                     rv = domain
                 elif not expr.func(frange.inf, 0):
@@ -585,30 +585,21 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                 elif not expr.func(frange.sup, 0):
                     rv = S.EmptySet
 
-            inf, sup = domain.inf, domain.sup
-            if sup - inf is S.Infinity:
-                domain = Interval(0, period, False, True).intersect(_domain)
-                _domain = domain
-
         if rv is None:
-            def roots(f):
-                if not bounded:
-                    return solvify(f, gen, domain)
+            def finite_roots(f):
                 solns = solveset(f, gen, domain)
-                if solns.is_FiniteSet:
-                    return list(solns)
-                raise NotImplementedError
+                if not solns.is_FiniteSet:
+                    raise NotImplementedError
+                return list(solns)
 
             n, d = e.as_numer_denom()
             try:
                 if gen not in n.free_symbols and len(e.free_symbols) > 1:
                     raise ValueError
-                # this might raise ValueError on its own
-                # or it might give None...
-                solns = roots(e)
-                if solns is None:
-                    # in which case we raise ValueError
-                    raise ValueError
+                solns = finite_roots(e)
+                singularities = []
+                for d in denoms(expr, gen):
+                    singularities.extend(finite_roots(d))
             except (ValueError, NotImplementedError):
                 # replace gen with generic x since it's
                 # univariate anyway
@@ -645,9 +636,6 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                     raise NotImplementedError(
                         'relationship did not evaluate: %s' % r)
 
-            singularities = []
-            for d in denoms(expr, gen):
-                singularities.extend(roots(d))
             if not continuous:
                 domain = continuous_domain(expanded_e, gen, domain)
                 if domain is S.EmptySet:
@@ -971,7 +959,11 @@ def _solve_inequality(ie, s, linear=False, domain=S.Reals):
     # return conditions under which the value is valid, too.
     current_denoms = denoms(rv)
     for d in beginning_denoms - current_denoms:
-        c = _solve_inequality(Eq(d, 0), s, linear=linear, domain=domain)
+        try:
+            c = _solve_inequality(Eq(d, 0), s, linear=linear, domain=domain)
+        except NotImplementedError:
+            conds.append(Ne(d, 0))
+            continue
         if isinstance(c, Eq) and c.lhs == s:
             if classify(rv, s, c.rhs) is S.true:
                 # rv is permitting this value but it shouldn't
