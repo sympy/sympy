@@ -1594,3 +1594,17 @@ def test_Domain_conjugate():
     a = K.convert(2*exp(2*pi*I/12) + 3*exp(10*pi*I/12) - 4*exp(14*pi*I/12))
     b = K.convert(2*exp(-2*pi*I/12) + 3*exp(-10*pi*I/12) - 4*exp(-14*pi*I/12))
     assert K.conjugate(a) == b
+
+
+def test_PolynomialRing_from_FractionField_constant():
+    K = QQ.frac_field(z)
+    a = K.from_sympy(1/z)
+
+    # A ground-domain element becomes a constant polynomial, for one
+    # generator and for several.
+    assert K.poly_ring(x).convert(a, K) == a
+    assert K.poly_ring(x, y).convert(a, K) == a
+
+    # It is a constant of the ring, not a generator.
+    R = K.poly_ring(x, y)
+    assert R.convert(a, K).is_ground
