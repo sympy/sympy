@@ -1505,10 +1505,6 @@ class Domain(Generic[Er]):
         """Returns LCM of ``a`` and ``b``. """
         raise NotImplementedError
 
-    def log(self, a: Er, b: Er) -> Er:
-        """Returns b-base logarithm of ``a``. """
-        raise NotImplementedError
-
     def sqrt(self, a: Er) -> Er:
         """Returns a (possibly inexact) square root of ``a``.
 

@@ -48,7 +48,8 @@ from sympy.solvers.solveset import (
     nonlinsolve, solvify,
     _is_finite_with_finite_vars, _transolve, _is_exponential,
     _solve_exponential, _is_logarithmic, _is_lambert,
-    _solve_logarithm, _term_factors, _is_modular, NonlinearError)
+    _solve_logarithm, _solve_as_poly, _term_factors, _is_modular,
+    NonlinearError)
 
 from sympy.abc import (a, b, c, d, e, f, g, h, i, j, k, l, m, n, q, r,
     t, w, x, y, z)
@@ -670,6 +671,13 @@ def test_solve_rational():
     assert solveset_real(2*x/(x + 2) - 1, x) == FiniteSet(2)
     assert solveset_real((x**2/(7 - x)).diff(x), x) == \
         FiniteSet(S.Zero, S(14))
+
+
+def test_issue_23254():
+    expr = x/(x - 1) - 1/(x - 1) - 1
+    assert solveset(expr, x) == S.Complexes - FiniteSet(1)
+    assert solveset(expr, x, S.Reals) == S.Reals - FiniteSet(1)
+    assert _solve_as_poly(S.Zero, x, S.Complexes) == S.Complexes
 
 
 def test_solveset_real_gen_is_pow():
@@ -3835,3 +3843,38 @@ def test_issue_26077():
         Complement(S.Reals, excluded_points)
     )
     assert solution.as_dummy() == critical_points.as_dummy()
+
+def test_issue_30401():
+    x = Symbol('x')
+    n = Symbol('n', integer=True)
+    sol = solveset(sin(4*x) + sin(3*x), x, S.Reals)
+    assert pi in sol
+    assert -pi in sol
+    assert (2*n*pi + pi) in sol
+
+
+def test_issue_30386():
+    from sympy.solvers.solveset import _solve_trig2
+    x = Symbol('x')
+    # Preserve the public interface of invert_real
+    # trigonometric functions are not defined at their asymptotes
+    assert(invert_real(tan(x), oo, x)[1] == S.EmptySet)
+    assert(invert_real(tan(x), -oo, x)[1] == S.EmptySet)
+    assert(invert_real(cot(x), oo, x)[1] == S.EmptySet)
+    assert(invert_real(cot(x), -oo, x)[1] == S.EmptySet)
+    assert(invert_real(sec(x), oo, x)[1] == S.EmptySet)
+    assert(invert_real(sec(x), -oo, x)[1] == S.EmptySet)
+    assert(invert_real(csc(x), oo, x)[1] == S.EmptySet)
+    assert(invert_real(csc(x), -oo, x)[1] == S.EmptySet)
+    # ensure solutions are not missed when rewriting with tangent
+    assert(pi in solveset(-sin(x)*cos(4*x)-4*sin(4*x)*cos(x), x, Interval(0, 2*pi)))
+    # The pole is the only real root; there are no finite tan roots.
+    result = solveset(1 + cos(x)*cos(4*x), x, S.Reals)
+    assert pi in result
+    assert 0 not in result
+    # The tangent poles must not be introduced as zeros.
+    assert solveset(1/(tan(x) + 1), x, S.Reals) is S.EmptySet
+    assert pi not in _solve_trig2(1/(cot(x) + 1), x, S.Reals)
+    # capture original expression before simplification
+    f = (1 + cos(x))*sin(2*x)/sin(x)
+    assert pi not in _solve_trig2(f, x, S.Reals)

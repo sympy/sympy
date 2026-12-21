@@ -140,7 +140,6 @@ def get_matrix_facts(x = None):
 
     fact = And(
         # matrices
-        Implies(Q.orthogonal(x), Q.positive_definite(x)),
         Implies(Q.orthogonal(x), Q.unitary(x)),
         Implies(Q.unitary(x) & Q.real_elements(x), Q.orthogonal(x)),
         Implies(Q.unitary(x), Q.normal(x)),

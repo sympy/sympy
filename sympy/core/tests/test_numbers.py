@@ -78,9 +78,12 @@ def test_mod():
 
     a = Float(2.6)
 
-    assert (a % .2) == 0.0
+    assert (a % .2) == 2.6 % .2
     assert (a % 2).round(15) == 0.6
     assert (a % 0.5).round(15) == 0.1
+    assert Float(1e20) % Float(3) == Float(1)
+    assert Float(15000000000000004.) % Float(5000000000000001.) == Float(1)
+    assert Float(4) % Float(2) == 0  # Float(4) - Float(2) - Float(2) == 0
 
     p = Symbol('p', infinite=True)
 
@@ -1101,6 +1104,10 @@ def test_integer_log():
     assert integer_log(3**2, 3) == (2, True)
     assert integer_log(3*4, 3) == (2, False)
     assert integer_log(3**3, 3) == (3, True)
+    assert integer_log(3**5, 3) == (5, True)
+    assert integer_log(3**32 - 1, 3) == (31, False)
+    assert integer_log(3**32, 3) == (32, True)
+    assert integer_log(3**32 + 1, 3) == (32, False)
     assert integer_log(27, 5) == (2, False)
     assert integer_log(2, 3) == (0, False)
     assert integer_log(-4, 2) == (2, False)
