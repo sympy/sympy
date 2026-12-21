@@ -2,7 +2,7 @@ from __future__ import annotations
 from sympy.polys.domains import ZZ, QQ, EX, RR
 from sympy.polys.rings import ring
 from sympy.polys.puiseux import puiseux_ring
-from sympy.polys.ring_series import (_invert_monoms, rs_integrate,
+from sympy.polys.ring_series import (_invert_monoms, _rs_mul_high, rs_integrate,
     rs_trunc, rs_mul, rs_square, rs_pow, _has_constant_term, rs_hadamard_exp,
     rs_series_from_list, rs_exp, rs_log, rs_newton, rs_series_inversion,
     rs_compose_add, rs_asin, _atan, rs_atan, _atanh, rs_atanh, rs_asinh, rs_tan,
