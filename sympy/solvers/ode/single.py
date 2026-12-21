@@ -3139,13 +3139,15 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         const_branches = []
         for F in F_branches:
             if F.has(y_sym, Integral, CRootOf, LambertW):
-                continue
+                return False
             if p_sym not in F.free_symbols:
-                if not F.has(nan, oo, -oo, zoo):
-                    const_branches.append(F)
+                if F.has(nan, oo, -oo, zoo):
+                    return False
+                const_branches.append(F)
                 continue
-            if not self._has_slope_dependent_sign(F, p_sym) and not diff(F, p_sym).is_zero:
-                valid_branches.append(F)
+            if self._has_slope_dependent_sign(F, p_sym) or diff(F, p_sym).is_zero:
+                return False
+            valid_branches.append(F)
         if not valid_branches:
             return False
 

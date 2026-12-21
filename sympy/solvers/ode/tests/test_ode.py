@@ -5,7 +5,7 @@ from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.special.bessel import besselj, bessely
-from sympy.functions.elementary.complexes import (im, re)
+from sympy.functions.elementary.complexes import (Abs, im, re)
 from sympy.functions.elementary.exponential import (LambertW, exp, log)
 from sympy.functions.elementary.hyperbolic import acosh
 from sympy.functions.elementary.miscellaneous import sqrt
@@ -1313,3 +1313,6 @@ def test_1st_autonomous_explicit_dep_const_validation_and_coeff_zero():
         NotImplementedError,
         lambda: dsolve((p + exp(exp(p)) - a)*f(x) - 1, f(x), hint='1st_autonomous_explicit_dep'),
     )
+
+    eq_partial_abs = (f(x) - p**2)*(f(x) - Abs(p))
+    assert '1st_autonomous_explicit_dep' not in classify_ode(eq_partial_abs, f(x))
