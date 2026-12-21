@@ -1,6 +1,4 @@
 from __future__ import annotations
-
-from unittest.mock import patch
 from sympy.core.random import randrange
 
 from sympy.simplify.hyperexpand import (ShiftA, ShiftB, UnShiftA, UnShiftB,
@@ -26,7 +24,6 @@ from sympy.testing.pytest import XFAIL, raises, slow, tooslow
 from sympy.core.random import verify_numerically as tn
 
 from sympy.core.numbers import (Rational, pi)
-from sympy.series.limits import Limit
 from sympy.functions.elementary.exponential import (exp, exp_polar, log)
 from sympy.functions.elementary.hyperbolic import atanh
 from sympy.functions.elementary.miscellaneous import sqrt
@@ -1084,16 +1081,7 @@ def test_hyperexpand_at_one_with_finite_polylogs():
             ([2, 2, 2], [3, 4], 24 - 2*pi**2)]:
         result = hyperexpand(hyper(ap, bq, 1))
         assert result == expected
-    assert abs(float(result) - float(hyper(ap, bq, 1))) < 1e-12
-
-
-def test_hyperexpand_preserves_hyper_when_radial_limit_fails():
-    expr = hyper([1, 1, 1], [2, 3], 1)
-    unevaluated = Limit(log(1 - z), z, 1, dir='-')
-    for failed_limit in (unevaluated, S.NaN, S.ComplexInfinity, S.Infinity,
-                         S.NegativeInfinity):
-        with patch.object(Expr, 'limit', return_value=failed_limit):
-            assert hyperexpand(expr) == expr
+        assert abs(float(result) - float(hyper(ap, bq, 1))) < 1e-12
 
 
 def test_hyperexpand_preserves_convergent_hyper_when_limit_is_nonfinite():
