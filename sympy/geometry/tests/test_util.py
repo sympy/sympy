@@ -222,6 +222,27 @@ def test_farthest_points_symbolic_gap():
     assert farthest_points(a, b) == {(a, b)}
 
 
+def test_closest_points_nonnegative_subexpression():
+    x = Symbol('x', real=True)
+    y = Symbol('y', real=True)
+    s = (x - y)**2 + 1
+    for step in (s, sqrt(s)):
+        a, b = Point(0, 0), Point(0, step)
+        assert closest_points(a, b, (0, 2*step + 1)) == {(a, b)}
+        assert closest_points(a, b, (1, 2*step + 1)) == {(a, b)}
+        c = Point(0, 2*step)
+        assert closest_points(a, b, c) == {(a, b), (b, c)}
+
+
+def test_farthest_points_nonnegative_subexpression():
+    x = Symbol('x', real=True)
+    y = Symbol('y', real=True)
+    s = (x - y)**2 + 1
+    for step in (s, sqrt(s)):
+        a, b, c = Point(0, 0), Point(0, step), Point(1, 2*step + 1)
+        assert farthest_points(a, b, c) == {(a, c)}
+
+
 def test_closest_points_unevaluated():
     a, b, c = [Point(x, 0.2, evaluate=False) for x in (0.1, 0.2, 0.3)]
     expected = {(a, b), (b, c)}

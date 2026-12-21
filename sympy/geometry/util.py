@@ -338,9 +338,21 @@ def _distance_squared(p, q):
 def _distance_difference(a, b):
     """Expose the sign of a difference of squares when needed."""
     diff = a - b
-    if not diff.is_Rational and diff.is_positive is None:
-        return factor(diff)
-    return diff
+    if diff.is_Rational or diff.is_positive is not None:
+        return diff
+
+    # Expand only outer squares. A square such as (x - y)**2 can also
+    # occur inside another term and must keep its known sign there.
+    terms = diff.as_coefficients_dict()
+    expanded = S.Zero
+    for term, coeff in terms.items():
+        if (term.is_Pow and term.exp == 2 and
+                not any(t.has(term) for t in terms if t != term)):
+            term = term.expand(deep=False)
+        expanded += coeff*term
+    if expanded.is_positive is not None:
+        return expanded
+    return factor(diff)
 
 
 def closest_points(*args):
