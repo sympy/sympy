@@ -118,8 +118,8 @@ def continuous_domain(f, symbol, domain):
         if atom.exp.is_rational and den.is_odd:
             pass    # 0**negative handled by singularities()
         else:
-            constraint = solve_univariate_inequality(atom.base >= 0,
-                                                        symbol).as_set()
+            constraint = solve_univariate_inequality(
+                atom.base >= 0, symbol, domain=domain).as_set()
             cont_domain = Intersection(constraint, cont_domain)
 
     for atom in functions:
@@ -127,14 +127,14 @@ def continuous_domain(f, symbol, domain):
             for c in constraints[atom.func]:
                 constraint_relational = c.subs(x, atom.args[0])
                 constraint_set = solve_univariate_inequality(
-                    constraint_relational, symbol).as_set()
+                    constraint_relational, symbol, domain=domain).as_set()
                 cont_domain = Intersection(constraint_set, cont_domain)
         elif atom.func in constraints_union:
             constraint_set = S.EmptySet
             for c in constraints_union[atom.func]:
                 constraint_relational = c.subs(x, atom.args[0])
                 constraint_set += solve_univariate_inequality(
-                    constraint_relational, symbol).as_set()
+                    constraint_relational, symbol, domain=domain).as_set()
             cont_domain = Intersection(constraint_set, cont_domain)
         # XXX: the discontinuities below could be factored out in
         # a new "discontinuities()".

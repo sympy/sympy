@@ -202,7 +202,8 @@ solve_univariate_inequality.
 ### Periodic Inequalities
 
 For periodic functions, a solution over one period represents the full
-periodic solution by translation. Specify a bounded interval to obtain the
+periodic solution by translation. Without bounds, representative solutions
+may be returned. Specify a bounded interval to obtain the
 solution within that interval, including intervals outside the first period.
 For example, the solution of $2\cos(x) < 1$ in the interval $(0, 2\pi)$ is
 $(\pi/3, 5\pi/3)$, and the inequality has period $2\pi$.
@@ -211,6 +212,8 @@ $(\pi/3, 5\pi/3)$, and the inequality has period $2\pi$.
 >>> from sympy import reduce_inequalities, cos, pi
 >>> from sympy.abc import x
 >>> from sympy.calculus.util import periodicity
+>>> reduce_inequalities(2*cos(x) < 1, x).as_set()
+Interval.open(pi/3, 5*pi/3)
 >>> reduce_inequalities([2*cos(x) < 1, x > 0, x < 2*pi], x).as_set()
 Interval.open(pi/3, 5*pi/3)
 >>> periodicity(2*cos(x), x)
@@ -219,9 +222,10 @@ Interval.open(pi/3, 5*pi/3)
 Interval.open(7*pi/3, 11*pi/3)
 ```
 
-If the full solution cannot be represented, {func}`~.reduce_inequalities`
-raises `NotImplementedError`. You can use {func}`~.solveset` to retain the
-condition as a symbolic set.
+Specify `complete=True` to require a complete solution even without bounds.
+If a complete solution is required but cannot be represented,
+{func}`~.reduce_inequalities` raises `NotImplementedError`. You can use
+{func}`~.solveset` to retain the condition as a symbolic set.
 
 ## Not All Systems of Inequalities Can Be Reduced
 

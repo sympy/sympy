@@ -353,7 +353,7 @@ def test_trig_inequalities():
 
     for condition in (sin(x) < S.Half, sin(x) > S.Half, cos(x) < 0,
                       cos(x) >= 0, tan(x) < 1, sin(x) <= 0, 1/sin(x) > 0):
-        raises(NotImplementedError, lambda: isolve(condition, x, False))
+        raises(NotImplementedError, lambda: isolve(condition, x, False, S.Reals))
     raises(NotImplementedError, lambda: isolve(sin(x) > 0, x, False, Interval(2*pi, oo)))
     raises(NotImplementedError, lambda: reduce_inequalities([sin(x) > 0, x > 2*pi], x))
 
@@ -361,6 +361,23 @@ def test_trig_inequalities():
     assert isolve(cos(x) < S(-2), x, relational=False) == S.EmptySet
     assert isolve(sin(x) >= S.NegativeOne, x, relational=False) == S.Reals
     assert isolve(cos(x) > S.One, x, relational=False) == S.EmptySet
+
+
+def test_representative_trig_inequalities():
+    for condition, period in (
+            (sin(x) < S.Half, 2*pi), (sin(x) > S.Half, 2*pi),
+            (cos(x) < 0, 2*pi), (cos(x) >= 0, 2*pi),
+            (tan(x) < 1, pi), (sin(x) <= 0, 2*pi),
+            (1/sin(x) > 0, 2*pi)):
+        assert isolve(condition, x, False) == isolve(
+            condition, x, False, Interval.Ropen(0, period))
+    assert isolve(1/sin(x)**2 >= 1, x, False) == Interval.open(0, pi)
+    raises(NotImplementedError, lambda: isolve(1/sin(x)**2 >= 1, x, False, S.Reals))
+    assert reduce_inequalities(sin(x) > 0, x).as_set() == Interval.open(0, pi)
+    raises(NotImplementedError,
+        lambda: reduce_inequalities(sin(x) > 0, x, complete=True))
+    assert reduce_inequalities(
+        [sin(x) < 0, cos(2*x) < 0], x).as_set() == Interval.open(5*pi/4, 7*pi/4)
 
 
 def test_bounded_trig_inequalities():

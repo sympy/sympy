@@ -373,7 +373,7 @@ class Piecewise(DefinedFunction):
                         # lose y = -2
                         if not any(isinstance(a, (Eq, Ne)) for a in andargs):
                             try:
-                                t = reduce_inequalities(andargs, free[0])
+                                t = reduce_inequalities(andargs, free[0], complete=True)
                             except (ValueError, NotImplementedError):
                                 # ValueError when there are potentially
                                 # nonvanishing imaginary parts
