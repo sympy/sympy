@@ -13,7 +13,6 @@ are_similar
 from __future__ import annotations
 
 from collections import deque
-from math import sqrt as _sqrt
 
 from sympy import nsimplify
 from .entity import GeometryEntity
@@ -28,7 +27,6 @@ from sympy.core.symbol import Symbol
 from sympy.core.singleton import S
 from sympy.external.mpmath import prec_to_dps
 from sympy.polys.polytools import cancel
-from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.utilities.iterables import is_sequence
 
 
@@ -302,6 +300,12 @@ def centroid(*args):
         return c.func(*[i.simplify() for i in c.args])
 
 
+def _distance_squared(p, q):
+    dx = p.x - q.x
+    dy = p.y - q.y
+    return dx*dx + dy*dy
+
+
 def closest_points(*args):
     """Return the subset of points from a set of points that were
     the closest to each other in the 2D plane.
@@ -346,33 +350,22 @@ def closest_points(*args):
     except TypeError:
         raise ValueError("The points could not be sorted.")
 
-    if not all(i.is_Rational for j in p for i in j.args):
-        def hypot(x, y):
-            arg = x*x + y*y
-            if arg.is_Rational:
-                return _sqrt(arg)
-            return sqrt(arg)
-    else:
-        from math import hypot
-
     rv = [(0, 1)]
-    best_dist = hypot(p[1].x - p[0].x, p[1].y - p[0].y)
+    best_dist_sq = _distance_squared(p[0], p[1])
     left = 0
     box = deque([0, 1])
     for i in range(2, len(p)):
-        while left < i and p[i][0] - p[left][0] > best_dist:
+        while left < i and (p[i].x - p[left].x)**2 > best_dist_sq:
             box.popleft()
             left += 1
 
         for j in box:
-            d = hypot(p[i].x - p[j].x, p[i].y - p[j].y)
-            if d < best_dist:
+            dist_sq = _distance_squared(p[i], p[j])
+            if dist_sq < best_dist_sq:
+                best_dist_sq = dist_sq
                 rv = [(j, i)]
-            elif d == best_dist:
+            elif dist_sq == best_dist_sq:
                 rv.append((j, i))
-            else:
-                continue
-            best_dist = d
         box.append(i)
 
     return {tuple([p[i] for i in pair]) for pair in rv}
@@ -553,29 +546,17 @@ def farthest_points(*args):
                 else:
                     j -= 1
 
-    p = [Point2D(i) for i in set(args)]
-
-    if not all(i.is_Rational for j in p for i in j.args):
-        def hypot(x, y):
-            arg = x*x + y*y
-            if arg.is_Rational:
-                return _sqrt(arg)
-            return sqrt(arg)
-    else:
-        from math import hypot
-
+    points = [Point(i) for i in args]
     rv = []
-    diam = 0
-    for pair in rotatingCalipers(args):
+    diam_sq = 0
+    for pair in rotatingCalipers(points):
         h, q = _ordered_points(pair)
-        d = hypot(h.x - q.x, h.y - q.y)
-        if d > diam:
+        dist_sq = _distance_squared(h, q)
+        if dist_sq > diam_sq:
+            diam_sq = dist_sq
             rv = [(h, q)]
-        elif d == diam:
+        elif dist_sq == diam_sq:
             rv.append((h, q))
-        else:
-            continue
-        diam = d
 
     return set(rv)
 

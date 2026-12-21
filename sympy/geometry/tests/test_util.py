@@ -187,6 +187,20 @@ def test_farthest_points_closest_points():
     raises(ValueError, lambda: farthest_points((1, 1)))
 
 
+def test_closest_points_rational_spacing():
+    step = S.One/3
+    for dx, dy in [(step, 0), (0, step)]:
+        a, b, c = Point(0, 0), Point(dx, dy), Point(2*dx, 2*dy)
+        assert closest_points(a, b, c) == {(a, b), (b, c)}
+
+
+def test_closest_and_farthest_points_nearly_equilateral():
+    a, b, c = Point(0, 0), Point(109552575, 189750626), Point(219105150, 0)
+    assert a.distance(b)**2 == b.distance(c)**2 == a.distance(c)**2 + 1
+    assert closest_points(a, b, c) == {(a, c)}
+    assert farthest_points(a, b, c) == {(a, b), (b, c)}
+
+
 def test_are_coplanar():
     a = Line3D(Point3D(5, 0, 0), Point3D(1, -1, 1))
     b = Line3D(Point3D(0, -2, 0), Point3D(3, 1, 1))
