@@ -912,7 +912,8 @@ class Relational(Boolean, EvalfMixin):
         assert len(syms) == 1
         x = syms.pop()
         try:
-            xset = solve_univariate_inequality(self, x, relational=False)
+            xset = solve_univariate_inequality(
+                self, x, relational=False, domain=S.Reals)
         except NotImplementedError:
             # solve_univariate_inequality raises NotImplementedError for
             # unsolvable equations/inequalities.

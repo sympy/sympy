@@ -1179,7 +1179,7 @@ class TransferFunctionBase(SISOLinearTimeInvariant, ABC):
         )
 
         try:
-            output = reduce_inequalities(conditions)
+            output = reduce_inequalities(conditions, complete=True)
         except NotImplementedError:
             # If there are more than one symbols,
             # reduce_inequalities could fail

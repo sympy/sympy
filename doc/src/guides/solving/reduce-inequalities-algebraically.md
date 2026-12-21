@@ -199,23 +199,33 @@ NotImplementedError: The inequality, -_y + x**2 - 4 < 0, cannot be solved using
 solve_univariate_inequality.
 ```
 
-### Not All Results Are Returned for Periodic Functions
+### Periodic Inequalities
 
-The results returned for trigonometric inequalities are restricted in its
-periodic interval. {func}`~.reduce_inequalities` tries to return just enough
-solutions so that all (infinitely many) solutions can generated from the
-returned solutions by adding integer multiples of the {func}`~.periodicity` of
-the equation, here $2\pi$.
+For periodic functions, a solution over one period represents the full
+periodic solution by translation. Without bounds, representative solutions
+may be returned. Specify a bounded interval to obtain the
+solution within that interval, including intervals outside the first period.
+For example, the solution of $2\cos(x) < 1$ in the interval $(0, 2\pi)$ is
+$(\pi/3, 5\pi/3)$, and the inequality has period $2\pi$.
 
 ```py
->>> from sympy import reduce_inequalities, cos
->>> from sympy.abc import x, y
+>>> from sympy import reduce_inequalities, cos, pi
+>>> from sympy.abc import x
 >>> from sympy.calculus.util import periodicity
->>> reduce_inequalities([2*cos(x) < 1, x > 0], x)
-(0 < x) & (x < oo) & (pi/3 < x) & (x < 5*pi/3)
+>>> reduce_inequalities(2*cos(x) < 1, x).as_set()
+Interval.open(pi/3, 5*pi/3)
+>>> reduce_inequalities([2*cos(x) < 1, x > 0, x < 2*pi], x).as_set()
+Interval.open(pi/3, 5*pi/3)
 >>> periodicity(2*cos(x), x)
 2*pi
+>>> reduce_inequalities([2*cos(x) < 1, x > 2*pi, x < 4*pi], x).as_set()
+Interval.open(7*pi/3, 11*pi/3)
 ```
+
+Specify `complete=True` to require a complete solution even without bounds.
+If a complete solution is required but cannot be represented,
+{func}`~.reduce_inequalities` raises `NotImplementedError`. You can use
+{func}`~.solveset` to retain the condition as a symbolic set.
 
 ## Not All Systems of Inequalities Can Be Reduced
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 import itertools
 
 from sympy.calculus.util import (continuous_domain, periodicity,
-    function_range)
+    function_range, lcim)
 from sympy.core import sympify
 from sympy.core.exprtools import factor_terms
 from sympy.core.relational import Relational, Eq, Ne
@@ -15,7 +15,7 @@ from sympy.functions.elementary.complexes import Abs
 from sympy.logic import And
 from sympy.polys import Poly, PolynomialError, parallel_poly_from_expr
 from sympy.polys.polyutils import _nsort
-from sympy.solvers.solveset import solvify, solveset
+from sympy.solvers.solveset import solveset
 from sympy.utilities.iterables import sift, iterable
 from sympy.utilities.misc import filldedent
 
@@ -329,7 +329,8 @@ def reduce_rational_inequalities(exprs, gen, relational=True):
             if not (domain.is_ZZ or domain.is_QQ):
                 expr = numer/denom
                 expr = Relational(expr, 0, rel)
-                _sol &= solve_univariate_inequality(expr, gen, relational=False)
+                _sol &= solve_univariate_inequality(
+                    expr, gen, relational=False, domain=S.Reals)
             else:
                 _eqs.append(((numer, denom), rel))
 
@@ -446,7 +447,12 @@ def reduce_abs_inequalities(exprs, gen):
         for expr, rel in exprs ])
 
 
-def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, continuous=False):
+def _is_bounded_interval(domain):
+    return isinstance(domain, Interval) and all(
+        t.is_number and t.is_finite for t in (domain.start, domain.end))
+
+
+def solve_univariate_inequality(expr, gen, relational=True, domain=None, continuous=False):
     """Solves a real univariate inequality.
 
     Parameters
@@ -457,9 +463,10 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     gen : Symbol
         The variable for which the inequality is solved
     relational : bool
-        A Relational type output is expected or not
-    domain : Set
-        The domain over which the equation is solved
+        Return a Boolean expression if True (default), or a set if False.
+    domain : Set, optional
+        The domain over which the inequality is solved. If omitted,
+        periodic inequalities may return representatives from one period.
     continuous: bool
         True if expr is known to be continuous over the given domain
         (and so continuous_domain() does not need to be called on it)
@@ -468,8 +475,8 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     ======
 
     NotImplementedError
-        The solution of the inequality cannot be determined due to limitation
-        in :func:`sympy.solvers.solveset.solvify`.
+        The solution cannot be determined, for example when the zeros
+        or singularities cannot be expressed as a finite set.
 
     Notes
     =====
@@ -479,14 +486,15 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     ``lhs - rhs`` internally must still preserve the semantics of the original
     relation.
 
-    Currently, we cannot solve all the inequalities due to limitations in
-    :func:`sympy.solvers.solveset.solvify`. Also, the solution returned for trigonometric inequalities
-    are restricted in its periodic interval.
+    If no domain is specified, a periodic inequality may be solved over
+    one period. If a domain is specified (including S.Reals), the result
+    describes the complete solution in that domain or raises
+    NotImplementedError if it cannot be determined.
 
     See Also
     ========
 
-    sympy.solvers.solveset.solvify: solver returning solveset solutions with solve's output API
+    sympy.solvers.solveset.solveset
 
     Examples
     ========
@@ -507,17 +515,25 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     >>> solve_univariate_inequality(sin(x) > 0, x, relational=False)
     Interval.open(0, pi)
 
+    >>> solve_univariate_inequality(sin(x) > 0, x, False, Interval(2*S.Pi, 4*S.Pi))
+    Interval.open(2*pi, 3*pi)
+
     """
     from sympy.solvers.solvers import denoms
 
+    representative = domain is None
+    if representative:
+        domain = S.Reals
+    bounded = _is_bounded_interval(domain)
     if domain.is_subset(S.Reals) is False:
         raise NotImplementedError(filldedent('''
         Inequalities in the complex domain are
         not supported. Try the real domain by
         setting domain=S.Reals'''))
-    elif domain is not S.Reals:
+    elif domain is not S.Reals and not bounded:
         rv = solve_univariate_inequality(
-        expr, gen, relational=False, continuous=continuous).intersection(domain)
+        expr, gen, relational=False, domain=S.Reals,
+        continuous=continuous).intersection(domain)
         if relational:
             rv = rv.as_relational(gen)
         return rv
@@ -560,11 +576,13 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                 rv = domain
             elif const is S.false:
                 rv = S.EmptySet
-        elif period is not None:
+        elif period is not None and not bounded:
             frange = function_range(e, gen, domain)
 
             rel = expr.rel_op
-            if rel in ('<', '<='):
+            if rel == '==' and frange.contains(0) is S.false:
+                rv = S.EmptySet
+            elif rel in ('<', '<='):
                 if expr.func(frange.sup, 0):
                     rv = domain
                 elif not expr.func(frange.inf, 0):
@@ -576,22 +594,31 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                 elif not expr.func(frange.sup, 0):
                     rv = S.EmptySet
 
-            inf, sup = domain.inf, domain.sup
-            if sup - inf is S.Infinity:
-                domain = Interval(0, period, False, True).intersect(_domain)
-                _domain = domain
+            if rv is domain and not continuous:
+                # A range does not establish that the function is defined
+                # everywhere in the domain.
+                one_period = Interval.Ropen(0, period)
+                if continuous_domain(e, gen, one_period) != one_period:
+                    rv = None
 
         if rv is None:
+            if representative and period not in (None, S.Zero):
+                domain = _domain = Interval.Ropen(0, period)
+
+            def finite_roots(f):
+                solns = solveset(f, gen, domain)
+                if not solns.is_FiniteSet:
+                    raise NotImplementedError
+                return list(solns)
+
             n, d = e.as_numer_denom()
             try:
                 if gen not in n.free_symbols and len(e.free_symbols) > 1:
                     raise ValueError
-                # this might raise ValueError on its own
-                # or it might give None...
-                solns = solvify(e, gen, domain)
-                if solns is None:
-                    # in which case we raise ValueError
-                    raise ValueError
+                solns = finite_roots(e)
+                singularities = []
+                for d in denoms(expr, gen):
+                    singularities.extend(finite_roots(d))
             except (ValueError, NotImplementedError):
                 # replace gen with generic x since it's
                 # univariate anyway
@@ -628,11 +655,10 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                     raise NotImplementedError(
                         'relationship did not evaluate: %s' % r)
 
-            singularities = []
-            for d in denoms(expr, gen):
-                singularities.extend(solvify(d, gen, domain))
             if not continuous:
                 domain = continuous_domain(expanded_e, gen, domain)
+                if domain is S.EmptySet:
+                    return S.false if relational else S.EmptySet
 
             include_x = '=' in expr.rel_op and expr.rel_op != '!='
 
@@ -779,7 +805,7 @@ def _pt(start, end):
     return pt
 
 
-def _solve_inequality(ie, s, linear=False):
+def _solve_inequality(ie, s, linear=False, domain=S.Reals):
     """Return the inequality with s isolated on the left, if possible.
     If the relationship is non-linear, a solution involving And or Or
     may be returned. False or True are returned if the relationship
@@ -792,6 +818,9 @@ def _solve_inequality(ie, s, linear=False):
     sense of the relationship are applied: no division by an unsigned
     value is attempted unless the relationship involves Eq or Ne and
     no division by a value not known to be nonzero is ever attempted.
+
+    The optional domain specifies where to solve a non-polynomial
+    inequality; the caller must also enforce that domain on the result.
 
     Unlike equation-oriented APIs such as ``solve``, this routine operates on
     the ``Relational`` itself. ``Eq`` and ``Ne`` therefore retain their logical
@@ -898,7 +927,7 @@ def _solve_inequality(ie, s, linear=False):
             try:
                 rv = reduce_rational_inequalities([[(expr, ie.rel_op)]], s)
             except PolynomialError:
-                rv = solve_univariate_inequality(ie, s)
+                rv = solve_univariate_inequality(ie, s, domain=domain)
             # remove restrictions wrt +/-oo that may have been
             # applied when using sets to simplify the relationship
             okoo = classify(ie, s, oo)
@@ -949,7 +978,11 @@ def _solve_inequality(ie, s, linear=False):
     # return conditions under which the value is valid, too.
     current_denoms = denoms(rv)
     for d in beginning_denoms - current_denoms:
-        c = _solve_inequality(Eq(d, 0), s, linear=linear)
+        try:
+            c = _solve_inequality(Eq(d, 0), s, linear=linear, domain=domain)
+        except NotImplementedError:
+            conds.append(Ne(d, 0))
+            continue
         if isinstance(c, Eq) and c.lhs == s:
             if classify(rv, s, c.rhs) is S.true:
                 # rv is permitting this value but it shouldn't
@@ -961,7 +994,7 @@ def _solve_inequality(ie, s, linear=False):
     return And(*conds)
 
 
-def _reduce_inequalities(inequalities, symbols):
+def _reduce_inequalities(inequalities, symbols, complete=False):
     # helper for reduce_inequalities
     from sympy.solvers.solvers import denoms
 
@@ -983,7 +1016,7 @@ def _reduce_inequalities(inequalities, symbols):
             common = inequality.free_symbols & symbols
             if len(common) == 1:
                 gen = common.pop()
-                other.append(_solve_inequality(inequality, gen))
+                other.append((inequality, gen))
                 continue
             else:
                 raise NotImplementedError(filldedent('''
@@ -993,7 +1026,7 @@ def _reduce_inequalities(inequalities, symbols):
         beginning_denoms = (
             denoms(inequality.lhs, gen) | denoms(inequality.rhs, gen))
         if beginning_denoms - denoms(expr, gen):
-            other.append(_solve_inequality(inequality, gen))
+            other.append((inequality, gen))
             continue
 
         if expr.is_polynomial(gen):
@@ -1005,16 +1038,59 @@ def _reduce_inequalities(inequalities, symbols):
             if components and all(isinstance(i, Abs) for i in components):
                 abs_part.setdefault(gen, []).append((expr, rel))
             else:
-                other.append(_solve_inequality(inequality, gen))
+                other.append((inequality, gen))
 
-    poly_reduced = [reduce_rational_inequalities([exprs], gen) for gen, exprs in poly_part.items()]
-    abs_reduced = [reduce_abs_inequalities(exprs, gen) for gen, exprs in abs_part.items()]
+    poly_reduced = {gen: reduce_rational_inequalities([exprs], gen)
+        for gen, exprs in poly_part.items()}
+    abs_reduced = {gen: reduce_abs_inequalities(exprs, gen)
+        for gen, exprs in abs_part.items()}
 
-    return And(*(poly_reduced + abs_reduced + other))
+    # Periodic conditions on the same variable must use a common interval.
+    by_gen = {}
+    if not complete:
+        for inequality, gen in other:
+            if gen not in poly_reduced and gen not in abs_reduced:
+                by_gen.setdefault(gen, []).append(inequality)
+    common_domains = {}
+    for gen, conditions in by_gen.items():
+        if len(conditions) > 1:
+            p = [periodicity(c, gen) for c in conditions]
+            if all(t is not None and t.is_positive for t in p):
+                period = lcim(p)
+                if period is None:
+                    raise NotImplementedError('No common period found.')
+                common_domains[gen] = Interval.Ropen(0, period)
+            else:
+                # Do not intersect representatives with nonperiodic conditions.
+                common_domains[gen] = S.Reals
+
+    other_reduced = []
+    for inequality, gen in other:
+        domain = S.Reals if complete else common_domains.get(gen)
+        bounds = And(poly_reduced.get(gen, S.true), abs_reduced.get(gen, S.true))
+        if bounds is S.false:
+            return S.false
+        if bounds is not S.true:
+            domain = S.Reals
+        if bounds is not S.true and bounds.free_symbols <= {gen}:
+            try:
+                region = bounds.as_set()
+            except NotImplementedError:
+                pass
+            else:
+                if _is_bounded_interval(region):
+                    domain = region
+        other_reduced.append(_solve_inequality(inequality, gen, domain=domain))
+
+    return And(*poly_reduced.values(), *abs_reduced.values(), *other_reduced)
 
 
-def reduce_inequalities(inequalities, symbols=[]):
+def reduce_inequalities(inequalities, symbols=[], *, complete=False):
     """Reduce a system of inequalities with rational coefficients.
+
+    For periodic inequalities without bounds, representatives over a period
+    may be returned. Set complete=True to require complete solutions even
+    when no bounds are given.
 
     Examples
     ========
@@ -1065,7 +1141,7 @@ def reduce_inequalities(inequalities, symbols=[]):
     del keep
 
     # solve system
-    rv = _reduce_inequalities(inequalities, symbols)
+    rv = _reduce_inequalities(inequalities, symbols, complete=complete)
 
     # restore original symbols and return
     return rv.xreplace({v: k for k, v in recast.items()})
