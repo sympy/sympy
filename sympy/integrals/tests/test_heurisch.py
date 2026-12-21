@@ -17,7 +17,8 @@ from sympy.logic.boolalg import And
 from sympy.matrices import Matrix
 from sympy.simplify.ratsimp import ratsimp
 from sympy.simplify.simplify import simplify
-from sympy.integrals.heurisch import components, heurisch, heurisch_wrapper
+from sympy.integrals.heurisch import (
+    _use_algebraic_field, components, heurisch, heurisch_wrapper)
 from sympy.testing.pytest import slow
 from sympy.integrals.integrals import integrate
 from sympy import S
@@ -172,6 +173,24 @@ def test_heurisch_radicals():
 def test_heurisch_special():
     assert heurisch(erf(x), x) == x*erf(x) + exp(-x**2)/sqrt(pi)
     assert heurisch(exp(-x**2)*erf(x), x) == sqrt(pi)*erf(x)**2 / 4
+
+
+def test_heurisch_algebraic_coeffs():
+    f = 1/((x**2 - 2)*(x**2 - 3))
+    assert heurisch(f, x) == (
+        -sqrt(2)*log(x - sqrt(2))/4 + sqrt(2)*log(x + sqrt(2))/4
+        + sqrt(3)*log(x - sqrt(3))/6 - sqrt(3)*log(x + sqrt(3))/6)
+    h = heurisch(f/(x**2 - 5), x)
+    assert h.coeff(log(x - sqrt(2))) == sqrt(2)/12
+
+
+def test_use_algebraic_field():
+    a = sqrt(2) + sqrt(3) + sqrt(5) + sqrt(7)
+    assert _use_algebraic_field([a, -sqrt(2), 2*sqrt(3)])
+    assert not _use_algebraic_field([a + sqrt(11) + sqrt(13)])
+    assert not _use_algebraic_field([a, I])
+    assert not _use_algebraic_field([sqrt(2), 3**Rational(1, 11)])
+    assert not _use_algebraic_field([sqrt(2), sqrt(y)])
 
 
 def test_heurisch_symbolic_coeffs():
