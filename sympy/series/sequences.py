@@ -12,8 +12,7 @@ from sympy.core.singleton import S, Singleton
 from sympy.core.sorting import ordered
 from sympy.core.symbol import Dummy, Symbol, Wild
 from sympy.core.sympify import sympify
-from sympy.matrices import Matrix
-from sympy.polys import lcm, factor
+from sympy.polys import lcm
 from sympy.sets.sets import Interval, Intersection
 from sympy.tensor.indexed import Idx
 from sympy.utilities.iterables import flatten, is_sequence, iterable
@@ -337,7 +336,7 @@ class SeqBase(Basic):
 
         See Also
         ========
-    
+
         sympy.concrete.guess.find_simple_recurrence_vector: a version for numeric arguments instead of expressions.
         """
         from sympy.simplify import simplify
@@ -363,11 +362,11 @@ class SeqBase(Basic):
                 m += 1
                 continue
             T = C[:]
-            factor = -disc/b
+            fac = -disc/b
             if len(C) < len(B) + m:
                 C.extend([EX.zero]*(len(B) + m - len(C)))
             for j, bj in enumerate(B):
-                C[j + m] += factor*bj
+                C[j + m] += fac*bj
             if 2*L <= i:
                 L = i + 1 - L
                 B, b, m = T, disc, 1
