@@ -113,6 +113,11 @@ def find_simple_recurrence(v, A=Function('a'), N=Symbol('n')):
     'a' by default; the main variable is 'n' by default. The smallest index in
     the returned expression is always n (and never n-1, n-2, etc.).
 
+    .. note::
+
+       ``sympy.series.sequences.SeqBase.find_linear_recurrence`` serves the same
+       purpose but supports sequences whose terms are arbitrary expressions.
+
     Examples
     ========
 
@@ -130,8 +135,7 @@ def find_simple_recurrence(v, A=Function('a'), N=Symbol('n')):
     See Also
     ========
 
-    sympy.series.sequences.SeqBase.find_linear_recurrence: supports sequences
-    whose terms are arbitrary expressions.
+    sympy.series.sequences.SeqBase.find_linear_recurrence
     """
     p = find_simple_recurrence_vector(v)
     n = len(p)
