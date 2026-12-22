@@ -661,25 +661,15 @@ class AlmostLinear(SinglePatternODESolver):
     Examples
     ========
 
-    >>> from sympy import dsolve, Function, pprint, sin, cos
+    The following equation becomes linear under the substitution
+    `u(x) = e^{f(x)}`.
+
+    >>> from sympy import dsolve, Function, exp
     >>> from sympy.abc import x
     >>> f = Function('f')
-    >>> d = f(x).diff(x)
-    >>> eq = x*d + x*f(x) + 1
+    >>> eq = exp(f(x))*f(x).diff(x) + exp(f(x)) + 1
     >>> dsolve(eq, f(x), hint='almost_linear')
-    Eq(f(x), (C1 - Ei(x))*exp(-x))
-    >>> pprint(dsolve(eq, f(x), hint='almost_linear'))
-                        -x
-    f(x) = (C1 - Ei(x))*e
-    >>> example = cos(f(x))*f(x).diff(x) + sin(f(x)) + 1
-    >>> pprint(example)
-                        d
-    sin(f(x)) + cos(f(x))*--(f(x)) + 1
-                        dx
-    >>> pprint(dsolve(example, f(x), hint='almost_linear'))
-                    /    -x    \             /    -x    \
-    [f(x) = pi - asin\C1*e   - 1/, f(x) = asin\C1*e   - 1/]
-
+    Eq(f(x), log(C1*exp(-x) - 1))
 
     References
     ==========
@@ -732,51 +722,22 @@ class Bernoulli(SinglePatternODESolver):
 
     These are equations of the form
 
-    .. math:: dy/dx + P(x) y = Q(x) y^n\text{, }n \ne 1`\text{.}
+    .. math:: dy/dx + P(x) y = Q(x) y^n\text{, }n \ne 1\text{.}
 
-    The substitution `w = 1/y^{1-n}` will transform an equation of this form
-    into one that is linear (see the docstring of
-    :obj:`~sympy.solvers.ode.single.FirstLinear`).  The general solution is::
+    For nonzero `y`, the substitution `w = y^{1-n}` transforms the equation
+    into the linear equation
 
-        >>> from sympy import Function, dsolve, Eq, pprint
-        >>> from sympy.abc import x, n
-        >>> f, P, Q = map(Function, ['f', 'P', 'Q'])
-        >>> genform = Eq(f(x).diff(x) + P(x)*f(x), Q(x)*f(x)**n)
-        >>> pprint(genform)
-                    d                n
-        P(x)*f(x) + --(f(x)) = Q(x)*f (x)
-                    dx
-        >>> pprint(dsolve(genform, f(x), hint='Bernoulli_Integral'), num_columns=110)
-                                                                                                                -1
-                                                                                                               -----
-                                                                                                               n - 1
-               //         /                                 /                            \                    \
-               ||        |                                 |                             |                    |
-               ||        |                  /              |                  /          |            /       |
-               ||        |                 |               |                 |           |           |        |
-               ||        |       -(n - 1)* | P(x) dx       |       -(n - 1)* | P(x) dx   |  (n - 1)* | P(x) dx|
-               ||        |                 |               |                 |           |           |        |
-               ||        |                /                |                /            |          /         |
-        f(x) = ||C1 - n* | Q(x)*e                    dx +  | Q(x)*e                    dx|*e                  |
-               ||        |                                 |                             |                    |
-               \\       /                                 /                              /                    /
+    .. math:: w' + (1-n)P(x)w = (1-n)Q(x).
 
+    Using the integrating factor `I(x) = \exp\left((1-n)\int P(x)\,dx\right)`,
+    the solution is
 
-    Note that the equation is separable when `n = 1` (see the docstring of
-    :obj:`~sympy.solvers.ode.single.Separable`).
+    .. math:: y = \left(\frac{C_1 + (1-n)\int I(x)Q(x)\,dx}{I(x)}\right)^{1/(1-n)}.
 
-    >>> pprint(dsolve(Eq(f(x).diff(x) + P(x)*f(x), Q(x)*f(x)), f(x),
-    ... hint='separable_Integral'))
-     f(x)
-       /
-      |                /
-      |  1            |
-      |  - dy = C1 +  | (Q(x) - P(x)) dx
-      |  y            |
-      |              /
-     /
-    <BLANKLINE>
-
+    Use the ``Bernoulli_Integral`` hint to leave the integrals unevaluated.
+    See the docstring of :obj:`~sympy.solvers.ode.single.FirstLinear` for
+    the solution of linear equations. When `n = 1` the equation is separable
+    (see :obj:`~sympy.solvers.ode.single.Separable`).
 
     Examples
     ========
@@ -909,22 +870,14 @@ class RiccatiSpecial(SinglePatternODESolver):
     and is valid when neither `a` nor `b` are zero and either `c` or `d` is
     zero.
 
-    >>> from sympy.abc import x, a, b, c, d
-    >>> from sympy import dsolve, checkodesol, pprint, Function
+    >>> from sympy.abc import x
+    >>> from sympy import dsolve, checkodesol, Function
     >>> f = Function('f')
-    >>> y = f(x)
-    >>> genform = a*y.diff(x) - (b*y**2 + c*y/x + d/x**2)
-    >>> sol = dsolve(genform, y, hint="Riccati_special_minus2")
-    >>> pprint(sol, wrap_line=False)
-            /                                 /        __________________       \\
-            |           __________________    |       /                2        ||
-            |          /                2     |     \/  4*b*d - (a + c)  *log(x)||
-           -|a + c - \/  4*b*d - (a + c)  *tan|C1 + ----------------------------||
-            \                                 \                 2*a             //
-    f(x) = ------------------------------------------------------------------------
-                                            2*b*x
-
-    >>> checkodesol(genform, sol, order=1)[0]
+    >>> eq = f(x).diff(x) + f(x)**2 + 1/x**2
+    >>> sol = dsolve(eq, f(x), hint='Riccati_special_minus2')
+    >>> sol
+    Eq(f(x), (1 - sqrt(3)*tan(C1 + sqrt(3)*log(x)/2))/(2*x))
+    >>> checkodesol(eq, sol, order=1)[0]
     True
 
     References
@@ -1053,11 +1006,10 @@ class SecondNonlinearAutonomousConserved(SinglePatternODESolver):
     [Eq(Integral(1/sqrt(C1 + 2*Integral(g(_u), _u)), (_u, f(x))), C2 + x),
     Eq(Integral(1/sqrt(C1 + 2*Integral(g(_u), _u)), (_u, f(x))), C2 - x)]
 
-    >>> from sympy import exp, log
-    >>> eq = f(x).diff(x, 2) - exp(f(x)) + log(f(x))
-    >>> dsolve(eq, simplify=False)
-    [Eq(Integral(1/sqrt(-2*_u*log(_u) + 2*_u + C1 + 2*exp(_u)), (_u, f(x))), C2 + x),
-    Eq(Integral(1/sqrt(-2*_u*log(_u) + 2*_u + C1 + 2*exp(_u)), (_u, f(x))), C2 - x)]
+    >>> eq = f(x).diff(x, 2) - 1/f(x)
+    >>> dsolve(eq, hint='2nd_nonlinear_autonomous_conserved', simplify=False)
+    [Eq(Integral(1/sqrt(C1 + 2*log(_u)), (_u, f(x))), C2 + x),
+    Eq(Integral(1/sqrt(C1 + 2*log(_u)), (_u, f(x))), C2 - x)]
 
     References
     ==========
@@ -1322,19 +1274,12 @@ class SeparableReduced(Separable):
     Examples
     ========
 
-    >>> from sympy import dsolve, Function, pprint
+    >>> from sympy import dsolve, Function
     >>> from sympy.abc import x
     >>> f = Function('f')
-    >>> d = f(x).diff(x)
-    >>> eq = (x - x**2*f(x))*d - f(x)
+    >>> eq = x*f(x).diff(x) + f(x)*(1 + x*f(x))
     >>> dsolve(eq, hint='separable_reduced')
-    [Eq(f(x), (1 - sqrt(C1*x**2 + 1))/x), Eq(f(x), (sqrt(C1*x**2 + 1) + 1)/x)]
-    >>> pprint(dsolve(eq, hint='separable_reduced'))
-                   ___________            ___________
-                  /     2                /     2
-            1 - \/  C1*x  + 1          \/  C1*x  + 1  + 1
-    [f(x) = ------------------, f(x) = ------------------]
-                    x                          x
+    Eq(f(x), 1/(x*(C1 + log(x))))
 
     References
     ==========
@@ -1771,18 +1716,13 @@ class LinearCoefficients(HomogeneousCoeffBest):
     Examples
     ========
 
-    >>> from sympy import dsolve, Function, pprint
+    >>> from sympy import dsolve, Function
     >>> from sympy.abc import x
     >>> f = Function('f')
     >>> df = f(x).diff(x)
-    >>> eq = (x + f(x) + 1)*df + (f(x) - 6*x + 1)
+    >>> eq = (x + f(x) + 1)*df + f(x) + 1
     >>> dsolve(eq, hint='linear_coefficients')
-    [Eq(f(x), -x - sqrt(C1 + 7*x**2) - 1), Eq(f(x), -x + sqrt(C1 + 7*x**2) - 1)]
-    >>> pprint(dsolve(eq, hint='linear_coefficients'))
-                      ___________                     ___________
-                   /         2                     /         2
-    [f(x) = -x - \/  C1 + 7*x   - 1, f(x) = -x + \/  C1 + 7*x   - 1]
-
+    [Eq(f(x), -x - sqrt(C1 + x**2) - 1), Eq(f(x), -x + sqrt(C1 + x**2) - 1)]
 
     References
     ==========
@@ -2120,10 +2060,14 @@ class NthLinearConstantCoeffHomogeneous(SingleODESolver):
     >>> from sympy import Function, dsolve
     >>> from sympy.abc import x
     >>> f = Function('f')
-    >>> dsolve(f(x).diff(x, 5) + 10*f(x).diff(x) - 2*f(x), f(x),
-    ... hint='nth_linear_constant_coeff_homogeneous')
+    >>> dsolve(f(x).diff(x, 5) - 5*f(x).diff(x, 3) + 4*f(x).diff(x) + f(x),
+    ... f(x), hint='nth_linear_constant_coeff_homogeneous')
     ... # doctest: +NORMALIZE_WHITESPACE
-    Eq(f(x), C5*exp(x*CRootOf(x**5 + 10*x - 2, 0)) + (C1*sin(x*im(CRootOf(x**5 + 10*x - 2, 1))) + C2*cos(x*im(CRootOf(x**5 + 10*x - 2, 1))))*exp(x*re(CRootOf(x**5 + 10*x - 2, 1))) + (C3*sin(x*im(CRootOf(x**5 + 10*x - 2, 3))) + C4*cos(x*im(CRootOf(x**5 + 10*x - 2, 3))))*exp(x*re(CRootOf(x**5 + 10*x - 2, 3))))
+    Eq(f(x), C1*exp(x*CRootOf(x**5 - 5*x**3 + 4*x + 1, 0)) +
+        C2*exp(x*CRootOf(x**5 - 5*x**3 + 4*x + 1, 1)) +
+        C3*exp(x*CRootOf(x**5 - 5*x**3 + 4*x + 1, 2)) +
+        C4*exp(x*CRootOf(x**5 - 5*x**3 + 4*x + 1, 3)) +
+        C5*exp(x*CRootOf(x**5 - 5*x**3 + 4*x + 1, 4)))
 
     Note that because this method does not involve integration, there is no
     ``nth_linear_constant_coeff_homogeneous_Integral`` hint.
