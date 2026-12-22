@@ -1316,3 +1316,12 @@ def test_1st_autonomous_explicit_dep_const_validation_and_coeff_zero():
 
     eq_partial_abs = (f(x) - p**2)*(f(x) - Abs(p))
     assert '1st_autonomous_explicit_dep' not in classify_ode(eq_partial_abs, f(x))
+
+    eq_complex = p - I*p**2 - f(x)
+    sol_complex = dsolve(
+        eq_complex, f(x), hint='1st_autonomous_explicit_dep', ics={f(0): 0}, simplify=False
+    )
+    assert len(sol_complex) == 2
+    assert Eq(f(x), S.Zero) in sol_complex
+    assert any(s.has(LambertW(-2*exp(x - 2), -1)) for s in sol_complex)
+    assert checkodesol(eq_complex, sol_complex, f(x)) == [(True, 0), (True, 0)]

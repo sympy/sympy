@@ -11,7 +11,7 @@ from sympy.core.cache import cached_property
 from sympy.core.exprtools import factor_terms
 from sympy.core.function import AppliedUndef, Derivative, diff, DefinedFunction, Function, expand, Subs, _mexpand
 from sympy.core.intfunc import igcd, ilcm
-from sympy.core.numbers import nan, oo, zoo
+from sympy.core.numbers import I, nan, oo, zoo
 from sympy.core.relational import Equality, Eq
 from sympy.core.symbol import Symbol, Dummy, Wild
 from sympy.core.mul import Mul
@@ -3269,10 +3269,16 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         (ic_lhs, y0), = ics.items()
         if not isinstance(ic_lhs, AppliedUndef) or ic_lhs.func != fx.func or len(ic_lhs.args) != 1:
             return None
-        x0 = ic_lhs.args[0]
+        x0 = S(ic_lhs.args[0])
+        y0 = S(y0)
         if x0.has(fx):
             return None
 
+        eq = self.ode_problem.eq_preprocessed
+        filter_real_p0 = (
+            fx.is_real is True
+            or (not eq.has(I) and x0.is_real is not False and y0.is_real is not False)
+        )
         p_sym = self._p_sym
         results = []
         solve_err = None
@@ -3284,12 +3290,13 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 solve_err = exc
                 continue
             for p0 in p0_list:
-                if p0.is_real is False:
-                    continue
-                if p0.is_number:
-                    _, im_p0 = p0.evalf().as_real_imag()
-                    if im_p0.is_Number and abs(im_p0) >= 1e-12:
+                if filter_real_p0:
+                    if p0.is_real is False:
                         continue
+                    if p0.is_number:
+                        _, im_p0 = p0.evalf().as_real_imag()
+                        if im_p0.is_Number and abs(im_p0) >= 1e-12:
+                            continue
                 if p0.is_zero:
                     F0 = F.subs(p_sym, S.Zero)
                     if self._is_valid_const_sol(F0):
