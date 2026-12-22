@@ -7,7 +7,7 @@ from sympy.core.add import Add
 from sympy.core.basic import Basic
 from sympy.core.expr import Expr
 from sympy.core.exprtools import factor_terms
-from sympy.core.function import diff, expand_mul
+from sympy.core.function import diff
 from sympy.core.logic import fuzzy_bool
 from sympy.core.mul import Mul
 from sympy.core.numbers import oo, pi
@@ -17,7 +17,7 @@ from sympy.core.sorting import ordered
 from sympy.core.symbol import (Dummy, Symbol, Wild)
 from sympy.core.sympify import sympify
 from sympy.functions import Piecewise, sqrt, piecewise_fold, tan, cot, atan
-from sympy.functions.elementary.exponential import exp, log
+from sympy.functions.elementary.exponential import log
 from sympy.functions.elementary.integers import floor
 from sympy.functions.elementary.complexes import Abs, sign
 from sympy.functions.elementary.miscellaneous import Min, Max
@@ -1210,15 +1210,8 @@ class Integral(AddWithLimits):
                     # the Risch algorithm, then use the original function to
                     # integrate, instead of re-written one
                     if result == 0:
-                        return NonElementaryIntegral(f, x).doit(risch=False)
-                    else:
-                        if (f.is_Add and i.function.is_Mul and i.function.has(exp)
-                                and any(a.is_Add for a in i.function.args)):
-                            # Expose additive terms for the non-Risch integrators.
-                            from sympy.simplify.powsimp import powsimp
-                            i = NonElementaryIntegral(powsimp(
-                                expand_mul(i.function), combine='exp'), x)
-                        return result + i.doit(risch=False)
+                        i = NonElementaryIntegral(f, x)
+                    return result + i.doit(**dict(eval_kwargs, risch=False))
                 else:
                     return result
 
@@ -1322,7 +1315,7 @@ class Integral(AddWithLimits):
                         h = None
                     else:
                         if i:
-                            h = h + i.doit(risch=False)
+                            h = h + i.doit(**dict(eval_kwargs, risch=False))
 
                         parts.append(coeff*h)
                         continue
