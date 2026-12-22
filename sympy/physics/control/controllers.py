@@ -12,6 +12,7 @@ from sympy.functions.elementary.complexes import sign
 from sympy.physics.control.lti import TransferFunction, TransferFunctionBase
 from sympy.polys.domains import QQ
 from sympy.polys.polytools import Poly
+from sympy.polys.rootoftools import CRootOf
 from sympy.utilities.misc import as_int
 
 if TYPE_CHECKING:
@@ -158,7 +159,9 @@ class PIDController(TransferFunction):
     is_StateSpace_object = False
 
 
-def _to_rational_number(c: Expr, name: str, precision: int) -> Rational:
+def _to_rational_number(
+    c: Expr, name: str, precision: int | None
+) -> Rational:
     if c.free_symbols:
         raise ValueError(f"{name} must be a number, got {c}.")
     if c.is_real is not True:
@@ -166,11 +169,17 @@ def _to_rational_number(c: Expr, name: str, precision: int) -> Rational:
     if isinstance(c, Rational):
         return c
     if not c.is_Float:
+        if precision is None:
+            raise ValueError(
+                f"{name} must be rational or a Float when precision is None, "
+                f"got {c}.")
         c = c.evalf(precision)
     return Rational(c)
 
 
-def _to_rational_poly(expr: Expr, var: Symbol, precision: int) -> Poly:
+def _to_rational_poly(
+    expr: Expr, var: Symbol, precision: int | None
+) -> Poly:
     coeffs = [_to_rational_number(c, "Each coefficient of plant", precision)
               for c in Poly(expr, var).all_coeffs()]
     return Poly(coeffs, var, domain=QQ)
@@ -226,8 +235,33 @@ def _meets_precision(P: Poly, a: Rational, b: Rational, precision: int) -> bool:
             and P.count_roots(a, b) == 0)
 
 
+def _approximate_ineq(
+    sqf: Poly, a: Rational, b: Rational, p1: Poly, p2: Poly,
+    p1_vanishes: bool, precision: int
+) -> _Ineq:
+    while a <= 0:
+        a, b = sqf.refine_root(a, b, steps=1)
+    a, b = sqf.refine_root(a, b, eps=a/10**precision)
+    while not (_meets_precision(p2, a, b, precision)
+               and (p1_vanishes or _meets_precision(p1, a, b, precision))):
+        a, b = sqf.refine_root(a, b, steps=4)
+    u_t = (a + b)/2
+    p2_t = p2.eval(u_t)
+    return (S.Zero if p1_vanishes else p1.eval(u_t), p2_t, -u_t*p2_t, False)
+
+
+def _algebraic_ineq(sqf: Poly, index: int, p1: Poly, p2: Poly) -> _Ineq:
+    u = sqf.gen
+    u_t = CRootOf(sqf, index)
+    minimal = Poly(Poly(u_t.expr).all_coeffs(), u, domain=QQ)
+    p1_t = p1.rem(minimal).as_expr().xreplace({u: u_t})
+    p2_t = p2.rem(minimal).as_expr().xreplace({u: u_t})
+    slope = (-Poly(u, u, domain=QQ)*p2).rem(minimal).as_expr().xreplace({u: u_t})
+    return (p1_t, p2_t, slope, True)
+
+
 def _q_roots(
-    r: Poly, p1: Poly, p2: Poly, precision: int
+    r: Poly, p1: Poly, p2: Poly, precision: int | None
 ) -> tuple[list[_Ineq | None], list[int | None], list[_Ineq]]:
     _, rs = r.terms_gcd()
     sqf = rs.sqf_part()
@@ -239,34 +273,29 @@ def _q_roots(
             a, b = sqf.refine_root(a, b, steps=1)
         intervals.append((a, b, mult % 2 == 1))
     intervals.sort()
+    negative_roots = sqf.count_roots(None, 0) if precision is None else 0
 
     ineqs: list[_Ineq | None] = [(S.Zero, p2.eval(0), S.Zero, True)]
     predefined: list[int | None] = [None]
     excluded: list[_Ineq] = []
     p1_common = sqf.gcd(p1)
     p2_common = sqf.gcd(p2)
-    for a, b, odd in intervals:
+    for position, (a, b, odd) in enumerate(intervals):
         root = next((x for x in rational_roots if a <= x <= b), None)
         if p2_common.count_roots(a, b) > 0:
             if odd:
                 ineqs.append(None)
                 predefined.append(_sign_at_root(p1, sqf, a, b, root))
             continue
-        p1_vanishes = False
-        if root is None:
-            while a <= 0:
-                a, b = sqf.refine_root(a, b, steps=1)
-            p1_vanishes = p1_common.count_roots(a, b) > 0
-            a, b = sqf.refine_root(a, b, eps=a/10**precision)
-            while not (_meets_precision(p2, a, b, precision)
-                       and (p1_vanishes or _meets_precision(p1, a, b, precision))):
-                a, b = sqf.refine_root(a, b, steps=4)
-            u_t = (a + b)/2
+        ineq: _Ineq
+        if root is not None:
+            p2_t = p2.eval(root)
+            ineq = (p1.eval(root), p2_t, -root*p2_t, True)
+        elif precision is None:
+            ineq = _algebraic_ineq(sqf, negative_roots + position, p1, p2)
         else:
-            u_t = root
-        p1_t = S.Zero if p1_vanishes else p1.eval(u_t)
-        p2_t = p2.eval(u_t)
-        ineq = (p1_t, p2_t, -u_t*p2_t, root is not None)
+            ineq = _approximate_ineq(
+                sqf, a, b, p1, p2, p1_common.count_roots(a, b) > 0, precision)
         if odd:
             ineqs.append(ineq)
             predefined.append(None)
@@ -303,7 +332,7 @@ def _scaled(ineq: _Ineq, i: int) -> _Ineq:
 
 
 def _condition(ineq: _Ineq, ki: Symbol, kd: Symbol,
-               precision: int) -> Boolean:
+               precision: int | None) -> Boolean:
     a, b, c, exact = ineq
     if not exact:
         a, b, c = (Float(x, precision) for x in (a, b, c))
@@ -317,7 +346,7 @@ def get_pid_asymptotic_stability_conditions(
     ki: Symbol = Symbol("ki"),
     kd: Symbol = Symbol("kd"),
     cancel_poles_zeros: bool = False,
-    precision: int = 15,
+    precision: int | None = 15,
 ) -> list[list[Boolean]]:
     r"""
     Return the asymptotic stability conditions on the integral and derivative
@@ -349,10 +378,13 @@ def get_pid_asymptotic_stability_conditions(
         If True, cancels common factors between the numerator and the
         denominator of ``plant`` before computing the conditions.
         Defaults to ``False``.
-    precision : int, optional
+    precision : int or None
         Number of significant decimal digits used wherever the computation
         is not exact. The precision is relative: approximated values are
         given to ``precision`` significant digits, whatever their magnitude.
+        If ``None``, the computation is exact: the coefficients that are not
+        rational are given in terms of :class:`~.CRootOf`, and the
+        coefficients of ``plant`` and ``kp`` must be rational or Floats.
         Defaults to ``15``.
 
     Returns
@@ -405,6 +437,22 @@ def get_pid_asymptotic_stability_conditions(
     >>> reduce_inequalities([c.subs(kd, 0) for c in conditions[0]])
     (ki < 3.81669845029366) & (0 < ki)
 
+    With ``precision=None`` the computation is exact, and the coefficients
+    that are not rational are written in terms of :class:`~.CRootOf`:
+
+    >>> plant = TransferFunction(s + 1, s**4 + 2*s**3 + 3*s**2 + 2*s + 1, s)
+    >>> conditions = get_pid_asymptotic_stability_conditions(
+    ...     plant, 0, precision=None)
+    >>> for condition in conditions[0]:
+    ...     print(condition)
+    ki > 0
+    kd + ki*(-1 - CRootOf(x**2 + x - 1, 1)) - 2*CRootOf(x**2 + x - 1, 1) + 2 > 0
+
+    They can be evaluated to any number of digits:
+
+    >>> conditions[0][1].evalf(5)
+    kd - 1.618*ki + 0.76393 > 0
+
     Notes
     =====
 
@@ -440,9 +488,10 @@ def get_pid_asymptotic_stability_conditions(
     if ki == kd or s in (ki, kd):
         raise ValueError(
             "ki, kd and the variable of plant must be distinct Symbols.")
-    precision = as_int(precision)
-    if precision < 1:
-        raise ValueError(f"precision must be positive, got {precision}.")
+    if precision is not None:
+        precision = as_int(precision)
+        if precision < 1:
+            raise ValueError(f"precision must be positive, got {precision}.")
     kp = _to_rational_number(_sympify(kp), "kp", precision)
 
     standard_form = plant.to_standard_form(cancel_poles_zeros)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sympy import I, Poly, QQ, Rational, sqrt, symbols
+from sympy import CRootOf, I, Poly, QQ, Rational, sqrt, symbols
 from sympy.physics.control import (
     PIDController,
     Series,
@@ -384,6 +384,41 @@ def test_get_pid_asymptotic_stability_conditions_symbols():
     assert not _in_region(conditions, Rational(-1, 10), 0, x, y)
 
 
+def test_get_pid_asymptotic_stability_conditions_exact():
+    N = s**3 - 4*s**2 + s + 2
+    D = s**5 + 8*s**4 + 32*s**3 + 46*s**2 + 46*s + 17
+    plant = TransferFunction(N, D, s)
+    exact = get_pid_asymptotic_stability_conditions(plant, 1, precision=None)
+    approx = get_pid_asymptotic_stability_conditions(plant, 1)
+    assert len(exact) == len(approx) == 1
+    assert [c.has(CRootOf) for c in exact[0]] == [False, True, True, True]
+    for condition, reference in zip(exact[0], approx[0]):
+        for c, c_ref in zip(_linear_coeffs(condition.lhs),
+                            _linear_coeffs(reference.lhs)):
+            assert abs(c.evalf(30) - c_ref) <= 10**-14*abs(c_ref)
+    for ki_val in range(-3, 6):
+        for kd_val in (-2, Rational(-1, 2), 0, Rational(1, 3), 1, 3):
+            assert (_in_region(exact, ki_val, kd_val)
+                    == _is_stable(N, D, 1, ki_val, kd_val))
+
+    plant = TransferFunction(1, (s + 1)**3, s)
+    assert (get_pid_asymptotic_stability_conditions(plant, 1, precision=None)
+            == get_pid_asymptotic_stability_conditions(plant, 1))
+    plant = TransferFunction(s + 0.5, s**2 + 1.5*s + 2, s)
+    assert (get_pid_asymptotic_stability_conditions(plant, 1, precision=None)
+            == get_pid_asymptotic_stability_conditions(plant, 1))
+
+
+def test_get_pid_asymptotic_stability_conditions_exact_near_zero_of_p2():
+    e = Rational(1, 10**30)
+    N = s**2 + 1
+    D = s**4 + s**3 + 3*s**2 + (1 - e)*s + 2 + e
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 0, precision=None)
+    assert not _in_region(conditions, Rational(5, 2), 1)
+    assert not _is_stable(N, D, 0, Rational(5, 2), 1)
+
+
 def test_get_pid_asymptotic_stability_conditions_errors():
     a = symbols("a")
     plant = TransferFunction(1, s + 1, s)
@@ -411,3 +446,7 @@ def test_get_pid_asymptotic_stability_conditions_errors():
         plant, 1, precision=0))
     raises(ValueError, lambda: get_pid_asymptotic_stability_conditions(
         plant, 1, precision=1.5))
+    raises(ValueError, lambda: get_pid_asymptotic_stability_conditions(
+        TransferFunction(1, s + sqrt(2), s), 1, precision=None))
+    raises(ValueError, lambda: get_pid_asymptotic_stability_conditions(
+        plant, sqrt(2), precision=None))
