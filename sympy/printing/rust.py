@@ -44,6 +44,7 @@ from sympy.core import S, Rational, Float, Lambda
 from sympy.core.expr import Expr
 from sympy.core.numbers import equal_valued
 from sympy.functions.elementary.integers import ceiling, floor
+from sympy.functions.elementary.piecewise import Piecewise
 from sympy.printing.codeprinter import CodePrinter, rust_code, print_rust_code  # noqa:F401
 from sympy.printing.precedence import PRECEDENCE, precedence
 
@@ -552,8 +553,18 @@ class RustCodePrinter(CodePrinter):
         else:
             return "\n".join(lines)
 
+    def _print_Heaviside(self, expr):
+        if "Heaviside" in self.known_functions:
+            return self._print_Function(expr)
+        piecewise = expr.rewrite(Piecewise, deep=False)
+        if not isinstance(piecewise, Piecewise):
+            return self._print(self._cast_to_float(piecewise))
+        return self._print(Piecewise(*(
+            (self._cast_to_float(value), condition)
+            for value, condition in piecewise.args
+        )))
+
     def _print_ITE(self, expr):
-        from sympy.functions import Piecewise
         return self._print(expr.rewrite(Piecewise, deep=False))
 
     def _print_MatrixBase(self, A):

@@ -3,7 +3,7 @@ from sympy.core import (S, pi, oo, symbols, Rational, Integer, Symbol,
                         GoldenRatio, EulerGamma, Catalan, Lambda, Dummy,
                         Eq, Ne, Le, Lt, Gt, Ge, Mod)
 from sympy.functions import (Piecewise, sin, cos, Abs, exp, ceiling, sqrt,
-                             sign, floor, log, Max, Min)
+                             sign, floor, log, Max, Min, Heaviside)
 from sympy.logic import ITE
 from sympy.testing.pytest import raises
 from sympy.utilities.lambdify import implemented_function
@@ -174,6 +174,18 @@ def test_Piecewise():
 def test_dereference_printing():
     expr = x + y + sin(z) + z
     assert rust_code(expr, dereference=[z]) == "x + y + (*z) + (*z).sin()"
+
+
+def test_Heaviside():
+    x = Symbol('x', real=True)
+    assert rust_code(Heaviside(x), inline=True) == (
+        "if (x < 0.0) { 0.0 } else if (x == 0.0) { 1_f64/2.0 } else { 1.0 }")
+    assert rust_code(Heaviside(x, 0), inline=True) == (
+        "if (x <= 0.0) { 0.0 } else { 1.0 }")
+    assert rust_code(Heaviside(x, 1), inline=True) == (
+        "if (x < 0.0) { 0.0 } else { 1.0 }")
+    assert rust_code(Heaviside(x, y), inline=True) == (
+        "if (x < 0.0) { 0.0 } else if (x == 0.0) { y } else { 1.0 }")
 
 
 def test_sign():
