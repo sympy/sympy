@@ -334,12 +334,22 @@ def _distance_components(p, q):
     return p.x - q.x, p.y - q.y
 
 
+def _expanded_square(component):
+    """Expand the outer square without expanding powers inside the component."""
+    component = expand_mul(component)
+    square = component**2
+    return square.expand(deep=False) if component.is_Add else square
+
+
 def _distance_difference(a, b):
     """Return the difference of squared distances from their components."""
     diff = sum((u - v)*(u + v) for u, v in zip(a, b))
-    if not diff.is_Rational and diff.is_positive is None:
-        return expand_mul(diff)
-    return diff
+    if diff.is_Rational or diff.is_positive is not None:
+        return diff
+    diff = expand_mul(diff)
+    if diff.is_positive is not None:
+        return diff
+    return sum(_expanded_square(u) - _expanded_square(v) for u, v in zip(a, b))
 
 
 def closest_points(*args):

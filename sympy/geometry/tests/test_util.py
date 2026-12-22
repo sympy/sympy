@@ -212,6 +212,19 @@ def test_closest_points_symbolic_ordering():
         assert closest_points(a, b, c) == {(a, b)}
 
 
+def test_symbolic_triangle_distances():
+    x = Symbol('x', positive=True)
+    s = x + 1
+    a, b, c = Point(0, 0), Point(s, sqrt(3)*s), Point(2*s, 0)
+    pairs = {(a, b), (a, c), (b, c)}
+    assert closest_points(a, b, c) == pairs
+    assert farthest_points(a, b, c) == pairs
+
+    b = Point(s, sqrt(3)*s + 1)
+    assert closest_points(a, b, c) == {(a, c)}
+    assert farthest_points(a, b, c) == {(a, b), (b, c)}
+
+
 def test_closest_points_swapped_components():
     x = Symbol('x', positive=True)
     a, b, c = Point(0, 0), Point(x, 1), Point(x + 1, x + 1)
