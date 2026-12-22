@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from sympy.polys.fields import field, sfield, FracField, FracElement
 from sympy.polys.rings import ring
-from sympy.polys.domains import ZZ, QQ
+from sympy.polys.domains import ZZ, QQ, GF
 from sympy.polys.orderings import lex
 
 from sympy.testing.pytest import raises
@@ -351,6 +351,10 @@ def test_FracElement_evaluate_polynomial_ground():
     G, Y = field('y', K)
     T = G.ground_new(K.gens[0])
     assert f(2) == (2*T + 1)/(T + Y)
+
+    K = GF(5).poly_ring('t')
+    _, x = field('x', K)
+    assert x(1) == K.get_field().one
 
 
 def test_FracElement_subs():
