@@ -135,7 +135,7 @@ class DiagonalMatrix(MatrixExpr):
         if self.arg.is_ZeroMatrix:
             if exp.is_integer and exp.is_positive:
                 return ZeroMatrix(*self.shape)
-            if exp.is_integer and exp.is_negative:
+            if exp.is_integer and exp.is_negative and not self.rows.is_zero:
                 raise NonInvertibleMatrixError('Matrix det == 0; not invertible.')
         if self.arg.is_Identity:
             return Identity(self.rows)
@@ -153,7 +153,7 @@ class DiagonalMatrix(MatrixExpr):
         from sympy.matrices.expressions.inverse import Inverse
         if not self.is_square:
             raise NonSquareMatrixError('Inverse of non-square matrix')
-        if self.arg.is_ZeroMatrix:
+        if self.arg.is_ZeroMatrix and not self.rows.is_zero:
             raise NonInvertibleMatrixError('Matrix det == 0; not invertible.')
         r, c = self.shape
         if isinstance(r, (int, Integer)):
