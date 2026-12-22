@@ -1007,16 +1007,9 @@ def test_issue_2787():
     binomial_dist = binomial(n, k)*p**k*(1 - p)**(n - k)
     s = Sum(binomial_dist*k, (k, 0, n))
     res = s.doit().simplify()
-    ans = Piecewise(
-        (n*p, x),
-        (Sum(k*p**k*binomial(n, k)*(1 - p)**(n - k), (k, 0, n)),
-        True)).subs(x, (Eq(n, 1) | (n > 1)) & (p/Abs(p - 1) <= 1))
-    ans2 = Piecewise(
-        (n*p, x),
-        (factorial(n)*Sum(p**k*(1 - p)**(-k + n)/
-        (factorial(-k + n)*factorial(k - 1)), (k, 0, n)),
-        True)).subs(x, (Eq(n, 1) | (n > 1)) & (p/Abs(p - 1) <= 1))
-    assert res in [ans, ans2]  # XXX system dependent
+
+    assert res == n*p
+
     # Issue #17165: make sure that another simplify does not complicate
     # the result by much. Why didn't first simplify replace
     # Eq(n, 1) | (n > 1) with True?
@@ -1703,3 +1696,8 @@ def test_issue_23952():
     expr = Sum(abs(k1 - k2)*p**k1 *(1 - q)**(n - k2),
         (k1, 0, n), (k2, 0, n))
     assert expr.subs(p,0).subs(q,1).subs(n, 3).doit() == 3
+
+
+def test_issue_13133():
+    n = Symbol('n', integer=True, positive=True)
+    assert Sum(1/(n*(n + 1)*(2*n + 1)), (n, 1, oo)).doit() == 3 - 4*log(2)

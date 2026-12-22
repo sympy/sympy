@@ -81,9 +81,10 @@ def test_unevaluated_CompoundDist():
     R = Rayleigh('R', 4)
     X = Normal('X', 3, R)
     ans = '''
-        Piecewise(((-sqrt(pi)*sinh(x/4 - 3/4) + sqrt(pi)*cosh(x/4 - 3/4))/(
-        8*sqrt(pi)), Abs(arg(x - 3)) <= pi/4), (Integral(sqrt(2)*exp(-(x - 3)
-        **2/(2*R**2))*exp(-R**2/32)/(32*sqrt(pi)), (R, 0, oo)), True))'''
+        Piecewise(((sqrt(pi)*cosh(x/4 - 3/4) - sqrt(pi)*sinh(x/4 -
+        3/4))/(8*sqrt(pi)), Abs(arg(x - 3)) <= pi/4),
+        (Integral(sqrt(2)*exp(-(x -
+        3)**2/(2*R**2))*exp(-R**2/32)/(32*sqrt(pi)), (R, 0, oo)), True))'''
     assert streq(density(X)(x), ans)
 
     expre = '''
@@ -127,8 +128,9 @@ def test_Compound_Distribution():
     assert C.is_Finite
     assert C.set == {0, 1}
     y = symbols('y', negative=False, integer=True)
-    assert C.pdf(y, evaluate=True) == Piecewise((S(1)/(30*beta(2, 4)), Eq(y, 0)),
-                (S(1)/(60*beta(2, 4)), Eq(y, 1)), (0, True))
+    assert C.pdf(y, evaluate=True).simplify() == Piecewise(
+                (S(1)/(60*beta(2, 4)), Eq(y, 1)),
+                (S(1)/(30*beta(2, 4)), Eq(y, 0)), (0, True))
 
     k, t, z = symbols('k t z', positive=True, real=True)
     G = Gamma('G', k, t)

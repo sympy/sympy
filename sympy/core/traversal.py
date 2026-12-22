@@ -37,8 +37,7 @@ def iterargs(expr):
 def iterfreeargs(expr, _first=True):
     """Yield the args of a Basic object in a breadth-first traversal.
     Depth-traversal stops if `arg.args` is either empty or is not
-    an iterable. The bound objects of an expression will be returned
-    as canonical variables.
+    an iterable. Subexpressions involving bound variables are excluded.
 
     Examples
     ========
@@ -58,11 +57,14 @@ def iterfreeargs(expr, _first=True):
     for i in args:
         yield i
         if _first and hasattr(i, 'bound_symbols'):
-            void = i.canonical_variables.values()
-            for i in iterfreeargs(i.as_dummy(), _first=False):
-                if not i.has(*void):
-                    yield i
-        args.extend(i.args)
+            fresh, bindings = i._freshen_bound_symbols(for_traversal=True)
+            void = tuple(bindings)
+            for a in iterfreeargs(fresh, _first=False):
+                if not a.has(*void):
+                    yield a
+        else:
+            args.extend(i.args)
+        _first = True
 
 
 class preorder_traversal:

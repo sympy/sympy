@@ -1052,6 +1052,24 @@ def test_special_is_rational():
     assert sin(asin(3), evaluate=False).is_rational is True
 
 
+def test_irrational_base_power():
+    x = Symbol('x', irrational=True)
+    for n in (2, -2):
+        p = x**n
+        assert p.is_rational is None
+        assert p.is_irrational is None
+        assert p.is_integer is None
+        assert p.is_even is None
+        assert p.is_odd is None
+        assert p.is_prime is None
+    assert (x**2 - 2).is_zero is None
+    assert (1/x).is_rational is False
+    assert (pi**2).is_rational is False
+    b = 1/(sqrt(2) - 1) - 1
+    assert (b**2).is_rational is not False
+    assert (b**2 - 2).is_zero is True
+
+
 @XFAIL
 def test_issue_6275():
     x = Symbol('x')
@@ -1217,6 +1235,11 @@ def test_complex_reciprocal_imaginary():
     assert (1 / (4 + 3*I)).is_imaginary is False
 
 
+def test_issue_10458():
+    x = Symbol('x', integer=True, positive=True)
+    assert (1/x - 1).is_nonpositive
+
+
 def test_issue_16313():
     x = Symbol('x', extended_real=False)
     k = Symbol('k', real=True)
@@ -1376,3 +1399,18 @@ def test_ask_shuffle():
     third = grp.random()
 
     assert first == second == third
+
+
+def test_issue_30804():
+    # Issue 30804: b has real=False, but b*I can be real (e.g. b=I => b*I=-1 in Re)
+    # or non-real (e.g. b=1+I => b*I=-1+I not in Re). Hence is_real and is_integer should be None.
+    b = Symbol('b', finite=True, real=False)
+    assert (b*I).is_real is None
+    assert (b*I).is_extended_real is None
+    assert (b*I).is_integer is None
+    assert (b*I).is_rational is None
+    assert (b*I).is_imaginary is False
+
+    # Real multiple of non-real number cannot be real
+    assert (3*b).is_real is False
+    assert (3*b).is_extended_real is False

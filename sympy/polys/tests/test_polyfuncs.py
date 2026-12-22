@@ -11,6 +11,7 @@ from sympy.polys.polyerrors import (
 
 from sympy.core.singleton import S
 from sympy.core.symbol import symbols
+from sympy.core.numbers import Float
 from sympy.testing.pytest import raises
 
 from sympy.abc import a, b, c, d, e, x, y, z
@@ -75,6 +76,14 @@ def test_horner():
     assert horner(4*x**2*y**2 + 2*x**2*y + 2*x*y**2 + x*y, wrt=y) == ((
         4*x + 2)*y*x + (2*x + 1)*x)*y
 
+    assert horner(0, gens=(x, y)) == 0
+
+    f = x*y + x*y**2 + x**2*y
+    assert horner(f, gens=[y, x]) == y*(x*y + x*(x + 1))
+
+    f = x*y*z + x*y*z**2 + x*y**2*z + x**2*y*z
+    assert horner(f, gens=(x, y, z)) == x*(x*y*z + y*(y*z + z*(z + 1)))
+
 
 def test_interpolate():
     assert interpolate([1, 4, 9, 16], x) == x**2
@@ -91,6 +100,13 @@ def test_interpolate():
     assert interpolate(((x, 1), (2, 3)), x) is S.One
     assert interpolate({x: 1, 2: 3}, x) is S.One
     assert interpolate(((2, x), (1, 3)), x) == x**2 - 4*x + 6
+    assert interpolate([1, 4, 9], 2.0) == 4
+    assert interpolate([1, 4, 9], 2.5) == 6.25
+    assert interpolate([(1, 1), (2, 4)], 2) == 4
+    assert interpolate([1, 4, 9], Float(2)) == 4
+    assert interpolate([(0.5, 3), (2, 4)], S.Half) == 3
+    raises(ValueError, lambda: interpolate([(1, 1), (1, 2)], x))
+    raises(ValueError, lambda: interpolate([(S.One, 1), (Float(1), 2)], x))
 
 
 def test_rational_interpolate():

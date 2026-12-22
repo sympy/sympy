@@ -426,6 +426,22 @@ def test_meijerg_expand():
     assert hyperexpand(f, place=0) == sqrt(pi)*z/sqrt(z**2 + 1)
 
 
+def test_meijerg_expand_at_one_without_continuity():
+    for parameter in [S.Half, S.One]:
+        expr = meijerg([], [parameter], [0], [], 1)
+        assert hyperexpand(expr) == expr
+
+
+def test_meijerg_expand_at_one_with_continuity():
+    p = symbols('p', positive=True)
+    for parameter in [S(2), 1 + p]:
+        assert hyperexpand(meijerg([], [parameter], [0], [], 1)) == 0
+
+    expr = meijerg([], [S.Half], [0], [], z)
+    assert hyperexpand(expr.subs(z, S.Half)) == sqrt(2)/sqrt(pi)
+    assert hyperexpand(expr.subs(z, 2)) == 0
+
+
 def test_meijerg_lookup():
     from sympy.functions.special.error_functions import (Ci, Si)
     from sympy.functions.special.gamma_functions import uppergamma
@@ -1062,3 +1078,37 @@ def test_omgissue_203():
     assert hyperexpand(h) == Rational(1, 30)
     h = hyper((-6, -7, -5), (-6, -6), 1)
     assert hyperexpand(h) == Rational(-1, 6)
+
+
+def test_hyperexpand_convergent_at_one():
+    assert hyperexpand(hyper([1, 1, S.Half], [2, Rational(3, 2)], 1)) == 2*log(2)
+    for shift, expected in [(Rational(2, 3), 3*log(3) - pi/sqrt(3)),
+                        (Rational(3, 4), 9*log(2) - 3*pi/2)]:
+        result = hyperexpand(hyper([1, 1, shift], [2, shift + 1], 1))
+        # These values use the principal branch at z=1.
+        result = result.replace(exp_polar, exp).expand(complex=True)
+        assert (result - expected).simplify() == 0
+
+
+def test_hyperexpand_at_one_with_finite_polylogs():
+    for ap, bq, expected in [
+            ([1, 1, 1], [2, 3], pi**2/3 - 2),
+            ([1, 1, 1], [3, 3], 4*pi**2/3 - 12),
+            ([2, 2, 2], [3, 4], 24 - 2*pi**2)]:
+        result = hyperexpand(hyper(ap, bq, 1))
+        assert result == expected
+        assert abs(float(result) - float(hyper(ap, bq, 1))) < 1e-12
+
+
+def test_hyperexpand_preserves_convergent_hyper_when_limit_is_nonfinite():
+    a = symbols('a', positive=True)
+    expr = hyper([1, 1, a], [2, a + 1], 1)
+    assert expr.convergence_statement is S.true
+    result = hyperexpand(expr)
+    assert result == expr
+
+
+def test_hyperexpand_preserves_meijerg_when_radial_limit_fails():
+    a = symbols('a', positive=True)
+    g = meijerg([0, 0, 1 - a], [], [0], [-1, -a], -1)
+    assert hyperexpand(g) == g

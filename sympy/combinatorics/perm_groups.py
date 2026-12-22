@@ -4171,9 +4171,7 @@ class PermutationGroup(Basic):
             init_subgroup = PermutationGroup([identity])
         if tests is None:
             trivial_test = lambda x: True
-            tests = []
-            for i in range(base_len):
-                tests.append(trivial_test)
+            tests = [trivial_test] * base_len
         # line 1: more initializations.
         res = init_subgroup
         f = base_len - 1
@@ -5099,7 +5097,7 @@ class PermutationGroup(Basic):
         der.reverse()
 
         for i in range(len(der)-1):
-            H = der[i]
+            H = pc_series[0]
             for g in der[i+1].generators:
                 if g not in H:
                     H = PermutationGroup([g] + H.generators)
@@ -5159,10 +5157,10 @@ class PermutationGroup(Basic):
         >>> M = AlternatingGroup(4).character_table()
         >>> M.as_matrix()
         Matrix([
-         [1,          1,          1,  1],
-         [1, -1 - zeta3,      zeta3,  1],
-         [1,      zeta3, -1 - zeta3,  1],
-         [3,          0,          0, -1]])
+        [1,          1,          1,  1],
+        [1, -zeta3 - 1,      zeta3,  1],
+        [1,      zeta3, -zeta3 - 1,  1],
+        [3,          0,          0, -1]])
 
         """
         from sympy.combinatorics.character_table import CharacterTable

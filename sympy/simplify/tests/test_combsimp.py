@@ -74,3 +74,17 @@ def test_issue_14528():
     p = symbols("p", integer=True, positive=True)
     assert combsimp(binomial(1,p)) == 1/(factorial(p)*factorial(1-p))
     assert combsimp(factorial(2-p)) == factorial(2-p)
+
+
+def test_combsimp_noncommutative_order():
+    a, b = symbols('a b', commutative=False)
+    n, k = symbols('n k', integer=True, positive=True)
+    expr = binomial(n, k)*a*b*a
+    assert combsimp(expr) == expr
+    assert combsimp(binomial(n, k)*a*b*a*x) == x*expr
+    assert combsimp(a*binomial(n, k)*b) == a*binomial(n, k)*b
+    assert combsimp(a*b*a).args == (a, b, a)
+    conj = binomial(n, k)*a*b*a**-1
+    assert combsimp(conj) == conj
+    assert combsimp(factorial(n)*a*b*a/(factorial(k)*factorial(n - k))) == expr
+    assert combsimp(gamma(n + 1)*a*b*a/(gamma(k + 1)*gamma(n - k + 1))) == expr

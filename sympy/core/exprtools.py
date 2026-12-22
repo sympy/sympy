@@ -7,8 +7,8 @@ from .mul import Mul, _keep_coeff
 from .power import Pow
 from .basic import Basic
 from .expr import Expr
-from .function import expand_power_exp
-from .sympify import sympify
+from .function import expand_power_exp, Function
+from .sympify import sympify, _sympify
 from .numbers import Rational, Integer, Number, I, equal_valued
 from .singleton import S
 from .sorting import default_sort_key, ordered
@@ -23,7 +23,107 @@ from sympy.utilities.iterables import (common_prefix, common_suffix,
 from collections import defaultdict
 
 
-_eps = Dummy(positive=True)
+_eps = Dummy('eps', positive=True)
+
+
+class NonlinearError(ValueError):
+    """Raised when unexpectedly encountering nonlinear equations"""
+    pass
+
+
+def linear_coeffs(eq, *syms, dict=False):
+    """Return a list whose elements are the coefficients of the
+    corresponding symbols in the sum of terms in  ``eq``.
+    The additive constant is returned as the last element of the
+    list.
+
+    Raises
+    ======
+
+    NonlinearError
+        The equation contains a nonlinear term
+    ValueError
+        duplicate or unordered symbols are passed
+
+    Parameters
+    ==========
+
+    dict - (default False) when True, return coefficients as a
+        dictionary with coefficients keyed to syms that were present;
+        key 1 gives the constant term
+
+    Examples
+    ========
+
+    >>> from sympy.core.exprtools import linear_coeffs
+    >>> from sympy.abc import x, y, z
+    >>> linear_coeffs(3*x + 2*y - 1, x, y)
+    [3, 2, -1]
+
+    It is not necessary to expand the expression:
+
+        >>> linear_coeffs(x + y*(z*(x*3 + 2) + 3), x)
+        [3*y*z + 1, y*(2*z + 3)]
+
+    When nonlinear is detected, an error will be raised:
+
+        * even if they would cancel after expansion (so the
+        situation does not pass silently past the caller's
+        attention)
+
+        >>> eq = 1/x*(x - 1) + 1/x
+        >>> linear_coeffs(eq.expand(), x)
+        [0, 1]
+        >>> linear_coeffs(eq, x)
+        Traceback (most recent call last):
+        ...
+        NonlinearError:
+        nonlinear in given generators
+
+        * when there are cross terms
+
+        >>> linear_coeffs(x*(y + 1), x, y)
+        Traceback (most recent call last):
+        ...
+        NonlinearError:
+        symbol-dependent cross-terms encountered
+
+        * when there are terms that contain an expression
+        dependent on the symbols that is not linear
+
+        >>> linear_coeffs(x**2, x)
+        Traceback (most recent call last):
+        ...
+        NonlinearError:
+        nonlinear in given generators
+    """
+    eq = _sympify(eq)
+    if len(syms) == 1 and iterable(syms[0]) and not isinstance(syms[0], Basic):
+        raise ValueError('expecting unpacked symbols, *syms')
+    symset = set(syms)
+    if len(symset) != len(syms):
+        raise ValueError('duplicate symbols given')
+    # Deferred imports avoid loading the polynomial machinery when
+    # exprtools itself is imported.
+    from sympy.polys.matrices.linsolve import _linear_eq_to_dict
+    from sympy.polys.solvers import PolyNonlinearError
+    try:
+        d, c = _linear_eq_to_dict([eq], symset)
+        d = d[0]
+        c = c[0]
+    except PolyNonlinearError as err:
+        raise NonlinearError(str(err))
+    if dict:
+        if c:
+            d[S.One] = c
+        return d
+    rv = [S.Zero]*(len(syms) + 1)
+    rv[-1] = c
+    for i, k in enumerate(syms):
+        if k not in d:
+            continue
+        rv[i] = d[k]
+    return rv
 
 
 def _isnumber(i):
@@ -46,7 +146,9 @@ def _monotonic_sign(self):
       of values for the variables.
     - M(x, y, ...) + A: a monomial M whose factors are all signed and a constant, A.
     - A/M(x, y, ...) + B: the inverse of a monomial and constants A and B.
-    - P(x): a univariate polynomial
+    - F(x): a univariate polynomial with determinable extrema, or an affine
+      transformation of exp, log, or sqrt with an affine argument and a
+      justified real domain.
 
     Examples
     ========
@@ -106,7 +208,7 @@ def _monotonic_sign(self):
             return S.Zero
         return None
 
-    # univariate polynomial
+    # univariate
     free = self.free_symbols
     if len(free) == 1:
         if self.is_polynomial():
@@ -152,6 +254,56 @@ def _monotonic_sign(self):
                         else:
                             return Dummy('npos', nonpositive=True)
         else:
+            x = next(iter(free))
+            x0 = _monotonic_sign(x)
+            if x0 not in (None, _eps, -_eps):
+                # Only use endpoint inference for known monotonic functions
+                # with affine arguments. A derivative sign at integer points
+                # does not imply monotonicity between them.
+                from sympy.functions.elementary.exponential import exp, log
+                c, term = self.as_independent(x, as_Add=True)
+                a, f = term.as_independent(x, as_Add=False)
+                is_sqrt = f.is_Pow and f.exp == S.Half
+                if f.func in (exp, log) or is_sqrt:
+                    u = f.base if is_sqrt else f.args[0]
+                    # Extract affine coefficients without expansion.
+                    try:
+                        slope, _ = linear_coeffs(u, x)
+                    except NonlinearError:
+                        pass
+                    else:
+                        increasing = (a*slope).is_positive
+                        decreasing = (a*slope).is_negative
+                        if increasing or decreasing:
+                            domain_ok = True
+                            if f.func == log or is_sqrt:
+                                # The argument must stay in the real domain
+                                # on the entire interval from the endpoint.
+                                domain_ok = (
+                                    (x.is_nonnegative and slope.is_positive)
+                                    or (x.is_nonpositive and slope.is_negative)
+                                )
+                                if domain_ok:
+                                    u0 = u.subs(x, x0)
+                                    domain_ok = (
+                                        u0.is_nonnegative is True if is_sqrt
+                                        else u0.is_positive is True
+                                    )
+                            if domain_ok:
+                                y = self.subs(x, x0)
+                                if ((x.is_nonnegative and increasing)
+                                        or (x.is_nonpositive and decreasing)):
+                                    if y.is_positive:
+                                        return y
+                                    if y.is_zero:
+                                        return Dummy('nneg', nonnegative=True)
+                                elif ((x.is_nonnegative and decreasing)
+                                        or (x.is_nonpositive and increasing)):
+                                    if y.is_negative:
+                                        return y
+                                    if y.is_zero:
+                                        return Dummy('npos', nonpositive=True)
+
             n, d = self.as_numer_denom()
             den = None
             if n.is_number:
@@ -416,7 +568,7 @@ class Factors:
             factors = S(factors)
         if isinstance(factors, Factors):
             factors = factors.factors.copy()
-        elif factors in (None, S.One):
+        elif factors is None or factors is S.One:  # /!\ x in (S.One,) triggers sympify(x)
             factors = {}
         elif factors is S.Zero or factors == 0:
             factors = {S.Zero: S.One}
@@ -1364,18 +1516,21 @@ def factor_terms(expr: Expr | complex, radical=False, clear=False, fraction=Fals
 
 def _mask_nc(eq, name=None):
     """
-    Return ``eq`` with non-commutative objects replaced with Dummy
-    symbols. A dictionary that can be used to restore the original
-    values is returned: if it is None, the expression is noncommutative
-    and cannot be made commutative. The third value returned is a list
-    of any non-commutative symbols that appear in the returned equation.
+    Return ``eq`` with non-commutative and opaque compound objects
+    replaced with Dummy symbols, a dictionary to restore the original
+    objects, and a list of the remaining non-commutative symbols. An
+    expression known to be commutative is returned unchanged.
 
     Explanation
     ===========
 
-    All non-commutative objects other than Symbols are replaced with
-    a non-commutative Symbol. Identical objects will be identified
-    by identical symbols.
+    Traverse only Add, Mul, Pow and commutative Functions
+    with commutative args which are of type Expr.
+    All other nodes are treated as leaves. Leaves not known to be
+    commutative are treated as non-commutative and, other than Symbols,
+    are masked with non-commutative Dummies. Compound commutative
+    leaves are masked with commutative Dummies so that replacements
+    cannot modify their contents. Identical objects share a Dummy.
 
     If there is only 1 non-commutative object in an expression it will
     be replaced with a commutative symbol. Otherwise, the non-commutative
@@ -1449,41 +1604,49 @@ def _mask_nc(eq, name=None):
     if expr.is_commutative:
         return eq, {}, []
 
-    # identify nc-objects; symbols and other
-    rep = []
+    # Identify leaves to mask without traversing their contents.
+    rep = {}
     nc_obj = set()
     nc_syms = set()
+    c_obj = set()
     pot = preorder_traversal(expr, keys=default_sort_key)
     for a in pot:
-        if any(a == r[0] for r in rep):
-            pot.skip()
-        elif not a.is_commutative:
+        if (a.is_Add or a.is_Mul or a.is_Pow
+                or (isinstance(a, Function) and a.is_commutative and all(
+                    isinstance(arg, Expr) and arg.is_commutative
+                    for arg in a.args))):
+            continue
+        pot.skip()
+        if not a.is_commutative:
             if a.is_symbol:
                 nc_syms.add(a)
-                pot.skip()
-            elif not (a.is_Add or a.is_Mul or a.is_Pow):
+            else:
                 nc_obj.add(a)
-                pot.skip()
+        elif a.args:
+            c_obj.add(a)
 
     # If there is only one nc symbol or object, it can be factored regularly
     # but polys is going to complain, so replace it with a Dummy.
     if len(nc_obj) == 1 and not nc_syms:
-        rep.append((nc_obj.pop(), Dummy()))
+        rep[nc_obj.pop()] = Dummy()
     elif len(nc_syms) == 1 and not nc_obj:
-        rep.append((nc_syms.pop(), Dummy()))
+        rep[nc_syms.pop()] = Dummy()
 
     # Any remaining nc-objects will be replaced with an nc-Dummy and
     # identified as an nc-Symbol to watch out for
     nc_obj = sorted(nc_obj, key=default_sort_key)
     for n in nc_obj:
         nc = Dummy(commutative=False)
-        rep.append((n, nc))
+        rep[n] = nc
         nc_syms.add(nc)
-    expr = expr.subs(rep)
+    for a in sorted(c_obj, key=default_sort_key):
+        rep[a] = Dummy()
+    # Replace whole leaves before any of their contents can be changed.
+    expr = expr.xreplace(rep)
 
     nc_syms = list(nc_syms)
     nc_syms.sort(key=default_sort_key)
-    return expr, {v: k for k, v in rep}, nc_syms
+    return expr, {v: k for k, v in rep.items()}, nc_syms
 
 
 def factor_nc(expr):

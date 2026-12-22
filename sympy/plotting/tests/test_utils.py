@@ -1,11 +1,21 @@
 from __future__ import annotations
 from pytest import raises
 from sympy import (
-    symbols, Expr, Tuple, Integer, cos, solveset, FiniteSet, ImageSet)
+    symbols, Expr, Tuple, Integer, cos, solveset, FiniteSet, ImageSet,
+    Function, IndexedBase)
 from sympy.plotting.utils import (
-    _create_ranges, _plot_sympify, extract_solution)
+    _create_ranges, _plot_sympify, extract_solution, _get_free_symbols)
 from sympy.physics.mechanics import ReferenceFrame, Vector as MechVector
 from sympy.vector import CoordSys3D, Vector
+
+
+def test_get_free_symbols():
+    x, i = symbols('x i')
+    f = Function('f')(x)
+    a = IndexedBase('a')[i]
+    assert _get_free_symbols(f + a + x) == {f, a}
+    assert _get_free_symbols([f + x, a]) == {f, a}
+    assert _get_free_symbols(x + i) == {x, i}
 
 
 def test_plot_sympify():

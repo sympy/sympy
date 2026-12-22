@@ -5,6 +5,7 @@ from sympy.core.add import Add
 from sympy.core.cache import cacheit
 from sympy.core.function import (DefinedFunction, ArgumentIndexError, expand_log,
     expand_mul, FunctionClass, PoleError, expand_multinomial, expand_complex)
+from sympy.core.exprtools import NonlinearError, linear_coeffs
 from sympy.core.logic import fuzzy_and, fuzzy_not, fuzzy_or
 from sympy.core.mul import Mul
 from sympy.core.numbers import Integer, Rational, pi, I
@@ -18,9 +19,10 @@ from sympy.functions.elementary.complexes import arg, unpolarify, im, re, Abs
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.ntheory import multiplicity, perfect_power
 from sympy.ntheory.factor_ import factorint
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, overload
 
 if TYPE_CHECKING:
+    from typing import Literal
     from sympy.core.expr import Expr
 
 # NOTE IMPORTANT
@@ -39,6 +41,11 @@ class ExpBase(DefinedFunction):
 
     unbranched = True
     _singularities = (S.ComplexInfinity,)
+
+    if TYPE_CHECKING:
+        @property
+        def args(self) -> tuple[Expr]:
+            ...
 
     @property
     def kind(self):
@@ -77,7 +84,7 @@ class ExpBase(DefinedFunction):
         return self, S.One
 
     @property
-    def exp(self):
+    def exp(self) -> Expr:
         """
         Returns the exponent of the function.
         """
@@ -343,6 +350,9 @@ class exp(ExpBase, metaclass=ExpMeta):
                         return S.Zero
                 return None
 
+            if not terms.has(log):
+                return None
+
             coeffs, log_term = [coeff], None
             for term in Mul.make_args(terms):
                 term_ = logcombine(term)
@@ -558,6 +568,30 @@ class exp(ExpBase, metaclass=ExpMeta):
             return exp(arg0)
         raise PoleError("Cannot expand %s around 0" % (self))
 
+    def _eval_derivative_n_times(self, s, n):
+        arg = self.args[0]
+        if (arg == s and n.is_integer and n.is_nonnegative
+                and not s.is_infinite):
+            return self
+        if n is S.One:
+            return self._eval_derivative(s)
+        free = arg.free_symbols
+        if (n.is_integer and n.is_nonnegative
+                and s.is_Symbol and self.is_commutative
+                and free.isdisjoint(n.free_symbols)
+                and not arg.has(S.NaN, S.Infinity, S.NegativeInfinity,
+                                S.ComplexInfinity)
+                and not any(sym.is_infinite for sym in free)):
+            try:
+                slope = linear_coeffs(arg, s)[0]
+            except NonlinearError:
+                pass
+            else:
+                if ((n.is_Integer or slope.is_zero is False)
+                        and self.func(arg) == self):
+                    return self*slope**n
+        return super()._eval_derivative_n_times(s, n)
+
     def _eval_rewrite_as_sin(self, arg, **kwargs):
         from sympy.functions.elementary.trigonometric import sin
         return sin(I*arg + pi/2) - I*sin(I*arg)
@@ -630,7 +664,7 @@ class log(DefinedFunction):
     >>> log(8, 2)
     3
     >>> log(S(8)/3, 2)
-    -log(3)/log(2) + 3
+    3 - log(3)/log(2)
     >>> log(-1 + I*sqrt(3))
     log(2) + 2*I*pi/3
 
@@ -641,7 +675,37 @@ class log(DefinedFunction):
 
     """
 
-    args: tuple[Expr]
+    if TYPE_CHECKING:
+
+        @overload
+        def __new__(
+            cls,
+            arg: Expr | complex,
+            base: Expr | complex | None = None,
+            *,
+            evaluate: Literal[False],
+        ) -> log: ...
+        @overload
+        def __new__( # type: ignore[misc]
+            cls,
+            arg: Expr | complex,
+            base: Expr | complex | None = None,
+            *,
+            evaluate: bool = True,
+        ) -> Expr: ...
+
+        def __new__( # type: ignore[misc]
+            cls,
+            arg: Expr | complex,
+            base: Expr | complex | None = None,
+            *,
+            evaluate: bool = True,
+        ) -> Expr:
+            ...
+
+        @property
+        def args(self) -> tuple[Expr]:
+            ...
 
     _singularities = (S.Zero, S.ComplexInfinity)
 
@@ -930,9 +994,7 @@ class log(DefinedFunction):
 
     def _eval_is_finite(self):
         arg = self.args[0]
-        if arg.is_zero:
-            return False
-        return arg.is_finite
+        return fuzzy_and([arg.is_finite, fuzzy_not(arg.is_zero)])
 
     def _eval_is_extended_positive(self):
         return (self.args[0] - 1).is_extended_positive
