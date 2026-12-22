@@ -2803,3 +2803,25 @@ def test_issue_25849():
     eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
         - c**2/(48*d + 48*c) + c/48)
     assert solve([x*a - x*b, eq], x) == {x: 0}
+
+
+def test_polynomial_denominator_domain():
+    from unittest.mock import patch
+    import sympy.solvers.solvers as solvers
+
+    x, y, c = symbols('x y c', real=True)
+    equation = Eq(1/y**3 - 1/y, 2/x**2 - 1/x + c)
+    original_checksol = solvers.checksol
+
+    def check_nonredundant(denominator, *args, **kwargs):
+        assert denominator != y
+        return original_checksol(denominator, *args, **kwargs)
+
+    with patch.object(solvers, 'checksol', check_nonredundant):
+        assert solve(equation, [c, x, y], dict=True) == [
+            {c: 1/y**3 - 1/y - 2/x**2 + 1/x}]
+
+    expression = Mul(y*(y - 1), 1/y, evaluate=False)
+    assert solve(expression, y) == [1]
+    assert solve(expression, y, check=False) == [0, 1]
+    assert solve((y**2 - 1)/(y*(y - 1)), y) == [-1]
