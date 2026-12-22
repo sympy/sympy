@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import pytest
 
+from sympy.core.add import _linear_factor
+from sympy.core.function import Function
 from sympy.core.mod import Mod
 from sympy.core.numbers import (I, oo, pi, zoo)
 from sympy.functions.combinatorial.factorials import factorial
@@ -1414,3 +1416,56 @@ def test_issue_30804():
     # Real multiple of non-real number cannot be real
     assert (3*b).is_real is False
     assert (3*b).is_extended_real is False
+
+
+def test_linear_sign():
+    n = Symbol('n', nonnegative=True)
+    p = Symbol('p', positive=True)
+
+    e = n - n/sqrt(2)
+    assert e.is_extended_nonnegative is True
+    assert e.is_extended_negative is False
+    assert e.is_extended_positive is None
+    assert e.is_extended_nonpositive is None
+
+    e = p - p/sqrt(2)
+    assert e.is_extended_positive is True
+    assert e.is_extended_nonpositive is False
+
+    x = Symbol('x', extended_nonnegative=True)
+    e = x - x/sqrt(2)
+    assert e.is_extended_nonnegative is None
+    assert e.is_nonnegative is None
+
+
+def test_linear_sign_noncommutative():
+    x = Symbol('x', commutative=False, finite=True)
+    a = Function('a', commutative=False)()
+    e = a*x - x*a
+    assert _linear_factor(e) is None
+    assert e.is_extended_nonnegative is not True
+    assert e.is_zero is not True
+
+
+def test_linear_sign_shared_tree():
+    class F(Function):
+        is_positive = True
+
+        @property
+        def free_symbols(self):
+            raise AssertionError('linear factorization should be skipped')
+
+    g = Function('g', positive=True)
+    e = Dummy()
+    for _ in range(10):
+        e = F(e) + g(e)
+    assert _linear_factor(e) is None
+    assert e.is_extended_positive is True
+
+
+def test_linear_sign_nonfinite_coefficient():
+    x = Symbol('x', positive=True)
+    a = Function('a', extended_positive=True, infinite=True)()
+    e = (a + 1)*x - a*x
+    assert _linear_factor(e) is None
+    assert e.is_extended_positive is not True
