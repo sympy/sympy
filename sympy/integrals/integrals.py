@@ -11,7 +11,7 @@ from sympy.core.function import diff
 from sympy.core.logic import fuzzy_bool
 from sympy.core.mul import Mul
 from sympy.core.numbers import oo, pi
-from sympy.core.relational import Ne
+from sympy.core.relational import Eq, Ne
 from sympy.core.singleton import S
 from sympy.core.sorting import ordered
 from sympy.core.symbol import (Dummy, Symbol, Wild)
@@ -729,6 +729,50 @@ class Integral(AddWithLimits):
                 return function.integrate(xab, **eval_kwargs)
             else:
                 return function.integrate(xab[0], **eval_kwargs)
+
+        # On a finite real interval where Abs is present, an earlier
+        # positive-axis rewrite must not erase the negative-axis orientation.
+        # Prefer a reflected evaluation when each half has a certified answer.
+        if (meijerg is True and len(self.limits) == 1
+                and len(self.limits[0]) == 3 and function.has(Abs)):
+            xv, low, high = self.limits[0]
+            if (low.is_number and high.is_number and low.is_finite
+                    and high.is_finite and low.is_extended_real
+                    and high.is_extended_real and low.is_negative
+                    and (high - low).is_positive
+                    and function.free_symbols <= {xv}):
+                from sympy.integrals.meijerint import meijerint_definite as _meijer_d
+                stop = min(high, S.Zero)
+                pieces = [_meijer_d(function.subs(xv, -xv), xv,
+                                     -stop, -low)]
+                if high.is_positive:
+                    pieces.append(_meijer_d(function, xv, S.Zero, high))
+                if all(v is not None and v[1] is S.true for v in pieces):
+                    answer = Add(*(v[0] for v in pieces))
+                    if conds == 'separate':
+                        return answer, S.true
+                    return answer
+
+        # Exact convolution of an even inverse-3/2 quadratic kernel over
+        # a square.  This preserves sqrt(h**2) as Abs(h) and handles both
+        # signs of a real scale without discarding its domain.
+        if (meijerg is not False and len(self.limits) == 2 and
+                all(len(lim) == 3 for lim in self.limits) and
+                function.is_Pow and function.exp == -S(3)/2):
+            (xv, lo, hi), (yv, lo2, hi2) = self.limits
+            if (lo == lo2 and hi == hi2 and xv.is_extended_real is True
+                    and yv.is_extended_real is True
+                    and lo.is_extended_real is True
+                    and hi.is_extended_real is True):
+                q = (function.base - (xv-yv)**2).expand()
+                if not q.has(xv, yv) and q.is_nonnegative is True:
+                    width = hi-lo
+                    value = 2*(sqrt(width**2+q)-sqrt(q))/q
+                    if q.is_positive is True:
+                        return value
+                    return Piecewise((value, Ne(q, 0)),
+                                     (S.Zero, Eq(width, 0)),
+                                     (S.Infinity, True))
 
         # There is no trivial answer and special handling
         # is done so continue
