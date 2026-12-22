@@ -1,5 +1,5 @@
 from __future__ import annotations
-from sympy import symbols, Matrix, cos, sin, atan, sqrt, Rational
+from sympy import symbols, Matrix, cos, sin, atan, sqrt, Rational, zeros
 from sympy.core.sympify import sympify
 from sympy.simplify.simplify import simplify
 from sympy.solvers.solvers import solve
@@ -375,3 +375,45 @@ def test_linearize_rolling_disc_lagrange():
                   [0, 0, 0, 0, 0, 0]])
 
     assert A == sol
+
+
+def test_linearize_kane_rotating_frame():
+    q1, q2, u1, u2 = dynamicsymbols('q1 q2 u1 u2')
+    m, k, w, t = symbols('m k omega t')
+    N = ReferenceFrame('N')
+    O = Point('O')
+    O.set_vel(N, 0)
+    B = N.orientnew('B', 'Axis', [w*t, N.z])
+    B.set_ang_vel(N, w*N.z)
+    P = O.locatenew('P', q1*B.x + q2*B.y)
+    P.set_vel(B, u1*B.x + u2*B.y)
+    P.v1pt_theory(O, N, B)
+    kane = KanesMethod(N, [q1, q2], [u1, u2],
+                       kd_eqs=[q1.diff(t) - u1, q2.diff(t) - u2])
+    kane.kanes_equations([Particle('pa', P, m)],
+                         [(P, -k*q1*B.x - k*q2*B.y)])
+    op_point = {q1: 0, q2: 0, u1: 0, u2: 0}
+    A = kane.linearize(A_and_B=True, op_point=op_point)[0]
+    A_expected = Matrix([[0, 0, 1, 0],
+                         [0, 0, 0, 1],
+                         [w**2 - k/m, 0, 0, 2*w],
+                         [0, w**2 - k/m, -2*w, 0]])
+    assert simplify(A - A_expected) == zeros(4, 4)
+    rhs_jac = kane.rhs().jacobian([q1, q2, u1, u2]).subs(op_point)
+    assert simplify(A - rhs_jac) == zeros(4, 4)
+
+
+def test_linearize_kane_kinematic_forcing_term():
+    q, u = dynamicsymbols('q u')
+    m, k, c, t = symbols('m k c t')
+    N = ReferenceFrame('N')
+    O = Point('O')
+    O.set_vel(N, 0)
+    P = O.locatenew('P', q*N.x)
+    P.set_vel(N, u*N.x)
+    kane = KanesMethod(N, [q], [u], kd_eqs=[q.diff(t) - u - c*sin(q)])
+    kane.kanes_equations([Particle('pa', P, m)], [(P, -k*q*N.x)])
+    A = kane.linearize(A_and_B=True)[0]
+    assert simplify(A - Matrix([[c*cos(q), 1], [-k/m, 0]])) == zeros(2, 2)
+    rhs_jac = kane.rhs().jacobian([q, u])
+    assert simplify(A - rhs_jac) == zeros(2, 2)
