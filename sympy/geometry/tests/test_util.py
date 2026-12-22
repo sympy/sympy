@@ -212,6 +212,12 @@ def test_closest_points_symbolic_ordering():
         assert closest_points(a, b, c) == {(a, b)}
 
 
+def test_closest_points_swapped_components():
+    x = Symbol('x', positive=True)
+    a, b, c = Point(0, 0), Point(x, 1), Point(x + 1, x + 1)
+    assert closest_points(a, b, c) == {(a, b), (b, c)}
+
+
 def test_farthest_points_symbolic_ordering():
     x = Symbol('x', positive=True)
     a, b, c = Point(0, 0), Point(0, 1), Point(1, x + 1)

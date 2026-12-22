@@ -28,7 +28,7 @@ from sympy.core.sorting import ordered
 from sympy.core.symbol import Symbol
 from sympy.core.singleton import S
 from sympy.external.mpmath import prec_to_dps, to_str
-from sympy.polys.polytools import cancel, factor
+from sympy.polys.polytools import cancel
 from sympy.utilities.iterables import is_sequence
 
 
@@ -330,29 +330,16 @@ def _coincident_pairs(originals):
     return pairs
 
 
-def _distance_squared(p, q):
-    dx, dy = p.x - q.x, p.y - q.y
-    return dx*dx + dy*dy
+def _distance_components(p, q):
+    return p.x - q.x, p.y - q.y
 
 
 def _distance_difference(a, b):
-    """Expose the sign of a difference of squares when needed."""
-    diff = a - b
-    if diff.is_Rational or diff.is_positive is not None:
-        return diff
-
-    # Expand only outer squares. A square such as (x - y)**2 can also
-    # occur inside another term and must keep its known sign there.
-    terms = diff.as_coefficients_dict()
-    expanded = S.Zero
-    for term, coeff in terms.items():
-        if (term.is_Pow and term.exp == 2 and
-                not any(t.has(term) for t in terms if t != term)):
-            term = term.expand(deep=False)
-        expanded += coeff*term
-    if expanded.is_positive is not None:
-        return expanded
-    return factor(diff)
+    """Return the difference of squared distances from their components."""
+    diff = sum((u - v)*(u + v) for u, v in zip(a, b))
+    if not diff.is_Rational and diff.is_positive is None:
+        return expand_mul(diff)
+    return diff
 
 
 def closest_points(*args):
@@ -409,23 +396,23 @@ def closest_points(*args):
         raise ValueError("The points could not be sorted.")
 
     rv = [(0, 1)]
-    best_dist_sq = _distance_squared(p[0], p[1])
+    best = _distance_components(p[0], p[1])
     left = 0
     box = deque([0, 1])
     for i in range(2, len(p)):
         while left < i:
             dx = p[i].x - p[left].x
             # An undecidable horizontal bound must not discard a candidate.
-            if not _distance_difference(dx*dx, best_dist_sq).is_positive:
+            if not _distance_difference((dx, S.Zero), best).is_positive:
                 break
             box.popleft()
             left += 1
 
         for j in box:
-            dist_sq = _distance_squared(p[i], p[j])
-            diff = _distance_difference(best_dist_sq, dist_sq)
+            components = _distance_components(p[i], p[j])
+            diff = _distance_difference(best, components)
             if diff > 0:
-                best_dist_sq = dist_sq
+                best = components
                 rv = [(j, i)]
             elif diff == 0:
                 rv.append((j, i))
@@ -616,13 +603,13 @@ def farthest_points(*args):
             return coincident
         raise ValueError('At least two distinct points must be given.')
     rv = []
-    diam_sq = 0
+    diameter = (S.Zero, S.Zero)
     for pair in rotatingCalipers(U, L):
         h, q = _ordered_points(pair)
-        dist_sq = _distance_squared(h, q)
-        diff = _distance_difference(dist_sq, diam_sq)
+        components = _distance_components(h, q)
+        diff = _distance_difference(components, diameter)
         if diff > 0:
-            diam_sq = dist_sq
+            diameter = components
             rv = [(h, q)]
         elif diff == 0:
             rv.append((h, q))
