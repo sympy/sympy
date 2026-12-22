@@ -16,7 +16,8 @@ from sympy.matrices.expressions import (Adjoint, BlockMatrix, BlockDiagMatrix, C
 from sympy.matrices.expressions.blockmatrix import reblock_2x2
 from sympy.matrices.expressions.factorizations import Factorization
 from sympy.matrices.expressions.fourier import DFT
-from sympy.core.logic import fuzzy_and
+from sympy.matrices.expressions.special import GenericZeroMatrix
+from sympy.core.logic import fuzzy_and, fuzzy_or
 from sympy.utilities.iterables import sift
 from sympy.core import Basic
 
@@ -146,11 +147,11 @@ def _(expr, assumptions):
 
 @InvertiblePredicate.register(ZeroMatrix)
 def _(expr, assumptions):
-    return False
+    return _is_empty(expr, assumptions)
 
 @InvertiblePredicate.register(OneMatrix)
 def _(expr, assumptions):
-    return expr.shape[0] == 1 and expr.shape[1] == 1
+    return _is_empty_or_1x1(expr, assumptions)
 
 @InvertiblePredicate.register_many(Transpose, Adjoint, Conjugate)
 def _(expr, assumptions):
@@ -250,7 +251,11 @@ def _(expr, assumptions):
 
 @OrthogonalPredicate.register(ZeroMatrix)
 def _(expr, assumptions):
-    return False
+    return _is_empty(expr, assumptions)
+
+@OrthogonalPredicate.register(OneMatrix)
+def _(expr, assumptions):
+    return _is_empty_or_1x1(expr, assumptions)
 
 @OrthogonalPredicate.register_many(Inverse, Transpose)
 def _(expr, assumptions):
@@ -314,7 +319,11 @@ def _(expr, assumptions):
 
 @UnitaryPredicate.register(ZeroMatrix)
 def _(expr, assumptions):
-    return False
+    return _is_empty(expr, assumptions)
+
+@UnitaryPredicate.register(OneMatrix)
+def _(expr, assumptions):
+    return _is_empty_or_1x1(expr, assumptions)
 
 @UnitaryPredicate.register(Factorization)
 def _(expr, assumptions):
@@ -343,11 +352,11 @@ def _(expr, assumptions):
 
 @FullRankPredicate.register(ZeroMatrix)
 def _(expr, assumptions):
-    return False
+    return _is_empty(expr, assumptions)
 
 @FullRankPredicate.register(OneMatrix)
 def _(expr, assumptions):
-    return expr.shape[0] == 1 and expr.shape[1] == 1
+    return _is_empty_or_1x1(expr, assumptions)
 
 @FullRankPredicate.register_many(Inverse, Transpose, Adjoint, Conjugate)
 def _(expr, assumptions):
@@ -398,11 +407,11 @@ def _(expr, assumptions):
 
 @PositiveDefinitePredicate.register(ZeroMatrix)
 def _(expr, assumptions):
-    return False
+    return _is_empty(expr, assumptions)
 
 @PositiveDefinitePredicate.register(OneMatrix)
 def _(expr, assumptions):
-    return expr.shape[0] == 1 and expr.shape[1] == 1
+    return _is_empty_or_1x1(expr, assumptions)
 
 @PositiveDefinitePredicate.register_many(Inverse, Transpose)
 def _(expr, assumptions):
@@ -535,12 +544,33 @@ def _(expr, assumptions):
 
 # DiagonalPredicate
 
-def _is_empty_or_1x1(expr):
-    return expr.shape in ((0, 0), (1, 1))
+def _is_empty(expr, assumptions):
+    if isinstance(expr, GenericZeroMatrix):
+        return None
+    rows_zero = _ask_recursive(Q.zero(expr.shape[0]), assumptions)
+    cols_zero = _ask_recursive(Q.zero(expr.shape[1]), assumptions)
+    if rows_zero and cols_zero:
+        return True
+    if rows_zero is False or cols_zero is False:
+        return False
+    return None
+
+def _is_empty_or_1x1(expr, assumptions):
+    if isinstance(expr, GenericZeroMatrix):
+        return None
+    rows_one = _ask_recursive(Q.eq(expr.shape[0], 1), assumptions)
+    cols_one = _ask_recursive(Q.eq(expr.shape[1], 1), assumptions)
+    if rows_one and cols_one:
+        is_1x1 = True
+    elif rows_one is False or cols_one is False:
+        is_1x1 = False
+    else:
+        is_1x1 = None
+    return fuzzy_or([_is_empty(expr, assumptions), is_1x1])
 
 @DiagonalPredicate.register(MatMul)
 def _(expr, assumptions):
-    if _is_empty_or_1x1(expr):
+    if _is_empty_or_1x1(expr, assumptions):
         return True
     factor, matrices = expr.as_coeff_matrices()
     if all(_ask_recursive(Q.diagonal(m), assumptions) for m in matrices):
@@ -566,14 +596,14 @@ def _(expr, assumptions):
 
 @DiagonalPredicate.register(MatrixSymbol)
 def _(expr, assumptions):
-    if _is_empty_or_1x1(expr):
+    if _is_empty_or_1x1(expr, assumptions):
         return True
     if Q.diagonal(expr) in conjuncts(assumptions):
         return True
 
 @DiagonalPredicate.register(OneMatrix)
 def _(expr, assumptions):
-    return expr.shape[0] == 1 and expr.shape[1] == 1
+    return _is_empty_or_1x1(expr, assumptions)
 
 @DiagonalPredicate.register_many(Inverse, Transpose, Adjoint, Conjugate)
 def _(expr, assumptions):
@@ -581,7 +611,7 @@ def _(expr, assumptions):
 
 @DiagonalPredicate.register(MatrixSlice)
 def _(expr, assumptions):
-    if _is_empty_or_1x1(expr):
+    if _is_empty_or_1x1(expr, assumptions):
         return True
     if not expr.on_diag:
         return None

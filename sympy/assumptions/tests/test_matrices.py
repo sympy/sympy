@@ -4,7 +4,8 @@ from sympy.core.symbol import Symbol
 from sympy.matrices.expressions.diagonal import (DiagMatrix, DiagonalMatrix)
 from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions import (MatrixSymbol, Identity, ZeroMatrix,
-        OneMatrix, Trace, MatrixSlice, Determinant, BlockMatrix, BlockDiagMatrix)
+        OneMatrix, Trace, MatrixSlice, Determinant, BlockMatrix, BlockDiagMatrix,
+        MatAdd)
 from sympy.matrices.expressions.factorizations import LofLU
 from sympy.testing.pytest import XFAIL
 
@@ -16,6 +17,7 @@ B1x1 = MatrixSymbol('B1x1', 1, 1)
 C0x0 = MatrixSymbol('C0x0', 0, 0)
 V1 = MatrixSymbol('V1', 2, 1)
 V2 = MatrixSymbol('V2', 2, 1)
+n = Symbol('n', integer=True, nonnegative=True)
 
 def test_square():
     assert _ask_recursive(Q.square(X)) is True
@@ -35,8 +37,14 @@ def test_invertible():
     assert _ask_recursive(Q.invertible(X.I)) is True
     assert _ask_recursive(Q.invertible(Identity(3))) is True
     assert _ask_recursive(Q.invertible(ZeroMatrix(3, 3))) is False
+    assert _ask_recursive(Q.invertible(ZeroMatrix(0, 0))) is True
     assert _ask_recursive(Q.invertible(OneMatrix(1, 1))) is True
+    assert _ask_recursive(Q.invertible(OneMatrix(0, 0))) is True
     assert _ask_recursive(Q.invertible(OneMatrix(3, 3))) is False
+    assert _ask_recursive(Q.invertible(ZeroMatrix(n, n))) is None
+    assert _ask_recursive(Q.invertible(OneMatrix(n, n))) is None
+    assert _ask_recursive(Q.invertible(ZeroMatrix(n, n)), Q.positive(n)) is False
+    assert _ask_recursive(Q.invertible(OneMatrix(n, n)), Q.positive(n)) is None
     assert ask(Q.invertible(X), Q.fullrank(X) & Q.square(X)) is True
 
 def test_singular():
@@ -115,6 +123,13 @@ def _test_orthogonal_unitary(predicate):
     assert _ask_recursive(predicate(X*Z*X), predicate(X) & predicate(Z)) is True
     assert _ask_recursive(predicate(Identity(3))) is True
     assert _ask_recursive(predicate(ZeroMatrix(3, 3))) is False
+    assert _ask_recursive(predicate(ZeroMatrix(0, 0))) is True
+    assert _ask_recursive(predicate(OneMatrix(1, 1))) is True
+    assert _ask_recursive(predicate(OneMatrix(0, 0))) is True
+    assert _ask_recursive(predicate(OneMatrix(3, 3))) is False
+    assert _ask_recursive(predicate(ZeroMatrix(n, n))) is None
+    assert _ask_recursive(predicate(OneMatrix(n, n))) is None
+    assert _ask_recursive(predicate(ZeroMatrix(n, n)), Q.positive(n)) is False
     assert _ask_recursive(Q.invertible(X), predicate(X)) is True
     assert _ask_recursive(predicate(X + Z), predicate(X) & predicate(Z)) is None
 
@@ -138,8 +153,12 @@ def test_fullrank():
     assert _ask_recursive(Q.fullrank(X*Z), Q.fullrank(X) & Q.fullrank(Z)) is True
     assert _ask_recursive(Q.fullrank(Identity(3))) is True
     assert _ask_recursive(Q.fullrank(ZeroMatrix(3, 3))) is False
+    assert _ask_recursive(Q.fullrank(ZeroMatrix(0, 0))) is True
     assert _ask_recursive(Q.fullrank(OneMatrix(1, 1))) is True
+    assert _ask_recursive(Q.fullrank(OneMatrix(0, 0))) is True
     assert _ask_recursive(Q.fullrank(OneMatrix(3, 3))) is False
+    assert _ask_recursive(Q.fullrank(ZeroMatrix(n, n))) is None
+    assert _ask_recursive(Q.fullrank(OneMatrix(n, n))) is None
     assert _ask_recursive(Q.invertible(X), ~Q.fullrank(X)) == False
 
 
@@ -158,8 +177,12 @@ def test_positive_definite():
     assert _ask_recursive(Q.positive_definite(Y.T*X*Y), Q.positive_definite(X)) is None
     assert _ask_recursive(Q.positive_definite(Identity(3))) is True
     assert _ask_recursive(Q.positive_definite(ZeroMatrix(3, 3))) is False
+    assert _ask_recursive(Q.positive_definite(ZeroMatrix(0, 0))) is True
     assert _ask_recursive(Q.positive_definite(OneMatrix(1, 1))) is True
+    assert _ask_recursive(Q.positive_definite(OneMatrix(0, 0))) is True
     assert _ask_recursive(Q.positive_definite(OneMatrix(3, 3))) is False
+    assert _ask_recursive(Q.positive_definite(ZeroMatrix(n, n))) is None
+    assert _ask_recursive(Q.positive_definite(OneMatrix(n, n))) is None
     assert _ask_recursive(Q.positive_definite(X + Z), Q.positive_definite(X) &
             Q.positive_definite(Z)) is True
     assert _ask_recursive(Q.positive_definite(-X), Q.positive_definite(X)) is None
@@ -187,6 +210,9 @@ def test_diagonal():
                Q.diagonal(Z)) is True
     assert _ask_recursive(Q.diagonal(ZeroMatrix(3, 3))) is True
     assert _ask_recursive(Q.diagonal(OneMatrix(1, 1))) is True
+    assert _ask_recursive(Q.diagonal(OneMatrix(0, 0))) is True
+    assert _ask_recursive(Q.diagonal(OneMatrix(n, n))) is None
+    assert _ask_recursive(Q.diagonal(OneMatrix(n, n)), Q.eq(n, 1)) is True
     assert _ask_recursive(Q.diagonal(OneMatrix(3, 3))) is False
     assert _ask_recursive(Q.lower_triangular(X) & Q.upper_triangular(X), Q.diagonal(X)) is True
     assert ask(Q.diagonal(X), Q.lower_triangular(X) & Q.upper_triangular(X)) is True
@@ -239,6 +265,18 @@ def test_det_trace_positive():
     X = MatrixSymbol('X', 4, 4)
     assert _ask_recursive(Q.positive(Trace(X)), Q.positive_definite(X)) is True
     assert _ask_recursive(Q.positive(Determinant(X)), Q.positive_definite(X)) is True
+    assert _ask_recursive(Q.positive(Trace(ZeroMatrix(0, 0)))) is False
+    assert _ask_recursive(Q.positive(Trace(OneMatrix(0, 0)))) is False
+    assert _ask_recursive(Q.positive(Trace(Identity(0)))) is False
+    assert _ask_recursive(Q.positive(Trace(Identity(n)))) is None
+    assert _ask_recursive(Q.positive(Trace(Identity(n))), Q.positive(n)) is True
+
+def test_generic_zero_matrix():
+    assert _ask_recursive(Q.invertible(MatAdd())) is None
+    assert _ask_recursive(Q.orthogonal(MatAdd())) is None
+    assert _ask_recursive(Q.unitary(MatAdd())) is None
+    assert _ask_recursive(Q.fullrank(MatAdd())) is None
+    assert _ask_recursive(Q.positive_definite(MatAdd())) is None
 
 def test_field_assumptions():
     X = MatrixSymbol('X', 4, 4)
