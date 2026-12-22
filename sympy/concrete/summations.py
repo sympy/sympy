@@ -807,19 +807,39 @@ class Sum(AddWithLimits, ExprWithIntLimits):
             if not eps or f.is_polynomial(i):
                 s = Add(*[f.subs(i, a + k) for k in range(m)])
             else:
+                finite_full = bool(b.is_Integer and a.is_Integer and b - a + 1 == m)
+                has_significant_term = False
+                prev_term_abs = S.Zero
                 term = f.subs(i, a)
                 if term:
-                    test = abs(term.evalf(3)) < eps
+                    term_abs = abs(term.evalf(3))
+                    test = term_abs < eps
                     if test == True:
-                        return s, abs(term)
+                        prev_term_abs = term_abs
                     elif not (test == False):
                         # a symbolic Relational class, can't go further
                         return term, S.Zero
+                    else:
+                        has_significant_term = True
+                        prev_term_abs = term_abs
                 s = term
                 for k in range(1, m):
                     term = f.subs(i, a + k)
-                    if abs(term.evalf(3)) < eps and term != 0:
-                        return s, abs(term)
+                    if term != 0:
+                        term_abs = abs(term.evalf(3))
+                        test = term_abs < eps
+                        if (
+                            not finite_full
+                            and has_significant_term
+                            and test == True
+                            and (term_abs < prev_term_abs) == True
+                        ):
+                            return s, abs(term)
+                        if test == False:
+                            has_significant_term = True
+                        prev_term_abs = term_abs
+                    else:
+                        prev_term_abs = S.Zero
                     s += term
             if b - a + 1 == m:
                 return s, S.Zero
