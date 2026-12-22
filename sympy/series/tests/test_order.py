@@ -532,3 +532,8 @@ def test_issue_31923():
     # Same safeguard at 0
     assert x**(2 - x) in O(x**2, (x, 0))
     assert O(x**(2 - x), (x, 0)) in O(x**2, (x, 0))
+
+    # A proof of containment from the exponents still holds when they
+    # depend on the limit variable, even if the limit cannot be evaluated
+    f = Function('f', positive=True)
+    assert n**(-f(n)) in bound
