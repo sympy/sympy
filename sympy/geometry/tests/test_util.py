@@ -1,4 +1,6 @@
 from __future__ import annotations
+from unittest.mock import patch
+
 import pytest
 from sympy.core.numbers import Float, pi
 from sympy.core.function import (Derivative, Function)
@@ -9,6 +11,7 @@ from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.geometry import Point, Point2D, Line, Polygon, Segment, convex_hull,\
     intersection, centroid, Point3D, Line3D, Ray, Ellipse, Circle
 from sympy.geometry.util import idiff, closest_points, farthest_points, _ordered_points, are_coplanar
+from sympy.printing.str import StrPrinter
 from sympy.solvers.solvers import solve
 from sympy.testing.pytest import raises
 
@@ -263,6 +266,15 @@ def test_farthest_points_unevaluated():
               Point(0.20000000000000004, 0.2, evaluate=False)):
         assert farthest_points(a, b, c, d) == expected
         assert farthest_points(d, c, b, a, a) == expected
+
+
+@pytest.mark.thread_unsafe(reason="changes global string printer settings")
+def test_point_distances_independent_of_print_precision():
+    a, b, c = [Point(x, 0.1, evaluate=False) for x in (0.1, 0.2, 0.3)]
+    d = Point(0.2, 0.3, evaluate=False)
+    with patch.dict(StrPrinter._global_settings, dps=30):
+        assert closest_points(a, b, c) == {(a, b), (b, c)}
+        assert farthest_points(a, c, d) == {(a, d), (d, c)}
 
 
 def test_distinct_unevaluated_points():

@@ -27,7 +27,7 @@ from sympy.core.numbers import Float, Rational
 from sympy.core.sorting import ordered
 from sympy.core.symbol import Symbol
 from sympy.core.singleton import S
-from sympy.external.mpmath import prec_to_dps
+from sympy.external.mpmath import prec_to_dps, to_str
 from sympy.polys.polytools import cancel, factor
 from sympy.utilities.iterables import is_sequence
 
@@ -308,7 +308,7 @@ def _original_points(points):
     replacements = {}
     for f in {f for p in points for f in p.atoms(Float)}:
         # Use the decimal value only if it round-trips at this Float's precision.
-        decimal = str(f)
+        decimal = to_str(f._mpf_, prec_to_dps(f._prec))
         if Float(decimal, precision=f._prec) == f:
             replacements[f] = Rational(decimal)
         else:
