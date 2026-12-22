@@ -103,6 +103,38 @@ def test_lll_linear_dependent():
         raises(DMRankError, lambda: not_basis.lll_transform())
 
 
+def test_lll_single_row_full_rank_apis():
+    for basis in [DM([[3, 4]], ZZ), DM([[2]], ZZ)]:
+        ddm = basis.rep.to_ddm()
+        sdm = basis.rep.to_sdm()
+
+        assert _ddm_lll(ddm)[0] == ddm
+        assert ddm_lll(ddm) == ddm
+        assert basis.rep.lll() == basis.rep
+        assert sdm.lll() == sdm
+        assert basis.lll() == basis
+
+        reduced, transform = _ddm_lll(ddm, return_transform=True)
+        assert reduced == ddm
+        assert transform.matmul(ddm) == reduced
+
+        reduced, transform = ddm_lll_transform(ddm)
+        assert reduced == ddm
+        assert transform.matmul(ddm) == reduced
+
+        reduced, transform = basis.rep.lll_transform()
+        assert reduced == basis.rep
+        assert transform.matmul(basis.rep) == reduced
+
+        reduced, transform = sdm.lll_transform()
+        assert reduced == sdm
+        assert transform.matmul(sdm) == reduced
+
+        reduced, transform = basis.lll_transform()
+        assert reduced == basis
+        assert transform.matmul(basis) == reduced
+
+
 def test_lll_wrong_delta():
     dummy_matrix = DomainMatrix.ones((3, 3), ZZ)
     for wrong_delta in [QQ(-1, 4), QQ(0, 1), QQ(1, 4), QQ(1, 1), QQ(100, 1)]:
