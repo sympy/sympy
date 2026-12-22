@@ -11,7 +11,7 @@ from sympy.core.cache import cached_property
 from sympy.core.exprtools import factor_terms
 from sympy.core.function import AppliedUndef, Derivative, diff, DefinedFunction, Function, expand, Subs, _mexpand
 from sympy.core.intfunc import igcd, ilcm
-from sympy.core.numbers import I, nan, oo, zoo
+from sympy.core.numbers import I, nan, oo, pi, zoo
 from sympy.core.relational import Equality, Eq
 from sympy.core.symbol import Symbol, Dummy, Wild
 from sympy.core.mul import Mul
@@ -3047,7 +3047,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             expr_u = stripped.subs(p_sym, u**(S.One / k)).subs(log_marker, log(u) / k)
             if not expr_u.has(p_sym):
                 for ps in self._solve_for_u(expr_u, u, C_sym, x, k):
-                    p_sols.append((ps, Ip))
+                    p_sols.append((ps, Ip, k))
 
             if (
                 p_sols
@@ -3059,12 +3059,12 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 Ip_neg_stripped = stripped.subs(p_sym, -q)
                 Ip_neg_branch = Ip.subs(log(p_sym), log(-p_sym))
                 if Ip_neg_stripped == stripped.subs(p_sym, q):
-                    p_sols.extend((-ps, Ip_neg_branch) for ps, _ in list(p_sols))
+                    p_sols.extend((-ps, Ip_neg_branch, k) for ps, _, _ in list(p_sols))
                 else:
                     expr_u_neg = Ip_neg_stripped.subs(q, u**(S.One / k)).subs(log_marker, log(u) / k)
                     if not expr_u_neg.has(q):
                         p_sols.extend(
-                            (-ps, Ip_neg_branch)
+                            (-ps, Ip_neg_branch, k)
                             for ps in self._solve_for_u(expr_u_neg, u, C_sym, x, k)
                         )
             return p_sols
@@ -3072,7 +3072,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         raw_psols = solve(C_sym + Ip - x, p_sym)
         for ps in raw_psols:
             if not ps.has(p_sym, Integral, CRootOf):
-                p_sols.append((ps, Ip))
+                p_sols.append((ps, Ip, S.One))
 
         if has_log_p and not F.has(log(p_sym)) and self._has_only_integer_powers(F, p_sym):
             q = Dummy('q', positive=True)
@@ -3082,7 +3082,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 q_sols = solve(C_sym + Ip_neg - x, q)
                 for qs in q_sols:
                     if not qs.has(q, Integral, CRootOf):
-                        p_sols.append((-qs, Ip_neg_branch))
+                        p_sols.append((-qs, Ip_neg_branch, S.One))
 
         return p_sols
 
@@ -3228,14 +3228,14 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 if sol not in solutions:
                     solutions.append(sol)
 
-            for ps, Ip_branch in list(p_sol_entries):
+            for ps, Ip_branch, power in list(p_sol_entries):
                 if ps.has(LambertW):
                     ps_neg_branch = ps.replace(
                         lambda w: isinstance(w, LambertW) and len(w.args) == 1 and w.args[0].could_extract_minus_sign(),
                         lambda w: LambertW(w.args[0], S.NegativeOne),
                     )
-                    if ps_neg_branch != ps and (ps_neg_branch, Ip_branch) not in p_sol_entries:
-                        p_sol_entries.append((ps_neg_branch, Ip_branch))
+                    if ps_neg_branch != ps and (ps_neg_branch, Ip_branch, power) not in p_sol_entries:
+                        p_sol_entries.append((ps_neg_branch, Ip_branch, power))
 
             if p_sol_entries:
                 self._branch_parametric_data.append((F, p_sol_entries, C_sym))
@@ -3244,7 +3244,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             else:
                 self._has_unhandled_branches = True
 
-            for ps, _ in p_sol_entries:
+            for ps, _, _ in p_sol_entries:
                 _append_eq(fx, F.subs(p_sym, ps).subs(C_sym, C1))
 
             F0 = F.subs(p_sym, S.Zero)
@@ -3255,7 +3255,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             if self._is_valid_const_sol(F_const):
                 _append_eq(fx, F_const)
 
-        if not solutions:
+        if self._has_unhandled_branches or not solutions:
             raise NotImplementedError(
                 f"The given ODE {self.ode_problem.eq} cannot be solved by the {self.hint} method"
             )
@@ -3305,7 +3305,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                             results.append(cand)
 
                 c1_by_ip = {}
-                for ps, Ip_branch in p_sol_entries:
+                for ps, Ip_branch, power in p_sol_entries:
                     if Ip_branch not in c1_by_ip:
                         C1_val = x0 - Ip_branch.subs(p_sym, p0)
                         c1_by_ip[Ip_branch] = (
@@ -3322,19 +3322,27 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                         )
                         if ps_neg_branch != ps:
                             ps_cands.append(ps_neg_branch)
+                    if not filter_real_p0 and power > 1:
+                        ps_cands.extend(
+                            exp(2*pi*I*m / power)*cand
+                            for cand in list(ps_cands)
+                            for m in range(1, int(power))
+                        )
                     for ps_cand in ps_cands:
                         p_at_x0 = ps_cand.subs({x: x0, C_sym: C1_val})
                         diff_p = p_at_x0 - p0
                         matched = False
                         y_rhs = F.subs(p_sym, ps_cand).subs(C_sym, C1_val)
-                        if diff_p.is_zero or simplify(diff_p).is_zero:
+                        if diff_p.is_zero:
                             matched = True
-                        elif diff_p.is_zero is not False and diff_p.is_number:
+                        elif diff_p.is_number:
                             val = diff_p.evalf()
                             if val.is_number and abs(val) < 1e-10:
                                 y_diff = y_rhs.subs(x, x0) - y0
                                 if y_diff.is_zero or (y_diff.is_number and abs(y_diff.evalf()) < 1e-10):
                                     matched = True
+                        elif simplify(diff_p).is_zero:
+                            matched = True
                         if matched:
                             cand = Eq(fx, y_rhs)
                             if isinstance(cand, Equality) and cand not in results:

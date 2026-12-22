@@ -1325,3 +1325,28 @@ def test_1st_autonomous_explicit_dep_const_validation_and_coeff_zero():
     assert Eq(f(x), S.Zero) in sol_complex
     assert any(s.has(LambertW(-2*exp(x - 2), -1)) for s in sol_complex)
     assert checkodesol(eq_complex, sol_complex, f(x)) == [(True, 0), (True, 0)]
+
+
+def test_1st_autonomous_explicit_dep_unhandled_septic():
+    p = f(x).diff(x)
+    raises(
+        NotImplementedError,
+        lambda: dsolve(p**7 + p**2 - f(x), f(x), hint='1st_autonomous_explicit_dep'),
+    )
+
+
+@slow
+def test_1st_autonomous_explicit_dep_complex_quintic_ics():
+    p = f(x).diff(x)
+    sol_quintic_imag = dsolve(
+        p**5 + p - f(x),
+        f(x),
+        hint='1st_autonomous_explicit_dep',
+        ics={f(0): 2*I},
+        simplify=False,
+    )
+    assert isinstance(sol_quintic_imag, list)
+    branch_i = [s for s in sol_quintic_imag if s.has(I*LambertW(5*exp(4*x + 5))**(S(1)/4))]
+    assert len(branch_i) == 1
+    assert abs(branch_i[0].rhs.subs(x, 0).evalf() - 2*I) < 1e-12
+    assert checkodesol(p**5 + p - f(x), branch_i[0], f(x)) == (True, 0)
