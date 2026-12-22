@@ -368,6 +368,13 @@ def test_imageset_symbolic_range():
         assert imageset(lambda x: x + 1, r) == ImageSet(Lambda(x, x + 1), r)
 
 
+def test_imageset_symbolic_step():
+    m = Symbol('m', integer=True, positive=True)
+    r = Range(0, 1, m + 1)
+    assert imageset(lambda x: x, r) == r
+    assert imageset(lambda x: x + 1, r).subs(m, 1).doit() == FiniteSet(1)
+
+
 def test_imageset_empty_range():
     assert imageset(lambda x: x, Range(0)) is S.EmptySet
     assert imageset(lambda x: x + 1, Range(0)) is S.EmptySet
