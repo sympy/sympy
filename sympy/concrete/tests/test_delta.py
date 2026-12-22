@@ -501,9 +501,14 @@ def test_extract_delta():
 
 
 def test_deltasummation_integrality():
+    a = symbols("a")
     assert ds(KD(2*k, 1), (k, 0, 3)) == 0
-    for sym in (j, symbols("a")):
+    assert ds(KD(2*a, 1), (a, S.Half, S(3)/2)) == 1
+    assert ds(KD(2*a, 2), (a, S.Half, S(3)/2)) == 0
+    for sym in (j, symbols("b")):
         res = ds(KD(2*k, sym), (k, 0, 3))
         assert [res.subs(sym, v) for v in (-2, 0, 1, 2, 5, 6, 8)] == [0, 1, 0, 1, 0, 1, 0]
+        res_half = ds(KD(2*a, sym), (a, S.Half, S(3)/2))
+        assert [res_half.subs(sym, v) for v in (0, 1, 2, 3, 4)] == [0, 1, 0, 1, 0]
         res_inf = ds(KD(2*k, sym), (k, -oo, oo))
         assert [res_inf.subs(sym, v) for v in (-2, -1, 0, 1, 2)] == [1, 0, 1, 0, 1]

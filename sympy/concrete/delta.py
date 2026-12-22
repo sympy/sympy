@@ -10,7 +10,7 @@ References
 from __future__ import annotations
 from .products import product
 from .summations import Sum, summation
-from sympy.core import Add, Mul, S, Dummy, Eq, Mod
+from sympy.core import Add, Mul, S, Dummy, Eq, Mod, sympify
 from sympy.logic.boolalg import And
 from sympy.core.cache import cacheit
 from sympy.core.sorting import default_sort_key
@@ -321,10 +321,12 @@ def deltasummation(f, limit, no_piecewise=False):
     elif len(solns) != 1:
         return Sum(f, limit)
     value = solns[0]
-    if value.is_integer is False:
+    offset = value if sympify(limit[1]).is_infinite else value - limit[1]
+    if offset.is_integer is False:
         return S.Zero
-    if value.is_integer is None:
-        int_cond = Eq(Mod(value, 1), 0)
+    coeff = (delta.args[0] - delta.args[1]).coeff(x)
+    if offset.is_integer is None and abs(coeff) != 1:
+        int_cond = Eq(Mod(offset, 1), 0)
         if no_piecewise:
             return Piecewise((expr.subs(x, value), int_cond), (S.Zero, True))
         cond = And(Interval(*limit[1:3]).as_relational(value), int_cond)
