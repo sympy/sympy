@@ -3106,34 +3106,18 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         if eq_yp.has(fx, x) or y_sym not in eq_yp.free_symbols or p_sym not in eq_yp.free_symbols:
             return False
 
-        # Avoid invoking nonlinear solve on equations already linear in y.
-        try:
-            rhs, lhs_terms = _lin_eq2dict(eq_yp, {y_sym})
-        except PolyNonlinearError:
-            num = eq_yp.as_numer_denom()[0]
-            if num.is_polynomial(y_sym):
-                content = Poly(num, y_sym).content()
-                if content.has(p_sym) and solve(content, p_sym):
-                    return False
-            else:
-                indep, _ = num.as_independent(y_sym, as_Add=False)
-                if indep.has(p_sym) and solve(indep, p_sym):
-                    return False
-            try:
-                F_branches = solve(eq_yp, y_sym, simplify=False)
-            except NotImplementedError:
+        num, den = eq_yp.as_numer_denom()
+        if den.has(y_sym) or not num.is_polynomial(y_sym):
+            return False
+
+        F_branches = []
+        for term in Mul.make_args(num):
+            if not term.has(y_sym, p_sym):
+                continue
+            branch = Poly(term, y_sym)
+            if branch.degree() != 1 or branch.LC().has(p_sym):
                 return False
-        else:
-            coeff = lhs_terms.get(y_sym, S.Zero)
-            if coeff.is_zero or coeff.has(y_sym) or rhs.has(y_sym):
-                return False
-            if coeff.has(p_sym):
-                for p_root in solve(coeff, p_sym):
-                    if not p_root.has(p_sym):
-                        rhs_at_root = rhs.subs(p_sym, p_root)
-                        if rhs_at_root.is_zero or simplify(rhs_at_root).is_zero:
-                            return False
-            F_branches = [-rhs / coeff]
+            F_branches.append(-branch.TC() / branch.LC())
 
         valid_branches = []
         const_branches = []
@@ -3261,6 +3245,54 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             )
         return solutions
 
+    @staticmethod
+    def _matches_lambertw_ic(ps_cand, x, x0, C_sym, C1_val, p0):
+        w_nodes = list(ps_cand.atoms(LambertW))
+        if len(w_nodes) != 1:
+            return False
+        w_node = w_nodes[0]
+        if len(w_node.args) not in (1, 2):
+            return False
+        k_cur = w_node.args[1] if len(w_node.args) == 2 else S.Zero
+        arg_val = w_node.args[0].subs({x: x0, C_sym: C1_val})
+        w_sym = Dummy('w')
+        ps_in_w = ps_cand.subs(w_node, w_sym).subs({x: x0, C_sym: C1_val})
+        if ps_in_w.has(LambertW):
+            return False
+        try:
+            w0_cands = solve(ps_in_w - p0, w_sym)
+        except NotImplementedError:
+            return False
+        for w0 in w0_cands:
+            if w0.has(w_sym):
+                continue
+            if w0.is_zero:
+                if arg_val.is_zero and k_cur == S.Zero:
+                    return True
+                continue
+            if arg_val.is_zero:
+                continue
+            ratio = w0*exp(w0) / arg_val - 1
+            if (w0*exp(w0) - arg_val).is_zero or ratio.is_zero:
+                arg_ok = True
+            else:
+                ratio_s = simplify(ratio) if ratio.is_zero is None else ratio
+                arg_ok = ratio_s.is_zero is True
+            if not arg_ok:
+                continue
+            if w0.is_real is True:
+                if w0 > S.NegativeOne:
+                    if k_cur == S.Zero:
+                        return True
+                elif w0 < S.NegativeOne:
+                    if k_cur == S.NegativeOne:
+                        return True
+                elif k_cur in (S.Zero, S.NegativeOne):
+                    return True
+            elif (LambertW(arg_val, k_cur) - w0).is_zero:
+                return True
+        return False
+
     def _solve_ics(self, ics):
         if not self._branch_parametric_data or self._has_unhandled_branches or len(ics) != 1:
             return None
@@ -3333,15 +3365,11 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                         diff_p = p_at_x0 - p0
                         matched = False
                         y_rhs = F.subs(p_sym, ps_cand).subs(C_sym, C1_val)
-                        if diff_p.is_zero:
-                            matched = True
-                        elif diff_p.is_number:
-                            val = diff_p.evalf()
-                            if val.is_number and abs(val) < 1e-10:
-                                y_diff = y_rhs.subs(x, x0) - y0
-                                if y_diff.is_zero or (y_diff.is_number and abs(y_diff.evalf()) < 1e-10):
-                                    matched = True
-                        elif simplify(diff_p).is_zero:
+                        if ps_cand.has(LambertW):
+                            matched = self._matches_lambertw_ic(
+                                ps_cand, x, x0, C_sym, C1_val, p0
+                            )
+                        elif diff_p.is_zero or simplify(diff_p).is_zero:
                             matched = True
                         if matched:
                             cand = Eq(fx, y_rhs)

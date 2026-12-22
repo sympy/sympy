@@ -1309,9 +1309,8 @@ def test_1st_autonomous_explicit_dep_const_validation_and_coeff_zero():
     assert Eq(f(x), C1) in dsolve(eq_nl_slope, f(x))
 
     a = Symbol('a')
-    raises(
-        NotImplementedError,
-        lambda: dsolve((p + exp(exp(p)) - a)*f(x) - 1, f(x), hint='1st_autonomous_explicit_dep'),
+    assert '1st_autonomous_explicit_dep' not in classify_ode(
+        (p + exp(exp(p)) - a)*f(x) - 1, f(x)
     )
 
     eq_partial_abs = (f(x) - p**2)*(f(x) - Abs(p))
@@ -1345,8 +1344,24 @@ def test_1st_autonomous_explicit_dep_complex_quintic_ics():
         ics={f(0): 2*I},
         simplify=False,
     )
-    assert isinstance(sol_quintic_imag, list)
-    branch_i = [s for s in sol_quintic_imag if s.has(I*LambertW(5*exp(4*x + 5))**(S(1)/4))]
-    assert len(branch_i) == 1
-    assert abs(branch_i[0].rhs.subs(x, 0).evalf() - 2*I) < 1e-12
-    assert checkodesol(p**5 + p - f(x), branch_i[0], f(x)) == (True, 0)
+    assert not isinstance(sol_quintic_imag, list)
+    assert sol_quintic_imag.has(I*LambertW(5*exp(4*x + 5))**(S(1)/4))
+    assert abs(sol_quintic_imag.rhs.subs(x, 0).evalf() - 2*I) < 1e-12
+    assert checkodesol(p**5 + p - f(x), sol_quintic_imag, f(x)) == (True, 0)
+
+
+def test_1st_autonomous_explicit_dep_explicit_only_and_exact_lambertw_ics():
+    p = f(x).diff(x)
+    assert '1st_autonomous_explicit_dep' not in classify_ode(sqrt(f(x)) - p, f(x))
+    assert '1st_autonomous_explicit_dep' not in classify_ode(sqrt(f(x)) - p**2 + 2, f(x))
+    assert '1st_autonomous_explicit_dep' not in classify_ode(
+        (f(x) - p**2)*(f(x)**5 + f(x) - p), f(x)
+    )
+    assert classify_ode(p**2 + p - f(x)**2, f(x)) == ('lie_group',)
+    assert len(dsolve(p**2 + p - f(x)**2, f(x))) == 2
+
+    v = -Rational(1, 4) + Rational(1, 10**22)
+    sol_v = dsolve(p**2 + p - f(x), f(x), ics={f(0): v})
+    assert len(sol_v) == 2
+    assert any(s.has(LambertW(-Rational(50000000001, 50000000000)*exp(x - Rational(50000000001, 50000000000)), -1)) for s in sol_v)
+    assert any(s.has(LambertW(-Rational(49999999999, 50000000000)*exp(x - Rational(49999999999, 50000000000)))) for s in sol_v)
