@@ -194,12 +194,14 @@ class GrayCode(Basic):
             start = GrayCode.unrank(self.n, hints["rank"])
         if start is not None:
             self._current = start
+            self._rank = None
         current = self.current
         graycode_bin = gray_to_bin(current)
         if len(graycode_bin) > self.n:
             raise ValueError('Gray code start has length %i but should '
             'not be greater than %i' % (len(graycode_bin), bits))
         self._current = int(current, 2)
+        self._rank = None
         graycode_int = int(''.join(graycode_bin), 2)
         for i in range(graycode_int, 1 << bits):
             if self._skip:
@@ -209,7 +211,9 @@ class GrayCode(Basic):
             bbtc = (i ^ (i + 1))
             gbtc = (bbtc ^ (bbtc >> 1))
             self._current = (self._current ^ gbtc)
+            self._rank = None
         self._current = 0
+        self._rank = None
 
     def skip(self):
         """
