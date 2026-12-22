@@ -459,7 +459,8 @@ class sin(TrigonometricFunction):
     def _eval_rewrite_as_exp(self, arg, **kwargs):
         from sympy.functions.elementary.hyperbolic import HyperbolicFunction
         I = S.ImaginaryUnit
-        if isinstance(arg, (TrigonometricFunction, HyperbolicFunction)):
+        if (kwargs.get('deep', True)
+                and isinstance(arg, (TrigonometricFunction, HyperbolicFunction))):
             arg = arg.func(arg.args[0]).rewrite(exp)
         return (exp(arg*I) - exp(-arg*I))/(2*I)
 
@@ -813,7 +814,8 @@ class cos(TrigonometricFunction):
     def _eval_rewrite_as_exp(self, arg, **kwargs):
         I = S.ImaginaryUnit
         from sympy.functions.elementary.hyperbolic import HyperbolicFunction
-        if isinstance(arg, (TrigonometricFunction, HyperbolicFunction)):
+        if (kwargs.get('deep', True)
+                and isinstance(arg, (TrigonometricFunction, HyperbolicFunction))):
             arg = arg.func(arg.args[0]).rewrite(exp, **kwargs)
         return (exp(arg*I) + exp(-arg*I))/2
 
@@ -1234,7 +1236,8 @@ class tan(TrigonometricFunction):
     def _eval_rewrite_as_exp(self, arg, **kwargs):
         I = S.ImaginaryUnit
         from sympy.functions.elementary.hyperbolic import HyperbolicFunction
-        if isinstance(arg, (TrigonometricFunction, HyperbolicFunction)):
+        if (kwargs.get('deep', True)
+                and isinstance(arg, (TrigonometricFunction, HyperbolicFunction))):
             arg = arg.func(arg.args[0]).rewrite(exp)
         neg_exp, pos_exp = exp(-arg*I), exp(arg*I)
         return I*(neg_exp - pos_exp)/(neg_exp + pos_exp)
@@ -1526,7 +1529,8 @@ class cot(TrigonometricFunction):
     def _eval_rewrite_as_exp(self, arg, **kwargs):
         from sympy.functions.elementary.hyperbolic import HyperbolicFunction
         I = S.ImaginaryUnit
-        if isinstance(arg, (TrigonometricFunction, HyperbolicFunction)):
+        if (kwargs.get('deep', True)
+                and isinstance(arg, (TrigonometricFunction, HyperbolicFunction))):
             arg = arg.func(arg.args[0]).rewrite(exp, **kwargs)
         neg_exp, pos_exp = exp(-arg*I), exp(arg*I)
         return I*(pos_exp + neg_exp)/(pos_exp - neg_exp)
@@ -1712,10 +1716,10 @@ class ReciprocalTrigonometricFunction(TrigonometricFunction):
         t = self._call_reciprocal(method_name, *args, **kwargs)
         return 1/t if t is not None else t
 
-    def _rewrite_reciprocal(self, method_name, arg):
+    def _rewrite_reciprocal(self, method_name, arg, **kwargs):
         # Special handling for rewrite functions. If reciprocal rewrite returns
         # unmodified expression, then return None
-        t = self._call_reciprocal(method_name, arg)
+        t = self._call_reciprocal(method_name, arg, **kwargs)
         if t is not None and t != self._reciprocal_of(arg):
             return 1/t
 
@@ -1727,7 +1731,7 @@ class ReciprocalTrigonometricFunction(TrigonometricFunction):
         return -self._calculate_reciprocal("fdiff", argindex)/self**2
 
     def _eval_rewrite_as_exp(self, arg, **kwargs):
-        return self._rewrite_reciprocal("_eval_rewrite_as_exp", arg)
+        return self._rewrite_reciprocal("_eval_rewrite_as_exp", arg, **kwargs)
 
     def _eval_rewrite_as_Pow(self, arg, **kwargs):
         return self._rewrite_reciprocal("_eval_rewrite_as_Pow", arg)
