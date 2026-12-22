@@ -9,6 +9,42 @@ from sympy.sets.sets import Complement
 from sympy.utilities.iterables import uniq, is_sequence
 
 
+@cacheit
+def _rational_cost(u, x):
+    """Weight exact rational expressions, counting powers once per factor."""
+    if u == x or u.is_Rational:
+        return 1
+    if u.func in (Add, Mul):
+        return 1 + sum(_rational_cost(a, x) for a in u.args)
+    if u.is_Pow and u.exp.is_Integer and u.exp:
+        return 1 + abs(int(u.exp))*_rational_cost(u.base, x)
+    return S.Infinity
+
+
+def _exp_difference_leadterm(expr, x, subs=()):
+    """Leading term of c*(exp(u) - 1) in the local variable x."""
+    offset, term = expr.as_coeff_Add(rational=True)
+    c, f = term.as_coeff_Mul(rational=True)
+    if not offset or f.func is not exp or c != -offset:
+        return None
+
+    from sympy.polys.domains import QQ
+    u = f.args[0]
+    if _rational_cost(u, next(iter(subs), x)) > 128:
+        return None
+    try:
+        r = QQ.frac_field(x).from_sympy(u.subs(subs))
+    except (ValueError, ZeroDivisionError):
+        return None
+
+    # In reduced form u = p/q vanishes iff p(0) = 0 and q(0) != 0.
+    # Then exp(u) - 1 ~ u, so only p needs a leading-term expansion.
+    q0 = r.denom(0)
+    if q0 and not r.numer(0):
+        return c*r.numer.as_expr().as_leading_term(x)/q0
+    return None
+
+
 class Order(Expr):
     r""" Represents the limiting behavior of some function.
 
@@ -201,7 +237,11 @@ class Order(Expr):
                 rs = ()
                 ps = list(point)
 
-            expr = expr.subs(s)
+            lt = None
+            if (expr.is_Add and len(variables) == 1 and variables[0].is_commutative
+                    and (point[0].is_Rational or point[0] in (S.Infinity, S.NegativeInfinity))):
+                lt = _exp_difference_leadterm(expr, next(iter(rs), variables[0]), s)
+            expr = expr.subs(s) if lt is None else lt
 
             if expr.is_Add:
                 expr = expr.factor()

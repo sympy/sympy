@@ -350,6 +350,69 @@ def test_issue_6753():
     assert (1 + x**2)**10000*O(x) == O(x)
 
 
+def test_order_exponential_cancellation():
+    n = Symbol('n', positive=True, integer=True)
+    h = exp(1/n) - 1
+    assert O(h, (n, oo)) == O(1/n, (n, oo))
+    assert O(2*h, (n, oo)) == O(h, (n, oo))
+    assert 1 not in O(h, (n, oo))
+    assert h in O(1/n, (n, oo))
+    assert O(3 - 3*exp(1/n**2), (n, oo)) == O(n**-2, (n, oo))
+    assert O(exp(1/(n + 1)) - 1, (n, oo)) == O(1/n, (n, oo))
+    assert O(exp(1/n + 1/n**2) - 1, (n, oo)) == O(1/n, (n, oo))
+    assert O(exp(1/n - 1/(n + 1)) - 1, (n, oo)) == O(n**-2, (n, oo))
+    assert O(exp(n/(n**2 + 1)) - 1, (n, oo)) == O(1/n, (n, oo))
+    assert O(exp(n - n**3/(n**2 + 1)) - 1, (n, oo)) == O(1/n, (n, oo))
+    assert O(exp(n/(n + 1)) - 1, (n, oo)) == O(1, (n, oo))
+    assert O(exp(x**2/(x**2 + x)) - 1, x) == O(x, x)
+    assert O(exp(x) - 1, x) == O(x, x)
+    assert O(exp(n) - 1, (n, oo)) == O(exp(n), (n, oo))
+    assert O(exp(1/n) + 1, (n, oo)) == O(1, (n, oo))
+    assert O(exp(1 + 1/n) - 1, (n, oo)) == O(1, (n, oo))
+
+
+def test_order_exponential_zero_coefficient():
+    # Both coefficients vanish, but the symbolic one needs factoring.
+    for c in ((sqrt(2) - 1)*(sqrt(2) + 1) - 1,
+              (y + 1)**2 - y**2 - 2*y - 1):
+        assert O(c*exp(x) - c, x) == O(0, x)
+        assert x not in O(c*exp(x) - c, x)
+
+
+def test_order_exponential_inexact_argument():
+    # Substitution at a float can also round away a nonzero constant.
+    f = exp(x - 1 - Rational(1, 10**18)) - 1
+    assert O(f, (x, S(1.0))).expr == 1
+
+    # The constant term of u is 1/(10**18 + 1) for both values of k.
+    for k in (1, 2):
+        u = 1/(x + 1.0) - 1/(k*x + 1 + Rational(1, 10**18))
+        assert O(exp(u) - 1, x) == O(1, x)
+        assert 1 in O(exp(u) - 1, x)
+
+
+def test_order_exponential_exact_domain():
+    a = Rational(1, 2)
+    f = exp((2*x - 1)**3/(1 + x**2)) - 1
+    assert O(f, (x, a)) == O((x - a)**3, (x, a))
+    assert O(exp(1/x - 1/(x + x**3)) - 1, x) == O(x, x)
+    assert O(exp(x/(1 + x**2)) - 1, (x, -oo)) == O(1/x, (x, -oo))
+    zero = (x + 1)**2 - x**2 - 2*x - 1
+    assert O(exp(zero) - 1, x) == O(0, x)
+
+    # Boundary cases of the shortcut: expressions it does not handle
+    # keep the result of the existing path.
+    assert O(2*exp(x) - 2, x) == O(x, x)
+    assert O(f.subs(x, x + a), x) == O(x**3, x)
+    assert O(exp(x + a) - 1, x) == O(1, x)
+    assert O(exp(1/x) - 1, x) == O(exp(1/x), x)
+    for u in [x + 1, 1/(1/zero + 1/x), x**10000, x*y, sqrt(x),
+              x*sin(1), x*sqrt(2), x*Symbol('a', rational=True), 1.0*x]:
+        assert O(exp(u) - 1, x) == O(1, x)
+    for c in [I, pi, 1.0, Symbol('a', nonzero=True), Symbol('b', zero=True)]:
+        assert O(c*exp(x) - c, x) == O(x, x)
+
+
 def test_order_at_infinity():
     assert Order(1 + x, (x, oo)) == Order(x, (x, oo))
     assert Order(3*x, (x, oo)) == Order(x, (x, oo))
