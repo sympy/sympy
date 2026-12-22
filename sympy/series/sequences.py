@@ -142,17 +142,8 @@ class SeqBase(Basic):
         >>> SeqPer((1, 2, 3), (-oo, 0))._ith_point(5)
         -5
         """
-        if self.start is S.NegativeInfinity:
-            initial = self.stop
-        else:
-            initial = self.start
-
-        if self.start is S.NegativeInfinity:
-            step = -1
-        else:
-            step = 1
-
-        return initial + i*step
+        return self.stop - i if self.start is S.NegativeInfinity \
+            else self.start + i
 
     def _add(self, other):
         """
@@ -381,11 +372,10 @@ class SeqBase(Basic):
         coeffs = [EX.to_sympy(-C[i]) if i < len(C) else S.Zero for i in range(1, L+1)]
         if gfvar is None:
             return coeffs
-        l = len(coeffs)
-        n, d = x[l-1]*gfvar**(l-1), 1 - coeffs[l-1]*gfvar**l
-        for i in range(l-1):
+        n, d = x[L-1]*gfvar**(L-1), 1 - coeffs[L-1]*gfvar**L
+        for i in range(L-1):
             n += x[i]*gfvar**i
-            for j in range(l-i-1):
+            for j in range(L-i-1):
                 n -= coeffs[i]*x[j]*gfvar**(i+j+1)
             d -= coeffs[i]*gfvar**(i+1)
         return coeffs, simplify(factor(n)/factor(d))
@@ -532,10 +522,7 @@ class SeqPer(SeqExpr):
 
         def _find_x(periodical):
             free = periodical.free_symbols
-            if len(periodical.free_symbols) == 1:
-                return free.pop()
-            else:
-                return Dummy('k')
+            return free.pop() if len(free) == 1 else Dummy('k')
 
         x, start, stop = None, None, None
         if limits is None:
@@ -613,22 +600,10 @@ class SeqPer(SeqExpr):
                 return None
 
         def _shift(seq):
-            if align_to_stop:
-                if seq.start is S.NegativeInfinity:
-                    shift_expr = seq.stop - stop
-                    direction = 1
-                else:
-                    shift_expr = stop - seq.start
-                    direction = -1
-            else:
-                if seq.start is S.NegativeInfinity:
-                    shift_expr = seq.stop - start
-                    direction = -1
-                else:
-                    shift_expr = start - seq.start
-                    direction = 1
-            shift_int = _as_int(shift_expr)
-            return shift_int, direction
+            is_left = seq.start is S.NegativeInfinity
+            anchor = stop if align_to_stop else start
+            shift = seq.stop - anchor if is_left else anchor - seq.start
+            return _as_int(shift), 1 if is_left == align_to_stop else -1
 
         shift1, dir1 = _shift(self)
         shift2, dir2 = _shift(other)
@@ -1057,12 +1032,64 @@ class SeqExprOp(SeqBase):
     @property
     def variables(self):
         """Cumulative of all the bound variables"""
-        return tuple(flatten([a.variables for a in self.args]))
+        return tuple(v for a in self.args for v in a.variables)
 
     @property
     def length(self):
         return self.stop - self.start + 1
 
+    _reduce_op = None
+
+    @staticmethod
+    def _flatten(args, cls): # adapted from sympy.sets.sets.Union
+        flat = []
+
+        def visit(arg):
+            if isinstance(arg, cls):
+                for a in arg.args:
+                    visit(a)
+            elif isinstance(arg, SeqBase):
+                flat.append(arg)
+            elif iterable(arg):
+                for a in arg:
+                    visit(a)
+            else:
+                raise TypeError("Input must be Sequences or "
+                                " iterables of Sequences")
+
+        visit(args)
+        return flat
+
+    @classmethod
+    def reduce(cls, args):
+        """Simplify :class:`SeqExprOp` using known rules.
+
+        Iterates through all pairs and ask the constituent
+        sequences if they can simplify themselves with any other constituent.
+
+        Notes
+        =====
+
+        adapted from ``Union.reduce``
+
+        """
+        while True:
+            for i, s in enumerate(args):
+                for j, t in enumerate(args):
+                    if i == j:
+                        continue
+                    new_seq = getattr(s, cls._reduce_op)(t)
+                    # This returns None if s does not know how to add/multiply
+                    # with t. Returns the newly added sequence otherwise
+                    if new_seq is not None:
+                        args = [a for a in args if a not in (s, t)]
+                        args.append(new_seq)
+                        break
+                else: continue
+                break
+            else: break
+
+        return args.pop() if len(args) == 1 else cls(args, evaluate=False)
 
 class SeqAdd(SeqExprOp):
     """Represents term-wise addition of sequences.
@@ -1093,24 +1120,11 @@ class SeqAdd(SeqExprOp):
     sympy.series.sequences.SeqMul
     """
 
+    _reduce_op = '_add'
+
     def __new__(cls, *args, **kwargs):
         evaluate = kwargs.get('evaluate', global_parameters.evaluate)
-
-        # flatten inputs
-        args = list(args)
-
-        # adapted from sympy.sets.sets.Union
-        def _flatten(arg):
-            if isinstance(arg, SeqBase):
-                if isinstance(arg, SeqAdd):
-                    return sum(map(_flatten, arg.args), [])
-                else:
-                    return [arg]
-            if iterable(arg):
-                return sum(map(_flatten, arg), [])
-            raise TypeError("Input must be Sequences or "
-                            " iterables of Sequences")
-        args = _flatten(args)
+        args = SeqExprOp._flatten(args, cls)
 
         args = [a for a in args if a is not S.EmptySequence]
 
@@ -1128,42 +1142,6 @@ class SeqAdd(SeqExprOp):
         args = list(ordered(args, SeqBase._start_key))
 
         return Basic.__new__(cls, *args)
-
-    @staticmethod
-    def reduce(args):
-        """Simplify :class:`SeqAdd` using known rules.
-
-        Iterates through all pairs and ask the constituent
-        sequences if they can simplify themselves with any other constituent.
-
-        Notes
-        =====
-
-        adapted from ``Union.reduce``
-
-        """
-        new_args = True
-        while new_args:
-            for id1, s in enumerate(args):
-                new_args = False
-                for id2, t in enumerate(args):
-                    if id1 == id2:
-                        continue
-                    new_seq = s._add(t)
-                    # This returns None if s does not know how to add
-                    # with t. Returns the newly added sequence otherwise
-                    if new_seq is not None:
-                        new_args = [a for a in args if a not in (s, t)]
-                        new_args.append(new_seq)
-                        break
-                if new_args:
-                    args = new_args
-                    break
-
-        if len(args) == 1:
-            return args.pop()
-        else:
-            return SeqAdd(args, evaluate=False)
 
     def _eval_coeff(self, pt):
         """adds up the coefficients of all the sequences at point pt"""
@@ -1205,24 +1183,11 @@ class SeqMul(SeqExprOp):
     sympy.series.sequences.SeqAdd
     """
 
+    _reduce_op = '_mul'
+
     def __new__(cls, *args, **kwargs):
         evaluate = kwargs.get('evaluate', global_parameters.evaluate)
-
-        # flatten inputs
-        args = list(args)
-
-        # adapted from sympy.sets.sets.Union
-        def _flatten(arg):
-            if isinstance(arg, SeqBase):
-                if isinstance(arg, SeqMul):
-                    return sum(map(_flatten, arg.args), [])
-                else:
-                    return [arg]
-            elif iterable(arg):
-                return sum(map(_flatten, arg), [])
-            raise TypeError("Input must be Sequences or "
-                            " iterables of Sequences")
-        args = _flatten(args)
+        args = SeqExprOp._flatten(args, cls)
 
         # Multiplication of no sequences is EmptySequence
         if not args:
@@ -1238,45 +1203,6 @@ class SeqMul(SeqExprOp):
         args = list(ordered(args, SeqBase._start_key))
 
         return Basic.__new__(cls, *args)
-
-    @staticmethod
-    def reduce(args):
-        """Simplify a :class:`SeqMul` using known rules.
-
-        Explanation
-        ===========
-
-        Iterates through all pairs and ask the constituent
-        sequences if they can simplify themselves with any other constituent.
-
-        Notes
-        =====
-
-        adapted from ``Union.reduce``
-
-        """
-        new_args = True
-        while new_args:
-            for id1, s in enumerate(args):
-                new_args = False
-                for id2, t in enumerate(args):
-                    if id1 == id2:
-                        continue
-                    new_seq = s._mul(t)
-                    # This returns None if s does not know how to multiply
-                    # with t. Returns the newly multiplied sequence otherwise
-                    if new_seq is not None:
-                        new_args = [a for a in args if a not in (s, t)]
-                        new_args.append(new_seq)
-                        break
-                if new_args:
-                    args = new_args
-                    break
-
-        if len(args) == 1:
-            return args.pop()
-        else:
-            return SeqMul(args, evaluate=False)
 
     def _eval_coeff(self, pt):
         """multiplies the coefficients of all the sequences at point pt"""
