@@ -21,10 +21,10 @@ from sympy.solvers.ode import (classify_ode,
 from sympy.solvers.ode.subscheck import checkodesol
 from sympy.solvers.ode.ode import (classify_sysode,
     constant_renumber, constantsimp, get_numbered_constants, solve_ics,
-    _get_constant_solutions)
+    _get_constant_solutions, SingleODEProblem)
 
 from sympy.solvers.ode.nonhomogeneous import _undetermined_coefficients_match
-from sympy.solvers.ode.single import LinearCoefficients
+from sympy.solvers.ode.single import FirstAutonomousExplicitDep, LinearCoefficients
 from sympy.solvers.deutils import ode_order
 from sympy.testing.pytest import XFAIL, raises, slow, SKIP
 from sympy.utilities.misc import filldedent
@@ -1368,3 +1368,26 @@ def test_1st_autonomous_explicit_dep_exact_lambertw_ics():
     assert len(sol_v) == 2
     assert any(s.has(LambertW(-Rational(50000000001, 50000000000)*exp(x - Rational(50000000001, 50000000000)), -1)) for s in sol_v)
     assert any(s.has(LambertW(-Rational(49999999999, 50000000000)*exp(x - Rational(49999999999, 50000000000)))) for s in sol_v)
+
+
+def test_1st_autonomous_explicit_dep_symbolic_lambertw_ics():
+    p = f(x).diff(x)
+    a_nz = Symbol('a', real=True, nonzero=True)
+    s1 = FirstAutonomousExplicitDep(SingleODEProblem(p**3 + p - f(x), f(x), x))
+    assert s1.matches()
+    s1.get_general_solution()
+    assert s1._solve_ics({f(0): a_nz**3 + a_nz}) is None
+
+    a_pos = Symbol('a', positive=True)
+    s1p = FirstAutonomousExplicitDep(SingleODEProblem(p**3 + p - f(x), f(x), x))
+    assert s1p.matches()
+    s1p.get_general_solution()
+    sol_pos = s1p._solve_ics({f(0): a_pos**3 + a_pos})
+    assert sol_pos is not None and len(sol_pos) == 1
+    assert sol_pos[0].has(LambertW(3*a_pos**2*exp(3*a_pos**2 + 2*x)))
+
+    a_real = Symbol('a', real=True)
+    s2 = FirstAutonomousExplicitDep(SingleODEProblem(p**2 + p - f(x), f(x), x))
+    assert s2.matches()
+    s2.get_general_solution()
+    assert s2._solve_ics({f(0): (a_real**2 - 1)/4}) is None

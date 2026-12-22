@@ -3266,6 +3266,9 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         for w0 in w0_cands:
             if w0.has(w_sym):
                 continue
+            p_check = ps_in_w.subs(w_sym, w0) - p0
+            if not (p_check.is_zero or (p_check.is_zero is None and simplify(p_check).is_zero)):
+                continue
             if w0.is_zero:
                 if arg_val.is_zero and k_cur == S.Zero:
                     return True
@@ -3281,13 +3284,14 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             if not arg_ok:
                 continue
             if w0.is_real is True:
-                if w0 > S.NegativeOne:
+                shift = w0 + S.One
+                if shift.is_positive is True:
                     if k_cur == S.Zero:
                         return True
-                elif w0 < S.NegativeOne:
+                elif shift.is_negative is True:
                     if k_cur == S.NegativeOne:
                         return True
-                elif k_cur in (S.Zero, S.NegativeOne):
+                elif shift.is_zero is True and k_cur in (S.Zero, S.NegativeOne):
                     return True
             elif (LambertW(arg_val, k_cur) - w0).is_zero:
                 return True
