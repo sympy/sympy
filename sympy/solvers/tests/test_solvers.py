@@ -2803,3 +2803,12 @@ def test_issue_25849():
     eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
         - c**2/(48*d + 48*c) + c/48)
     assert solve([x*a - x*b, eq], x) == {x: 0}
+
+def test_issue_31879():
+    z = Symbol('z', complex=True)
+    w = Symbol('w')
+    for u in (z, w):
+        assert solve([re(u) - I, im(u)], u, dict=True) == []
+        assert solve([im(u)**2 + 1, re(u) - 1], u, dict=True) == []
+    assert solve([re(z) - 1, im(z) - 2], z, dict=True) == [
+        {z: 1 + 2*I, re(z): 1, im(z): 2}]
