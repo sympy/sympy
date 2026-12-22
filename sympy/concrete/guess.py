@@ -127,6 +127,11 @@ def find_simple_recurrence(v, A=Function('a'), N=Symbol('n')):
     >>> find_simple_recurrence(a, A=Function('f'), N=Symbol('i'))
     -8*f(i) + 3*f(i + 1) - 5*f(i + 2) + f(i + 3)
 
+    See Also
+    ========
+
+    sympy.series.sequences.SeqBase.find_linear_recurrence: supports sequences
+    whose terms are arbitrary expressions.
     """
     p = find_simple_recurrence_vector(v)
     n = len(p)
