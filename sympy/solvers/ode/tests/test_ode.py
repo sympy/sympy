@@ -1391,3 +1391,8 @@ def test_1st_autonomous_explicit_dep_symbolic_lambertw_ics():
     assert s2.matches()
     s2.get_general_solution()
     assert s2._solve_ics({f(0): (a_real**2 - 1)/4}) is None
+
+    s6 = FirstAutonomousExplicitDep(SingleODEProblem(p**6 + p - f(x), f(x), x))
+    assert s6.matches()
+    s6.get_general_solution()
+    raises(NotImplementedError, lambda: s6._solve_ics({f(0): a_pos**6 + a_pos}))

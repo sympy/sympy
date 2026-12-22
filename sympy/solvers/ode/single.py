@@ -3259,10 +3259,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         ps_in_w = ps_cand.subs(w_node, w_sym).subs({x: x0, C_sym: C1_val})
         if ps_in_w.has(LambertW):
             return False
-        try:
-            w0_cands = solve(ps_in_w - p0, w_sym)
-        except NotImplementedError:
-            return False
+        w0_cands = solve(ps_in_w - p0, w_sym)
         for w0 in w0_cands:
             if w0.has(w_sym):
                 continue
@@ -3321,7 +3318,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
 
         for F, p_sol_entries, C_sym in self._branch_parametric_data:
             try:
-                p0_list = solve(F - y0, p_sym)
+                p0_list = solve(F - y0, p_sym, incomplete=False)
             except NotImplementedError as exc:
                 solve_err = exc
                 continue
