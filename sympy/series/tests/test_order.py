@@ -510,3 +510,14 @@ def test_issue_29832():
     assert ((1 + O((x + 4)**2, (x, -4))) * (x + 4)).expand() == 4 + x + O((x + 4)**3, (x, -4))
     assert ((1 + O((x - 5)**3, (x, 5))) * (x + 2)).expand() == 2 + x + O((x - 5)**3, (x, 5))
     assert ((1 + O((x - 5)**2, (x, 5))) * (x - 5)**3).expand() == ((x - 5)**3).expand() + O((x - 5)**5, (x, 5))
+
+
+def test_issue_27048():
+    assert O(x*log(x) + x) == O(x*log(x))
+    assert O(x*(log(x) + 1)) == O(x*log(x))
+    assert O((x*log(x) + x)**2) == O(x**2 * log(x)**2)
+    assert O((x*log(x) + x)/(log(x) + 1)) == O(x)
+    assert O(x*log(x) + x, (x, oo)) == O(x*log(x), (x, oo))
+    assert O(x*log(x) + x, x, y) == O(x*log(x), x, y)
+    # Equal-order cancelling terms must not have signs flipped into false higher order
+    assert O((-x + (x**3 + 1)**(S(1)/3))/log(x), (x, oo)) != O(x/log(1/x), (x, oo))
