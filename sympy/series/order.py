@@ -412,7 +412,9 @@ class Order(Expr):
                     symbol = self.variables[0]
                     other = expr.expr.as_independent(symbol, as_Add=False)[1]
                     if (other.is_Pow and other.base == symbol and
-                        self.expr.base == symbol):
+                        self.expr.base == symbol and
+                        not self.expr.exp.has(symbol) and
+                        not other.exp.has(symbol)):
                             if point.is_zero:
                                 rv = (self.expr.exp - other.exp).is_nonpositive
                             if point.is_infinite:
@@ -442,7 +444,9 @@ class Order(Expr):
             symbol = self.variables[0]
             other = expr.as_independent(symbol, as_Add=False)[1]
             if (other.is_Pow and other.base == symbol and
-                self.expr.base == symbol):
+                self.expr.base == symbol and
+                not self.expr.exp.has(symbol) and
+                not other.exp.has(symbol)):
                     if point.is_zero:
                         rv = (self.expr.exp - other.exp).is_nonpositive
                     if point.is_infinite:
