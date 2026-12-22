@@ -409,6 +409,19 @@ def test_get_pid_asymptotic_stability_conditions_exact():
             == get_pid_asymptotic_stability_conditions(plant, 1))
 
 
+def test_get_pid_asymptotic_stability_conditions_exact_scaled_root():
+    N, D = 1, (s + 2)**4
+    root = CRootOf(s**2 - 24*s + 16, 0)
+    assert root == 4*CRootOf(s**2 - 6*s + 1, 0)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 0, precision=None)
+    assert len(conditions) == 1
+    assert conditions[0][1].lhs.coeff(kd) == root
+    _check_points(conditions, N, D, 0,
+                  inside=[(1, 0), (18, 0), (30, 20)],
+                  outside=[(-1, 0), (19, 0), (30, 10)])
+
+
 def test_get_pid_asymptotic_stability_conditions_exact_near_zero_of_p2():
     e = Rational(1, 10**30)
     N = s**2 + 1

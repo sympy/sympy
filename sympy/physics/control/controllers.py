@@ -250,10 +250,9 @@ def _approximate_ineq(
     return (S.Zero if p1_vanishes else p1.eval(u_t), p2_t, -u_t*p2_t, False)
 
 
-def _algebraic_ineq(sqf: Poly, index: int, p1: Poly, p2: Poly) -> _Ineq:
-    u = sqf.gen
-    u_t = CRootOf(sqf, index)
-    minimal = Poly(Poly(u_t.expr).all_coeffs(), u, domain=QQ)
+def _algebraic_ineq(minimal: Poly, a: Rational, p1: Poly, p2: Poly) -> _Ineq:
+    u = minimal.gen
+    u_t = CRootOf(minimal, minimal.count_roots(None, a))
     p1_t = p1.rem(minimal).as_expr().xreplace({u: u_t})
     p2_t = p2.rem(minimal).as_expr().xreplace({u: u_t})
     slope = (-Poly(u, u, domain=QQ)*p2).rem(minimal).as_expr().xreplace({u: u_t})
@@ -265,22 +264,21 @@ def _q_roots(
 ) -> tuple[list[_Ineq | None], list[int | None], list[_Ineq]]:
     _, rs = r.terms_gcd()
     sqf = rs.sqf_part()
-    rational_roots = [-f.TC()/f.LC() for f, _ in sqf.factor_list()[1]
-                      if f.degree() == 1]
+    factors = [f for f, _ in sqf.factor_list()[1]]
+    rational_roots = [-f.TC()/f.LC() for f in factors if f.degree() == 1]
     intervals = []
     for (a, b), mult in rs.intervals(inf=0):
         while sqf.count_roots(a, b) > 1:
             a, b = sqf.refine_root(a, b, steps=1)
         intervals.append((a, b, mult % 2 == 1))
     intervals.sort()
-    negative_roots = sqf.count_roots(None, 0) if precision is None else 0
 
     ineqs: list[_Ineq | None] = [(S.Zero, p2.eval(0), S.Zero, True)]
     predefined: list[int | None] = [None]
     excluded: list[_Ineq] = []
     p1_common = sqf.gcd(p1)
     p2_common = sqf.gcd(p2)
-    for position, (a, b, odd) in enumerate(intervals):
+    for a, b, odd in intervals:
         root = next((x for x in rational_roots if a <= x <= b), None)
         if p2_common.count_roots(a, b) > 0:
             if odd:
@@ -292,7 +290,8 @@ def _q_roots(
             p2_t = p2.eval(root)
             ineq = (p1.eval(root), p2_t, -root*p2_t, True)
         elif precision is None:
-            ineq = _algebraic_ineq(sqf, negative_roots + position, p1, p2)
+            minimal = next(f for f in factors if f.count_roots(a, b) > 0)
+            ineq = _algebraic_ineq(minimal, a, p1, p2)
         else:
             ineq = _approximate_ineq(
                 sqf, a, b, p1, p2, p1_common.count_roots(a, b) > 0, precision)
@@ -446,7 +445,7 @@ def get_pid_asymptotic_stability_conditions(
     >>> for condition in conditions[0]:
     ...     print(condition)
     ki > 0
-    kd + ki*(-1 - CRootOf(x**2 + x - 1, 1)) - 2*CRootOf(x**2 + x - 1, 1) + 2 > 0
+    kd + ki*(-CRootOf(x**2 + x - 1, 1) - 1) - 2*CRootOf(x**2 + x - 1, 1) + 2 > 0
 
     They can be evaluated to any number of digits:
 
