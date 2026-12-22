@@ -2803,3 +2803,17 @@ def test_issue_25849():
     eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
         - c**2/(48*d + 48*c) + c/48)
     assert solve([x*a - x*b, eq], x) == {x: 0}
+
+
+def test_unit_coefficient_avoids_redundant_inverse_solutions():
+    from unittest.mock import patch
+
+    f = Function('f')
+    # Inverting f is unnecessary once y has been isolated.
+    with patch('sympy.solvers.solvers._tsolve', side_effect=AssertionError):
+        assert solve(y - sin(f(x)), {x, y}) == [{y: sin(f(x))}]
+        assert solve(sin(f(x)) - y, {x, y}) == [{y: sin(f(x))}]
+    # A variable coefficient can vanish and must retain its other branch.
+    assert solve(x*y, {x, y}) == [{x: 0}, {y: 0}]
+    assert solve(y*(x - 1), {x, y}) == [{x: 1}, {y: 0}]
+    assert solve(y - x, [x, y]) == [(y, y)]
