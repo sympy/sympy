@@ -3,7 +3,7 @@ from sympy.core.singleton import S
 from sympy.core.sympify import _sympify
 from sympy.polys.polytools import Poly
 
-from .matexpr import MatrixExpr
+from .matexpr import MatrixElement, MatrixExpr
 
 
 class CompanionMatrix(MatrixExpr):
@@ -44,12 +44,20 @@ class CompanionMatrix(MatrixExpr):
         return size, size
 
 
-    def _entry(self, i, j):
-        if j == self.cols - 1:
-            return -self.args[0].all_coeffs()[-1 - i]
-        elif i == j + 1:
-            return S.One
-        return S.Zero
+    def _entry(self, i, j, **kwargs):
+        if i.is_Integer and j.is_Integer:
+            if j == self.cols - 1:
+                return -self.args[0].all_coeffs()[-1 - int(i)]
+            elif i == j + 1:
+                return S.One
+            return S.Zero
+        return MatrixElement(self, i, j)
+
+    def _eval_subs(self, old, new):
+        poly = self.args[0]
+        if old == poly.gen or not (old.free_symbols & poly.free_symbols):
+            return self
+        return self.func(Poly(poly.as_expr().subs(old, new), poly.gen))
 
 
     def as_explicit(self):

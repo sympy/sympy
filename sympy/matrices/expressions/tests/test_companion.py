@@ -1,8 +1,11 @@
 from __future__ import annotations
+from sympy.concrete.summations import Sum
 from sympy.core.expr import unchanged
 from sympy.core.symbol import Symbol, symbols
 from sympy.matrices.immutable import ImmutableDenseMatrix
 from sympy.matrices.expressions.companion import CompanionMatrix
+from sympy.matrices.expressions.matexpr import MatrixElement, MatrixSymbol
+from sympy.matrices.expressions.trace import Trace
 from sympy.polys.polytools import Poly
 from sympy.testing.pytest import raises
 
@@ -27,7 +30,7 @@ def test_shape():
 
 def test_entry():
     c0, c1, c2 = symbols('c0:3')
-    x = Symbol('x')
+    x, i, j = symbols('x i j', integer=True)
     A = CompanionMatrix(Poly([1, c2, c1, c0], x))
     assert A[0, 0] == 0
     assert A[1, 0] == 1
@@ -36,6 +39,22 @@ def test_entry():
     assert A[0, 2] == -c0
     assert A[1, 2] == -c1
     assert A[2, 2] == -c2
+
+    # Symbolic indices should return unevaluated MatrixElement, not 0 or TypeError
+    assert A[i, j] == MatrixElement(A, i, j)
+    assert A[i, 2] == MatrixElement(A, i, 2)
+    assert A[i, j].subs({i: 0, j: 2}).doit() == -c0
+    assert A[i, j].subs({i: 1, j: 0}).doit() == 1
+    assert A[i, 2].subs(i, 1).doit() == -c1
+    assert Trace(A).rewrite(Sum) == -c2
+
+    # _entry must accept **kwargs (e.g. expand=False from MatMul._entry)
+    M = MatrixSymbol('M', 3, 3)
+    assert (A * M)[0, 0] == -c0 * M[2, 0]
+
+    # Substituting polynomial coefficients preserves CompanionMatrix
+    assert A.subs(c0, 5) == CompanionMatrix(Poly([1, c2, c1, 5], x))
+    assert A.subs(x, 5) == A
 
 
 def test_as_explicit():
