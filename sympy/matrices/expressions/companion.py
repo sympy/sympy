@@ -45,6 +45,7 @@ class CompanionMatrix(MatrixExpr):
 
 
     def _entry(self, i, j, **kwargs):
+        i, j = _sympify(i), _sympify(j)
         if i.is_Integer and j.is_Integer:
             if j == self.cols - 1:
                 return -self.args[0].all_coeffs()[-1 - int(i)]
@@ -55,6 +56,8 @@ class CompanionMatrix(MatrixExpr):
 
     def _eval_subs(self, old, new):
         poly = self.args[0]
+        if old == poly:
+            return self.func(new)
         if old == poly.gen or not (old.free_symbols & poly.free_symbols):
             return self
         return self.func(Poly(poly.as_expr().subs(old, new), poly.gen))

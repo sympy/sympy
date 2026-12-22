@@ -4,6 +4,7 @@ from sympy.core.expr import unchanged
 from sympy.core.symbol import Symbol, symbols
 from sympy.matrices.immutable import ImmutableDenseMatrix
 from sympy.matrices.expressions.companion import CompanionMatrix
+from sympy.matrices.expressions.diagonal import DiagMatrix
 from sympy.matrices.expressions.matexpr import MatrixElement, MatrixSymbol
 from sympy.matrices.expressions.trace import Trace
 from sympy.polys.polytools import Poly
@@ -40,7 +41,6 @@ def test_entry():
     assert A[1, 2] == -c1
     assert A[2, 2] == -c2
 
-    # Symbolic indices should return unevaluated MatrixElement, not 0 or TypeError
     assert A[i, j] == MatrixElement(A, i, j)
     assert A[i, 2] == MatrixElement(A, i, 2)
     assert A[i, j].subs({i: 0, j: 2}).doit() == -c0
@@ -48,13 +48,18 @@ def test_entry():
     assert A[i, 2].subs(i, 1).doit() == -c1
     assert Trace(A).rewrite(Sum) == -c2
 
-    # _entry must accept **kwargs (e.g. expand=False from MatMul._entry)
     M = MatrixSymbol('M', 3, 3)
     assert (A * M)[0, 0] == -c0 * M[2, 0]
 
-    # Substituting polynomial coefficients preserves CompanionMatrix
+    # Python int indices passed directly to _entry (e.g. from DiagMatrix)
+    A1 = CompanionMatrix(Poly(x + c0, x))
+    assert DiagMatrix(A1)[0, 0] == -c0
+
     assert A.subs(c0, 5) == CompanionMatrix(Poly([1, c2, c1, 5], x))
     assert A.subs(x, 5) == A
+    p = Poly(x**2 + 1, x)
+    q = Poly(x**2 + 2, x)
+    assert CompanionMatrix(p).subs(p, q) == CompanionMatrix(q)
 
 
 def test_as_explicit():
