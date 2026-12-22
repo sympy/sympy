@@ -162,6 +162,11 @@ def _(f, x):
 
 @_set_function.register(FunctionUnion, Range)
 def _(f, self):
+    # Range.size can round down a partial step for symbolic ranges.
+    if self.step.free_symbols:
+        steps = (self.stop - self.start)/self.step
+        if steps.is_integer is not True:
+            return
     is_empty = self.is_empty
     if is_empty is None:
         return
