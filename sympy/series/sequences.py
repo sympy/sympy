@@ -1038,7 +1038,7 @@ class SeqExprOp(SeqBase):
     def length(self):
         return self.stop - self.start + 1
 
-    _reduce_op = None
+    _reduce_op: str # setting it to a placeholder breaks mypy type inferrence
 
     @staticmethod
     def _flatten(args, cls): # adapted from sympy.sets.sets.Union
