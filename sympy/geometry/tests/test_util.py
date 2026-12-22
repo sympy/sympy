@@ -228,9 +228,10 @@ def test_symbolic_triangle_distances():
     assert closest_points(a, b, c) == pairs
     assert farthest_points(a, b, c) == pairs
 
-    b = Point(s, sqrt(3)*s + 1)
-    assert closest_points(a, b, c) == {(a, c)}
-    assert farthest_points(a, b, c) == {(a, b), (b, c)}
+    for height in (sqrt(3)*s + 1, sqrt(x + 3)*s):
+        b = Point(s, height)
+        assert closest_points(a, b, c) == {(a, c)}
+        assert farthest_points(a, b, c) == {(a, b), (b, c)}
 
 
 def test_closest_points_swapped_components():
