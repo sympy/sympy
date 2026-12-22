@@ -13,6 +13,7 @@ from .cache import cacheit
 from .intfunc import ilcm, igcd
 from .expr import Expr
 from .kind import UndefinedKind
+from sympy.external.gmpy import is_square
 from sympy.utilities.iterables import is_sequence, sift
 
 
@@ -723,6 +724,80 @@ class Add(Expr, AssocOp):
             elif b.is_zero is False:
                 return False
 
+    def _sparse_surd_zero(self):
+        """Try a sparse integer polynomial in a quadratic or biquadratic binomial."""
+        base = None
+        coeffs = defaultdict(int)
+        for term in self.args:
+            if term.is_Integer:
+                coeffs[0] += int(term)
+                continue
+            c, p = term.as_coeff_Mul()
+            if not (c.is_Integer and p.is_Pow and p.exp.is_Integer and p.exp > 0):
+                return None
+            if base is None:
+                base = p.base
+                if not (base.is_Add and len(base.args) == 2):
+                    return None
+            elif p.base != base:
+                return None
+            coeffs[int(p.exp)] += int(c)
+
+        if base is None:
+            return None
+        squares = []
+        shift = None
+        for part in base.args:
+            c, r = part.as_coeff_Mul()
+            if not c.is_Integer:
+                return None
+            if r is S.One:
+                shift = int(c)
+                squares.append(shift**2)
+            elif r.is_Pow and r.exp is S.Half and r.base.is_Integer and r.base > 0:
+                squares.append(int(c)**2 * int(r.base))
+            else:
+                return None
+        a, b = squares
+        if is_square(a*b):
+            return None
+
+        # For t = u + v, a = u**2 and b = v**2, reduce modulo the
+        # quadratic minimal polynomial of y = t**stride. If neither
+        # summand is rational, conjugation t -> -t separates the parities.
+        if shift is not None:
+            stride = 1
+            trace, norm = 2*shift, 2*shift**2 - a - b
+        elif not is_square(a) and not is_square(b):
+            stride = 2
+            trace, norm = 2*(a + b), (a - b)**2
+        else:
+            return None
+
+        # At a gap g, write P(y) = L(y) + y**k*H(y), deg L <= k - g.
+        # If P(y) = 0, each conjugate z satisfies
+        # abs(H(z)) <= sum(abs(c))*max(1, abs(z))**(-g).
+        # One conjugate has magnitude >= 2. At the cutoff the integer
+        # norm of H(y) would have magnitude < 1, so H(y) must vanish.
+        cutoff = 2*sum(map(abs, coeffs.values())).bit_length()
+        powers = sorted(coeffs, reverse=True)
+        for parity in range(stride):
+            linear = constant = previous = 0
+            for k in powers:
+                if k % stride != parity:
+                    continue
+                if linear or constant:
+                    gap = (previous - k)//stride
+                    if gap >= cutoff:
+                        return False
+                    for _ in range(gap):
+                        linear, constant = trace*linear + constant, -norm*linear
+                constant += coeffs[k]
+                previous = k
+            if linear or constant:
+                return False
+        return True
+
     def _eval_is_zero(self):
         if self.is_commutative is False:
             # issue 10528: there is no way to know if a nc symbol
@@ -753,6 +828,8 @@ class Add(Expr, AssocOp):
         if z == len(self.args):
             return True
         if len(nz) in [0, len(self.args)]:
+            if nz and self.is_number:
+                return self._sparse_surd_zero()
             return None
         b = self.func(*nz)
         if b.is_zero:
