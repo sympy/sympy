@@ -1,13 +1,15 @@
 from __future__ import annotations
 from sympy.concrete.summations import Sum
 from sympy.core.expr import unchanged
+from sympy.core.numbers import pi
 from sympy.core.symbol import Symbol, symbols
 from sympy.matrices.immutable import ImmutableDenseMatrix
 from sympy.matrices.expressions.companion import CompanionMatrix
 from sympy.matrices.expressions.diagonal import DiagMatrix
 from sympy.matrices.expressions.matexpr import MatrixElement, MatrixSymbol
 from sympy.matrices.expressions.trace import Trace
-from sympy.polys.polytools import Poly
+from sympy.polys.domains import GF
+from sympy.polys.polytools import Poly, PurePoly
 from sympy.testing.pytest import raises
 
 
@@ -55,11 +57,29 @@ def test_entry():
     A1 = CompanionMatrix(Poly(x + c0, x))
     assert DiagMatrix(A1)[0, 0] == -c0
 
-    assert A.subs(c0, 5) == CompanionMatrix(Poly([1, c2, c1, 5], x))
+    assert A.subs(c0, 5) == CompanionMatrix(Poly([1, c2, c1, 5], x, domain=A.args[0].domain))
+    assert A.subs(c0, 5).as_explicit() == ImmutableDenseMatrix([[0, 0, -5], [1, 0, -c1], [0, 1, -c2]])
     assert A.subs(x, 5) == A
     p = Poly(x**2 + 1, x)
     q = Poly(x**2 + 2, x)
     assert CompanionMatrix(p).subs(p, q) == CompanionMatrix(q)
+
+    # Coefficient replacement containing generator preserves shape and entries
+    C1 = CompanionMatrix(Poly(x + c0, x))
+    C1_sub = C1.subs(c0, x**2)
+    assert C1_sub.shape == (1, 1)
+    assert C1_sub.as_explicit() == ImmutableDenseMatrix([[-x**2]])
+
+    # Symbol-free targets (e.g. pi) in coefficients are substituted
+    C_pi = CompanionMatrix(Poly(x + pi, x))
+    assert C_pi.subs(pi, 2).as_explicit() == ImmutableDenseMatrix([[-2]])
+
+    # PurePoly and coefficient domain are preserved when substituting
+    p_gf2 = PurePoly(x + c0, x, domain=GF(2)[c0])
+    C_gf2_sub = CompanionMatrix(p_gf2).subs(c0, 2)
+    assert isinstance(C_gf2_sub.args[0], PurePoly)
+    assert C_gf2_sub.args[0].domain == GF(2)[c0]
+    assert C_gf2_sub.as_explicit() == ImmutableDenseMatrix([[0]])
 
 
 def test_as_explicit():

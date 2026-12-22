@@ -1,6 +1,8 @@
 from __future__ import annotations
 from sympy.core.singleton import S
+from sympy.core.symbol import Dummy
 from sympy.core.sympify import _sympify
+from sympy.polys.polyerrors import CoercionFailed, DomainError, GeneratorsError
 from sympy.polys.polytools import Poly
 
 from .matexpr import MatrixElement, MatrixExpr
@@ -58,9 +60,18 @@ class CompanionMatrix(MatrixExpr):
         poly = self.args[0]
         if old == poly:
             return self.func(new)
-        if old == poly.gen or not (old.free_symbols & poly.free_symbols):
+        if old == poly.gen:
             return self
-        return self.func(Poly(poly.as_expr().subs(old, new), poly.gen))
+        coeffs = poly.all_coeffs()
+        new_coeffs = [coeffs[0]] + [c.subs(old, new) for c in coeffs[1:]]
+        if new_coeffs == coeffs:
+            return self
+        gen = Dummy() if any(poly.gen in c.free_symbols for c in new_coeffs[1:]) else poly.gen
+        try:
+            new_poly = poly.__class__(new_coeffs, gen, domain=poly.domain)
+        except (CoercionFailed, DomainError, GeneratorsError):
+            new_poly = poly.__class__(new_coeffs, gen)
+        return self.func(new_poly)
 
 
     def as_explicit(self):
