@@ -212,6 +212,14 @@ def test_closest_points_symbolic_ordering():
         assert closest_points(a, b, c) == {(a, b)}
 
 
+def test_algebraic_equilateral_triangle():
+    s = 1 + sqrt(2)
+    a, b, c = Point(0, 0), Point(s, sqrt(3)*s), Point(2*s, 0)
+    pairs = {(a, b), (a, c), (b, c)}
+    assert closest_points(a, b, c) == pairs
+    assert farthest_points(a, b, c) == pairs
+
+
 def test_symbolic_triangle_distances():
     x = Symbol('x', positive=True)
     s = x + 1

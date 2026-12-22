@@ -424,7 +424,7 @@ def closest_points(*args):
             if diff > 0:
                 best = components
                 rv = [(j, i)]
-            elif diff == 0:
+            elif diff.is_zero:
                 rv.append((j, i))
         box.append(i)
 
@@ -621,7 +621,7 @@ def farthest_points(*args):
         if diff > 0:
             diameter = components
             rv = [(h, q)]
-        elif diff == 0:
+        elif diff.is_zero:
             rv.append((h, q))
 
     return {pair for a, b in rv for pair in product(originals[a], originals[b])}
