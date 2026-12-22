@@ -1404,24 +1404,44 @@ def _solveset(f, symbol, domain, _check=False):
                     result = _result - singularities
 
     if _check:
-        if isinstance(result, ConditionSet):
-            # it wasn't solved or has enumerated all conditions
-            # -- leave it alone
-            return result
+        result = _filter_domain_solutions(orig_f, symbol, result)
 
-        # whittle away all but the symbol-containing core
-        # to use this for testing
-        if isinstance(orig_f, Expr):
-            fx = orig_f.as_independent(symbol, as_Add=True)[1]
-            fx = fx.as_independent(symbol, as_Add=False)[1]
-        else:
-            fx = orig_f
+    return result
 
-        if isinstance(result, FiniteSet):
-            # check the result for invalid solutions
-            result = FiniteSet(*[s for s in result
-                      if isinstance(s, RootOf)
-                      or domain_check(fx, symbol, s)])
+
+def _filter_domain_solutions(orig_f, symbol, result):
+    if isinstance(result, ConditionSet):
+        # it wasn't solved or has enumerated all conditions
+        # -- leave it alone
+        return result
+
+    # whittle away all but the symbol-containing core
+    # to use this for testing
+    if isinstance(orig_f, Expr):
+        fx = orig_f.as_independent(symbol, as_Add=True)[1]
+        fx = fx.as_independent(symbol, as_Add=False)[1]
+        checks = (fx,)
+    elif isinstance(orig_f, Relational):
+        checks = (orig_f.lhs, orig_f.rhs)
+    else:
+        checks = (orig_f,)
+
+    def _valid(s):
+        return isinstance(s, RootOf) or all(
+            domain_check(c, symbol, s) for c in checks
+        )
+
+    if isinstance(result, FiniteSet):
+        # check the result for invalid solutions
+        return FiniteSet(*[s for s in result if _valid(s)])
+
+    if isinstance(result, Union):
+        return Union(*[
+            FiniteSet(*[s for s in arg if _valid(s)])
+            if isinstance(arg, FiniteSet)
+            else arg
+            for arg in result.args
+        ])
 
     return result
 
@@ -2572,6 +2592,7 @@ def solveset(f, symbol=None, domain=S.Complexes):
     # can look better if the 2nd condition is x <= 0. Since
     # the solution is a set, duplication of results is not
     # an issue, e.g. {y, -y} when y is 0 will be {0}
+    orig_f = f
     f, mask = _masked(f, Abs)
     f = f.rewrite(Piecewise) # everything that's not an Abs
     for d, e in mask:
@@ -2580,7 +2601,10 @@ def solveset(f, symbol=None, domain=S.Complexes):
         f = f.xreplace({d: e})
     f = piecewise_fold(f)
 
-    return _solveset(f, symbol, domain, _check=True)
+    result = _solveset(f, symbol, domain, _check=True)
+    if f != orig_f:
+        result = _filter_domain_solutions(orig_f, symbol, result)
+    return result
 
 
 def solveset_real(f, symbol):
