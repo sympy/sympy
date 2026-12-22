@@ -1070,7 +1070,7 @@ class SeqExprOp(SeqBase):
         Notes
         =====
 
-        adapted from ``Union.reduce``
+        adapted from ``sympy.sets.sets.simplify_union``
 
         """
         while True:
