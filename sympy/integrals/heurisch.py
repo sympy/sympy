@@ -812,8 +812,18 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
                 ground_atan_numers.append((u_numer_ground, u_denom_ground))
                 ground_atan_denoms.append(u_denom_ground*u_denom_ground + u_numer_ground*u_numer_ground)
 
+            def _exact_quo(elem, divisor):
+                quotient = elem.quo(divisor)
+                if not elem.rem(divisor).is_zero:
+                    raise PolynomialError
+                return quotient
+
             common_denom = ground_Q
-            for d in [ground_denom*ground_poly_denom*ground_poly_denom, *ground_log_polys, *ground_atan_denoms]:
+            for d in [
+                ground_denom*ground_poly_denom*ground_poly_denom,
+                *[ground_denom*p for p in ground_log_polys],
+                *[ground_denom*p for p in ground_atan_denoms],
+            ]:
                 common_denom = common_denom.lcm(d)
 
             poly_part_ring = ring.from_expr(poly_part)
@@ -824,7 +834,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
 
             gen_index = {v: i for i, v in enumerate(V)}
 
-            numer_ring = _to_ring(ground_P) * _to_ring(common_denom.quo(ground_Q))
+            numer_ring = _to_ring(ground_P) * _to_ring(_exact_quo(common_denom, ground_Q))
 
             rational_part = ring.zero
             for v, d in numers_ring.items():
@@ -833,7 +843,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
                     poly_part_ring.diff(i)*poly_denom_ring - poly_part_ring*poly_denom_ring.diff(i)
                 )
             numer_ring -= (
-                _to_ring(common_denom.quo(ground_denom*ground_poly_denom*ground_poly_denom)) * rational_part
+                _to_ring(_exact_quo(common_denom, ground_denom*ground_poly_denom*ground_poly_denom)) * rational_part
             )
 
             for b, ground_log_poly, log_poly in zip(log_coeffs, ground_log_polys, log_polys_ring):
@@ -841,7 +851,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
                 for v, d in numers_ring.items():
                     log_deriv += d * log_poly.diff(gen_index[v])
                 numer_ring -= (
-                    ring.from_expr(b) * _to_ring(common_denom.quo(ground_denom*ground_log_poly)) * log_deriv
+                    ring.from_expr(b) * _to_ring(_exact_quo(common_denom, ground_denom*ground_log_poly)) * log_deriv
                 )
 
             for c, (u_numer_ring, u_denom_ring), ground_atan_denom in zip(
@@ -854,7 +864,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
                         u_numer_ring.diff(i)*u_denom_ring - u_numer_ring*u_denom_ring.diff(i)
                     )
                 numer_ring -= (
-                    ring.from_expr(c) * _to_ring(common_denom.quo(ground_denom*ground_atan_denom)) * atan_deriv
+                    ring.from_expr(c) * _to_ring(_exact_quo(common_denom, ground_denom*ground_atan_denom)) * atan_deriv
                 )
 
             numer_coeffs = numer_ring.coeffs()
