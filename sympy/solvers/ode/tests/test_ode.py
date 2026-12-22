@@ -1350,7 +1350,7 @@ def test_1st_autonomous_explicit_dep_complex_quintic_ics():
     assert checkodesol(p**5 + p - f(x), sol_quintic_imag, f(x)) == (True, 0)
 
 
-def test_1st_autonomous_explicit_dep_explicit_only_and_exact_lambertw_ics():
+def test_1st_autonomous_explicit_dep_explicit_only():
     p = f(x).diff(x)
     assert '1st_autonomous_explicit_dep' not in classify_ode(sqrt(f(x)) - p, f(x))
     assert '1st_autonomous_explicit_dep' not in classify_ode(sqrt(f(x)) - p**2 + 2, f(x))
@@ -1358,10 +1358,13 @@ def test_1st_autonomous_explicit_dep_explicit_only_and_exact_lambertw_ics():
         (f(x) - p**2)*(f(x)**5 + f(x) - p), f(x)
     )
     assert classify_ode(p**2 + p - f(x)**2, f(x)) == ('lie_group',)
-    assert len(dsolve(p**2 + p - f(x)**2, f(x))) == 2
+    assert len(dsolve(p**2 + p - f(x)**2, f(x), simplify=False)) == 2
 
+
+def test_1st_autonomous_explicit_dep_exact_lambertw_ics():
+    p = f(x).diff(x)
     v = -Rational(1, 4) + Rational(1, 10**22)
-    sol_v = dsolve(p**2 + p - f(x), f(x), ics={f(0): v})
+    sol_v = dsolve(p**2 + p - f(x), f(x), ics={f(0): v}, simplify=False)
     assert len(sol_v) == 2
     assert any(s.has(LambertW(-Rational(50000000001, 50000000000)*exp(x - Rational(50000000001, 50000000000)), -1)) for s in sol_v)
     assert any(s.has(LambertW(-Rational(49999999999, 50000000000)*exp(x - Rational(49999999999, 50000000000)))) for s in sol_v)
