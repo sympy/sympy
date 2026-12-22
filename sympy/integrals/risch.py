@@ -1683,7 +1683,7 @@ def integrate_hyperexponential(a, d, DE, z=None, conds='piecewise'):
         ret += qas/qds
 
     if not b:
-        i = NonElementaryIntegral(cancel(Add(i, *failed)).subs(s), DE.x)
+        i = NonElementaryIntegral(Add(i, *failed).subs(s), DE.x)
     return (ret, i, b)
 
 
