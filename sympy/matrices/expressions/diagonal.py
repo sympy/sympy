@@ -1,7 +1,7 @@
 from __future__ import annotations
 from sympy.core.sympify import _sympify
 
-from sympy.matrices.exceptions import NonSquareMatrixError
+from sympy.matrices.exceptions import NonInvertibleMatrixError, NonSquareMatrixError
 from sympy.matrices.expressions import MatrixExpr
 from sympy.core import S, Eq, Ge, Integer
 from sympy.core.add import Add
@@ -135,11 +135,15 @@ class DiagonalMatrix(MatrixExpr):
         if self.arg.is_ZeroMatrix:
             if exp.is_integer and exp.is_positive:
                 return ZeroMatrix(*self.shape)
+            if exp.is_integer and exp.is_negative:
+                raise NonInvertibleMatrixError('Matrix det == 0; not invertible.')
         if self.arg.is_Identity:
             return Identity(self.rows)
         r, c = self.shape
         if isinstance(r, (int, Integer)) and exp.is_Integer:
             from sympy.matrices.dense import Matrix
+            if exp < 0 and any(self.arg[i, i].is_zero is True for i in range(r)):
+                raise NonInvertibleMatrixError('Matrix det == 0; not invertible.')
             diag_entries = [self.arg[i, i]**exp for i in range(r)]
             diag_col = Matrix(r, 1, diag_entries)
             return DiagMatrix(diag_col)
@@ -149,9 +153,13 @@ class DiagonalMatrix(MatrixExpr):
         from sympy.matrices.expressions.inverse import Inverse
         if not self.is_square:
             raise NonSquareMatrixError('Inverse of non-square matrix')
+        if self.arg.is_ZeroMatrix:
+            raise NonInvertibleMatrixError('Matrix det == 0; not invertible.')
         r, c = self.shape
         if isinstance(r, (int, Integer)):
             from sympy.matrices.dense import Matrix
+            if any(self.arg[i, i].is_zero is True for i in range(r)):
+                raise NonInvertibleMatrixError('Matrix det == 0; not invertible.')
             diag_entries = [self.arg[i, i]**-1 for i in range(r)]
             diag_col = Matrix(r, 1, diag_entries)
             return DiagMatrix(diag_col)

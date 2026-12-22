@@ -16,7 +16,7 @@ from sympy.matrices.expressions.matpow import MatPow
 from sympy.matrices.expressions.conjugate import Conjugate
 from sympy.matrices.expressions.adjoint import Adjoint
 from sympy.matrices.expressions.transpose import Transpose
-from sympy.matrices.exceptions import NonSquareMatrixError
+from sympy.matrices.exceptions import NonInvertibleMatrixError, NonSquareMatrixError
 from sympy.testing.pytest import raises
 
 
@@ -300,6 +300,13 @@ def test_DiagonalMatrix_calculus():
     # ZeroMatrix and Identity powers
     assert (DiagonalMatrix(ZeroMatrix(3, 3))**2).doit() == ZeroMatrix(3, 3)
     assert (DiagonalMatrix(Identity(3))**5).doit() == Identity(3)
+    raises(NonInvertibleMatrixError, lambda: DiagonalMatrix(ZeroMatrix(3, 3)).inverse())
+    raises(NonInvertibleMatrixError, lambda: DiagonalMatrix(ZeroMatrix(3, 3))**-1)
+    raises(NonInvertibleMatrixError, lambda: DiagonalMatrix(ZeroMatrix(k, k)).inverse())
+    raises(NonInvertibleMatrixError, lambda: DiagonalMatrix(ZeroMatrix(k, k))**-2)
+    M_sing = Matrix([[1, 2], [3, 0]])
+    raises(NonInvertibleMatrixError, lambda: DiagonalMatrix(M_sing).inverse())
+    raises(NonInvertibleMatrixError, lambda: DiagonalMatrix(M_sing)**-2)
 
     # as_explicit on concrete Matrix
     M_dense = Matrix([[1, 2], [3, 4]])
