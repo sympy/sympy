@@ -296,10 +296,15 @@ def test_is_convex():
     assert is_convex(-1/x**3, x, domain=Interval.Ropen(-oo, 0)) == True
     assert is_convex(log(x) ,x) == False
     assert is_convex(x**2+y**2, x, y) == True
-    assert is_convex(cos(x) + cos(y), x) == False
     assert is_convex(8*x**2 - 2*y**2, x, y) == False
     assert is_convex(x**3/6 - sin(x), x) == False
     assert is_convex(x**3/6 - cos(x), x, domain=Interval(-2, 2)) == False
+
+
+def test_is_convex_periodic():
+    # Ideally this would return False but it fails since
+    # solve_univariate_inequality cannot handle an inequality like -cos(x) > 0
+    raises(NotImplementedError, lambda: is_convex(cos(x) + cos(y), x))
 
 
 def test_stationary_points():

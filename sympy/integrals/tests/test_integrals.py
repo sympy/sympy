@@ -802,6 +802,21 @@ def test_integrate_max_min():
         sqrt(pi)*c/2 + exp(-c**2)/2
 
 
+def test_issue_23223():
+    t = Symbol('t', real=True)
+    assert integrate(Abs(cos(t)), (t, -pi/2, pi/2)) == Integral(
+        Piecewise((cos(t), cos(t) >= 0), (-cos(t), True)), (t, -pi/2, pi/2))
+    assert integrate(Abs(sin(t)), (t, 0, 7*pi)) == Integral(
+        Piecewise((sin(t), sin(t) >= 0), (-sin(t), True)), (t, 0, 7*pi))
+    assert integrate(Abs(sin(t)*cos(t)), (t, pi, 2*pi)) == Integral(
+        Piecewise((sin(t)*cos(t), sin(t)*cos(t) >= 0), (-sin(t)*cos(t), True)),
+        (t, pi, 2*pi))
+    assert integrate(Abs(cos(t))*sin(t), (t, -pi, pi)) == Integral(
+        Piecewise((sin(t)*cos(t), cos(t) >= 0), (-sin(t)*cos(t), True)), (t, -pi, pi))
+    assert integrate(Abs(cos(t)), (t, -pi/2, 0)) == Integral(
+        Piecewise((cos(t), cos(t) >= 0), (-cos(t), True)), (t, -pi/2, 0))
+
+
 def test_integrate_Abs_sign():
     assert integrate(Abs(x), (x, -2, 1)) == Rational(5, 2)
     assert integrate(Abs(x), (x, 0, 1)) == S.Half
