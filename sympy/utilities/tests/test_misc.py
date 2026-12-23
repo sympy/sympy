@@ -24,6 +24,7 @@ def test_translate():
     assert translate(abc, {'ab': ''}, 'c') == ''
     assert translate(abc, {'bc': 'x'}, 'c') == 'ab'
     assert translate(abc, {'abc': 'x', 'a': 'y'}) == 'x'
+    assert translate('category', {'cat': 'dog', 'category': 'group'}) == 'group'
     u = chr(4096)
     assert translate(abc, 'a', 'x', u) == 'xbc'
     assert (u in translate(abc, 'a', u, u)) is True
@@ -33,6 +34,10 @@ def test_replace():
     assert replace('abc', ('a', 'b')) == 'bbc'
     assert replace('abc', {'a': 'Aa'}) == 'Aabc'
     assert replace('abc', ('a', 'b'), ('c', 'C')) == 'bbC'
+    assert replace('category', ('cat', 'dog'), ('category', 'group')) == 'group'
+    assert replace('category', ('category', 'group'), ('cat', 'dog')) == 'group'
+    assert replace('category', {'cat': 'dog', 'category': 'group'}) == 'group'
+    assert replace('cat category', ('cat', 'dog'), ('category', 'group')) == 'dog group'
 
 
 def test_ordinal():
