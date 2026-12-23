@@ -22,7 +22,7 @@ from .exceptions import GeometryError
 from .point import Point, Point3D
 from sympy.core.containers import OrderedSet
 from sympy.core.exprtools import factor_terms
-from sympy.core.function import Function, expand_mul
+from sympy.core.function import Function, expand_mul, expand_multinomial
 from sympy.core.numbers import Float, Rational
 from sympy.core.sorting import ordered
 from sympy.core.symbol import Symbol
@@ -331,6 +331,7 @@ def _coincident_pairs(originals):
 
 
 def _distance_components(p, q):
+    # raw unsimplified difference of components
     return p.x - q.x, p.y - q.y
 
 
@@ -351,7 +352,7 @@ def _distance_difference(a, b):
     # Expanding inner powers can hide the sign of terms like (x - y)**2.
     def square(t):
         t = expand_mul(t)
-        return (t**2).expand(deep=False) if t.is_Add else t**2
+        return expand_multinomial(t**2, deep=False) if t.is_Add else t**2
 
     return sum(square(u) - square(v) for u, v in zip(a, b))
 
@@ -548,6 +549,7 @@ def convex_hull(*args, polygon=True):
     else:
         U.reverse()
         return (U, L)
+
 
 def farthest_points(*args):
     """Return the subset of points from a set of points that were

@@ -263,6 +263,11 @@ def test_closest_points_nonnegative_subexpression():
         assert closest_points(a, b, (1, 2*step + 1)) == {(a, b)}
         c = Point(0, 2*step)
         assert closest_points(a, b, c) == {(a, b), (b, c)}
+    x = Symbol('x', positive=True)
+    y = Symbol('y', positive=True)
+    s = x + 2*y
+    a, b, c = Point(0, 0), Point(0, s), Point(s, -sqrt((x - y)**2 + 1))
+    assert closest_points(a, b, c) == {(a, b)}
 
 
 def test_farthest_points_nonnegative_subexpression():
