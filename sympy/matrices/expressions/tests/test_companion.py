@@ -1,8 +1,10 @@
 from __future__ import annotations
 from sympy.concrete.summations import Sum
 from sympy.core.expr import unchanged
+from sympy.core.function import Function
 from sympy.core.numbers import pi
 from sympy.core.symbol import Symbol, symbols
+from sympy.integrals.integrals import Integral
 from sympy.matrices.immutable import ImmutableDenseMatrix
 from sympy.matrices.expressions.companion import CompanionMatrix
 from sympy.matrices.expressions.diagonal import DiagMatrix
@@ -70,11 +72,15 @@ def test_entry():
     assert C1_sub.shape == (1, 1)
     assert C1_sub.as_explicit() == ImmutableDenseMatrix([[-x**2]])
 
-    # Symbol-free targets (e.g. pi) in coefficients are substituted
+    # Symbol-free targets and expressions with bound variables in coefficients are substituted
     C_pi = CompanionMatrix(Poly(x + pi, x))
     assert C_pi.subs(pi, 2).as_explicit() == ImmutableDenseMatrix([[-2]])
+    f = Function('f')
+    t = Symbol('t')
+    C_int = CompanionMatrix(Poly([1, Integral(f(t), (t, 0, 1))], x, domain='EX'))
+    assert C_int.subs(f(t), 1).as_explicit() == ImmutableDenseMatrix([[-Integral(1, (t, 0, 1))]])
 
-    # PurePoly and coefficient domain (including finite field characteristic) are preserved
+    # PurePoly and coefficient domain (including finite field characteristic and fraction fields) are preserved
     p_gf2 = PurePoly(x + c0, x, domain=GF(2)[c0])
     C_gf2_sub = CompanionMatrix(p_gf2).subs(c0, 2)
     assert isinstance(C_gf2_sub.args[0], PurePoly)
@@ -82,6 +88,10 @@ def test_entry():
     assert C_gf2_sub.as_explicit() == ImmutableDenseMatrix([[0]])
     C_gf2_sym = CompanionMatrix(p_gf2).subs(c0, c1)
     assert C_gf2_sym.subs(c1, 2).as_explicit() == ImmutableDenseMatrix([[0]])
+    p_gf2_frac = PurePoly(x + 1/c0, x, domain=GF(2).frac_field(c0))
+    C_gf2_frac = CompanionMatrix(p_gf2_frac).subs(c0, c1)
+    assert C_gf2_frac.args[0].domain == GF(2).frac_field(c1)
+    assert C_gf2_frac.subs(c1, c1 + 2).as_explicit() == ImmutableDenseMatrix([[-1/c1]])
 
 
 def test_as_explicit():

@@ -63,7 +63,7 @@ class CompanionMatrix(MatrixExpr):
             return self.func(new)
         if old == poly.gen:
             return self
-        if old.free_symbols and not (old.free_symbols & (poly.free_symbols - {poly.gen})):
+        if old.is_Symbol and old not in poly.free_symbols:
             return self
         coeffs = poly.all_coeffs()
         new_coeffs = [coeffs[0]] + [c.subs(old, new) for c in coeffs[1:]]
@@ -73,15 +73,26 @@ class CompanionMatrix(MatrixExpr):
         try:
             new_poly = poly.__class__(new_coeffs, gen, domain=poly.domain)
         except (CoercionFailed, DomainError, GeneratorsError):
+            new_poly = None
             ground = poly.domain.domain if poly.domain.is_Composite else poly.domain
             if ground.is_FiniteField:
                 syms = sorted(
                     {s for c in new_coeffs[1:] for s in getattr(c, 'free_symbols', ())},
                     key=default_sort_key,
                 )
-                domain = ground.poly_ring(*syms) if syms else ground
-                new_poly = poly.__class__(new_coeffs, gen, domain=domain)
-            else:
+                if not syms:
+                    candidates = (ground,)
+                elif poly.domain.is_Frac:
+                    candidates = (ground.frac_field(*syms),)
+                else:
+                    candidates = (ground.poly_ring(*syms), ground.frac_field(*syms))
+                for domain in candidates:
+                    try:
+                        new_poly = poly.__class__(new_coeffs, gen, domain=domain)
+                        break
+                    except (CoercionFailed, DomainError, GeneratorsError):
+                        pass
+            if new_poly is None:
                 new_poly = poly.__class__(new_coeffs, gen)
         return self.func(new_poly)
 
