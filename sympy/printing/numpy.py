@@ -4,6 +4,7 @@ from sympy.core.function import Lambda
 from sympy.core.power import Pow
 from .pycode import PythonCodePrinter, _known_functions_math, _print_known_const, _print_known_func, _unpack_integral_limits, ArrayPrinter
 from .codeprinter import CodePrinter
+from .precedence import PRECEDENCE
 
 
 _not_in_numpy = 'erf erfc factorial gamma loggamma'.split()
@@ -390,14 +391,14 @@ class SciPyPrinter(NumPyPrinter):
             self._print(expr.args[2]))
 
     def _print_lowergamma(self, expr):
-        return "{0}({2})*{1}({2}, {3})".format(
+        return "({0}({2})*{1}({2}, {3}))".format(
             self._module_format('scipy.special.gamma'),
             self._module_format('scipy.special.gammainc'),
             self._print(expr.args[0]),
             self._print(expr.args[1]))
 
     def _print_uppergamma(self, expr):
-        return "{0}({2})*{1}({2}, {3})".format(
+        return "({0}({2})*{1}({2}, {3}))".format(
             self._module_format('scipy.special.gamma'),
             self._module_format('scipy.special.gammaincc'),
             self._print(expr.args[0]),
@@ -407,11 +408,10 @@ class SciPyPrinter(NumPyPrinter):
         betainc = self._module_format('scipy.special.betainc')
         beta = self._module_format('scipy.special.beta')
         args = [self._print(arg) for arg in expr.args]
-        return f"({betainc}({args[0]}, {args[1]}, {args[3]}) - {betainc}({args[0]}, {args[1]}, {args[2]})) \
-            * {beta}({args[0]}, {args[1]})"
+        return f"(({betainc}({args[0]}, {args[1]}, {args[3]}) - {betainc}({args[0]}, {args[1]}, {args[2]})) * {beta}({args[0]}, {args[1]}))"
 
     def _print_betainc_regularized(self, expr):
-        return "{0}({1}, {2}, {4}) - {0}({1}, {2}, {3})".format(
+        return "({0}({1}, {2}, {4}) - {0}({1}, {2}, {3}))".format(
             self._module_format('scipy.special.betainc'),
             self._print(expr.args[0]),
             self._print(expr.args[1]),
@@ -456,10 +456,12 @@ class SciPyPrinter(NumPyPrinter):
 
     def _print_bernoulli(self, expr):
         # scipy's bernoulli is inconsistent with SymPy's so rewrite
-        return self._print(expr._eval_rewrite_as_zeta(*expr.args))
+        return self.parenthesize(
+            expr._eval_rewrite_as_zeta(*expr.args), PRECEDENCE['Pow'])
 
     def _print_harmonic(self, expr):
-        return self._print(expr._eval_rewrite_as_zeta(*expr.args))
+        return self.parenthesize(
+            expr._eval_rewrite_as_zeta(*expr.args), PRECEDENCE['Pow'])
 
     def _print_Integral(self, e):
         integration_vars, limits = _unpack_integral_limits(e)
