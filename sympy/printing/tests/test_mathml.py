@@ -2147,3 +2147,39 @@ def test_presentation_mathml_disable_split_super_sub():
     assert mpp.doprint(Symbol('u_b')) == '<msub><mi>u</mi><mi>b</mi></msub>'
     mpp = MathMLPresentationPrinter({'disable_split_super_sub': True})
     assert mpp.doprint(Symbol('u_b')) == '<mi>u_b</mi>'
+
+
+def test_mathml_presentation_inv_trig_style():
+    # Default behavior preserves "full" (arcsin, arcsinh, etc.)
+    assert mathml(asin(x), printer='presentation') == \
+        '<mrow><mi>arcsin</mi><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+    assert mathml(asin(x), printer='presentation', inv_trig_style='full') == \
+        '<mrow><mi>arcsin</mi><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+    assert mathml(asinh(x), printer='presentation', inv_trig_style='full') == \
+        '<mrow><mi>arcsinh</mi><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+    assert mathml(acsc(x), printer='presentation', inv_trig_style='full') == \
+        '<mrow><mi>arccsc</mi><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+
+    # "abbreviated" style
+    assert mathml(asin(x), printer='presentation', inv_trig_style='abbreviated') == \
+        '<mrow><mi>asin</mi><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+    assert mathml(asinh(x), printer='presentation', inv_trig_style='abbreviated') == \
+        '<mrow><mi>asinh</mi><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+
+    # "power" style
+    assert mathml(asin(x), printer='presentation', inv_trig_style='power') == \
+        '<mrow><msup><mi>sin</mi><mn>-1</mn></msup><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+    assert mathml(acos(x), printer='presentation', inv_trig_style='power') == \
+        '<mrow><msup><mi>cos</mi><mn>-1</mn></msup><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+    assert mathml(atan(x), printer='presentation', inv_trig_style='power') == \
+        '<mrow><msup><mi>tan</mi><mn>-1</mn></msup><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+    assert mathml(asinh(x), printer='presentation', inv_trig_style='power') == \
+        '<mrow><msup><mi>sinh</mi><mn>-1</mn></msup><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+
+    # Nested expression
+    assert mathml(asin(x**2), printer='presentation', inv_trig_style='power') == \
+        '<mrow><msup><mi>sin</mi><mn>-1</mn></msup><mrow><mo>(</mo><msup><mi>x</mi><mn>2</mn></msup><mo>)</mo></mrow></mrow>'
+
+    # Content printer is unchanged
+    assert mathml(asin(x), inv_trig_style='abbreviated') == '<apply><arcsin/><ci>x</ci></apply>'
+    assert mathml(asin(x), inv_trig_style='power') == '<apply><arcsin/><ci>x</ci></apply>'
