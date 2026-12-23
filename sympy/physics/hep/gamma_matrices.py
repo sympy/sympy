@@ -32,7 +32,7 @@ from sympy.matrices.dense import eye
 from sympy.matrices.expressions.trace import trace
 from sympy.tensor.tensor import TensorIndexType, TensorIndex,\
     TensMul, TensAdd, tensor_mul, Tensor, TensorHead, TensorSymmetry
-
+from sympy.matrices.matrixbase import MatrixBase
 
 # DiracSpinorIndex = TensorIndexType('DiracSpinorIndex', dim=4, dummy_name="S")
 
@@ -74,7 +74,23 @@ def extract_type_tens(expression, component):
 
 
 def simplify_gamma_expression(expression):
+    if isinstance(expression, TensAdd):
+        results = [simplify_gamma_expression(arg) for arg in expression.args]
+
+        if all(isinstance(arg, MatrixBase) for arg in results):
+            result = results[0]
+            for arg in results[1:]:
+                result += arg
+            return result
+
+        return TensAdd(*results)
+    if not isinstance(expression, (Tensor, TensMul)):
+        return expression
+
     extracted_expr, residual_expr = extract_type_tens(expression, GammaMatrix)
+    if extracted_expr == S.One:
+        return expression
+
     res_expr = _simplify_single_line(extracted_expr)
     return res_expr * residual_expr
 

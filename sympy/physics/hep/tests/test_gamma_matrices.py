@@ -1,10 +1,10 @@
 from __future__ import annotations
 from sympy.matrices.dense import eye, Matrix
-from sympy.tensor.tensor import tensor_indices, TensorHead, tensor_heads, \
+from sympy.tensor.tensor import tensor_indices, TensAdd, TensorHead, tensor_heads, \
     TensExpr, canon_bp
 from sympy.physics.hep.gamma_matrices import GammaMatrix as G, LorentzIndex, \
     kahane_simplify, gamma_trace, _simplify_single_line, simplify_gamma_expression
-from sympy import Symbol
+from sympy import Symbol, trace
 
 
 def _is_tensor_eq(arg1, arg2):
@@ -426,3 +426,18 @@ def test_bug_13636():
     )
     assert tb == -8 * x * ki(i0) * pf(-i0) * pi(i1) * pi(-i1)
     assert t_a_plus_b == ta + tb
+
+
+def test_simplify_gamma_expression_addition():
+    i, j = tensor_indices("i,j", LorentzIndex)
+
+    expr1 = G(i)*G(-i)+G(i)*G(j)*G(-j)*G(-i)
+    result1 = simplify_gamma_expression(expr1)
+
+    assert result1 == 20*eye(4)
+    assert trace(result1) == 80
+
+    expr2 = G(i)*G(j)+G(j)*G(i)
+    result2 = simplify_gamma_expression(expr2)
+
+    assert isinstance(result2, TensAdd)
