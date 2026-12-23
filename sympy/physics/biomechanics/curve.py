@@ -1031,7 +1031,7 @@ class FiberForceLengthActiveDeGroote2016(CharacteristicCurveFunction):
     argument ``l_M``.
 
     >>> fl_M.diff(l_M)
-    ((0.79798269973507 - 0.79798269973507*l_M/l_M_opt)*exp(-3.98991349867535*(l_M/l_M_opt - 1.0)**2) + (0.433*(0.717 - l_M/l_M_opt)/(0.2*l_M/l_M_opt - 0.0299)**2 + 0.0866*(l_M/l_M_opt - 0.717)**2/(0.2*l_M/l_M_opt - 0.0299)**3)*exp(-(l_M/l_M_opt - 0.717)**2/(2*(0.2*l_M/l_M_opt - 0.0299)**2)) + (0.814*(1.06 - l_M/l_M_opt)/(0.0633*l_M/l_M_opt + 0.162)**2 + 0.0515262*(l_M/l_M_opt - 1.06)**2/(0.0633*l_M/l_M_opt + 0.162)**3)*exp(-(l_M/l_M_opt - 1.06)**2/(2*(0.0633*l_M/l_M_opt + 0.162)**2)))/l_M_opt
+    (0.79798269973507*(1.0 - l_M/l_M_opt)*exp(-3.98991349867535*(l_M/l_M_opt - 1.0)**2) + 0.433*((0.717 - l_M/l_M_opt)/(0.2*l_M/l_M_opt - 0.0299)**2 + 0.2*(l_M/l_M_opt - 0.717)**2/(0.2*l_M/l_M_opt - 0.0299)**3)*exp(-(l_M/l_M_opt - 0.717)**2/(2*(0.2*l_M/l_M_opt - 0.0299)**2)) + 0.814*((1.06 - l_M/l_M_opt)/(0.0633*l_M/l_M_opt + 0.162)**2 + 0.0633*(l_M/l_M_opt - 1.06)**2/(0.0633*l_M/l_M_opt + 0.162)**3)*exp(-(l_M/l_M_opt - 1.06)**2/(2*(0.0633*l_M/l_M_opt + 0.162)**2)))/l_M_opt
 
     References
     ==========

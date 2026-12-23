@@ -11,6 +11,15 @@ from sympy.testing.pytest import raises
 A = ReferenceFrame('A')
 
 
+def test_negation():
+    x, y = symbols('x y')
+    d = (x + y)*(A.x | A.y) + (A.y | A.z)
+    assert d - d == 0
+    assert d + (-d) == 0
+    for neg in ((-1)*d, d*(-1)):
+        assert neg.to_matrix(A).expand() == (-d).to_matrix(A)
+
+
 def test_dyadic():
     d1 = A.x | A.x
     d2 = A.y | A.y

@@ -1068,6 +1068,10 @@ def test_irrational_base_power():
     b = 1/(sqrt(2) - 1) - 1
     assert (b**2).is_rational is not False
     assert (b**2 - 2).is_zero is True
+    e = (2*(-sqrt(6) - 1) + 2)**2 - 24
+    assert e.is_zero is True
+    assert e.is_rational is True
+    assert e.is_even is True
 
 
 @XFAIL
