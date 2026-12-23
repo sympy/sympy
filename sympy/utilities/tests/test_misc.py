@@ -25,6 +25,7 @@ def test_translate():
     assert translate(abc, {'bc': 'x'}, 'c') == 'ab'
     assert translate(abc, {'abc': 'x', 'a': 'y'}) == 'x'
     assert translate('category', {'cat': 'dog', 'category': 'group'}) == 'group'
+    assert translate('ab', {'ab': 'a', 'a': 'x'}) == translate('ab', {'ab': 'a', 'a': 'x'}) == 'x'
     u = chr(4096)
     assert translate(abc, 'a', 'x', u) == 'xbc'
     assert (u in translate(abc, 'a', u, u)) is True

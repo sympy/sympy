@@ -454,10 +454,11 @@ def translate(s, a, b=None, c=None):
     else:
         if isinstance(a, dict):
             short = {}
-            for k in list(a.keys()):
-                if len(k) == 1 and len(a[k]) == 1:
-                    short[k] = a.pop(k)
-            mr = a
+            for k, v in a.items():
+                if len(k) == len(v) == 1:
+                    short[k] = v
+                else:
+                    mr[k] = v
             c = b
             if short:
                 a, b = [''.join(i) for i in list(zip(*short.items()))]
