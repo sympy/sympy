@@ -1,5 +1,6 @@
 from __future__ import annotations
 from sympy.core.singleton import S
+from sympy.core.sorting import default_sort_key
 from sympy.core.symbol import Dummy
 from sympy.core.sympify import _sympify
 from sympy.polys.polyerrors import CoercionFailed, DomainError, GeneratorsError
@@ -69,12 +70,19 @@ class CompanionMatrix(MatrixExpr):
         if new_coeffs == coeffs:
             return self
         gen = Dummy() if any(poly.gen in c.free_symbols for c in new_coeffs[1:]) else poly.gen
-        ground = poly.domain.domain if poly.domain.is_Composite else poly.domain
-        kwargs = {'modulus': ground.mod} if ground.is_FiniteField else {}
         try:
             new_poly = poly.__class__(new_coeffs, gen, domain=poly.domain)
         except (CoercionFailed, DomainError, GeneratorsError):
-            new_poly = poly.__class__(new_coeffs, gen, **kwargs)
+            ground = poly.domain.domain if poly.domain.is_Composite else poly.domain
+            if ground.is_FiniteField:
+                syms = sorted(
+                    {s for c in new_coeffs[1:] for s in getattr(c, 'free_symbols', ())},
+                    key=default_sort_key,
+                )
+                domain = ground.poly_ring(*syms) if syms else ground
+                new_poly = poly.__class__(new_coeffs, gen, domain=domain)
+            else:
+                new_poly = poly.__class__(new_coeffs, gen)
         return self.func(new_poly)
 
 
