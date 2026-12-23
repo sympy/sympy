@@ -2832,8 +2832,8 @@ def test_issue_31880_inexact():
 def test_issue_31880_inexact_extraneous():
     # A small float constant does not make an infeasible equation feasible,
     # so a residual of that size is not float roundoff.
-    for c in ('1e-10', '1e-12', '1e-16'):
-        a = Float(c)
+    for val in ('1e-10', '1e-12', '1e-16'):
+        a = Float(val)
         assert solve([sqrt(x + y) + a, x - y], (x, y), rational=False) == []
         sol = solve([sqrt(x + y) - a, x - y], (x, y), rational=False)
         assert set(sol) == {x, y}
