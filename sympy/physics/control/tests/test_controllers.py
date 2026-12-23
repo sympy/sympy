@@ -323,8 +323,19 @@ def test_meets_precision():
     P = Poly((1 - u)**2, u, domain=QQ)
     d = Rational(1, 10**6)
     assert not _meets_precision(P, 1 - 3*d, 1 + 3*d, 15)
-    assert _meets_precision(P, 1 + d, 1 + d + d/10**20, 15)
+    assert _meets_precision(P, 1 + d, 1 + d + d/10**25, 15)
     assert not _meets_precision(P, 1 - d, 1 + d, 15)
+
+
+def test_get_pid_asymptotic_stability_conditions_near_extremum_of_p1():
+    c = Rational(4944339578679269, 1888569667134146)
+    e = Rational(1, 10**100)
+    N, D = 1, s**5 + s**4 + 2*c*s**3 + 3*s**2 + (c**2 + e)*s + 1
+    ki_val = Rational(1, 10**50)
+    conditions = get_pid_asymptotic_stability_conditions(
+        TransferFunction(N, D, s), 0)
+    assert not _in_region(conditions, ki_val, 0)
+    assert not _is_stable(N, D, 0, ki_val, 0)
 
 
 def test_q_roots_p1_vanishes_at_irrational_root():

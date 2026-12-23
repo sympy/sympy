@@ -228,11 +228,11 @@ def _sign_at_root(P: Poly, sqf: Poly, a: Rational, b: Rational,
 
 
 def _meets_precision(P: Poly, a: Rational, b: Rational, precision: int) -> bool:
-    x, y = P.eval(a), P.eval(b)
-    if x == 0 or y == 0 or (x > 0) != (y > 0):
-        return False
-    return (abs(x - y) <= min(abs(x), abs(y))/10**precision
-            and P.count_roots(a, b) == 0)
+    # For 0 < a < b each term of P is monotonic on [a, b], so ``variation``
+    # bounds the change of P on the whole interval.
+    magnitude = Poly([abs(c) for c in P.all_coeffs()], P.gen, domain=QQ)
+    variation = magnitude.eval(b) - magnitude.eval(a)
+    return bool(variation <= abs(P.eval(a))/10**precision)
 
 
 def _approximate_ineq(
@@ -382,7 +382,8 @@ def get_pid_asymptotic_stability_conditions(
         is not exact. The precision is relative: approximated values are
         given to ``precision`` significant digits, whatever their magnitude.
         If ``None``, the computation is exact: the coefficients that are not
-        rational are given in terms of :class:`~.CRootOf`, and the
+        rational are given in terms of
+        :class:`CRootOf <sympy.polys.rootoftools.ComplexRootOf>`, and the
         coefficients of ``plant`` and ``kp`` must be rational or Floats.
         Defaults to ``15``.
 
@@ -437,7 +438,8 @@ def get_pid_asymptotic_stability_conditions(
     (ki < 3.81669845029366) & (0 < ki)
 
     With ``precision=None`` the computation is exact, and the coefficients
-    that are not rational are written in terms of :class:`~.CRootOf`:
+    that are not rational are written in terms of
+    :class:`CRootOf <sympy.polys.rootoftools.ComplexRootOf>`:
 
     >>> plant = TransferFunction(s + 1, s**4 + 2*s**3 + 3*s**2 + 2*s + 1, s)
     >>> conditions = get_pid_asymptotic_stability_conditions(
