@@ -393,6 +393,26 @@ def _(self, other):
                 elif not isinstance(n_vals, Intersection):
                     return imageset(Lambda(n, a*n + b), n_vals)
 
+    elif (p is not None and p.degree() > 1
+            and (p.domain.is_ZZ or p.domain.is_QQ)
+            and isinstance(base_set, (Integers, Naturals))
+            and all(v.is_comparable and v.is_finite and not v.has(Float)
+                for v in (other.start, other.end))):
+        # Scale to integer values so the bounds can be rounded exactly.
+        scale, q = p.clear_denoms(convert=True)
+        target = Interval(scale*other.start, scale*other.end,
+            other.left_open, other.right_open).intersect(S.Integers)
+        if target is S.EmptySet:
+            return S.EmptySet
+        if (isinstance(target, Range) and target.start.is_Integer
+                and target.stop.is_Integer):
+            from sympy.solvers.inequalities import solve_poly_inequality
+            lower = Union(*solve_poly_inequality(q - target.start, '>='))
+            upper = Union(*solve_poly_inequality(q - target.stop, '<'))
+            n_vals = Intersection(base_set, lower, upper)
+            if n_vals.is_finite_set and n_vals.is_iterable:
+                return FiniteSet(*(p.eval(i) for i in n_vals))
+
     return
 
 

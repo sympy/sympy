@@ -1850,7 +1850,7 @@ class Complement(Set):
         A, B = self.args
         for a in A:
             if a not in B:
-                    yield a
+                yield a
             else:
                 continue
 
