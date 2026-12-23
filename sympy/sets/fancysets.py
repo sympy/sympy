@@ -425,6 +425,14 @@ class ImageSet(Set):
     def _is_multivariate(self):
         return len(self.lamda.variables) > 1
 
+    def _complement(self, other):
+        if isinstance(other, Interval):
+            if other.start.is_finite and other.end.is_finite:
+                overlap = self.intersect(other)
+                if overlap.is_FiniteSet:
+                    return other - overlap
+        return super()._complement(other)
+
     def _contains(self, other):
         from sympy.solvers.solveset import _solveset_multi
 

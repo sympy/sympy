@@ -6,7 +6,7 @@ from sympy.sets.contains import Contains
 from sympy.sets.fancysets import (ImageSet, Range, normalize_theta_set,
                                   ComplexRegion)
 from sympy.sets.sets import (FiniteSet, Interval, Union, imageset,
-                             Intersection, ProductSet, SetKind)
+                             Complement, Intersection, ProductSet, SetKind)
 from sympy.sets.conditionset import ConditionSet
 from sympy.simplify.simplify import simplify
 from sympy.core.basic import Basic
@@ -810,6 +810,25 @@ def test_imageset_intersect_interval():
     assert f7.intersect(Interval(0, 10)) == Intersection(f7, Interval(0, 10))
     assert f8.intersect(Interval(0, 2)) == Intersection(f8, Interval(0, 2))
     assert f9.intersect(Interval(1, 2)) == Intersection(f9, Interval(1, 2))
+
+
+def test_imageset_complement_interval():
+    n = Symbol('n')
+    f = ImageSet(Lambda(n, n*pi), S.Integers)
+    assert Interval(-1, 1) - f == Union(Interval.Ropen(-1, 0), Interval.Lopen(0, 1))
+    assert Interval.Ropen(0, 2*pi) - f == Union(Interval.open(0, pi), Interval.open(pi, 2*pi))
+    assert Interval(1, 2) - f == Interval(1, 2)
+
+    poles = Union(ImageSet(Lambda(n, 2*n*pi), S.Integers),
+        ImageSet(Lambda(n, 2*n*pi + pi), S.Integers))
+    d = Interval(1, 10)
+    expected = Union(Interval.Ropen(1, pi), Interval.open(pi, 2*pi),
+        Interval.open(2*pi, 3*pi), Interval.Lopen(3*pi, 10))
+    assert d - poles == expected
+    assert (S.Reals - poles) & d == expected
+
+    f = ImageSet(Lambda(n, n**2), S.Integers)
+    assert d - f == Complement(d, f, evaluate=False)
 
 
 def test_imageset_intersect_diophantine():
