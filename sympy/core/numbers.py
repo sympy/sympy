@@ -1478,7 +1478,7 @@ class Rational(Number):
         if global_parameters.evaluate:
             if isinstance(other, Integer):
                 return Rational.from_coprime_ints(self.p - self.q*other.p, self.q)
-            elif isinstance(other, Rational) or isinstance(other, Float):
+            elif isinstance(other, (Rational, Float)):
                 return -other + self
             else:
                 return Number.__sub__(self, other)
@@ -1488,7 +1488,7 @@ class Rational(Number):
         if global_parameters.evaluate:
             if isinstance(other, Integer):
                 return Rational.from_coprime_ints(self.q*other.p - self.p, self.q)
-            elif isinstance(other, Rational) or isinstance(other, Float):
+            elif isinstance(other, (Rational, Float)):
                 return -self + other
             else:
                 return Number.__rsub__(self, other)
