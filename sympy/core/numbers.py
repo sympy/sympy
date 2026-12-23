@@ -1457,10 +1457,15 @@ class Rational(Number):
     def __add__(self, other):
         if global_parameters.evaluate:
             if isinstance(other, Integer):
-                return Rational._new(self.p + self.q*other.p, self.q, 1)
+                return Rational.from_coprime_ints(self.p + self.q*other.p, self.q)
             elif isinstance(other, Rational):
-                #TODO: this can probably be optimized more
-                return Rational(self.p*other.q + self.q*other.p, self.q*other.q)
+                g = igcd(self.q, other.q)
+                if g == 1:
+                    return Rational.from_coprime_ints(self.p*other.q + other.p*self.q, self.q*other.q)
+                qs = self.q//g
+                num = other.q//g * self.p + other.p*qs
+                h = igcd(num, g)
+                return Rational.from_coprime_ints(num//h, other.q//h * qs)
             elif isinstance(other, Float):
                 return other + self
             else:
@@ -1472,10 +1477,8 @@ class Rational(Number):
     def __sub__(self, other):
         if global_parameters.evaluate:
             if isinstance(other, Integer):
-                return Rational._new(self.p - self.q*other.p, self.q, 1)
-            elif isinstance(other, Rational):
-                return Rational(self.p*other.q - self.q*other.p, self.q*other.q)
-            elif isinstance(other, Float):
+                return Rational.from_coprime_ints(self.p - self.q*other.p, self.q)
+            elif isinstance(other, Rational) or isinstance(other, Float):
                 return -other + self
             else:
                 return Number.__sub__(self, other)
@@ -1484,10 +1487,8 @@ class Rational(Number):
     def __rsub__(self, other):
         if global_parameters.evaluate:
             if isinstance(other, Integer):
-                return Rational._new(self.q*other.p - self.p, self.q, 1)
-            elif isinstance(other, Rational):
-                return Rational(self.q*other.p - self.p*other.q, self.q*other.q)
-            elif isinstance(other, Float):
+                return Rational.from_coprime_ints(self.q*other.p - self.p, self.q)
+            elif isinstance(other, Rational) or isinstance(other, Float):
                 return -self + other
             else:
                 return Number.__rsub__(self, other)
@@ -1498,7 +1499,9 @@ class Rational(Number):
             if isinstance(other, Integer):
                 return Rational._new(self.p*other.p, self.q, igcd(other.p, self.q))
             elif isinstance(other, Rational):
-                return Rational._new(self.p*other.p, self.q*other.q, igcd(self.p, other.q)*igcd(self.q, other.p))
+                g1 = igcd(self.p, other.q)
+                g2 = igcd(other.p, self.q)
+                return Rational.from_coprime_ints((self.p // g1)*(other.p // g2),(self.q // g2)*(other.q // g1))
             elif isinstance(other, Float):
                 return other*self
             else:
@@ -1513,9 +1516,12 @@ class Rational(Number):
                 if self.p and other.p == S.Zero:
                     return S.ComplexInfinity
                 else:
-                    return Rational._new(self.p, self.q*other.p, igcd(self.p, other.p))
+                    g = igcd(self.p, other.p)
+                    return Rational.from_coprime_ints(self.p//g, other.p//g * self.q)
             elif isinstance(other, Rational):
-                return Rational._new(self.p*other.q, self.q*other.p, igcd(self.p, other.p)*igcd(self.q, other.q))
+                g1 = igcd(self.p, other.p)
+                g2 = igcd(self.q, other.q)
+                return Rational.from_coprime_ints((self.p // g1)*(other.q // g2), (self.q // g2)*(other.p // g1))
             elif isinstance(other, Float):
                 return self*(1/other)
             else:
@@ -1538,8 +1544,7 @@ class Rational(Number):
     def __mod__(self, other):
         if global_parameters.evaluate:
             if isinstance(other, Rational):
-                n = (self.p*other.q) // (other.p*self.q)
-                return Rational(self.p*other.q - n*other.p*self.q, self.q*other.q)
+                return Rational((self.p*other.q)%(self.q*other.p), self.q*other.q)
             if isinstance(other, Float):
                 # calculate mod with Rationals, *then* round the answer
                 return Float(self.__mod__(Rational(other)),
@@ -1576,22 +1581,22 @@ class Rational(Number):
                 return S.Zero
             if isinstance(expt, Integer):
                 # (4/3)**2 -> 4**2 / 3**2
-                return Rational._new(self.p**expt.p, self.q**expt.p, 1)
+                return Rational.from_coprime_ints(self.p**expt.p, self.q**expt.p)
             if isinstance(expt, Rational):
                 intpart = expt.p // expt.q
                 if intpart:
                     intpart += 1
                     remfracpart = intpart*expt.q - expt.p
-                    ratfracpart = Rational(remfracpart, expt.q)
+                    ratfracpart = Rational.from_coprime_ints(remfracpart, expt.q)
                     if self.p != 1:
-                        return Integer(self.p)**expt*Integer(self.q)**ratfracpart*Rational._new(1, self.q**intpart, 1)
-                    return Integer(self.q)**ratfracpart*Rational._new(1, self.q**intpart, 1)
+                        return Integer(self.p)**expt*Integer(self.q)**ratfracpart*Rational.from_coprime_ints(1, self.q**intpart)
+                    return Integer(self.q)**ratfracpart*Rational.from_coprime_ints(1, self.q**intpart)
                 else:
                     remfracpart = expt.q - expt.p
-                    ratfracpart = Rational(remfracpart, expt.q)
+                    ratfracpart = Rational.from_coprime_ints(remfracpart, expt.q)
                     if self.p != 1:
-                        return Integer(self.p)**expt*Integer(self.q)**ratfracpart*Rational._new(1, self.q, 1)
-                    return Integer(self.q)**ratfracpart*Rational._new(1, self.q, 1)
+                        return Integer(self.p)**expt*Integer(self.q)**ratfracpart*Rational.from_coprime_ints(1, self.q)
+                    return Integer(self.q)**ratfracpart*Rational.from_coprime_ints(1, self.q)
 
         if self.is_extended_negative and expt.is_even:
             return (-self)**expt
@@ -1789,6 +1794,11 @@ class Rational(Number):
         """Efficiently extract the coefficient of a summation."""
         return self, S.Zero
 
+    @overload
+    def __floordiv__(self, other: Rational | int) -> Integer:
+        if isinstance(other, Rational) and other.p:
+                return Integer((self.p*other.q)//(self.q*other.p))
+        return Expr.__floordiv__(self, other)
 
 class Integer(Rational):
     """Represents integer numbers of any size.
@@ -1921,7 +1931,7 @@ class Integer(Rational):
             elif isinstance(other, Integer):
                 return Integer(self.p + other.p)
             elif isinstance(other, Rational):
-                return Rational._new(self.p*other.q + other.p, other.q, 1)
+                return Rational.from_coprime_ints(self.p*other.q + other.p, other.q)
             return Rational.__add__(self, other)
         else:
             return Add(self, other)
@@ -1940,7 +1950,7 @@ class Integer(Rational):
             if isinstance(other, int):
                 return Integer(other + self.p)
             elif isinstance(other, Rational):
-                return Rational._new(other.p + self.p*other.q, other.q, 1)
+                return Rational.from_coprime_ints(other.p + self.p*other.q, other.q)
             return Rational.__radd__(self, other)
         return Rational.__radd__(self, other)
 
@@ -1961,7 +1971,7 @@ class Integer(Rational):
             elif isinstance(other, Integer):
                 return Integer(self.p - other.p)
             elif isinstance(other, Rational):
-                return Rational._new(self.p*other.q - other.p, other.q, 1)
+                return Rational.from_coprime_ints(self.p*other.q - other.p, other.q)
             return Rational.__sub__(self, other)
         return Rational.__sub__(self, other)
 
@@ -1979,7 +1989,7 @@ class Integer(Rational):
             if isinstance(other, int):
                 return Integer(other - self.p)
             elif isinstance(other, Rational):
-                return Rational._new(other.p - self.p*other.q, other.q, 1)
+                return Rational.from_coprime_ints(other.p - self.p*other.q, other.q)
             return Rational.__rsub__(self, other)
         return Rational.__rsub__(self, other)
 
@@ -2158,7 +2168,7 @@ class Integer(Rational):
             # cases -1, 0, 1 are done in their respective classes
             return S.Infinity + S.ImaginaryUnit*S.Infinity
         if expt is S.NegativeInfinity:
-            return Rational._new(1, self, 1)**S.Infinity
+            return Rational.from_coprime_ints(1, self)**S.Infinity
         if not isinstance(expt, Number):
             # simplify when expt is even
             # (-2)**k --> 2**k
@@ -2176,9 +2186,9 @@ class Integer(Rational):
             # invert base and change sign on exponent
             ne = -expt
             if self.is_negative:
-                return S.NegativeOne**expt*Rational._new(1, -self.p, 1)**ne
+                return S.NegativeOne**expt*Rational.from_coprime_ints(1, -self.p)**ne
             else:
-                return Rational._new(1, self.p, 1)**ne
+                return Rational.from_coprime_ints(1, self.p)**ne
         # see if base is a perfect root, sqrt(4) --> 2
         x, xexact = integer_nthroot(abs(self.p), expt.q)
         if xexact:
@@ -2216,7 +2226,7 @@ class Integer(Rational):
                 # (2**2)**(1/10) -> 2**(1/5)
                 g = igcd(div_m, expt.q)
                 if g != 1:
-                    out_rad *= Pow(prime, Rational._new(div_m//g, expt.q//g, 1))
+                    out_rad *= Pow(prime, Rational.from_coprime_ints(div_m//g, expt.q//g))
                 else:
                     sqr_dict[prime] = div_m
         # identify gcd of remaining powers
@@ -4539,7 +4549,7 @@ def _eval_is_eq(self, other): # noqa: F811
 
 
 def sympify_fractions(f):
-    return Rational._new(f.numerator, f.denominator, 1)
+    return Rational.from_coprime_ints(f.numerator, f.denominator)
 
 _sympy_converter[fractions.Fraction] = sympify_fractions
 
