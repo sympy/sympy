@@ -370,7 +370,10 @@ def replace(string, *reps):
     """Return ``string`` with all keys in ``reps`` replaced with
     their corresponding values, longer strings first, irrespective
     of the order they are given.  ``reps`` may be passed as tuples
-    or a single mapping.
+    their corresponding values, matching from left to right and
+    preferring longer keys at each position, irrespective of the
+    order they are given. ``reps`` may be passed as tuples or a
+    single mapping.
 
     Examples
     ========
