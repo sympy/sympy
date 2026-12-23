@@ -89,10 +89,14 @@ def test_KroneckerProduct_determinant():
     kp = kronecker_product(W, Z)
     assert det(kp) == det(W)**n * det(Z)**m
 
-    # 0x0 factor gives a 0x0 Kronecker product whose determinant is 1 (avoid 0/0 -> nan)
+    K = MatrixSymbol('K', k, k)
+    assert det(KroneckerProduct(W, Z, K)) == det(W)**(n*k) * det(Z)**(m*k) * det(K)**(m*n)
+
+    # 0x0 factors should not produce 0/0 -> nan
+    E = MatrixSymbol('E', 0, 0)
     assert det(KroneckerProduct(W, Identity(0))) == 1
-    assert det(KroneckerProduct(W, MatrixSymbol('E', 0, 0))) == 1
-    assert det(KroneckerProduct(MatrixSymbol('E', 0, 0), Identity(0))) == 1
+    assert det(KroneckerProduct(W, E)) == det(E)**m
+    assert det(KroneckerProduct(E, Identity(0))) == 1
 
 
 def test_KroneckerProduct_trace():
