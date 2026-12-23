@@ -2264,8 +2264,6 @@ class Integer(Rational):
 
     @overload
     def __floordiv__(self, other: Rational | int) -> Integer: ...
-    @overload
-    def __floordiv__(self, other: Expr | complex) -> Expr: ...
 
     @_sympifyit('other', NotImplemented)
     def __floordiv__(self, other: Expr | complex) -> Expr:
