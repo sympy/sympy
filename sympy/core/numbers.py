@@ -1513,19 +1513,17 @@ class Rational(Number):
     def __truediv__(self, other) -> Expr:
         if global_parameters.evaluate:
             if isinstance(other, Integer):
-                if self.p and other.p == S.Zero:
-                    return S.ComplexInfinity
-                else:
-                    g = igcd(self.p, other.p)
-                    return Rational.from_coprime_ints(self.p//g, other.p//g * self.q)
+                if not other.p:
+                    return Rational._new(self.p, 0)
+                g = igcd(self.p, other.p)
+                return Rational._new(
+                    self.p//g, self.q*(other.p//g), 1)
             elif isinstance(other, Rational):
+                if not other.p:
+                    return Rational._new(self.p, 0)
                 g1 = igcd(self.p, other.p)
                 g2 = igcd(self.q, other.q)
-                return Rational.from_coprime_ints((self.p // g1)*(other.q // g2), (self.q // g2)*(other.p // g1))
-            elif isinstance(other, Float):
-                return self*(1/other)
-            else:
-                return Number.__truediv__(self, other)
+                return Rational._new((self.p//g1)*(other.q//g2),(self.q//g2)*(other.p//g1), 1)
         return Number.__truediv__(self, other)
     @_sympifyit('other', NotImplemented)
     def __rtruediv__(self, other) -> Expr:
@@ -1795,9 +1793,14 @@ class Rational(Number):
         return self, S.Zero
 
     @overload
-    def __floordiv__(self, other: Rational | int) -> Integer:
+    def __floordiv__(self, other: Rational | int) -> Integer: ...
+    @overload
+    def __floordiv__(self, other: Expr | complex) -> Expr: ...
+
+    @_sympifyit('other', NotImplemented)
+    def __floordiv__(self, other: Expr | complex) -> Expr:
         if isinstance(other, Rational) and other.p:
-                return Integer((self.p*other.q)//(self.q*other.p))
+            return Integer((self.p*other.q)//(self.q*other.p))
         return Expr.__floordiv__(self, other)
 
 class Integer(Rational):
@@ -2264,6 +2267,8 @@ class Integer(Rational):
 
     @overload
     def __floordiv__(self, other: Rational | int) -> Integer: ...
+    @overload
+    def __floordiv__(self, other: Expr | complex) -> Expr: ...
 
     @_sympifyit('other', NotImplemented)
     def __floordiv__(self, other: Expr | complex) -> Expr:
