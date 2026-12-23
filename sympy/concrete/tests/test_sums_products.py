@@ -705,6 +705,15 @@ def test_diff():
     assert Sum(x, (x, 1, 2)).diff(y) == 0
 
 
+def test_binomial_partial_sum_symbolic_limit():
+    k, m = symbols('k m', integer=True)
+    for top in (2, 4, 6):
+        s = summation(binomial(top, k), (k, 0, m))
+        for j in range(top + 1):
+            expected = sum(binomial(top, i) for i in range(j + 1))
+            assert abs(s.subs(m, j).n() - expected) < 1e-10
+
+
 def test_hypersum():
     assert simplify(summation(x**n/fac(n), (n, 1, oo))) == -1 + exp(x)
     assert summation((-1)**n * x**(2*n) / fac(2*n), (n, 0, oo)) == cos(x)

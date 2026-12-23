@@ -23,7 +23,7 @@ from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import tan, sin, cot, csc
 from sympy.functions.special.hyper import hyper
 from sympy.functions.special.tensor_functions import KroneckerDelta
-from sympy.functions.special.zeta_functions import zeta
+from sympy.functions.special.zeta_functions import lerchphi, zeta
 from sympy.integrals.integrals import Integral
 from sympy.logic.boolalg import And, Not
 from sympy.matrices.expressions.special import ZeroMatrix
@@ -1386,7 +1386,15 @@ def _eval_sum_hyper(f, i, a):
     x = ab[0]/ab[1]
     h = hyper(ap, bq, x)
     f = combsimp(f)
-    return f.subs(i, 0)*hyperexpand(h), h.convergence_statement
+    res = hyperexpand(h)
+    # With a symbolic integer parameter and integer b - a > 1, the lerchphi
+    # form has removable singularities that give wrong values on substitution.
+    if res.has(lerchphi) and any(
+            a.free_symbols and a.is_integer is not False
+            and (b - a).is_Integer and b - a > 1
+            for a in h.ap for b in h.bq):
+        res = h
+    return f.subs(i, 0)*res, h.convergence_statement
 
 
 def eval_sum_hyper(f, i_a_b):
