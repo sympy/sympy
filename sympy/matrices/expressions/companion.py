@@ -62,15 +62,19 @@ class CompanionMatrix(MatrixExpr):
             return self.func(new)
         if old == poly.gen:
             return self
+        if old.free_symbols and not (old.free_symbols & (poly.free_symbols - {poly.gen})):
+            return self
         coeffs = poly.all_coeffs()
         new_coeffs = [coeffs[0]] + [c.subs(old, new) for c in coeffs[1:]]
         if new_coeffs == coeffs:
             return self
         gen = Dummy() if any(poly.gen in c.free_symbols for c in new_coeffs[1:]) else poly.gen
+        ground = poly.domain.domain if poly.domain.is_Composite else poly.domain
+        kwargs = {'modulus': ground.mod} if ground.is_FiniteField else {}
         try:
             new_poly = poly.__class__(new_coeffs, gen, domain=poly.domain)
         except (CoercionFailed, DomainError, GeneratorsError):
-            new_poly = poly.__class__(new_coeffs, gen)
+            new_poly = poly.__class__(new_coeffs, gen, **kwargs)
         return self.func(new_poly)
 
 

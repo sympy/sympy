@@ -74,12 +74,14 @@ def test_entry():
     C_pi = CompanionMatrix(Poly(x + pi, x))
     assert C_pi.subs(pi, 2).as_explicit() == ImmutableDenseMatrix([[-2]])
 
-    # PurePoly and coefficient domain are preserved when substituting
+    # PurePoly and coefficient domain (including finite field characteristic) are preserved
     p_gf2 = PurePoly(x + c0, x, domain=GF(2)[c0])
     C_gf2_sub = CompanionMatrix(p_gf2).subs(c0, 2)
     assert isinstance(C_gf2_sub.args[0], PurePoly)
     assert C_gf2_sub.args[0].domain == GF(2)[c0]
     assert C_gf2_sub.as_explicit() == ImmutableDenseMatrix([[0]])
+    C_gf2_sym = CompanionMatrix(p_gf2).subs(c0, c1)
+    assert C_gf2_sym.subs(c1, 2).as_explicit() == ImmutableDenseMatrix([[0]])
 
 
 def test_as_explicit():
