@@ -2150,7 +2150,7 @@ def test_presentation_mathml_disable_split_super_sub():
 
 
 def test_mathml_presentation_inv_trig_style():
-    # Default behavior preserves "full" (arcsin, arcsinh, etc.)
+    # Default style is "full" (arcsin, arcsinh, etc.)
     assert mathml(asin(x), printer='presentation') == \
         '<mrow><mi>arcsin</mi><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
     assert mathml(asin(x), printer='presentation', inv_trig_style='full') == \
@@ -2180,6 +2180,6 @@ def test_mathml_presentation_inv_trig_style():
     assert mathml(asin(x**2), printer='presentation', inv_trig_style='power') == \
         '<mrow><msup><mi>sin</mi><mn>-1</mn></msup><mrow><mo>(</mo><msup><mi>x</mi><mn>2</mn></msup><mo>)</mo></mrow></mrow>'
 
-    # Content printer is unchanged
+    # Content printer ignores inv_trig_style
     assert mathml(asin(x), inv_trig_style='abbreviated') == '<apply><arcsin/><ci>x</ci></apply>'
     assert mathml(asin(x), inv_trig_style='power') == '<apply><arcsin/><ci>x</ci></apply>'
