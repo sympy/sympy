@@ -1,11 +1,21 @@
 .. _assumptions_module:
 
+
 ===========
 Assumptions
 ===========
 
+
 .. automodule:: sympy.assumptions
 
+.. warning::
+
+   The new assumptions system (``ask``, ``Q`` and ``refine``) is not
+   actively developed and is not fully integrated with the rest of SymPy.
+   For most uses, prefer the old assumptions system, for example
+   ``Symbol('x', positive=True)`` and the ``.is_*`` attributes. Only use
+   the new assumptions system when you specifically need a query that the
+   old system cannot express.
 
 Predicate
 =========
@@ -17,7 +27,6 @@ Predicate
 .. autoclass:: sympy.assumptions.assume::AppliedPredicate
    :members:
    :noindex:
-
 
 Querying
 ========
@@ -31,10 +40,10 @@ is ``ask()``:
 ``ask``'s optional second argument should be a boolean expression involving
 assumptions about objects in *expr*. Valid values include:
 
-    * ``Q.integer(x)``
-    * ``Q.positive(x)``
-    * ``Q.integer(x) & Q.positive(x)``
-    * etc.
+* ``Q.integer(x)``
+* ``Q.positive(x)``
+* ``Q.integer(x) & Q.positive(x)``
+* etc.
 
 ``Q`` is an object holding known predicates.
 
@@ -45,14 +54,13 @@ You can also define a context so you don't have to pass that argument
 each time to function ``ask()``. This is done by using the assuming context manager
 from module sympy.assumptions. ::
 
-     >>> from sympy import *
-     >>> x = Symbol('x')
-     >>> y = Symbol('y')
-     >>> facts = Q.positive(x), Q.positive(y)
-     >>> with assuming(*facts):
-     ...     print(ask(Q.positive(2*x + y)))
-     True
-
+   >>> from sympy import *
+   >>> x = Symbol('x')
+   >>> y = Symbol('y')
+   >>> facts = Q.positive(x), Q.positive(y)
+   >>> with assuming(*facts):
+   ...     print(ask(Q.positive(2*x + y)))
+   True
 
 Contents
 ========
