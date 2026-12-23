@@ -719,6 +719,9 @@ class Expr(Basic, EvalfMixin):
         # simplify unless this has already been done
         expr = self
         if simplify:
+            if expr.has(Float):
+                expr = expr.xreplace({f: Integer(f) for f in expr.atoms(Float)
+                                      if int_valued(f)})
             expr = expr.simplify()
 
         # is_zero should be a quick assumptions check; it can be wrong for
@@ -1392,16 +1395,13 @@ class Expr(Basic, EvalfMixin):
         >>> (-oo).args_cnc() # -oo is a singleton
         [[-1, oo], []]
         """
-        args = list(Mul.make_args(self))
-
-        for i, mi in enumerate(args):
-            if not mi.is_commutative:
-                c = args[:i]
-                nc = args[i:]
-                break
-        else:
-            c = args
-            nc = []
+        c = []
+        nc = []
+        for factor in Mul.make_args(self):
+            if factor.is_commutative:
+                c.append(factor)
+            else:
+                nc.append(factor)
 
         if c and split_1 and (
             c[0].is_Number and
@@ -4029,9 +4029,7 @@ class Expr(Basic, EvalfMixin):
             # use str or else it won't be a float
             return Float(str(rv), dps)  # keep same precision
         else:
-            if not allow and rv > self:
-                allow += 1
-            return Float(rv, allow)
+            return Float(rv, max(1, allow))  # rv !=0 so we need at least 1 dig
 
     __round__ = round
 

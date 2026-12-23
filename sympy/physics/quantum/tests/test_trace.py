@@ -105,6 +105,15 @@ def test_permute():
     t2 = t1.permute(1)
     assert id(t1) != id(t2) and t1 == t2
 
+    for e in (A, A**2):
+        assert Tr(e).permute(1) == Tr(e)
+
+    for e in (B, B**2):
+        t1 = Tr(A*e*A**-1)
+        t2 = Tr(e)
+        assert t1 == t2
+        assert hash(t1) == hash(t2)
+
 def test_deprecated_core_trace():
     with warns_deprecated_sympy():
         from sympy.core.trace import Tr # noqa:F401

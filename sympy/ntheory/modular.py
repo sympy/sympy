@@ -17,6 +17,7 @@ def symmetric_residue(a, m):
     >>> symmetric_residue(4, 6)
     -2
     """
+    a = a % m
     if a <= m // 2:
         return a
     return a - m

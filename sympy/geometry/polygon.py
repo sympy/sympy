@@ -7,6 +7,7 @@ from sympy.external.mpmath import prec_to_dps
 from sympy.functions.elementary.complexes import sign
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import cos, sin, tan
+from .curve import Curve
 from .ellipse import Circle
 from .entity import GeometryEntity, GeometrySet
 from .exceptions import GeometryError
@@ -18,9 +19,6 @@ from sympy.simplify.simplify import simplify
 from sympy.solvers.solvers import solve
 from sympy.utilities.iterables import has_dups, has_variety, uniq, rotate_left, least_rotation
 from sympy.utilities.misc import as_int, func_name, Undecidable
-
-
-import warnings
 
 
 x, y, T = [Dummy('polygon_dummy', real=True) for i in range(3)]
@@ -862,6 +860,54 @@ class Polygon(GeometrySet):
             perim_fraction_start = perim_fraction_end
         return Piecewise(*sides)
 
+    def as_curve(self, parameter='t'):
+        """Return the polygon boundary as a piecewise linear Curve.
+
+        Each side spans one unit of the parameter. On the closed interval
+        from 0 to the number of sides, integer values visit the vertices
+        in order, ending at the first vertex again.
+
+        Examples
+        ========
+
+        >>> from sympy import Polygon, S
+        >>> p = Polygon((0, 0), (4, 0), (4, 2), (0, 2))
+        >>> c = p.as_curve()
+        >>> all(c(i + S.Half) == s.midpoint for i, s in enumerate(p.sides))
+        True
+
+        On the normalized interval [0, 1], each side of this rectangle
+        takes one quarter of the interval, regardless of its length.
+
+        >>> n = p.as_curve().normalized
+        >>> fourth = S(1)/4
+        >>> n(fourth)
+        Point2D(4, 0)
+
+        By contrast, ``arbitrary_point`` parameterizes the perimeter by
+        fraction of its length.
+
+        >>> from sympy.abc import t
+        >>> p.arbitrary_point(t).subs(t, fourth)
+        Point2D(3, 0)
+
+        See Also
+        ========
+
+        arbitrary_point : Parameterize by fraction of perimeter.
+        """
+        t = _symbol(parameter, real=True)
+        if any(t.name == s.name for s in self.free_symbols):
+            raise ValueError(f"Symbol {t} already appears in the polygon.")
+        sides = self.sides
+        coordinates = []
+        for axis in range(2):
+            pieces = [(s.p1[axis] + (t - i)*(s.p2[axis] - s.p1[axis]),
+                       t <= i + 1 if i < len(sides) - 1 else True)
+                      for i, s in enumerate(sides)]
+            coordinates.append(Piecewise(*pieces))
+        return Curve(coordinates, (t, 0, len(sides)))
+
     def parameter_value(self, other, t):
         if not isinstance(other,GeometryEntity):
             other = Point(other, dim=self.ambient_dimension)
@@ -1075,7 +1121,8 @@ class Polygon(GeometrySet):
 
     def distance(self, o):
         """
-        Returns the shortest distance between self and o.
+        Returns the shortest distance between the polygon boundary and o.
+        For two polygons, the distance is measured between their boundaries.
 
         If o is a point, then self does not need to be convex.
         If o is another polygon self and o must be convex.
@@ -1108,13 +1155,6 @@ class Polygon(GeometrySet):
         convex polygons e1 and e2. Does not check for the convexity
         of the polygons as this is checked by Polygon.distance.
 
-        Notes
-        =====
-
-            - Prints a warning if the two polygons possibly intersect as the return
-              value will not be valid in such a case. For a more thorough test of
-              intersection use intersection().
-
         See Also
         ========
 
@@ -1141,23 +1181,15 @@ class Polygon(GeometrySet):
         """
         e1 = self
 
-        '''Tests for a possible intersection between the polygons and outputs a warning'''
-        e1_center = e1.centroid
-        e2_center = e2.centroid
-        e1_max_radius = S.Zero
-        e2_max_radius = S.Zero
-        for vertex in e1.vertices:
-            r = Point.distance(e1_center, vertex)
-            if e1_max_radius < r:
-                e1_max_radius = r
-        for vertex in e2.vertices:
-            r = Point.distance(e2_center, vertex)
-            if e2_max_radius < r:
-                e2_max_radius = r
-        center_dist = Point.distance(e1_center, e2_center)
-        if center_dist <= e1_max_radius + e2_max_radius:
-            warnings.warn("Polygons may intersect producing erroneous output",
-                          stacklevel=3)
+        xmin1, ymin1, xmax1, ymax1 = e1.bounds
+        xmin2, ymin2, xmax2, ymax2 = e2.bounds
+        if xmin1 <= xmax2 and xmin2 <= xmax1 and ymin1 <= ymax2 and ymin2 <= ymax1:
+            sides1, sides2 = e1.sides, e2.sides
+            if any(a.intersection(b) for a in sides1 for b in sides2):
+                return S.Zero
+            # For disjoint edges, a closest pair includes a vertex.
+            return min(min(e1.distance(v) for v in e2.vertices),
+                       min(e2.distance(v) for v in e1.vertices))
 
         '''
         Find the upper rightmost vertex of e1 and the lowest leftmost vertex of e2
@@ -1912,9 +1944,9 @@ class RegularPolygon(Polygon):
 
         c = self.center
         d = Segment(c, p).length
-        if d >= self.radius:
+        if d >= abs(self.radius):
             return False
-        elif d < self.inradius:
+        elif d < abs(self.inradius):
             return True
         else:
             # now enumerate the RegularPolygon like a general polygon.
@@ -2044,12 +2076,22 @@ class RegularPolygon(Polygon):
 
         """
         c = self._center
-        r = abs(self._radius)
+        r = self._radius
+        abs_r = abs(r)
         rot = self._rot
         v = 2*S.Pi/self._n
+        if abs_r == r:
+            return [Point(c.x + r*cos(k*v + rot), c.y + r*sin(k*v + rot))
+                    for k in range(self._n)]
+        if abs_r == -r:
+            return [Point(c.x + abs_r*cos(-k*v + rot), c.y + abs_r*sin(-k*v + rot))
+                    for k in range(self._n)]
+        cos_rot, sin_rot = cos(rot), sin(rot)
 
-        return [Point(c.x + r*cos(k*v + rot), c.y + r*sin(k*v + rot))
-                for k in range(self._n)]
+        return [Point(
+                c.x + abs_r*cos(k*v)*cos_rot - r*sin(k*v)*sin_rot,
+                c.y + abs_r*cos(k*v)*sin_rot + r*sin(k*v)*cos_rot,
+            ) for k in range(self._n)]
 
     def __eq__(self, o):
         if not isinstance(o, Polygon):
@@ -2600,7 +2642,7 @@ class Triangle(Polygon):
         1
 
         """
-        return simplify(2 * self.area / self.perimeter)
+        return simplify(2 * abs(self.area) / self.perimeter)
 
     @property
     def incircle(self):
@@ -2674,7 +2716,7 @@ class Triangle(Polygon):
         b = side[1].length
         c = side[2].length
         s = (a+b+c)/2
-        area = self.area
+        area = abs(self.area)
         exradii = {self.sides[0]: simplify(area/(s-a)),
                    self.sides[1]: simplify(area/(s-b)),
                    self.sides[2]: simplify(area/(s-c))}
@@ -2705,7 +2747,7 @@ class Triangle(Polygon):
         >>> p1, p2, p3 = Point(0, 0), Point(6, 0), Point(0, 2)
         >>> t = Triangle(p1, p2, p3)
         >>> t.excenters[t.sides[0]]
-        Point2D(sqrt(10) + 4, sqrt(10) + 4)
+        Point2D(sqrt(10) + 2, -sqrt(10) - 2)
 
         See Also
         ========
@@ -2738,9 +2780,9 @@ class Triangle(Polygon):
         }
 
         excenters = {
-            s[0]: Point(exc_coords["x1"], exc_coords["y1"]),
-            s[1]: Point(exc_coords["x2"], exc_coords["y2"]),
-            s[2]: Point(exc_coords["x3"], exc_coords["y3"])
+            s[1]: Point(exc_coords["x1"], exc_coords["y1"]),
+            s[2]: Point(exc_coords["x2"], exc_coords["y2"]),
+            s[0]: Point(exc_coords["x3"], exc_coords["y3"])
         }
 
         return excenters

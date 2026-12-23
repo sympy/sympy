@@ -522,6 +522,18 @@ def _auto_infer_smtlib_types(
             if (old_type := _symbols.setdefault(s, inf)) != inf:
                 raise TypeError(f"Could not infer type of `{s}`. Apparently both `{old_type}` and `{inf}`?")
 
+    boolfuncs: set[BooleanFunction] = set()
+    functions: set[Function] = set()
+    symbols: set[Symbol] = set()
+    for e in exprs:
+        for a in e.atoms(BooleanFunction, Function, Symbol):
+            if isinstance(a, BooleanFunction):
+                boolfuncs.add(a)
+            if isinstance(a, Function):
+                functions.add(a)
+            if isinstance(a, Symbol):
+                symbols.add(a)
+
     # EXPLICIT TYPES
     safe_update({
         e
@@ -531,16 +543,14 @@ def _auto_infer_smtlib_types(
 
     safe_update({
         symbol
-        for e in exprs
-        for boolfunc in e.atoms(BooleanFunction)
+        for boolfunc in boolfuncs
         for symbol in boolfunc.args
         if symbol.is_Symbol
     }, bool)
 
     safe_update({
         symbol
-        for e in exprs
-        for boolfunc in e.atoms(Function)
+        for boolfunc in functions
         if type(boolfunc) in _symbols
         for symbol, param in zip(boolfunc.args, _symbols[type(boolfunc)].__args__)
         if symbol.is_Symbol and param == bool
@@ -548,8 +558,7 @@ def _auto_infer_smtlib_types(
 
     safe_update({
         symbol
-        for e in exprs
-        for intfunc in e.atoms(Function)
+        for intfunc in functions
         if type(intfunc) in _symbols
         for symbol, param in zip(intfunc.args, _symbols[type(intfunc)].__args__)
         if symbol.is_Symbol and param == int
@@ -557,19 +566,18 @@ def _auto_infer_smtlib_types(
 
     safe_update({
         symbol
-        for e in exprs
-        for symbol in e.atoms(Symbol)
+        for symbol in symbols
         if symbol.is_integer
     }, int)
 
     safe_update({
         symbol
-        for e in exprs
-        for symbol in e.atoms(Symbol)
+        for symbol in symbols
         if symbol.is_real and not symbol.is_integer
     }, float)
 
     # EQUALITY RELATION RULE
+    # Keep the equality traversal separate because type propagation is order-sensitive.
     rels_eq = [rel for expr in exprs for rel in expr.atoms(Equality)]
     rels = [
                (rel.lhs, rel.rhs) for rel in rels_eq if rel.lhs.is_Symbol

@@ -894,3 +894,18 @@ def test_issue_13365():
     t = Symbol('t', integer=True, nonnegative=True)
     s2 = Sum(1.9**t * t / factorial(t), (t, 0, oo))
     assert abs((s2 - 19*exp(Rational(19, 10))/10).evalf()) < 1e-12
+
+
+def test_issue_31034():
+    c = (-Rational(415, 216) + 13*I/12)**Rational(1, 3)
+    u = 2*c + Rational(61, 18)/c
+    v = sqrt(u - Rational(7, 3))
+    neg_radicand = -Rational(14, 3) - u - 4/v
+    e1 = neg_radicand + 12
+    assert NS(neg_radicand**Rational(1, 3), 15) == NS((-12)**Rational(1, 3), 15)
+    assert NS((-neg_radicand)**Rational(1, 3), 15) == '2.28942848510666'
+    assert NS(exp(1 + e1), 15) == '2.71828182845905'
+    assert NS(exp(10**6 + e1), 15) == '3.03321539680209e+434294'
+    z = sqrt(3 + 2*sqrt(2)) - 1 - sqrt(2)
+    assert exp(I*z).evalf() == 1.0
+    assert (2**(I*z)).evalf() == 1.0

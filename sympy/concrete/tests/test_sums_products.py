@@ -1704,3 +1704,7 @@ def test_regression_31488():
     i = Symbol('i', integer=True)
     f = 0.31**i*binomial(i, 2)
     assert abs(summation(f, (i, 4, oo)) - 0.107060842299602) < 1e-14
+
+def test_issue_13133():
+    n = Symbol('n', integer=True, positive=True)
+    assert Sum(1/(n*(n + 1)*(2*n + 1)), (n, 1, oo)).doit() == 3 - 4*log(2)

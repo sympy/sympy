@@ -12,9 +12,10 @@ from sympy.core.singleton import S
 from sympy.core.symbol import Dummy
 from sympy.core.sympify import sympify
 from sympy.core.traversal import preorder_traversal
+from sympy.functions.elementary.complexes import conjugate
 from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.miscellaneous import sqrt, cbrt
-from sympy.functions.elementary.trigonometric import cos, sin, tan
+from sympy.functions.elementary.trigonometric import cos, cot, csc, sec, sin, tan
 from sympy.ntheory.factor_ import divisors
 from sympy.utilities.iterables import subsets
 
@@ -625,6 +626,12 @@ def _minpoly_compose(ex, x, dom):
         res = _minpoly_cos(ex, x)
     elif ex.__class__ is tan:
         res = _minpoly_tan(ex, x)
+    elif ex.__class__ is sec:
+        res = _minpoly_pow(cos(ex.args[0]), -1, x, dom)
+    elif ex.__class__ is csc:
+        res = _minpoly_pow(sin(ex.args[0]), -1, x, dom)
+    elif ex.__class__ is cot:
+        res = _minpoly_pow(tan(ex.args[0]), -1, x, dom)
     elif ex.__class__ is exp:
         res = _minpoly_exp(ex, x)
     elif ex.__class__ is CRootOf:
@@ -822,6 +829,11 @@ def _minpoly_groebner(ex, x, cls):
                         return update_mapping(expr, 1 / exp, -base)
                 else:
                     return symbols[expr]
+        elif isinstance(ex, conjugate):
+            if ex not in mapping:
+                return update_mapping(
+                    ex, minimal_polynomial(ex.args[0], polys=True))
+            return symbols[ex]
         elif ex.is_AlgebraicNumber:
             if ex not in mapping:
                 return update_mapping(ex, ex.minpoly_of_element())
