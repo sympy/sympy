@@ -83,7 +83,7 @@ def simplify_gamma_expression(expression):
                 result += arg
             return result
 
-        return TensAdd(*results)
+        return TensAdd(*results).doit(deep=False)
     if not isinstance(expression, (Tensor, TensMul)):
         return expression
 
