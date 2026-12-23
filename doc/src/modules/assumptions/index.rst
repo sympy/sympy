@@ -1,10 +1,8 @@
 .. _assumptions_module:
 
-
 ===========
 Assumptions
 ===========
-
 
 .. automodule:: sympy.assumptions
 
@@ -17,6 +15,7 @@ Assumptions
    the new assumptions system when you specifically need a query that the
    old system cannot express.
 
+
 Predicate
 =========
 
@@ -27,6 +26,7 @@ Predicate
 .. autoclass:: sympy.assumptions.assume::AppliedPredicate
    :members:
    :noindex:
+
 
 Querying
 ========
@@ -40,10 +40,10 @@ is ``ask()``:
 ``ask``'s optional second argument should be a boolean expression involving
 assumptions about objects in *expr*. Valid values include:
 
-* ``Q.integer(x)``
-* ``Q.positive(x)``
-* ``Q.integer(x) & Q.positive(x)``
-* etc.
+   * ``Q.integer(x)``
+   * ``Q.positive(x)``
+   * ``Q.integer(x) & Q.positive(x)``
+   * etc.
 
 ``Q`` is an object holding known predicates.
 
