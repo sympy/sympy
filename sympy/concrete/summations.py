@@ -1335,28 +1335,29 @@ def eval_sum_symbolic(f, limits):
         return eval_sum_symbolic(factored, (i, a, b))
 
 
-def _eval_sum_hyper(f, hs, i, a):
+def _eval_sum_hyper(f, i, a):
     """ Returns (res, cond). Sums from a to oo. """
     if a != 0:
-        return _eval_sum_hyper(f.subs(i, i + a), None if hs is None else hs.subs(i, i + a), i, 0)
+        return _eval_sum_hyper(f.subs(i, i + a), i, 0)
 
     if f.subs(i, 0) == 0:
         from sympy.simplify.simplify import simplify
         if simplify(f.subs(i, Dummy('i', integer=True, positive=True))) == 0:
             return S.Zero, True
-        return _eval_sum_hyper(f.subs(i, i + 1), None if hs is None else hs.subs(i, i + 1), i, 0)
+        return _eval_sum_hyper(f.subs(i, i + 1), i, 0)
+
+    from sympy.simplify.simplify import hypersimp
+    hs = hypersimp(f, i)
+    if hs is None:
+        return None
+
+    if isinstance(hs, Float):
+        from sympy.simplify.simplify import nsimplify
+        hs = nsimplify(hs)
 
     from sympy.simplify.combsimp import combsimp
     from sympy.simplify.hyperexpand import hyperexpand
     from sympy.simplify.radsimp import fraction
-    if hs is None:
-        from sympy.simplify.simplify import hypersimp
-        hs = hypersimp(f, i)
-        if hs is None:
-            return None
-        if isinstance(hs, Float):
-            from sympy.simplify.simplify import nsimplify
-            hs = nsimplify(hs)
     numer, denom = fraction(factor(hs))
     top, topl = numer.as_coeff_mul(i)
     bot, botl = denom.as_coeff_mul(i)
@@ -1391,33 +1392,39 @@ def _eval_sum_hyper(f, hs, i, a):
 def eval_sum_hyper(f, i_a_b):
     i, a, b = i_a_b
 
+    if f.is_hypergeometric(i) is False:
+        return
+
     if (b - a).is_Integer:
         # We are never going to do better than doing the sum in the obvious way
         return None
 
-    from sympy.simplify.simplify import hypersimp
-    if f.has(Piecewise, Float):
-        hs = None
-    else:
-        hs = hypersimp(f, i)
-        if hs is None:
-            return
-        if isinstance(hs, Float):
-            from sympy.simplify.simplify import nsimplify
-            hs = nsimplify(hs)
-
     old_sum = Sum(f, (i, a, b))
 
-
-    if a is S.NegativeInfinity:
-        hs_neg = None if hs is None else 1 / hs.subs(i, -1 - i)
-        if b != S.Infinity:
-            res = _eval_sum_hyper(f.subs(i, -i), hs_neg, i, -b)
+    if b != S.Infinity:
+        if a is S.NegativeInfinity:
+            res = _eval_sum_hyper(f.subs(i, -i), i, -b)
             if res is not None:
                 return Piecewise(res, (old_sum, True))
+        else:
+            n_illegal = lambda x: sum(x.count(_) for _ in _illegal)
+            had = n_illegal(f)
+            # check that no extra illegals are introduced
+            res1 = _eval_sum_hyper(f, i, a)
+            if res1 is None or n_illegal(res1) > had:
+                return
+            res2 = _eval_sum_hyper(f, i, b + 1)
+            if res2 is None or n_illegal(res2) > had:
+                return
+            (res1, cond1), (res2, cond2) = res1, res2
+            cond = And(cond1, cond2)
+            if cond == False:
+                return None
+            return Piecewise((res1 - res2, cond), (old_sum, True))
 
-        res1 = _eval_sum_hyper(f.subs(i, -i), hs_neg, i, 1)
-        res2 = _eval_sum_hyper(f, hs, i, 0)
+    if a is S.NegativeInfinity:
+        res1 = _eval_sum_hyper(f.subs(i, -i), i, 1)
+        res2 = _eval_sum_hyper(f, i, 0)
         if res1 is None or res2 is None:
             return None
         res1, cond1 = res1
@@ -1426,24 +1433,9 @@ def eval_sum_hyper(f, i_a_b):
         if cond == False or cond.as_set() == S.EmptySet:
             return None
         return Piecewise((res1 + res2, cond), (old_sum, True))
-    elif b != S.Infinity:
-        n_illegal = lambda x: sum(x.count(_) for _ in _illegal)
-        had = n_illegal(f)
-        # check that no extra illegals are introduced
-        res1 = _eval_sum_hyper(f, hs, i, a)
-        if res1 is None or n_illegal(res1) > had:
-            return
-        res2 = _eval_sum_hyper(f, hs, i, b + 1)
-        if res2 is None or n_illegal(res2) > had:
-            return
-        (res1, cond1), (res2, cond2) = res1, res2
-        cond = And(cond1, cond2)
-        if cond == False:
-            return None
-        return Piecewise((res1 - res2, cond), (old_sum, True))
 
     # Now b == oo, a != -oo
-    res = _eval_sum_hyper(f, hs, i, a)
+    res = _eval_sum_hyper(f, i, a)
     if res is not None:
         r, c = res
         if c == False:
