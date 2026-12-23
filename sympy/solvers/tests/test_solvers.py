@@ -2803,3 +2803,66 @@ def test_issue_25849():
     eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
         - c**2/(48*d + 48*c) + c/48)
     assert solve([x*a - x*b, eq], x) == {x: 0}
+
+
+def test_issue_31730():
+    x, y = symbols('x y', real=True)
+    u = exp(x)
+    for eqs in ([u - 2, u - 3, y*u],
+                [u - 2, exp(2*x) - 3, y*u],
+                [u - pi, exp(2*x) - 3, y*u],
+                [log(x) - 1, log(x) - 2, y*sin(x)],
+                [atan(x) - 1, atan(x) - 2, y*sin(x)],
+                [x - 1, x - 2, y*cos(x)]):
+        assert solve(eqs, (x, y), dict=True) == []
+        assert solve(eqs, (x, y), dict=True, check=False) == []
+        assert solve(eqs, (x, y), set=True) == ([x, y], set())
+
+    b = Symbol('b', real=True)
+    first, second = u - b, exp(2*x) - b**2 - 1
+    for pair in ([first, second], [second, first]):
+        assert solve(pair + [(x - b)*u], x, dict=True) == []
+
+    a = Symbol('a', positive=True)
+    p = exp(-a)/2
+    assert solve([floor(x) - floor(2*x), x - p], x, dict=True) == [{x: p}]
+    assert solve([floor(x) - floor(2*x), x - p, sin(x - p)], x,
+                 dict=True) == [{x: p}]
+    assert solve([sin(x) - sin(2*x), x - pi, y*cos(x)], (x, y),
+                 dict=True) == [{x: pi, y: 0}]
+    assert solve([u - 2, exp(2*x) - 4, y*u], (x, y),
+                 dict=True) == [{x: log(2), y: 0}]
+
+
+def test_retry_affine_and_periodic():
+    x = Symbol('x', real=True)
+    assert solve([x - 1, x - sin(1)**2 - cos(1)**2, (x - 1)*exp(x)],
+                 x, dict=True) == [{x: 1}]
+    z, w = symbols('z w')
+    pair = [exp(z) - 1, exp(z/2) + 1]
+    assert solve(pair + [(z - 2*pi*I)*exp(z)], z, dict=True) == [{z: 2*pi*I}]
+    family, = solve(pair + [w*exp(z)], (w, z), dict=True)
+    n, = family[z].free_symbols
+    assert n.is_integer and family == {z: 2*pi*I*(2*n + 1), w: 0}
+    both = pair + [exp(w) - 1, exp(w/2) + 1]
+    assert solve(both + [z - 2*w], (w, z), dict=True) == []
+    family, = solve(both + [z - 3*w], (w, z), dict=True)
+    n, = family[w].free_symbols
+    assert n.is_integer and family[w] == 2*pi*I*(2*n + 1)
+    assert family[z] == 3*family[w]
+
+
+def test_retry_constraints():
+    x, y, a, b = symbols('x y a b', real=True)
+    linear = [x - exp(a), x - exp(b)]
+    assert solve(linear, x, dict=True) == []
+    assert solve(linear + [y*exp(x)], (x, y), dict=True) == []
+
+    z = Symbol('z')
+    p = Symbol('p', positive=True)
+    pair = [exp(z) - 1, exp(z/2) + 1]
+    root = 2*pi*I
+    assert solve(pair + [p*(z - root)*exp(z)], z, dict=True) == [{z: root}]
+    fixed = pair + [x, z - root]
+    assert solve(fixed + [x/(x + z - root)], (x, z), dict=True) == []
+    assert solve(fixed + [x/(x + z)], (x, z), dict=True) == [{x: 0, z: root}]
