@@ -370,9 +370,11 @@ def _is_roundoff_residual(e, sol, res):
     leave a small nonzero residual when substituted back, e.g. for
     ``log(x + y) - 0.1``. Such a residual is accepted when it is negligible
     compared with the magnitude of the largest substituted term or the
-    numerical conditioning of the equation. Otherwise a genuinely nonzero
-    residual, such as that of ``sqrt(x + y) + 1e-12`` (which cannot vanish),
-    would be mistaken for roundoff.
+    numerical conditioning of the equation, at the precision of the floats
+    involved. Otherwise a genuinely nonzero residual, such as that of
+    ``sqrt(x + y) + 1e-12`` (which cannot vanish), would be mistaken for
+    roundoff. Free parameters left in the residual are evaluated at a generic
+    nonzero point so that residuals such as ``-1e-16*a`` are recognised.
     """
     if not res.has(Float):
         return False
@@ -382,22 +384,32 @@ def _is_roundoff_residual(e, sol, res):
         if indep.is_zero is not False:
             return False
         res = e.subs(sol)
-    if not res.is_number or res.is_finite is not True:
+    if res.is_zero is not False:
+        return False
+    sol_eval = sol
+    params = res.free_symbols - set(sol)
+    if params:
+        pilot = dict.fromkeys(params, S.One)
+        res = res.subs(pilot)
+        e = e.subs(pilot)
+        sol_eval = {k: v.subs(pilot) for k, v in sol.items()}
+    if res.is_number is not True or res.is_finite is not True:
         return False
     res_val = abs(res.evalf())
+    prec = 53
+    for f in res.atoms(Float) | e.atoms(Float):
+        prec = min(prec, f._prec)
     scale = S.Zero
     for t in Add.make_args(expand_mul(e)):
-        val = t.subs(sol).evalf()
+        val = t.subs(sol_eval).evalf()
         if val.is_number is not True or val.is_finite is not True:
             return False
         scale = max(scale, abs(val))
-    if res_val < 1e-9*scale:
-        return True
     for s in sol:
-        val = (s*e.diff(s)).subs(sol).evalf()
+        val = (s*e.diff(s)).subs(sol_eval).evalf()
         if val.is_number is True and val.is_finite is True:
             scale = max(scale, abs(val))
-    return res_val < 1e-9*scale
+    return res_val <= 8 * S(2)**(1 - prec) * scale
 
 
 def _reject_by_denominator(d, sol, **flags):

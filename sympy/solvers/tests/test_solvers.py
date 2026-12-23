@@ -2861,3 +2861,29 @@ def test_issue_31880_inexact_symbolic_factor():
     assert set(sol) == {x, y}
     assert sol[x] == sol[y]
     assert abs(sol[x] - 0.552585459037824) < 1e-12
+
+
+def test_issue_31880_inexact_symbolic_target():
+    # A residual proportional to a free parameter is also roundoff.
+    a = symbols('a', positive=True)
+    sol = solve([sqrt(49.0*x + y) - a, y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert sol[y] == 0
+    assert abs(sol[x].subs(a, 2) - 4/49.0) < 1e-12
+
+
+def test_issue_31880_inexact_precision():
+    # The tolerance follows the precision of the Float input.
+    sol = solve([log(x + y) - Float('0.1', 6), x - y], (x, y),
+        rational=False)
+    assert set(sol) == {x, y}
+    assert sol[x] == sol[y]
+    assert abs(sol[x] - 0.552585) < 1e-6
+
+
+def test_issue_31880_inexact_conditioning():
+    # Large coordinates inflate the conditioning scale, but a real nonzero
+    # residual must still be rejected.
+    a, b = Float('0.01'), Float('1e6')
+    assert solve([sqrt(x + y) + a, x - y - b], (x, y), rational=False) == []
+    assert solve([sqrt(x + y) - a, x - y - b], (x, y), rational=False) != []
