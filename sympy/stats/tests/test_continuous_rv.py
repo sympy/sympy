@@ -1222,6 +1222,23 @@ def test_triangular():
     ((-2*(-a + b)*exp(c*x) + 2*(-a + c)*exp(b*x) + 2*(b - c)*exp(a*x))/(x**2*(-a + b)*(-a + c)*(b - c))).expand()
     assert str(characteristic_function(X)(x)) == \
     '(2*(b - a)*exp(I*c*x) - 2*(c - a)*exp(I*b*x) - 2*(b - c)*exp(I*a*x))/(x**2*(b - a)*(c - a)*(b - c))'
+    assert E(Triangular('x', 0, 1, c)) == c/3 + Rational(1, 3)
+
+    X = Triangular('x', 0, 2, 0)
+    assert E(X) == Rational(2, 3)
+    assert variance(X) == Rational(2, 9)
+    assert moment_generating_function(X)(1) == exp(2)/2 - Rational(3, 2)
+    assert characteristic_function(X)(1) == S.Half + I - exp(2*I)/2
+
+    X = Triangular('x', 0, 2, 2)
+    assert E(X) == Rational(4, 3)
+    assert variance(X) == Rational(2, 9)
+    assert moment_generating_function(X)(1) == exp(2)/2 + S.Half
+    assert characteristic_function(X)(1) == exp(2*I)/2 - I*exp(2*I) - S.Half
+
+    X = Triangular('x', 1, 3, 1)
+    assert E(X) == Rational(5, 3)
+    assert moment_generating_function(X)(1) == exp(3)/2 - 3*e/2
 
 def test_quadratic_u():
     a = Symbol("a", real=True)
