@@ -4450,7 +4450,7 @@ def test_PurePoly_canonical_instantiation_and_coefficients():
     assert p.as_poly(a, b) == Poly(a*b + a + 1, a, b)
     assert p.as_poly(a, b, domain=QQ) == Poly(a*b + a + 1, a, b, domain=QQ)
     raises(GeneratorsError, lambda: p.as_poly(a))
-    raises(AttributeError, lambda: p.as_poly('a', b))
+    assert p.as_poly('a', b) == Poly(a*b + a + 1, a, b)
     assert p('a', 'b') == a*b + a + 1
     assert p(a, b) == a*b + a + 1
     assert p(2, 3) == 9
