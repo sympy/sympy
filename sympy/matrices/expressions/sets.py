@@ -27,7 +27,9 @@ class MatrixSet(Set):
     False
 
     """
-    is_empty = False
+    @property
+    def is_empty(self):
+        return fuzzy_and([self.args[0].is_positive, self.args[1].is_positive, self.set.is_empty])
 
     def __new__(cls, n, m, set):
         n, m, set = _sympify(n), _sympify(m), _sympify(set)
