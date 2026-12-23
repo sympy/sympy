@@ -363,24 +363,20 @@ def checksol(f, symbol, sol=None, **flags):
     # TODO: improve solution testing
 
 
-def _is_roundoff_residual(e, sol, res, **flags):
+def _is_roundoff_residual(e, sol, res):
     """Return True if ``res`` is a floating-point roundoff residual.
 
     A candidate obtained from an inexact (``Float``-containing) equation can
     leave a small nonzero residual when substituted back, e.g. for
-    ``log(x + y) - 0.1``. Such a residual is accepted when ``checksol`` also
-    accepts the candidate. ``checksol`` uses an absolute tolerance, so the
-    residual is additionally required to be negligible compared with the
-    magnitude of the largest substituted term. Otherwise a genuinely nonzero
-    residual, such as that of ``sqrt(x + y) + 1e-12`` (which cannot vanish),
-    would be mistaken for roundoff.
+    ``log(x + y) - 0.1``. Such a residual is accepted when it is negligible
+    compared with the magnitude of the largest substituted term. Otherwise a
+    genuinely nonzero residual, such as that of ``sqrt(x + y) + 1e-12``
+    (which cannot vanish), would be mistaken for roundoff.
     """
-    if not checksol(e, sol, **flags):
-        return False
-    if not res.is_number:
+    if not res.is_number or res.is_finite is not True:
         return False
     scale = S.Zero
-    for t in Add.make_args(e):
+    for t in Add.make_args(expand_mul(e)):
         val = t.subs(sol).evalf()
         if val.is_number is not True or val.is_finite is not True:
             return False
@@ -2094,7 +2090,7 @@ def _solve_system(exprs, symbols, **flags):
                     res = e.subs(r)
                     if res.is_zero is False and not (
                             res.is_number and res.has(Float)
-                            and _is_roundoff_residual(e, r, res, **flags)):
+                            and _is_roundoff_residual(e, r, res)):
                         break
                 else:
                     verified.append(r)

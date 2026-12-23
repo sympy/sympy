@@ -2838,3 +2838,14 @@ def test_issue_31880_inexact_extraneous():
         sol = solve([sqrt(x + y) - a, x - y], (x, y), rational=False)
         assert set(sol) == {x, y}
         assert sol[x] == sol[y]
+
+
+def test_issue_31880_inexact_scale():
+    sol = solve([exp(x + y) - 1e20, x - y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert sol[x] == sol[y]
+    assert abs(sol[x] - 23.025850929940457) < 1e-12
+    sol = solve([pi*(log(x + y) - 0.1), x - y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert sol[x] == sol[y]
+    assert abs(sol[x] - 0.552585459037824) < 1e-12
