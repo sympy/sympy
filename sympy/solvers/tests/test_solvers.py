@@ -2812,5 +2812,3 @@ def test_issue_31879():
         assert solve([im(u)**2 + 1, re(u) - 1], u, dict=True) == []
     assert solve([re(z) - 1, im(z) - 2], z, dict=True) == [
         {z: 1 + 2*I, re(z): 1, im(z): 2}]
-
-
