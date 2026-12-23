@@ -368,11 +368,10 @@ def _replace(reps):
 
 def replace(string, *reps):
     """Return ``string`` with all keys in ``reps`` replaced with
-    their corresponding values, longer strings first, irrespective
-    of the order they are given.  ``reps`` may be passed as tuples
     their corresponding values, matching from left to right and
     preferring longer keys at each position, irrespective of the
-    order they are given. ``reps`` may be passed as tuples or a
+    order they are given.  Matches do not overlap and replacement
+    text is not re-scanned.  ``reps`` may be passed as tuples or a
     single mapping.
 
     Examples
@@ -383,17 +382,10 @@ def replace(string, *reps):
     'bar'
     >>> replace("spamham sha", ("spam", "eggs"), ("sha","md5"))
     'eggsham md5'
-
-    There is no guarantee that a unique answer will be
-    obtained if keys in a mapping overlap (i.e. are the same
-    length and have some identical sequence at the
-    beginning/end):
-
-    >>> reps = [
-    ...     ('ab', 'x'),
-    ...     ('bc', 'y')]
-    >>> replace('abc', *reps) in ('xc', 'ay')
-    True
+    >>> replace('catalyst', ('cat', 'dog'), ('catal', 'm'))  # longest at same position
+    'myst'
+    >>> replace('abcd', ('ab', 'Xk'), ('bcd', 'Y'))  # leftmost has priority
+    'Xkcd'
 
     References
     ==========
