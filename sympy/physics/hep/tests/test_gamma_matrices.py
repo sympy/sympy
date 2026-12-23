@@ -426,3 +426,26 @@ def test_bug_13636():
     )
     assert tb == -8 * x * ki(i0) * pf(-i0) * pi(i1) * pi(-i1)
     assert t_a_plus_b == ta + tb
+
+def test_simplify_gamma_expression_tensor():
+    i, j = tensor_indices('i j', LorentzIndex)
+    p = tensor_heads('p', [LorentzIndex])
+    m = Symbol("m")
+
+    t1 = G(i) * G(-i) + G(j) * G(-j)
+    assert simplify_gamma_expression(t1) == 8 * eye(4)
+
+    t2 = m + p(i) * G(-i)
+    res2 = simplify_gamma_expression(t2)
+    assert (res2 - m).canon_bp() == (p(i) * G(-i)).canon_bp()
+
+    t3 = p(i) * p(-i) + p(j) * G(-j)
+    assert (simplify_gamma_expression(t3) - t3).canon_bp() == 0
+
+    t4 = G(i)*G(-i) + G(i)*G(j)*G(-i)*G(-j)
+    assert simplify_gamma_expression(t4) == -4 * eye(4)
+
+
+
+
+

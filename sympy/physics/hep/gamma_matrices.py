@@ -27,6 +27,7 @@
 """
 from __future__ import annotations
 from sympy.core.mul import Mul
+from sympy.core.add import Add
 from sympy.core.singleton import S
 from sympy.matrices.dense import eye
 from sympy.matrices.expressions.trace import trace
@@ -74,8 +75,16 @@ def extract_type_tens(expression, component):
 
 
 def simplify_gamma_expression(expression):
+    if isinstance(expression, TensAdd):
+        args = [simplify_gamma_expression(arg) for arg in expression.args]
+        return Add(*args)
+    if not isinstance(expression, (Tensor, TensMul)):
+        return expression
     extracted_expr, residual_expr = extract_type_tens(expression, GammaMatrix)
-    res_expr = _simplify_single_line(extracted_expr)
+    if extracted_expr != 1:
+        res_expr = _simplify_single_line(extracted_expr) 
+    else:
+        res_expr = 1
     return res_expr * residual_expr
 
 
