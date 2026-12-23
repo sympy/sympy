@@ -2849,3 +2849,15 @@ def test_issue_31880_inexact_scale():
     assert set(sol) == {x, y}
     assert sol[x] == sol[y]
     assert abs(sol[x] - 0.552585459037824) < 1e-12
+    sol = solve([log(49.0*x + y), y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert abs(sol[x] - 1/49.0) < 1e-12
+    assert abs(sol[y]) < 1e-12
+
+
+def test_issue_31880_inexact_symbolic_factor():
+    a = symbols('a', positive=True)
+    sol = solve([a*(log(x + y) - 0.1), x - y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert sol[x] == sol[y]
+    assert abs(sol[x] - 0.552585459037824) < 1e-12

@@ -369,19 +369,35 @@ def _is_roundoff_residual(e, sol, res):
     A candidate obtained from an inexact (``Float``-containing) equation can
     leave a small nonzero residual when substituted back, e.g. for
     ``log(x + y) - 0.1``. Such a residual is accepted when it is negligible
-    compared with the magnitude of the largest substituted term. Otherwise a
-    genuinely nonzero residual, such as that of ``sqrt(x + y) + 1e-12``
-    (which cannot vanish), would be mistaken for roundoff.
+    compared with the magnitude of the largest substituted term or the
+    numerical conditioning of the equation. Otherwise a genuinely nonzero
+    residual, such as that of ``sqrt(x + y) + 1e-12`` (which cannot vanish),
+    would be mistaken for roundoff.
     """
+    if not res.has(Float):
+        return False
+    e = factor_terms(e)
+    indep, e = e.as_independent(*sol, as_Add=False)
+    if indep is not S.One:
+        if indep.is_zero is not False:
+            return False
+        res = e.subs(sol)
     if not res.is_number or res.is_finite is not True:
         return False
+    res_val = abs(res.evalf())
     scale = S.Zero
     for t in Add.make_args(expand_mul(e)):
         val = t.subs(sol).evalf()
         if val.is_number is not True or val.is_finite is not True:
             return False
         scale = max(scale, abs(val))
-    return abs(res.evalf()) < 1e-9*scale
+    if res_val < 1e-9*scale:
+        return True
+    for s in sol:
+        val = (s*e.diff(s)).subs(sol).evalf()
+        if val.is_number is True and val.is_finite is True:
+            scale = max(scale, abs(val))
+    return res_val < 1e-9*scale
 
 
 def _reject_by_denominator(d, sol, **flags):
@@ -2088,9 +2104,7 @@ def _solve_system(exprs, symbols, **flags):
             for r in result:
                 for e in to_check:
                     res = e.subs(r)
-                    if res.is_zero is False and not (
-                            res.is_number and res.has(Float)
-                            and _is_roundoff_residual(e, r, res)):
+                    if res.is_zero is False and not _is_roundoff_residual(e, r, res):
                         break
                 else:
                     verified.append(r)
