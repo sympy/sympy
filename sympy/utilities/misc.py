@@ -436,13 +436,11 @@ def translate(s, a, b=None, c=None):
     >>> translate('abcd', 'ac', 'AC', 'd')
     'AbC'
 
-    There is no guarantee that a unique answer will be
-    obtained if keys in a mapping overlap are the same
-    length and have some identical sequences at the
-    beginning/end:
+    When multi-character mapping keys overlap, the leftmost match
+    has priority (and the longest at the same position):
 
-    >>> translate(abc, {'ab': 'x', 'bc': 'y'}) in ('xc', 'ay')
-    True
+    >>> translate(abc, {'ab': 'x', 'bc': 'y'})
+    'xc'
     """
 
     mr = {}
