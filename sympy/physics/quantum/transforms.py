@@ -253,6 +253,7 @@ def _postprocess_state_pow(expr):
         raise TypeError(
             'A bra or ket to a power is invalid, use TensorProduct instead.'
         )
+    return expr
 
 
 def _postprocess_tp_pow(expr):
@@ -270,6 +271,7 @@ def _postprocess_tp_pow(expr):
     if isinstance(base, TensorProduct) and exp.is_integer and exp.is_positive and base.kind == OperatorKind:
         new_args = [a**exp for a in base.args]
         return TensorProduct(*new_args)
+    return expr
 
 
 #-----------------------------------------------------------------------------
