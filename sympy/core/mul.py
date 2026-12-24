@@ -923,7 +923,7 @@ class Mul(Expr, AssocOp):
         other_args = [a for a, count in other.items() for _ in range(count)]
         if other_nc:
             other_args.extend(other_nc)
-        
+
         m = self.func(*other_args)
         if hints.get('ignore') == m:
             return
