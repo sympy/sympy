@@ -2,7 +2,7 @@ from __future__ import annotations
 from sympy.polys.domains import ZZ, QQ, EX, RR
 from sympy.polys.rings import ring
 from sympy.polys.puiseux import puiseux_ring
-from sympy.polys.ring_series import (_invert_monoms, rs_integrate,
+from sympy.polys.ring_series import (_invert_monoms, _rs_mul_high, rs_integrate,
     rs_trunc, rs_mul, rs_square, rs_pow, _has_constant_term, rs_hadamard_exp,
     rs_series_from_list, rs_exp, rs_log, rs_newton, rs_series_inversion,
     rs_compose_add, rs_asin, _atan, rs_atan, _atanh, rs_atanh, rs_asinh, rs_tan,
@@ -88,6 +88,12 @@ def test_pow_trunc():
     assert rs_pow(p, 3, y, 3) == x**3 + 3*x**2*y + 3*x*y**2
     assert rs_pow(1 + x, Rational(2, 3), x, 4) == 4*x**3/81 - x**2/9 + x*Rational(2, 3) + 1
 
+def test_rs_mul_high():
+    R, x, y = ring('x, y', QQ)
+    p = 1 + x*y + x**3
+    q = 1 + x + x**2
+    assert _rs_mul_high(p, q, x, 2, 4) == (
+        rs_trunc(p*q, x, 4) - rs_trunc(p*q, x, 2))
 
 def test_has_constant_term():
     R, x, y, z = ring('x, y, z', QQ)
@@ -267,6 +273,11 @@ def test_nth_root():
         EX(sqrt(5)/2000)*x**2 - EX(sqrt(5)/200)*x**QQ(4, 3) + \
         EX(sqrt(5)/10)*x**QQ(2, 3) + EX(sqrt(5))
 
+    # Things that got broken in PR #31488 despite it passing existing tests
+    assert rs_nth_root(1 + x, -2, x, 1) == 1
+    assert rs_nth_root(1 + x, 4, x, 1) == 1
+    assert rs_nth_root(1 + x, 2, x, 1) == 1
+    assert rs_series_inversion(1 + x, x, 1) == 1
 
 def test_issue_30698():
     R, x = puiseux_ring('x', QQ)

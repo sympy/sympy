@@ -722,6 +722,9 @@ def test_dup_series_mul():
     assert dup_series_mul(f, g, 4, QQ) == dup_from_list(
         [QQ(1, 4), QQ(2, 3), QQ(2, 3), QQ(1, 8)], QQ)
 
+    assert dup_series_mul([ZZ.one, ZZ.zero], [ZZ.one], 1, ZZ) == []
+    # for early-return shortcut when series valuation exceeds order
+
 
 def test_dup_sqr():
     assert dup_sqr([], ZZ) == []
