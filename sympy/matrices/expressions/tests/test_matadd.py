@@ -57,3 +57,15 @@ def test_shape_error():
 
     A = MatrixSymbol('A', 3, 2)
     raises(ShapeError, lambda: MatAdd(A, B))
+
+
+def test_matadd_subs():
+    A, B, C = (MatrixSymbol(i, 2, 2) for i in 'ABC')
+    assert (A + B + C).subs(A + B, C) == MatAdd(C, C)
+    assert (A + B + C).subs(-A - B, C) == MatAdd(-C, C)
+    assert MatAdd(A, A, B).subs(A + B, C).doit() == A + C
+    assert (A + B + C*(A + B)).subs(A + B, C).doit() == C + C**2
+
+    x, y, z = (MatrixSymbol(i, 3, 1) for i in 'xyz')
+    M = MatrixSymbol('M', 3, 3)
+    assert (x + M*y + M*z).subs(M*y + M*z, x) == MatAdd(x, x)
