@@ -1,5 +1,6 @@
 """Pauli operators and states"""
 from __future__ import annotations
+from collections import deque
 
 from sympy.core.add import Add
 from sympy.core.mul import Mul
@@ -657,17 +658,18 @@ def qsimplify_pauli(e):
     if isinstance(e, Mul):
 
         c, nc = e.args_cnc()
+        nc = deque(nc)
 
         nc_s = []
         while nc:
-            curr = nc.pop(0)
+            curr = nc.popleft()
 
             while (len(nc) and
                    isinstance(curr, SigmaOpBase) and
                    isinstance(nc[0], SigmaOpBase) and
                    curr.name == nc[0].name):
 
-                x = nc.pop(0)
+                x = nc.popleft()
                 y = _qsimplify_pauli_product(curr, x)
                 c1, nc1 = y.args_cnc()
                 curr = Mul(*nc1)
