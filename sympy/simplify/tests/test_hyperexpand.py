@@ -617,8 +617,21 @@ def test_lerchphi():
     assert hyperexpand(z*hyper([1, 1, 1], [2, 2], z)) == polylog(2, z)
     assert hyperexpand(z*hyper([1, 1, 1, 1], [2, 2, 2], z)) == polylog(3, z)
 
-    assert hyperexpand(hyper([1, a, 1 + S.Half], [a + 1, S.Half], z)) == \
-        -2*a/(z - 1) + (-2*a**2 + a)*lerchphi(z, 1, a)
+    # The expansion -2*a/(z - 1) + a*(1 - 2*a)*lerchphi(z, 1, a) has a
+    # removable singularity at a = 0 (the coefficient vanishes where
+    # lerchphi has a pole), so substitution of a = 0 gave 0 instead of 1.
+    # hyperexpand now rewrites the Lerch transcendent with
+    # lerchphi(z, 1, a) = 1/a + z*lerchphi(z, 1, a + 1), which is equivalent
+    # and free of this indeterminate form (issue 31943).
+    r = hyperexpand(hyper([1, a, 1 + S.Half], [a + 1, S.Half], z))
+    # checked numerically: simplify() would call hyperexpand() again and
+    # rewrite the Lerch transcendent of the original expansion as well
+    orig = -2*a/(z - 1) + (-2*a**2 + a)*lerchphi(z, 1, a)
+    for aval, zval in [(1, S.Half), (2, Rational(1, 3)), (S.Half, 2),
+                       (3, Rational(-1, 2)), (-S.Half, Rational(1, 4))]:
+        assert abs((r - orig).subs({a: aval, z: zval}).n()) < 1e-12
+    assert not r.has(hyper)
+    assert r.subs(a, 0).simplify() == 1
 
     # Now numerical tests. These make sure reductions etc are carried out
     # correctly
@@ -713,6 +726,65 @@ def test_prudnikov_misc():
     assert can_do([a, a + S.Half], [2*a, b, 2*a - b + 1])
     assert can_do([a, a + S.Half], [S.Half, 2*a, 2*a + S.Half])
     assert can_do([a], [a + 1], lowerplane=True)  # lowergamma
+
+
+def test_issue_31943():
+    # Lerch transcendent expansions with a coefficient vanishing at a pole
+    # of the Lerch transcendent must remain evaluable by substitution.
+    from sympy.functions.special.zeta_functions import lerchphi
+    m = symbols('m', integer=True)
+    k = symbols('k', integer=True)
+    x = symbols('x')
+
+    r = hyperexpand(hyper((1, m - 5), (m + 2,), -1))
+    assert r.subs(m, 3) == Rational(22, 15)
+    for j in range(-1, 7):
+        d = r.subs(m, j) - hyper((1, j - 5), (j + 2,), -1)
+        assert abs(d.n()) < 1e-12
+
+    # other Lerch expansions with the same problem
+    for h, vals in [
+            (hyper((1, m), (m + 1,), x), range(0, 4)),
+            (hyper((1, m - 1), (m + 1,), x), range(0, 4)),
+            (hyper((1, m - 1), (m + 1,), -1), range(0, 4)),
+            (hyper((2, m), (m + 1,), x), range(0, 4)),
+            (hyper((1, m, m), (m + 1, m + 1), x), range(0, 4))]:
+        r = hyperexpand(h)
+        for j in vals:
+            d = (r.subs(m, j) - h.subs(m, j)).subs(x, S.Half)
+            assert abs(d.n()) < 1e-12
+
+    # expansions without this problem keep their usual form
+    assert hyperexpand(hyper((1, a), (a + 1,), z)/a) == lerchphi(z, 1, a)
+
+    # the summation bug reported in issue 31943
+    from sympy.concrete.summations import summation
+    from sympy.functions.combinatorial.factorials import binomial
+    s = summation(binomial(6, k), (k, 0, m))
+    assert s.subs(m, 3) == 42
+
+    # a Lerch transcendent given directly in the input is left unchanged
+    assert hyperexpand(a*lerchphi(z, 1, a)) == a*lerchphi(z, 1, a)
+
+    # unrelated factors keep their form
+    assert hyperexpand((x + 1)**20 + a*hyper((1, a), (a + 1,), z)).has(
+        (x + 1)**20)
+    assert hyperexpand((x + 1)**3*hyper((1, m - 5), (m + 2,), -1)).has(
+        (x + 1)**3)
+
+    # a hypergeometric term next to a Piecewise is regularized as well
+    pw = hyperexpand(hyper((1, m - 5), (m + 2,), -1)
+                     + Piecewise((x, x > 0), (0, True)))
+    assert pw.subs(m, 3) == Piecewise((x, x > 0), (0, True)) + Rational(22, 15)
+
+    # third arguments that are affine in several symbols (issue 31943)
+    p = symbols('p', integer=True)
+    r = hyperexpand(hyper((1, m + p - 5), (m + p + 2,), -1))
+    assert r.subs({m: 3, p: 0}) == Rational(22, 15)
+    for i in range(-1, 7):
+        for j in (-2, 0, 3):
+            d = r.subs({m: i - j, p: j}) - hyper((1, i - 5), (i + 2,), -1)
+            assert abs(d.n()) < 1e-12
 
 
 def test_prudnikov_1():
