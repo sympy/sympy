@@ -5,7 +5,6 @@ from sympy.tensor.tensor import tensor_indices, TensAdd, TensorHead, tensor_head
 from sympy.physics.hep.gamma_matrices import GammaMatrix as G, LorentzIndex, \
     kahane_simplify, gamma_trace, _simplify_single_line, simplify_gamma_expression
 from sympy import Symbol, trace
-from sympy.core.expr import unchanged
 
 
 def _is_tensor_eq(arg1, arg2):
