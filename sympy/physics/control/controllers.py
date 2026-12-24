@@ -223,7 +223,7 @@ def _sign_at_root(P: Poly, sqf: Poly, a: Rational, b: Rational,
     if root is not None:
         return int(sign(P.eval(root)))
     while P.count_roots(a, b) > 0:
-        a, b = sqf.refine_root(a, b, steps=1)
+        a, b = sqf.refine_root(a, b, eps=(b - a)/2)
     return int(sign(P.eval((a + b)/2)))
 
 
@@ -240,11 +240,11 @@ def _approximate_ineq(
     p1_vanishes: bool, precision: int
 ) -> _Ineq:
     while a <= 0:
-        a, b = sqf.refine_root(a, b, steps=1)
+        a, b = sqf.refine_root(a, b, eps=(b - a)/2)
     a, b = sqf.refine_root(a, b, eps=a/10**precision)
     while not (_meets_precision(p2, a, b, precision)
                and (p1_vanishes or _meets_precision(p1, a, b, precision))):
-        a, b = sqf.refine_root(a, b, steps=4)
+        a, b = sqf.refine_root(a, b, eps=(b - a)/16)
     u_t = (a + b)/2
     p2_t = p2.eval(u_t)
     return (S.Zero if p1_vanishes else p1.eval(u_t), p2_t, -u_t*p2_t, False)
@@ -264,13 +264,12 @@ def _q_roots(
 ) -> tuple[list[_Ineq | None], list[int | None], list[_Ineq]]:
     _, rs = r.terms_gcd()
     sqf = rs.sqf_part()
-    factors = [f for f, _ in sqf.factor_list()[1]]
-    rational_roots = [-f.TC()/f.LC() for f in factors if f.degree() == 1]
+    factors = rs.factor_list()[1]
     intervals = []
-    for (a, b), mult in rs.intervals(inf=0):
+    for (a, b), _ in sqf.intervals(inf=0):
         while sqf.count_roots(a, b) > 1:
-            a, b = sqf.refine_root(a, b, steps=1)
-        intervals.append((a, b, mult % 2 == 1))
+            a, b = sqf.refine_root(a, b, eps=(b - a)/2)
+        intervals.append((a, b))
     intervals.sort()
 
     ineqs: list[_Ineq | None] = [(S.Zero, p2.eval(0), S.Zero, True)]
@@ -278,8 +277,11 @@ def _q_roots(
     excluded: list[_Ineq] = []
     p1_common = sqf.gcd(p1)
     p2_common = sqf.gcd(p2)
-    for a, b, odd in intervals:
-        root = next((x for x in rational_roots if a <= x <= b), None)
+    for a, b in intervals:
+        minimal, mult = next(
+            (f, m) for f, m in factors if f.count_roots(a, b) > 0)
+        odd = mult % 2 == 1
+        root = -minimal.TC()/minimal.LC() if minimal.degree() == 1 else None
         if p2_common.count_roots(a, b) > 0:
             if odd:
                 ineqs.append(None)
@@ -290,7 +292,6 @@ def _q_roots(
             p2_t = p2.eval(root)
             ineq = (p1.eval(root), p2_t, -root*p2_t, True)
         elif precision is None:
-            minimal = next(f for f in factors if f.count_roots(a, b) > 0)
             ineq = _algebraic_ineq(minimal, a, p1, p2)
         else:
             ineq = _approximate_ineq(
@@ -394,8 +395,9 @@ def get_pid_asymptotic_stability_conditions(
         The asymptotic stability region as a union (OR) of convex regions.
         Each inner list is a conjunction (AND) of strict linear inequalities
         in ``ki`` and ``kd``. An empty list means that no PID controller
-        with the given ``kp`` stabilizes ``plant``. Satisfiability of the
-        inner lists is not checked, so some of them may describe empty
+        with the given ``kp`` stabilizes ``plant``, except possibly for the
+        values of ``ki`` and ``kd`` excluded in the Notes. Satisfiability of
+        the inner lists is not checked, so some of them may describe empty
         regions.
 
     Examples
@@ -416,7 +418,7 @@ def get_pid_asymptotic_stability_conditions(
     >>> reduce_inequalities(conditions[0], ki)
     (0 < ki) & (ki < oo) & (ki < 2*kd/3 + 14/9)
 
-    or Floats, when they cannot be computed exactly. This is Example 4.1
+    or approximated to ``precision`` significant digits. This is Example 4.1
     of [1]_:
 
     >>> plant = TransferFunction(s**3 - 4*s**2 + s + 2,
@@ -427,8 +429,8 @@ def get_pid_asymptotic_stability_conditions(
     >>> for condition in conditions[0]:
     ...     print(condition)
     4*ki > 0
-    9.79986272995453*kd - 17.7851537206749*ki + 67.8805686439342 > 0
-    -957.746417448512*kd + 275.089068541952*ki + 3353.83837931573 > 0
+    9.79986272995454*kd - 17.7851537206749*ki + 67.8805686439342 > 0
+    -957.746417448512*kd + 275.089068541952*ki + 3353.83837931574 > 0
     18499402.4465297*kd - 297010.148386704*ki + 137824179.38889 > 0
 
     :func:`~.reduce_inequalities` can be used to get the bounds on ``ki``
@@ -456,6 +458,12 @@ def get_pid_asymptotic_stability_conditions(
 
     Notes
     =====
+
+    The controller has the form ``(kd*s**2 + kp*s + ki)/s``, as in [1]_. When
+    ``ki = 0`` its pole at the origin cancels, and the characteristic
+    polynomial used by the algorithm no longer describes the closed loop. For
+    this reason P and PD controllers are always excluded, even if they
+    stabilize ``plant``.
 
     The degree of the closed-loop characteristic polynomial is assumed to
     be the one obtained for a generic ``kd``. Values of ``kd`` that lower it
@@ -495,6 +503,8 @@ def get_pid_asymptotic_stability_conditions(
             raise ValueError(f"precision must be positive, got {precision}.")
     kp = _to_rational_number(_sympify(kp), "kp", precision)
 
+    rationals = {c: Rational(c) for c in plant.atoms(Float)}
+    plant = plant.func(*(arg.xreplace(rationals) for arg in plant.args))
     standard_form = plant.to_standard_form(cancel_poles_zeros)
     N = _to_rational_poly(standard_form.num, s, precision)
     D = _to_rational_poly(standard_form.den, s, precision)
