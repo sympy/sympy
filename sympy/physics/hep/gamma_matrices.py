@@ -83,7 +83,14 @@ def simplify_gamma_expression(expression):
                 result += arg
             return result
         terms = [
-            orig if isinstance(new, MatrixBase) else new
+            (
+                orig
+                if (
+                    isinstance(new, MatrixBase)
+                    or (isinstance(new, TensMul) and isinstance(new.coeff, MatrixBase))
+                )
+                else new
+            )
             for orig, new in zip(expression.args, results)
         ]
         return TensAdd(*terms).doit(deep=False)

@@ -430,7 +430,7 @@ def test_bug_13636():
 
 def test_simplify_gamma_expression_addition():
     i, j = tensor_indices("i,j", LorentzIndex)
-
+    p, q = tensor_heads("p,q", [LorentzIndex])
     expr1 = G(i) * G(-i) + G(i) * G(j) * G(-j) * G(-i)
     result1 = simplify_gamma_expression(expr1)
 
@@ -441,3 +441,8 @@ def test_simplify_gamma_expression_addition():
     result2 = simplify_gamma_expression(expr2)
 
     assert result2 == expr2
+
+    expr3 = G(i) * G(-i) * p(j) + q(j)
+    result3 = simplify_gamma_expression(expr3)
+
+    assert result3 == expr3
