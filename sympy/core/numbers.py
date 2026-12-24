@@ -408,6 +408,9 @@ class Number(AtomicExpr):
             raise ZeroDivisionError('modulo by zero')
         if self.is_Integer and other.is_Integer:
             return Tuple(*divmod(self.p, other.p))
+        elif isinstance(self, Rational) and isinstance(other, Rational):
+            q, r = divmod(self.p*other.q,self.q*other.p)
+            return Tuple(Integer(q),Rational(r, self.q*other.q))
         elif isinstance(other, Float):
             rat = self/Rational(other)
         else:
@@ -1451,7 +1454,7 @@ class Rational(Number):
         return self.p == 0
 
     def __neg__(self):
-        return Rational(-self.p, self.q)
+        return Rational.from_coprime_ints(-self.p, self.q)
 
     @_sympifyit('other', NotImplemented)
     def __add__(self, other):
@@ -1631,7 +1634,7 @@ class Rational(Number):
         return _make_mpf(_from_rational(self.p, self.q, prec, rnd))
 
     def __abs__(self) -> Rational:
-        return Rational(abs(self.p), self.q)
+        return Rational.from_coprime_ints(abs(self.p), self.q)
 
     def __int__(self):
         p, q = self.p, self.q
