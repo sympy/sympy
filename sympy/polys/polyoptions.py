@@ -292,7 +292,12 @@ class Gens(Option, metaclass=OptionType):
 
         if gens == (None,):
             gens = ()
-        elif has_dups(gens):
+        else:
+            # Callers pass generators positionally, so a bare int or string
+            # (``gcd(0, 0, 0)``, ``gcd(f, g, 'x')``) arrives here unsympified.
+            gens = tuple(sympify(gen) for gen in gens)
+
+        if has_dups(gens):
             raise GeneratorsError("duplicated generators: %s" % str(gens))
         elif any(gen.is_commutative is False for gen in gens):
             raise GeneratorsError("non-commutative generators: %s" % str(gens))

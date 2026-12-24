@@ -63,6 +63,9 @@ def test_Gens_preprocess():
     raises(GeneratorsError, lambda: Gens.preprocess((x, x, y)))
     raises(GeneratorsError, lambda: Gens.preprocess((x, y, a)))
 
+    assert Gens.preprocess((0,)) == (Integer(0),)
+    assert Gens.preprocess(('x',)) == (x,)
+
 
 def test_Gens_postprocess():
     opt = {'gens': (x, y)}
