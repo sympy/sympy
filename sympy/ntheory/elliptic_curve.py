@@ -174,21 +174,26 @@ class EllipticCurve:
         # coefficients u**i*a_i.
         coeffs = [QQ.to_sympy(a) for a in
                   (self._a1, self._a2, self._a3, self._a4, self._a6)]
-        u = 1
-        for a in coeffs:
-            u = u*a.q // gcd(u, a.q)
-        # a_i picks up a factor u**i, so a6 is weighted by u**6.
-        a1, a2, a3, a4, a6 = (int(u**i*a) for i, a in
-                              zip((1, 2, 3, 4, 6), coeffs))
-        b2 = a1**2 + 4*a2
-        b4 = 2*a4 + a1*a3
-        b6 = a3**2 + 4*a6
-        c4 = b2**2 - 24*b4
-        c6 = -b2**3 + 36*b2*b4 - 216*b6
-        # The isomorphism X = 36*x + 3*b2, Y = 216*y + 108*(a1*x + a3)
-        # takes the integral model to Y**2 = X**3 + A*X + B.
-        A = -27*c4
-        B = -54*c6
+        a1, a2, a3, a4, a6 = coeffs
+        short = not (a1 or a2 or a3) and a4.q == a6.q == 1
+        if short:
+            A, B = int(a4), int(a6)
+        else:
+            u = 1
+            for a in coeffs:
+                u = u*a.q // gcd(u, a.q)
+            # a_i picks up a factor u**i, so a6 is weighted by u**6.
+            a1, a2, a3, a4, a6 = (int(u**i*a) for i, a in
+                                  zip((1, 2, 3, 4, 6), coeffs))
+            b2 = a1**2 + 4*a2
+            b4 = 2*a4 + a1*a3
+            b6 = a3**2 + 4*a6
+            c4 = b2**2 - 24*b4
+            c6 = -b2**3 + 36*b2*b4 - 216*b6
+            # The isomorphism X = 36*x + 3*b2, Y = 216*y + 108*(a1*x + a3)
+            # takes the integral model to Y**2 = X**3 + A*X + B.
+            A = -27*c4
+            B = -54*c6
         disc = -16*(4*A**3 + 27*B**2)
 
         def integer_roots(c0):
@@ -220,9 +225,12 @@ class EllipticCurve:
         for X, Y in candidates:
             for sY in {Y, -Y}:
                 # Map back to the integral model, then to the original.
-                xi = Rational(X - 3*b2, 36)
-                yi = Rational(sY - 108*a1*xi - 108*a3, 216)
-                x, y = xi/u**2, yi/u**3
+                if short:
+                    x, y = X, sY
+                else:
+                    xi = Rational(X - 3*b2, 36)
+                    yi = Rational(sY - 108*a1*xi - 108*a3, 216)
+                    x, y = xi/u**2, yi/u**3
                 if (x, y) in seen:
                     continue
                 seen.add((x, y))
