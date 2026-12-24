@@ -1,5 +1,4 @@
 from __future__ import annotations
-from unittest.mock import patch
 
 import pytest
 from sympy.core.numbers import Float, pi
@@ -305,9 +304,16 @@ def test_farthest_points_unevaluated():
 def test_point_distances_independent_of_print_precision():
     a, b, c = [Point(x, 0.1, evaluate=False) for x in (0.1, 0.2, 0.3)]
     d = Point(0.2, 0.3, evaluate=False)
-    with patch.dict(StrPrinter._global_settings, dps=30):
+    old_dps = StrPrinter._global_settings.get('dps')
+    try:
+        StrPrinter.set_global_settings(dps=30)
         assert closest_points(a, b, c) == {(a, b), (b, c)}
         assert farthest_points(a, c, d) == {(a, d), (d, c)}
+    finally:
+        if old_dps is None:
+            del StrPrinter._global_settings['dps']
+        else:
+            StrPrinter.set_global_settings(dps=old_dps)
 
 
 def test_distinct_unevaluated_points():
