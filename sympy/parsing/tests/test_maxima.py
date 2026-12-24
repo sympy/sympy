@@ -27,6 +27,11 @@ def test_injection():
     # g created by parse_maxima
     assert g == 9 # noqa:F821
 
+    ns = {}
+    res = parse_maxima('a: 2 + 3', globals=ns)
+    assert res == 5
+    assert ns == {'a': 5}
+
 
 def test_maxima_functions():
     assert parse_maxima('expand( (x+1)^2)') == x**2 + 2*x + 1

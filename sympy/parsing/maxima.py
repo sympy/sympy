@@ -49,7 +49,7 @@ sub_dict = {
 var_name = re.compile(r'^\s*(\w+)\s*:')
 
 
-def parse_maxima(str, globals=None, name_dict={}):
+def parse_maxima(str, globals=None, name_dict=None):
     str = str.strip()
     str = str.rstrip('; ')
 
@@ -63,10 +63,11 @@ def parse_maxima(str, globals=None, name_dict={}):
         str = str[var_match.end():].strip()
 
     dct = MaximaHelpers.__dict__.copy()
-    dct.update(name_dict)
+    if name_dict is not None:
+        dct.update(name_dict)
     obj = sympify(str, locals=dct)
 
-    if assign_var and globals:
+    if assign_var and globals is not None:
         globals[assign_var] = obj
 
     return obj
