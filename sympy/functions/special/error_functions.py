@@ -2439,10 +2439,8 @@ class fresnels(FresnelIntegral):
 
     Defining the Fresnel functions via an integral:
 
-    >>> from sympy import integrate, pi, sin, expand_func
+    >>> from sympy import integrate, pi, sin
     >>> integrate(sin(pi*z**2/2), z)
-    3*fresnels(z)*gamma(3/4)/(4*gamma(7/4))
-    >>> expand_func(integrate(sin(pi*z**2/2), z))
     fresnels(z)
 
     We can numerically evaluate the Fresnel integral to arbitrary precision
@@ -2600,10 +2598,8 @@ class fresnelc(FresnelIntegral):
 
     Defining the Fresnel functions via an integral:
 
-    >>> from sympy import integrate, pi, cos, expand_func
+    >>> from sympy import integrate, pi, cos
     >>> integrate(cos(pi*z**2/2), z)
-    fresnelc(z)*gamma(1/4)/(4*gamma(5/4))
-    >>> expand_func(integrate(cos(pi*z**2/2), z))
     fresnelc(z)
 
     We can numerically evaluate the Fresnel integral to arbitrary precision

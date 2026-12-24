@@ -2224,24 +2224,23 @@ _meijercollection = None
 
 def _cancel_gamma_factors(numer, denom):
     """Evaluate Mul(gamma(a) for a in numer) / Mul(gamma(b) for b in denom),
-    cancelling matching pairs whose arguments differ by a concrete integer."""
+    cancelling matching concrete rational pairs whose arguments differ by a
+    small integer."""
     numer = list(numer)
     denom = list(denom)
     fac = S.One
-    while True:
+    while numer and denom:
         best = None
         for i, a in enumerate(numer):
-            if a.is_Integer and a <= 0:
+            if not a.is_Rational or (a.is_Integer and a <= 0):
                 continue
             for j, b in enumerate(denom):
-                if b.is_Integer and b <= 0:
+                if not b.is_Rational or (b.is_Integer and b <= 0):
                     continue
                 d = a - b
-                if not d.is_Integer and d.has(Add):
-                    d = expand(d)
                 if d.is_Integer:
                     ad = abs(int(d))
-                    if ad > 20 and not (a.is_Number and b.is_Number):
+                    if ad > 20:
                         continue
                     if best is None or ad < best[0]:
                         best = (ad, int(d), i, j)

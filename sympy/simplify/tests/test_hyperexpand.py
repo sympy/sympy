@@ -418,11 +418,22 @@ def test_meijerg_expand():
 
     # Test that hyper is returned
     assert hyperexpand(meijerg([1], [], [a], [0, 0], z)) == hyper(
-        (a,), (a + 1, a + 1), z*exp_polar(I*pi))*z**a/(a*gamma(a + 1))
+        (a,), (a + 1, a + 1), z*exp_polar(I*pi))*z**a*gamma(a)/gamma(a + 1)**2
 
     # Lone gamma prefactor with large symbolic shift should not expand
     assert hyperexpand(meijerg([-a - 1000], [], [0], [], z)) == \
         (z + 1)**(-a - 1001)*gamma(a + 1001)
+
+    # Large rational shift in gamma ratio should stay unexpanded
+    c, d = symbols('c d')
+    assert hyperexpand(
+        meijerg([Rational(2, 3)], [10**6 + Rational(1, 3)], [0], [c, d], z),
+        allow_hyper=True
+    ) == (
+        gamma(Rational(1, 3))
+        * hyper((Rational(1, 3) - 10**6, Rational(1, 3)), (1 - c, 1 - d), z)
+        / (gamma(10**6 + Rational(1, 3))*gamma(1 - c)*gamma(1 - d))
+    )
 
     # Test place option
     f = meijerg(((0, 1), ()), ((S.Half,), (0,)), z**2)
