@@ -50,3 +50,12 @@ def test_torsion_points_general_weierstrass():
     e = EllipticCurve(Rational(1, 4), 0)
     assert coords(e) == {(0, 0, 1), (Rational(1, 2), Rational(-1, 2), 1),
                          (Rational(1, 2), Rational(1, 2), 1), (0, 1, 0)}
+    # Rational coefficients with a6 != 0: 11a2 (y**2 + y = x**3 - x**2
+    # - 10*x - 20) scaled by 1/2. Scaling the coefficients has to weight a6
+    # by u**6, otherwise the integral model is wrong. Torsion subgroup Z/5.
+    e = EllipticCurve(Rational(-5, 8), Rational(-5, 16),
+                      a2=Rational(-1, 4), a3=Rational(1, 8))
+    assert coords(e) == {(Rational(5, 4), Rational(5, 8), 1),
+                         (Rational(5, 4), Rational(-3, 4), 1),
+                         (4, Rational(15, 2), 1), (4, Rational(-61, 8), 1),
+                         (0, 1, 0)}
