@@ -1906,7 +1906,7 @@ def test_issue_24726():
     t, n = symbols('t, n')
     sin_zeros = solveset(sin(t), t, domain=S.Reals)
 
-    assert sin_zeros.intersect(Interval(-10, 10)) == {-3*pi, -2*pi, -pi, 0, pi, 2*pi, 3*pi}
+    assert sin_zeros.intersect(Interval(-10, 10)).doit() == {-3*pi, -2*pi, -pi, 0, pi, 2*pi, 3*pi}
 
     assert sin_zeros.intersect(Interval(-oo, oo)) == sin_zeros
 

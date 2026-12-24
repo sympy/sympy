@@ -1,6 +1,5 @@
 from __future__ import annotations
 from functools import reduce
-from itertools import product
 
 from sympy.assumptions import Q, global_assumptions
 from sympy.core.basic import Basic
@@ -20,7 +19,7 @@ from sympy.core.sympify import _sympify, sympify, _sympy_converter
 from sympy.functions.elementary.integers import ceiling, floor
 from sympy.functions.elementary.trigonometric import sin, cos
 from sympy.logic.boolalg import And, Or
-from .sets import tfn, Set, Interval, Union, FiniteSet, ProductSet, SetKind
+from .sets import tfn, Complement, Set, Interval, Intersection, Union, FiniteSet, ProductSet, SetKind
 from sympy.utilities.misc import filldedent
 
 
@@ -432,6 +431,8 @@ class ImageSet(Set):
                 overlap = self.intersect(other)
                 if overlap.is_FiniteSet:
                     return other - overlap
+                if not isinstance(overlap, Intersection):
+                    return Complement(other, overlap, evaluate=False)
         return super()._complement(other)
 
     def _contains(self, other):
@@ -515,13 +516,27 @@ class ImageSet(Set):
 
     def doit(self, **hints):
         from sympy.sets.setexpr import SetExpr
+
+        def enumerable(s):
+            # XXX A Set property like is_finite_iterable could be
+            # introduced, or is_iterable could return None when
+            # iteration depends on undecidable membership, e.g.
+            # `Intersection({(R - acos(1/r))/(2*pi)}, Integers)`
+            # reports itself as both finite and iterable.
+            if s.is_FiniteSet:
+                return True
+            if isinstance(s, Range):
+                return s.is_iterable and s.size.is_Integer
+            if isinstance(s, Union):
+                return all(enumerable(a) for a in s.args)
+            return False
+
         f = self.lamda
+        if all(enumerable(s) for s in self.base_sets):
+            return FiniteSet(*self)
         sig = f.signature
         if len(sig) == 1 and sig[0].is_symbol and isinstance(f.expr, Expr):
-            base_set = self.base_sets[0]
-            return SetExpr(base_set)._eval_func(f).set
-        if all(s.is_FiniteSet for s in self.base_sets):
-            return FiniteSet(*(f(*a) for a in product(*self.base_sets)))
+            return SetExpr(self.base_sets[0])._eval_func(f).set
         return self
 
     def _kind(self):

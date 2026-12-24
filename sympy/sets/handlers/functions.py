@@ -166,8 +166,8 @@ def _(f, self):
         return S.EmptySet
     if not isinstance(f.expr, Expr):
         return
-    if self.size == 1:
-        return FiniteSet(f(self[0]))
+    if self.size in (1, 2):
+        return FiniteSet(*(f(i) for i in self))
     if f is S.IdentityFunction:
         return self
 

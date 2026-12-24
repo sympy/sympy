@@ -807,9 +807,9 @@ def test_imageset_intersect_interval():
     #assert f4.intersect(Interval(1, 2)) == S.EmptySet
     #assert f5.intersect(Interval(0, 1)) == S.EmptySet
     #assert f6.intersect(Interval(0, 1)) == FiniteSet(S.Zero, log(2))
-    assert f7.intersect(Interval(0, 10)) == FiniteSet(0, 1, 4, 9)
+    assert f7.intersect(Interval(0, 10)) == ImageSet(Lambda(n, n**2), Range(-3, 4))  # FiniteSet(0, 1, 4, 9)
     assert f7.intersect(Interval.open(1, 9)) == FiniteSet(4)
-    assert f7.intersect(Interval(0, pi)) == FiniteSet(0, 1)
+    assert f7.intersect(Interval(0, pi)) == ImageSet(Lambda(n, n**2), Range(-1, 2))  # FiniteSet(0, 1)
     assert f8.intersect(Interval(0, 2)) == Intersection(f8, Interval(0, 2))
     assert f9.intersect(Interval(1, 2)) == Intersection(f9, Interval(1, 2))
     assert ImageSet(Lambda(n, 2*n), S.Integers).intersect(
@@ -832,7 +832,7 @@ def test_imageset_complement_interval():
     assert (S.Reals - poles) & d == expected
 
     f = ImageSet(Lambda(n, n**2), S.Integers)
-    assert d - f == Union(Interval.open(1, 4), Interval.open(4, 9), Interval.Lopen(9, 10))
+    assert d - f == Complement(Interval(1, 10), Union(ImageSet(Lambda(n, n**2), Range(-3, 0, 1)), ImageSet(Lambda(n, n**2), Range(1, 4, 1))))  # Union(Interval.open(1, 4), Interval.open(4, 9), Interval.Lopen(9, 10))
     f = ImageSet(Lambda(n, Abs(n)), S.Integers)
     assert d - f == Complement(d, f, evaluate=False)
 
@@ -843,7 +843,7 @@ def test_polynomial_imageset_intersect_interval():
     assert f.intersect(Interval(0, 1)) == FiniteSet(0, S(1)/6, S(5)/6)
     assert f.intersect(Interval.open(0, S(1)/6)) is S.EmptySet
     f = ImageSet(Lambda(n, n**2 + 2*n), S.Naturals0)
-    assert f.intersect(Interval(0, 9)) == FiniteSet(0, 3, 8)
+    assert f.intersect(Interval(0, 9)) == ImageSet(Lambda(n, n**2 + 2*n), Range(3))  # FiniteSet(0, 3, 8)
 
 
 def test_imageset_intersect_diophantine():

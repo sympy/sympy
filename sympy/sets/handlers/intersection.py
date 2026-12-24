@@ -389,9 +389,7 @@ def _(self, other):
 
             if new_int is not None:
                 n_vals = new_int.intersect(base_set)
-                if isinstance(n_vals, Range) and n_vals.size is not S.Infinity:
-                    return FiniteSet(*(a*n + b for n in n_vals))
-                elif not isinstance(n_vals, Intersection):
+                if not isinstance(n_vals, Intersection):
                     return imageset(Lambda(n, a*n + b), n_vals)
 
     elif (p is not None and p.degree() > 1
@@ -405,13 +403,12 @@ def _(self, other):
             other.left_open, other.right_open).intersect(S.Integers)
         if target is S.EmptySet:
             return S.EmptySet
-        if (isinstance(target, Range) and target.start.is_Integer
-                and target.stop.is_Integer):
+        if (isinstance(target, Range) and target.size.is_Integer):
             lower = Union(*solve_poly_inequality(q - target.start, '>='))
             upper = Union(*solve_poly_inequality(q - target.stop, '<'))
             n_vals = Intersection(base_set, lower, upper)
             if n_vals.is_finite_set and n_vals.is_iterable:
-                return FiniteSet(*(p.eval(i) for i in n_vals))
+                return imageset(Lambda(n, p.as_expr()), n_vals)
 
     return
 
