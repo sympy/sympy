@@ -3231,7 +3231,7 @@ class MatrixBase(Printable):
 
         if exp.is_zero:
             return a._new(a.rows, a.cols, lambda i, j: int(i == j))
-        if exp == 1:
+        if exp - 1 == 0:
             return a.copy()
 
         diagonal = getattr(a, 'is_diagonal', None)
