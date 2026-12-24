@@ -1700,10 +1700,10 @@ class ReciprocalTrigonometricFunction(TrigonometricFunction):
         t = self._call_reciprocal(method_name, *args, **kwargs)
         return 1/t if t is not None else t
 
-    def _rewrite_reciprocal(self, method_name, arg, **kwargs):
+    def _rewrite_reciprocal(self, method_name, arg):
         # Special handling for rewrite functions. If reciprocal rewrite returns
         # unmodified expression, then return None
-        t = self._call_reciprocal(method_name, arg, **kwargs)
+        t = self._call_reciprocal(method_name, arg)
         if t is not None and t != self._reciprocal_of(arg):
             return 1/t
 
@@ -1715,7 +1715,7 @@ class ReciprocalTrigonometricFunction(TrigonometricFunction):
         return -self._calculate_reciprocal("fdiff", argindex)/self**2
 
     def _eval_rewrite_as_exp(self, arg, **kwargs):
-        return self._rewrite_reciprocal("_eval_rewrite_as_exp", arg, **kwargs)
+        return self._rewrite_reciprocal("_eval_rewrite_as_exp", arg)
 
     def _eval_rewrite_as_Pow(self, arg, **kwargs):
         return self._rewrite_reciprocal("_eval_rewrite_as_Pow", arg)

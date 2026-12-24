@@ -2260,8 +2260,6 @@ class Basic(Printable):
         if not pattern or any(isinstance(self, p) for p in pattern):
             meth = getattr(self, method, None)
             if meth is not None:
-                if method == "_eval_rewrite_as_exp":
-                    hints["deep"] = deep
                 rewritten = meth(*args, **hints)
             else:
                 rewritten = self._eval_rewrite(rule, args, **hints)
