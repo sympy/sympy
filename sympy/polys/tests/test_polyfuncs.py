@@ -54,13 +54,9 @@ def test_symmetrize():
 
     assert symmetrize([x + y, x - y]) == [(x + y, 0), (x + y, -2*y)]
 
-    s1_var, s2_var = symbols("s1 s2")
-    assert symmetrize(s1_var**2 + s2_var**2) == (
-        (s1_var + s2_var) ** 2 - 2 * s1_var * s2_var,
-        0,
-    a, b = symbols('s1 s2')  # shadows internal symbols
-    assert symmetrize(a**2 + b**2) == (
-        (a + b)**2 - 2*a*b, 0)
+    X, Y = symbols('s1 s2')  # shadows internal symbols
+    assert symmetrize(X**2 + Y**2) == (
+        (X + Y)**2 - 2*X*Y, 0)
     assert symmetrize(x**2 + y**2, symbols=[y, x]) == (
         (x + y)**2 - 2*x*y, 0)
 
