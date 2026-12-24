@@ -2805,6 +2805,16 @@ def test_issue_25849():
     assert solve([x*a - x*b, eq], x) == {x: 0}
 
 
+def test_issue_31879():
+    z = Symbol('z', complex=True)
+    w = Symbol('w')
+    for u in (z, w):
+        assert solve([re(u) - I, im(u)], u, dict=True) == []
+        assert solve([im(u)**2 + 1, re(u) - 1], u, dict=True) == []
+    assert solve([re(z) - 1, im(z) - 2], z, dict=True) == [
+        {z: 1 + 2*I, re(z): 1, im(z): 2}]
+
+
 def test_issue_23603():
     class f(Function):
         pass

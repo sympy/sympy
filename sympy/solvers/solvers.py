@@ -1272,6 +1272,9 @@ def solve(f, *symbols, **flags):
         got_None = []  # solutions for which one or more symbols gave None
         no_False = []  # solutions for which no symbols gave False
         for sol in solution:
+            if any(isinstance(k, (re, im)) and val.is_extended_real is False
+                  for k, val in sol.items()):
+               continue
             v = fuzzy_and(check_assumptions(val, **symb.assumptions0)
                           for symb, val in sol.items())
             if v is False:
