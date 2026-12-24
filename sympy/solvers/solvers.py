@@ -39,6 +39,8 @@ from sympy.functions.elementary.piecewise import piecewise_fold, Piecewise
 from sympy.functions.elementary.trigonometric import TrigonometricFunction
 from sympy.integrals.integrals import Integral
 from sympy.ntheory.factor_ import divisors
+from sympy.sets.fancysets import ImageSet
+from sympy.sets.sets import Intersection
 from sympy.simplify import (simplify, collect, powsimp, posify,  # type: ignore
     powdenest, nsimplify, denom, logcombine, sqrtdenest, fraction,
     separatevars)
@@ -1839,6 +1841,7 @@ def _solve_system(exprs, symbols, **flags):
             return linear, sols
 
     polys = []
+    poly_exprs = set()
     dens = set()
     failed = []
     result = []
@@ -1863,6 +1866,7 @@ def _solve_system(exprs, symbols, **flags):
 
         if poly is not None:
             polys.append(poly)
+            poly_exprs.add(exprs[j])
         else:
             failed.append(g)
 
@@ -1884,13 +1888,8 @@ def _solve_system(exprs, symbols, **flags):
                 result = minsolve_linear_system(matrix, *symbols, **flags)
             else:
                 result = solve_linear_system(matrix, *symbols, **flags)
-            result = [result] if result else []
-            if failed:
-                if result:
-                    solved_syms = list(result[0].keys())  # there is only one result dict
-                else:
-                    solved_syms = []
-            # linear doesn't change
+            if result is not None:
+                result = [result]
         else:
             linear = False
             if len(symbols) > len(polys):
@@ -1931,7 +1930,64 @@ def _solve_system(exprs, symbols, **flags):
                     failed.extend([g.as_expr() for g in polys])
                     solved_syms = []
 
-    # convert None or [] to [{}]
+    # _invert can lose branches. Start with a complete finite solution
+    # of one original equation when available.
+    retry = result is None and bool(failed)
+    if retry:
+        from sympy.solvers.solveset import solveset
+        failed = list(exprs)
+        periodic = defaultdict(list)
+        periodic_eqs = set()
+        for eq in ordered(poly_exprs):
+            if len(eq.free_symbols) != 1:
+                continue
+            x, = eq.free_symbols
+            if x not in symbols:
+                continue
+            domain = S.Reals if x.is_real else S.Complexes
+            values = solveset(eq, x, domain)
+            if values is S.EmptySet:
+                return False, []
+            if values.is_FiniteSet and result is None:
+                result = [{x: v} for v in values]
+                solved_syms = [x]
+                failed.remove(eq)
+            elif isinstance(values, ImageSet):
+                periodic[x].append(values)
+                periodic_eqs.add(eq)
+
+        # Intersect periodic constraints before selecting any single branch.
+        families = {}
+        for x, sets in periodic.items():
+            if len(sets) < 2 or x in solved_syms:
+                continue
+            common = Intersection(*sets)
+            if common is S.EmptySet:
+                return False, []
+            if isinstance(common, ImageSet) and common.base_set is S.Integers:
+                families[x] = common.lamda(Dummy('n', integer=True))
+
+        # Keep the first equation for each dependent term and eliminate
+        # that term from subsequent equations by subtraction.
+        constants = {}
+        for i, eq in enumerate(failed):
+            if eq not in poly_exprs:
+                continue
+            c, dep = eq.as_independent(*symbols, as_Add=True)
+            coeff, term = dep.as_coeff_Mul(rational=True)
+            if not coeff:
+                continue
+            if term in constants:
+                failed[i] = c/coeff - constants[term]
+            else:
+                constants[term] = c/coeff
+
+        # If u + c = 0 and u**2 + d = 0, then c**2 + d = 0.
+        for term, c in constants.items():
+            square = term**2
+            if square in constants:
+                failed.append(c**2 + constants[square])
+
     result = result or [{}]
 
     if failed:
@@ -1962,9 +2018,17 @@ def _solve_system(exprs, symbols, **flags):
             return rv
 
         legal = set(symbols)  # what we are interested in
-        # sort so equation with the fewest potential symbols is first
+
+        def priority(eq):
+            remaining = _ok_syms(eq)
+            if retry:
+                remaining.difference_update(solved_syms)
+            defer = (retry and bool(remaining) and eq in poly_exprs
+                     and not eq.is_polynomial(*symbols))
+            return (defer, len(remaining))
+
         u = Dummy()  # used in solution checking
-        for eq in ordered(failed, lambda _: len(_ok_syms(_))):
+        for eq in ordered(failed, priority):
             newresult = []
             bad_results = []
             hit = False
@@ -1972,6 +2036,8 @@ def _solve_system(exprs, symbols, **flags):
                 got_s = set()
                 # update eq with everything that is known so far
                 eq2 = eq.subs(r)
+                if retry and eq2.is_number and eq2.is_zero is False:
+                    continue
                 # if check is True then we see if it satisfies this
                 # equation, otherwise we just accept it
                 if check and r:
@@ -1994,7 +2060,11 @@ def _solve_system(exprs, symbols, **flags):
                     break  # skip as it's independent of desired symbols
                 for s in ok_syms:
                     try:
-                        soln = _vsolve(eq2, s, **flags)
+                        if (retry and s in families and eq in periodic_eqs
+                                and eq2 == eq):
+                            soln = [families[s]]
+                        else:
+                            soln = _vsolve(eq2, s, **flags)
                     except NotImplementedError:
                         continue
                     # put each solution in r and append the now-expanded
