@@ -1149,8 +1149,7 @@ class MathematicaParser:
                     lines.extend(prev_expr[1:])
                 else:
                     lines.append(prev_expr)
-                for i in range(pointer):
-                    tokens.pop(0)
+                del tokens[:pointer]
                 size -= pointer
                 pointer = 0
                 continue
