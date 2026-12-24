@@ -65,6 +65,7 @@ from math import prod
 from sympy import SYMPY_DEBUG
 from sympy.core import (S, Dummy, symbols, sympify, Tuple, expand, I, pi, Mul,
     EulerGamma, oo, zoo, expand_func, Add, nan, Expr, Rational)
+from sympy.core.function import Function
 from sympy.core.mod import Mod
 from sympy.core.sorting import default_sort_key
 from sympy.functions import (exp, sqrt, root, log, lowergamma, cos,
@@ -80,7 +81,6 @@ from sympy.matrices import Matrix, eye, zeros
 from sympy.polys import apart, poly, Poly, roots
 from sympy.polys.rationaltools import together
 from sympy.polys.polytools import cancel
-from sympy.polys.polyerrors import PolynomialError
 from sympy.series import residue
 from sympy.series.limits import Limit
 from sympy.simplify.powsimp import powdenest
@@ -2496,23 +2496,20 @@ def _coeff_vanishes_at_pole(coeff, p, c, d):
     coefficients are not handled and the term is reported as not vanishing).
     """
     numer = together(coeff).as_numer_denom()[0]
-    try:
-        pn = Poly(numer, p)
-    except PolynomialError:
-        pn = None
-    if pn is None:
+    if not numer.is_polynomial(p):
         # Non-polynomial coefficients (e.g. factors sin(pi*p) or 1/gamma(p),
         # which may vanish at infinitely many poles) are not handled: such
         # terms are left unchanged.
         return False, None
+    pn = Poly(numer, p)
     jmax = None
     vanishes = False
-    for root in roots(pn, p):
-        if not root.is_number:
+    for rt in roots(pn, p):
+        if not rt.is_number:
             continue
-        j = (-(c*root + d)).cancel()
+        j = (-(c*rt + d)).cancel()
         if j.is_Integer and j >= 0:
-            if p.is_integer and not root.is_integer:
+            if p.is_integer and not rt.is_integer:
                 continue
             vanishes = True
             j = int(j)
@@ -2535,23 +2532,21 @@ def _as_function_of_affine(coeff, a, pol, syms):
     u = Dummy('u', integer=True) if a.is_integer else Dummy('u')
     cx = pol.coeff_monomial(x)
     rest = pol.as_expr() - cx*x
-    try:
-        coeff_u = coeff.subs(x, (u - rest)/cx)
-        others = set(syms) - {x}
+    coeff_u = coeff.subs(x, (u - rest)/cx)
+    others = set(syms) - {x}
+    if coeff_u.free_symbols & others:
+        # The remaining symbols may only survive through expressions
+        # that cancel; check after simplification.
+        coeff_u = cancel(together(coeff_u))
         if coeff_u.free_symbols & others:
-            # The remaining symbols may only survive through expressions
-            # that cancel; check after simplification.
-            coeff_u = cancel(together(coeff_u))
-            if coeff_u.free_symbols & others:
-                return None
-    except PolynomialError:
-        return None
+            return None
     return u, coeff_u
 
 
-def _lerchphi_cancelled_pole_terms(expr):
+def _lerchphi_cancelled_pole_terms(expr, skip=()):
     """Return the ``(lerchphi, jmax)`` pairs of ``expr`` for which the
-    coefficient of the Lerch transcendent vanishes at one of its poles."""
+    coefficient of the Lerch transcendent vanishes at one of its poles.
+    Lerch transcendents in ``skip`` are ignored."""
     found = []
     pieces = []
     for pw in expr.atoms(Piecewise):
@@ -2565,16 +2560,17 @@ def _lerchphi_cancelled_pole_terms(expr):
                       lambda f: f.func(*map(expand, f.args)))
         terms = Add.make_args(expand(e))
         for lp in e.atoms(lerchphi):
+            if lp in skip:
+                continue
             _, s, a = lp.args
             if s.is_positive is False:
                 continue
             syms = a.free_symbols
             if not syms:
                 continue
-            try:
-                pol = Poly(a, *syms)
-            except PolynomialError:
+            if not a.is_polynomial(*syms):
                 continue
+            pol = Poly(a, *syms)
             if pol.total_degree() != 1:
                 continue
             coeff = Add(*[term/lp for term in terms
@@ -2599,7 +2595,11 @@ def _lerchphi_cancelled_pole_terms(expr):
     return found
 
 
-def _regularize_lerchphi_poles(expr):
+# Largest number of explicit terms built by one Lerch shift.
+_MAX_LERCHPHI_SHIFT = 100
+
+
+def _regularize_lerchphi_poles(expr, skip=()):
     """
     Rewrite the Lerch transcendent terms of ``expr`` with the identity
 
@@ -2615,7 +2615,7 @@ def _regularize_lerchphi_poles(expr):
     if not expr.has(lerchphi):
         return expr
     if isinstance(expr, Piecewise):
-        return expr.func(*[(_regularize_lerchphi_poles(e), c)
+        return expr.func(*[(_regularize_lerchphi_poles(e, skip), c)
                           for e, c in expr.args])
     if expr.is_Add:
         # Only the terms containing a Lerch transcendent are rewritten, so
@@ -2623,7 +2623,7 @@ def _regularize_lerchphi_poles(expr):
         lp_terms = [t for t in expr.args if t.has(lerchphi)]
         rest = [t for t in expr.args if not t.has(lerchphi)]
         if rest:
-            return Add(*rest, _regularize_lerchphi_poles(Add(*lp_terms)))
+            return Add(*rest, _regularize_lerchphi_poles(Add(*lp_terms), skip))
     if expr.is_Mul:
         # Factors free of the Lerch transcendent and of the parameters in
         # its third argument play no role in the cancellation and are kept
@@ -2636,10 +2636,10 @@ def _regularize_lerchphi_poles(expr):
         if outer:
             inner = [f for f in expr.args
                      if f.has(lerchphi) or f.free_symbols & params]
-            return Mul(*outer, _regularize_lerchphi_poles(Mul(*inner)))
+            return Mul(*outer, _regularize_lerchphi_poles(Mul(*inner), skip))
     result = expr
     for _ in range(100):
-        bad = _lerchphi_cancelled_pole_terms(result)
+        bad = _lerchphi_cancelled_pole_terms(result, skip)
         if not bad:
             break
         repl = {}
@@ -2648,8 +2648,14 @@ def _regularize_lerchphi_poles(expr):
             # Shift far enough for the Lerch transcendent to be finite at
             # every pole where the coefficient vanishes (a = -jmax there).
             n = jmax + 1 if jmax is not None else 1
+            if n > _MAX_LERCHPHI_SHIFT:
+                # Building that many terms would be too expensive: leave
+                # the term unchanged.
+                continue
             repl[lp] = Add(*[z**i/(a + i)**s for i in range(n)]) + \
                 z**n*lerchphi(z, s, a + n)
+        if not repl:
+            break
         result = result.xreplace(repl)
         result = expand(cancel(together(result)))
     return unpolarify(result)
@@ -2693,10 +2699,23 @@ def hyperexpand(f, allow_hyper=False, rewrite='default', place=None):
                    allow_hyper, rewrite=rewrite, place=place)
         if not r.has(nan, zoo, oo, -oo):
             return r
+    given = f.atoms(lerchphi)
+    if given:
+        # Mark the Lerch transcendents given in the input so that they are
+        # not regularized, even when they occur next to a hypergeometric
+        # function.
+        marked = Function('lerchphi_input')
+        f = f.xreplace({lp: marked(*lp.args) for lp in given})
     r = f.replace(hyper, do_replace).replace(meijerg, do_meijer)
-    # Only expressions produced by expanding hypergeometric or Meijer G
-    # functions are regularized; a Lerch transcendent given directly in the
-    # input is left unchanged.
+    if given:
+        r = r.xreplace({marked(*lp.args): lerchphi(*lp.args)
+                        for lp in r.atoms(marked)})
+    # Only Lerch transcendents produced by expanding hypergeometric or
+    # Meijer G functions are regularized; a Lerch transcendent given
+    # directly in the input is left unchanged.
     if r.has(lerchphi) and f.has(hyper, meijerg):
-        r = _regularize_lerchphi_poles(r)
+        # A Lerch transcendent that is both given in the input and produced
+        # by an expansion cannot be told apart from the given one.
+        skip = {lerchphi(*lp.args) for lp in given}
+        r = _regularize_lerchphi_poles(r, skip)
     return r

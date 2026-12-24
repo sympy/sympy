@@ -10,7 +10,7 @@ from sympy.simplify.hyperexpand import (ShiftA, ShiftB, UnShiftA, UnShiftB,
                        hyperexpand, Hyper_Function, G_Function,
                        reduce_order_meijer,
                        build_hypergeometric_formula)
-from sympy.concrete.summations import Sum
+from sympy.concrete.summations import Sum, summation
 from sympy.core.containers import Tuple
 from sympy.core.expr import Expr
 from sympy.core.numbers import I
@@ -31,6 +31,7 @@ from sympy.functions.elementary.trigonometric import (asin, cos, sin)
 from sympy.functions.special.bessel import besseli
 from sympy.functions.special.error_functions import erf
 from sympy.functions.special.gamma_functions import (gamma, lowergamma)
+from sympy.functions.special.zeta_functions import lerchphi
 
 
 def test_branch_bug():
@@ -619,13 +620,12 @@ def test_lerchphi():
 
     # The expansion -2*a/(z - 1) + a*(1 - 2*a)*lerchphi(z, 1, a) has a
     # removable singularity at a = 0 (the coefficient vanishes where
-    # lerchphi has a pole), so substitution of a = 0 gave 0 instead of 1.
-    # hyperexpand now rewrites the Lerch transcendent with
+    # lerchphi has a pole). The Lerch transcendent is rewritten with
     # lerchphi(z, 1, a) = 1/a + z*lerchphi(z, 1, a + 1), which is equivalent
     # and free of this indeterminate form (issue 31943).
     r = hyperexpand(hyper([1, a, 1 + S.Half], [a + 1, S.Half], z))
-    # checked numerically: simplify() would call hyperexpand() again and
-    # rewrite the Lerch transcendent of the original expansion as well
+    # checked numerically: simplify() calls hyperexpand(), which rewrites
+    # the Lerch transcendent of the original expansion as well
     orig = -2*a/(z - 1) + (-2*a**2 + a)*lerchphi(z, 1, a)
     for aval, zval in [(1, S.Half), (2, Rational(1, 3)), (S.Half, 2),
                        (3, Rational(-1, 2)), (-S.Half, Rational(1, 4))]:
@@ -731,7 +731,6 @@ def test_prudnikov_misc():
 def test_issue_31943():
     # Lerch transcendent expansions with a coefficient vanishing at a pole
     # of the Lerch transcendent must remain evaluable by substitution.
-    from sympy.functions.special.zeta_functions import lerchphi
     m = symbols('m', integer=True)
     k = symbols('k', integer=True)
     x = symbols('x')
@@ -758,8 +757,6 @@ def test_issue_31943():
     assert hyperexpand(hyper((1, a), (a + 1,), z)/a) == lerchphi(z, 1, a)
 
     # the summation bug reported in issue 31943
-    from sympy.concrete.summations import summation
-    from sympy.functions.combinatorial.factorials import binomial
     s = summation(binomial(6, k), (k, 0, m))
     assert s.subs(m, 3) == 42
 
@@ -785,6 +782,20 @@ def test_issue_31943():
         for j in (-2, 0, 3):
             d = r.subs({m: i - j, p: j}) - hyper((1, i - 5), (i + 2,), -1)
             assert abs(d.n()) < 1e-12
+
+    # a Lerch transcendent given directly in the input is left unchanged,
+    # even next to a hypergeometric function
+    mixed = hyperexpand(a*lerchphi(z, 1, a) + hyper([], [], x))
+    assert mixed == a*lerchphi(z, 1, a) + exp(x)
+    assert mixed.subs(a, 0) == exp(x)
+
+    # a very large shift is not materialized
+    big = (a + 10**9)*hyper((1, a), (a + 1,), z)
+    assert hyperexpand(big) == a*(a + 10**9)*lerchphi(z, 1, a)
+
+    # non-polynomial coefficients are left unchanged
+    assert hyperexpand(sin(a)*hyper((1, a), (a + 1,), z)) == \
+        a*sin(a)*lerchphi(z, 1, a)
 
 
 def test_prudnikov_1():
