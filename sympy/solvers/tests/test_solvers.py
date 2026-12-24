@@ -2913,3 +2913,28 @@ def test_issue_23603():
     assert solve(g(2*x + 1) - 3, x) == [f(3)/2 - S.Half]
     assert checksol(g(x) - 1, x, f(1)) is None
     assert checksol(g(x) - 1, x, f(1), numerical=False) is None
+
+
+def test_issue_31880_inexact_symbolic_parameter():
+    # A symbolic target is checked through its coefficients rather than by
+    # choosing a probe point that may violate the parameter assumptions.
+    a = symbols('a', negative=True)
+    for target in (log(1 - a), log(1 - 1/a)):
+        sol = solve([sqrt(49.0*x + y) - target, y], (x, y),
+            rational=False)
+        assert set(sol) == {x, y}
+        assert sol[y] == 0
+        assert solve([sqrt(49.0*x + y) + target, y], (x, y),
+            rational=False) == []
+
+
+def test_issue_31880_inexact_acos_endpoint():
+    # A tiny positive acos target rounds its cosine to 1; recompute the
+    # cosine at extra precision instead of rejecting the valid candidate.
+    t = Float('1e-8')
+    sol = solve([acos(x + y) - t, x - y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert sol[x] == sol[y]
+    assert 2*sol[x] < 1
+    assert abs((acos(2*Rational(sol[x])) - Rational(t)).evalf(60)) < 1e-23
+    assert solve([acos(x + y) + t, x - y], (x, y), rational=False) == []
