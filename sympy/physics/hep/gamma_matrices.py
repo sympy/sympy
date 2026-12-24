@@ -82,8 +82,12 @@ def simplify_gamma_expression(expression):
             for arg in results[1:]:
                 result += arg
             return result
+        terms = [
+            orig if isinstance(new, MatrixBase) else new
+            for orig, new in zip(expression.args, results)
+        ]
+        return TensAdd(*terms).doit(deep=False)
 
-        return TensAdd(*results).doit(deep=False)
     if not isinstance(expression, (Tensor, TensMul)):
         return expression
 
