@@ -1133,6 +1133,28 @@ def test_power():
     A = Matrix([[1, 1],[3, 3]])
     assert A**S.Half == Matrix ([[S.Half, S.Half], [3*S.Half, 3*S.Half]])
 
+def test_pow_one_and_rot90_return_copy():
+    # M**1
+    M = Matrix([[1, 2], [3, 4]])
+    P = M**1
+    assert P == M
+    P[0, 0] = 100
+    assert M[0, 0] == 1
+
+    # M**1.0
+    M = Matrix([[1, 2], [3, 4]])
+    P = M**1.0
+    assert P == M
+    P[0, 0] = 100
+    assert M[0, 0] == 1
+
+    # rot90(4)
+    M = Matrix([[1, 2], [3, 4]])
+    P = M.rot90(4)
+    assert P == M
+    P[0, 0] = 100
+    assert M[0, 0] == 1
+
 
 def test_issue_17247_expression_blowup_1():
     M = Matrix([[1+x, 1-x], [1-x, 1+x]])
