@@ -1497,7 +1497,8 @@ class Rational(Number):
     def __mul__(self, other):
         if global_parameters.evaluate:
             if isinstance(other, Integer):
-                return Rational._new(self.p*other.p, self.q, igcd(other.p, self.q))
+                g = igcd(other.p, self.q)
+                return Rational.from_coprime_ints(self.p*(other.p//g), self.q//g)
             elif isinstance(other, Rational):
                 g1 = igcd(self.p, other.q)
                 g2 = igcd(other.p, self.q)
@@ -1516,22 +1517,44 @@ class Rational(Number):
                 if not other.p:
                     return Rational._new(self.p, 0)
                 g = igcd(self.p, other.p)
-                return Rational._new(
-                    self.p//g, self.q*(other.p//g), 1)
+                p = self.p//g
+                q = other.p//g * self.q
+                if other.p < 0:
+                    p, q = -p, -q
+                return Rational.from_coprime_ints(p, q)
             elif isinstance(other, Rational):
                 if not other.p:
                     return Rational._new(self.p, 0)
                 g1 = igcd(self.p, other.p)
                 g2 = igcd(self.q, other.q)
-                return Rational._new((self.p//g1)*(other.q//g2),(self.q//g2)*(other.p//g1), 1)
+                p = (self.p//g1)*(other.q//g2)
+                q = (self.q//g2)*(other.p//g1)
+                if other.p < 0:
+                    p, q = -p, -q
+                return Rational.from_coprime_ints(p, q)
         return Number.__truediv__(self, other)
     @_sympifyit('other', NotImplemented)
     def __rtruediv__(self, other) -> Expr:
         if global_parameters.evaluate:
             if isinstance(other, Integer):
-                return Rational._new(other.p*self.q, self.p, igcd(self.p, other.p))
+                if not self.p:
+                    return Rational._new(other.p*self.q, 0)
+                g = igcd(self.p, other.p)
+                p = other.p//g * self.q
+                q = self.p//g
+                if self.p < 0:
+                    p, q = -p, -q
+                return Rational.from_coprime_ints(p, q)
             elif isinstance(other, Rational):
-                return Rational._new(other.p*self.q, other.q*self.p, igcd(self.p, other.p)*igcd(self.q, other.q))
+                if not self.p:
+                    return Rational._new(other.p*self.q, 0)
+                g1 = igcd(self.p, other.p)
+                g2 = igcd(self.q, other.q)
+                p = (other.p//g1)*(self.q//g2)
+                q = (other.q//g2)*(self.p//g1)
+                if self.p < 0:
+                    p, q = -p, -q
+                return Rational.from_coprime_ints(p, q)
             elif isinstance(other, Float):
                 return other*(1/self)
             else:
@@ -2012,7 +2035,8 @@ class Integer(Rational):
             elif isinstance(other, Integer):
                 return Integer(self.p*other.p)
             elif isinstance(other, Rational):
-                return Rational._new(self.p*other.p, other.q, igcd(self.p, other.q))
+                g = igcd(self.p, other.q)
+                return Rational.from_coprime_ints(self.p//g * other.p, other.q//g)
             return Rational.__mul__(self, other)
         return Rational.__mul__(self, other)
 
@@ -2030,7 +2054,8 @@ class Integer(Rational):
             if isinstance(other, int):
                 return Integer(other*self.p)
             elif isinstance(other, Rational):
-                return Rational._new(other.p*self.p, other.q, igcd(self.p, other.q))
+                g = igcd(self.p, other.q)
+                return Rational.from_coprime_ints(other.p*(self.p//g), other.q//g)
             return Rational.__rmul__(self, other)
         return Rational.__rmul__(self, other)
 
@@ -2171,7 +2196,7 @@ class Integer(Rational):
             # cases -1, 0, 1 are done in their respective classes
             return S.Infinity + S.ImaginaryUnit*S.Infinity
         if expt is S.NegativeInfinity:
-            return Rational._new(1, self.p, 1)**S.Infinity
+            return Rational.from_coprime_ints(-1 if self.p<0 else 1, abs(self.p))**S.Infinity
         if not isinstance(expt, Number):
             # simplify when expt is even
             # (-2)**k --> 2**k
