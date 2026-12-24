@@ -55,6 +55,12 @@ def test_symmetrize():
 
     assert symmetrize([x + y, x - y]) == [(x + y, 0), (x + y, -2*y)]
 
+    X, Y = symbols('s1 s2')  # shadows internal symbols
+    assert symmetrize(X**2 + Y**2) == (
+        (X + Y)**2 - 2*X*Y, 0)
+    assert symmetrize(x**2 + y**2, symbols=[y, x]) == (
+        (x + y)**2 - 2*x*y, 0)
+
 
 def test_horner():
     assert horner(0) == 0
