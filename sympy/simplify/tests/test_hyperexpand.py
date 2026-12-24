@@ -431,7 +431,7 @@ def test_meijerg_expand():
         allow_hyper=True
     ) == (
         gamma(Rational(1, 3))
-        * hyper((Rational(1, 3) - 10**6, Rational(1, 3)), (1 - c, 1 - d), z)
+        * hyper((Rational(2, 3) - 10**6, Rational(1, 3)), (1 - c, 1 - d), z)
         / (gamma(10**6 + Rational(1, 3))*gamma(1 - c)*gamma(1 - d))
     )
 
