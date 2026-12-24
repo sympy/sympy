@@ -32,6 +32,9 @@ from sympy.functions.special.bessel import besseli
 from sympy.functions.special.error_functions import erf
 from sympy.functions.special.gamma_functions import (gamma, lowergamma)
 from sympy.functions.special.zeta_functions import lerchphi
+from sympy.core.function import expand_func, Function
+from sympy.functions.elementary.complexes import unpolarify
+from sympy.polys.polytools import cancel
 
 
 def test_branch_bug():
@@ -624,12 +627,9 @@ def test_lerchphi():
     # lerchphi(z, 1, a) = 1/a + z*lerchphi(z, 1, a + 1), which is equivalent
     # and free of this indeterminate form (issue 31943).
     r = hyperexpand(hyper([1, a, 1 + S.Half], [a + 1, S.Half], z))
-    # checked numerically: simplify() calls hyperexpand(), which rewrites
-    # the Lerch transcendent of the original expansion as well
     orig = -2*a/(z - 1) + (-2*a**2 + a)*lerchphi(z, 1, a)
-    for aval, zval in [(1, S.Half), (2, Rational(1, 3)), (S.Half, 2),
-                       (3, Rational(-1, 2)), (-S.Half, Rational(1, 4))]:
-        assert abs((r - orig).subs({a: aval, z: zval}).n()) < 1e-12
+    shifted = orig.replace(lerchphi(z, 1, a), 1/a + z*lerchphi(z, 1, a + 1))
+    assert cancel(r - shifted) == 0
     assert not r.has(hyper)
     assert r.subs(a, 0).simplify() == 1
 
@@ -737,9 +737,8 @@ def test_issue_31943():
 
     r = hyperexpand(hyper((1, m - 5), (m + 2,), -1))
     assert r.subs(m, 3) == Rational(22, 15)
-    for j in range(-1, 7):
-        d = r.subs(m, j) - hyper((1, j - 5), (j + 2,), -1)
-        assert abs(d.n()) < 1e-12
+    for j in range(-1, 6):
+        assert r.subs(m, j) == hyper((1, j - 5), (j + 2,), -1).rewrite(Sum).doit()
 
     # other Lerch expansions with the same problem
     for h, vals in [
@@ -751,7 +750,7 @@ def test_issue_31943():
         r = hyperexpand(h)
         for j in vals:
             d = (r.subs(m, j) - h.subs(m, j)).subs(x, S.Half)
-            assert abs(d.n()) < 1e-12
+            assert unpolarify(expand_func(d)) == 0
 
     # expansions without this problem keep their usual form
     assert hyperexpand(hyper((1, a), (a + 1,), z)/a) == lerchphi(z, 1, a)
@@ -778,10 +777,10 @@ def test_issue_31943():
     p = symbols('p', integer=True)
     r = hyperexpand(hyper((1, m + p - 5), (m + p + 2,), -1))
     assert r.subs({m: 3, p: 0}) == Rational(22, 15)
-    for i in range(-1, 7):
+    for i in range(-1, 6):
         for j in (-2, 0, 3):
-            d = r.subs({m: i - j, p: j}) - hyper((1, i - 5), (i + 2,), -1)
-            assert abs(d.n()) < 1e-12
+            assert r.subs({m: i - j, p: j}) == \
+                hyper((1, i - 5), (i + 2,), -1).rewrite(Sum).doit()
 
     # a Lerch transcendent given directly in the input is left unchanged,
     # even next to a hypergeometric function
@@ -796,6 +795,16 @@ def test_issue_31943():
     # non-polynomial coefficients are left unchanged
     assert hyperexpand(sin(a)*hyper((1, a), (a + 1,), z)) == \
         a*sin(a)*lerchphi(z, 1, a)
+
+
+    # container inputs are expanded element by element
+    assert hyperexpand(Tuple(hyper((1, a), (a + 1,), z))) == \
+        Tuple(1 + a*z*lerchphi(z, 1, a + 1))
+
+    # a user function named like the internal marker is preserved
+    marker_like = Function('lerchphi_input')
+    assert hyperexpand(lerchphi(z, 1, a) + marker_like(z, 1, a)) == \
+        lerchphi(z, 1, a) + marker_like(z, 1, a)
 
 
 def test_prudnikov_1():

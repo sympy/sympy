@@ -64,7 +64,7 @@ from math import prod
 
 from sympy import SYMPY_DEBUG
 from sympy.core import (S, Dummy, symbols, sympify, Tuple, expand, I, pi, Mul,
-    EulerGamma, oo, zoo, expand_func, Add, nan, Expr, Rational)
+    EulerGamma, oo, zoo, expand_func, Add, nan, Expr, Rational, Basic)
 from sympy.core.function import Function
 from sympy.core.mod import Mod
 from sympy.core.sorting import default_sort_key
@@ -2485,6 +2485,10 @@ def _meijergexpand(func, z0, allow_hyper=False, rewrite='default',
     return func0(z0)
 
 
+class _LerchPhiInput(Function):
+    """Marker for a Lerch transcendent that is present in the input."""
+
+
 def _coeff_vanishes_at_pole(coeff, p, c, d):
     """
     Check whether ``coeff`` vanishes at one of the poles of a Lerch
@@ -2617,6 +2621,11 @@ def _regularize_lerchphi_poles(expr, skip=()):
     if isinstance(expr, Piecewise):
         return expr.func(*[(_regularize_lerchphi_poles(e, skip), c)
                           for e, c in expr.args])
+    if not isinstance(expr, Expr):
+        # Containers such as Tuple are regularized element by element.
+        return expr.func(*[
+            _regularize_lerchphi_poles(arg, skip) if isinstance(arg, Basic) else arg
+            for arg in expr.args])
     if expr.is_Add:
         # Only the terms containing a Lerch transcendent are rewritten, so
         # that unrelated terms keep their form.
@@ -2657,7 +2666,9 @@ def _regularize_lerchphi_poles(expr, skip=()):
         if not repl:
             break
         result = result.xreplace(repl)
-        result = expand(cancel(together(result)))
+        # Unpolarifying first rewrites powers of exp_polar, which keeps
+        # the cancellation of removable singularities inexpensive.
+        result = expand(cancel(together(unpolarify(result))))
     return unpolarify(result)
 
 
@@ -2704,12 +2715,11 @@ def hyperexpand(f, allow_hyper=False, rewrite='default', place=None):
         # Mark the Lerch transcendents given in the input so that they are
         # not regularized, even when they occur next to a hypergeometric
         # function.
-        marked = Function('lerchphi_input')
+        marked = _LerchPhiInput
         f = f.xreplace({lp: marked(*lp.args) for lp in given})
     r = f.replace(hyper, do_replace).replace(meijerg, do_meijer)
     if given:
-        r = r.xreplace({marked(*lp.args): lerchphi(*lp.args)
-                        for lp in r.atoms(marked)})
+        r = r.xreplace({lp: lerchphi(*lp.args) for lp in r.atoms(marked)})
     # Only Lerch transcendents produced by expanding hypergeometric or
     # Meijer G functions are regularized; a Lerch transcendent given
     # directly in the input is left unchanged.
