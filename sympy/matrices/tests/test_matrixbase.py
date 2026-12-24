@@ -396,7 +396,6 @@ def test_pow_one_and_rot90_return_copy():
     assert M[0, 0] == 1
 
 
-
 def test_subs():
     assert Matrix([[1, x], [x, 4]]).subs(x, 5) == Matrix([[1, 5], [5, 4]])
     assert Matrix([[x, 2], [x + y, 4]]).subs([[x, -1], [y, -2]]) == \
@@ -1156,7 +1155,6 @@ def test_power():
     assert A**S.Half == A
     A = Matrix([[1, 1],[3, 3]])
     assert A**S.Half == Matrix ([[S.Half, S.Half], [3*S.Half, 3*S.Half]])
-
 
 
 def test_issue_17247_expression_blowup_1():
