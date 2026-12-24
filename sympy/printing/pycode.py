@@ -595,6 +595,8 @@ class ArrayPrinter:
     def _print_ArrayElementwiseApplyFunc(self, expr):
         return self._print(self._elementwise_body(expr))
 
+    _print_ElementwiseApplyFunction = _print_ArrayElementwiseApplyFunc
+
     def _elementwise_body(self, expr):
         # The function of ``expr`` applied to a placeholder printing as the
         # printed operand. Scalar functions and arithmetic are elementwise
@@ -602,9 +604,10 @@ class ArrayPrinter:
         # operand symbolically would turn e.g. d**2 into a matrix power
         # for a matrix operand.
         from sympy.core.function import Lambda
+        from sympy.matrices.expressions.applyfunc import ElementwiseApplyFunction
         from sympy.tensor.array.expressions.array_expressions import ArrayElementwiseApplyFunc
         operand = expr.expr
-        if isinstance(operand, ArrayElementwiseApplyFunc):
+        if isinstance(operand, (ArrayElementwiseApplyFunc, ElementwiseApplyFunction)):
             operand = self._elementwise_body(operand)
         code = self._print(operand)
         prec = PRECEDENCE["Atom"] if _is_atomic_code(code) else precedence(operand)
