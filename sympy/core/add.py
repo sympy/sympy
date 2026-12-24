@@ -1057,7 +1057,7 @@ class Add(Expr, AssocOp):
         from sympy.series.order import Order
         from sympy.functions.elementary.exponential import log
         from sympy.functions.elementary.piecewise import Piecewise, piecewise_fold
-        from .function import expand_mul
+        from .function import PoleError, expand_mul
 
         o = self.getO()
         if o is None:
@@ -1108,16 +1108,45 @@ class Add(Expr, AssocOp):
         if is_zero is True:
             # simple leading term analysis gave us cancelled terms but we have to send
             # back a term, so compute the leading term (via series)
+            if old.is_zero:
+                return S.Zero
+
+            from .power import Pow
+            invisible = []
+            for p in old.atoms(Pow):
+                if p.base.has(x) and p.exp.is_number is False:
+                    try:
+                        ns = p.nseries(x, n=2, logx=logx, cdir=cdir)
+                    except (PoleError, NotImplementedError):
+                        invisible.append(p)
+                    else:
+                        if ns.is_Order:
+                            invisible.append(p)
+
             try:
                 n0 = min.getn()
             except NotImplementedError:
                 n0 = S.One
             if n0.has(Symbol):
                 n0 = S.One
+
+            if len(invisible) == 1:
+                p = invisible[0]
+                t = Dummy('t')
+                rewritten = old.xreplace({p: t})
+                if not rewritten.has(x):
+                    return rewritten.as_leading_term(
+                        t, logx=logx, cdir=cdir).xreplace({t: p})
+
             res = Order(1)
             incr = S.One
+            checked_zero = False
             while res.is_Order:
                 res = old._eval_nseries(x, n=n0+incr, logx=logx, cdir=cdir).cancel().powsimp().trigsimp()
+                if not checked_zero and res.is_Order:
+                    if old.trigsimp().is_zero:
+                        return S.Zero
+                    checked_zero = True
                 incr *= 2
             return res.as_leading_term(x, logx=logx, cdir=cdir)
 
