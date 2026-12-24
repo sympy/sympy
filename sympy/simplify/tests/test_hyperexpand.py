@@ -38,8 +38,8 @@ def test_branch_bug():
         -z**S('1/3')*lowergamma(exp_polar(I*pi)/3, z)/5 \
         + sqrt(pi)*erf(sqrt(z))/(5*sqrt(z))
     assert hyperexpand(meijerg([Rational(7, 6), 1], [], [Rational(2, 3)], [Rational(1, 6), 0], z)) == \
-        2*z**S('2/3')*(2*sqrt(pi)*erf(sqrt(z))/sqrt(z) - 2*lowergamma(
-                       Rational(2, 3), z)/z**S('2/3'))*gamma(Rational(2, 3))/gamma(Rational(5, 3))
+        z**S('2/3')*(6*sqrt(pi)*erf(sqrt(z))/sqrt(z) - 6*lowergamma(
+                     Rational(2, 3), z)/z**S('2/3'))
 
 
 def test_hyperexpand():

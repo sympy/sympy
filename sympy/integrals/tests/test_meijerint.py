@@ -373,12 +373,10 @@ def test_lookup_table():
 def test_branch_bug():
     from sympy.functions.special.gamma_functions import lowergamma
     from sympy.simplify.powsimp import powdenest
-    # TODO gammasimp cannot prove that the factor is unity
     assert powdenest(integrate(erf(x**3), x, meijerg=True).diff(x),
-           polar=True) == 2*erf(x**3)*gamma(Rational(2, 3))/3/gamma(Rational(5, 3))
+           polar=True) == erf(x**3)
     assert integrate(erf(x**3), x, meijerg=True) == \
-        2*x*erf(x**3)*gamma(Rational(2, 3))/(3*gamma(Rational(5, 3))) \
-        - 2*gamma(Rational(2, 3))*lowergamma(Rational(2, 3), x**6)/(3*sqrt(pi)*gamma(Rational(5, 3)))
+        x*erf(x**3) - lowergamma(Rational(2, 3), x**6)/sqrt(pi)
 
 
 def test_linear_subs():

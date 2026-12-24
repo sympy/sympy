@@ -80,6 +80,7 @@ from sympy.matrices import Matrix, eye, zeros
 from sympy.polys import apart, poly, Poly
 from sympy.series import residue
 from sympy.series.limits import Limit
+from sympy.simplify.gammasimp import _gammasimp
 from sympy.simplify.powsimp import powdenest
 from sympy.utilities.iterables import sift
 
@@ -2305,7 +2306,7 @@ def _meijergexpand(func, z0, allow_hyper=False, rewrite='default',
         for m in pbm:
             if len(pbm[m]) == 1:
                 bh = pbm[m][0]
-                fac = 1
+                fac = S.One
                 bo = list(bm)
                 bo.remove(bh)
                 for bj in bo:
@@ -2316,6 +2317,8 @@ def _meijergexpand(func, z0, allow_hyper=False, rewrite='default',
                     fac /= gamma(1 + bh - bj)
                 for aj in ap:
                     fac /= gamma(aj - bh)
+                if fac.has(gamma):
+                    fac = _gammasimp(fac, as_comb=True)
                 nap = [1 + bh - a for a in list(an) + list(ap)]
                 nbq = [1 + bh - b for b in list(bo) + list(bq)]
 
@@ -2381,14 +2384,18 @@ def _meijergexpand(func, z0, allow_hyper=False, rewrite='default',
                 C = S.NegativeOne**(lu)/factorial(lu)
                 for i in range(u):
                     C *= S.NegativeOne**di[i]/rf(lu - li[i] + 1, di[i])
+                gfac = S.One
                 for a in an:
-                    C *= gamma(1 - a + au)
+                    gfac *= gamma(1 - a + au)
                 for b in bo:
-                    C *= gamma(b - au)
+                    gfac *= gamma(b - au)
                 for a in ao:
-                    C /= gamma(a - au)
+                    gfac /= gamma(a - au)
                 for b in bq:
-                    C /= gamma(1 - b + au)
+                    gfac /= gamma(1 - b + au)
+                if gfac.has(gamma):
+                    gfac = _gammasimp(gfac, as_comb=True)
+                C *= gfac
 
                 res += C*hyp
 

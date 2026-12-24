@@ -1814,7 +1814,7 @@ def test_issue_14241():
     x = Symbol('x')
     n = Symbol('n', positive=True, integer=True)
     assert integrate(n * x ** (n - 1) / (x + 1), x) == \
-           n**2*x**n*lerchphi(x*exp_polar(I*pi), 1, n)*gamma(n)/gamma(n + 1)
+           n*x**n*lerchphi(x*exp_polar(I*pi), 1, n)
 
 
 def test_issue_13112():
@@ -1953,7 +1953,7 @@ def test_issue_5547():
 
     w = 2*pi*z/L
 
-    sol = sqrt(2)*sqrt(L)*r0**2*fresnelc(sqrt(2)*sqrt(L))*gamma(S.One/4)/(16*gamma(S(5)/4)) + L*r0**2/2
+    sol = sqrt(2)*sqrt(L)*r0**2*fresnelc(sqrt(2)*sqrt(L))/4 + L*r0**2/2
 
     assert integrate(r0**2*cos(w*z)**2, (z, -L/2, L/2)) == sol
 
@@ -2475,3 +2475,9 @@ def test_piecewise_condition_with_Ne_not_restricted_to_reals():
     assert r.subs(y, I) == -I*exp(I*z) + I
     r = integrate(Piecewise((x, Eq(y, I)), (2*x, True)), (x, 0, 1))
     assert r == Piecewise((S.Half, Eq(y, I)), (1, True))
+
+
+def test_issue_22487():
+    expr = (cos(x**2) - cos(x))/x**2
+    assert Integral(expr, (x, -oo, oo)).doit() == pi - sqrt(2)*sqrt(pi)
+    assert Integral(expr, (x, 0, oo)).doit() == pi/2 - sqrt(2)*sqrt(pi)/2

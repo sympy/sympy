@@ -64,6 +64,12 @@ def test_gamma():
         17, 7)).expand(func=True) == Rational(30, 49)*gamma(Rational(3, 7))
     assert gamma(Rational(
         19, 8)).expand(func=True) == Rational(33, 64)*gamma(Rational(3, 8))
+    assert gamma(Rational(-1, 4)).expand(func=True) == -4*gamma(Rational(3, 4))
+    assert gamma(Rational(-3, 4)).expand(func=True) == Rational(-4, 3)*gamma(Rational(1, 4))
+    assert gamma(Rational(-1, 3)).expand(func=True) == -3*gamma(Rational(2, 3))
+    assert gamma(Rational(-5, 4)).expand(func=True) == Rational(16, 5)*gamma(Rational(3, 4))
+    assert gamma(2, evaluate=False).expand(func=True) == 1
+    assert gamma(3, evaluate=False).expand(func=True) == 2
 
     assert gamma(x).diff(x) == gamma(x)*polygamma(0, x)
 
