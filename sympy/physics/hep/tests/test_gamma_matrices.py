@@ -441,4 +441,4 @@ def test_simplify_gamma_expression_addition():
     expr2 = G(i)*G(j)+G(j)*G(i)
     result2 = simplify_gamma_expression(expr2)
 
-    assert simplify_gamma_expression(expr2) == expr2
+    assert result2 == expr2
