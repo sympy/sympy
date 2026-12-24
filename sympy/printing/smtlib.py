@@ -316,6 +316,7 @@ def smtlib_code(
 
     Examples
     ========
+
     >>> from sympy import smtlib_code, symbols, sin, Eq
     >>> x = symbols('x')
     >>> smtlib_code(sin(x).series(x).removeO(), log_warn=print)

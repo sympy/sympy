@@ -72,11 +72,13 @@ def fgraph_of(*exprs):
 
     Parameters
     ==========
+
     exprs
         SymPy expressions
 
     Returns
     =======
+
     aesara.graph.fg.FunctionGraph
     """
     outs = list(map(aesara_code_, exprs))
@@ -90,10 +92,12 @@ def aesara_simplify(fgraph):
 
     Parameters
     ==========
+
     fgraph : aesara.graph.fg.FunctionGraph
 
     Returns
     =======
+
     aesara.graph.fg.FunctionGraph
     """
     mode = aesara.compile.get_default_mode().excluding("fusion")

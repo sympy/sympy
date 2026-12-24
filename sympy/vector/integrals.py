@@ -149,6 +149,7 @@ def vector_integrate(field, *region):
 
     Examples
     ========
+
     >>> from sympy.vector import CoordSys3D, ParametricRegion, vector_integrate
     >>> from sympy.abc import x, y, t
     >>> C = CoordSys3D('C')

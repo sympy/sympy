@@ -193,6 +193,7 @@ class RationalField(Field[MPQ], CharacteristicZero, SimpleDomain, ConjugateDomai
 
         Explanation
         ===========
+
         A rational number is a square if and only if there exists
         a rational number ``b`` such that ``b * b == a``.
         """
@@ -203,6 +204,7 @@ class RationalField(Field[MPQ], CharacteristicZero, SimpleDomain, ConjugateDomai
 
         See also
         ========
+
         is_square
         """
         if a.numerator < 0:  # denominator is always positive

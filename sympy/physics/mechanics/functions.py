@@ -652,6 +652,7 @@ def _validate_coordinates(coordinates=None, speeds=None, check_duplicates=True,
 
     Parameters
     ==========
+
     coordinates : iterable, optional
         Generalized coordinates to be validated.
     speeds : iterable, optional

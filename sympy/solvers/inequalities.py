@@ -40,6 +40,7 @@ def solve_poly_inequality(poly, rel):
 
     See Also
     ========
+
     solve_poly_inequalities
     """
     if not isinstance(poly, Poly):
@@ -158,6 +159,7 @@ def solve_rational_inequalities(eqs):
 
     See Also
     ========
+
     solve_poly_inequality
     """
     result = S.EmptySet

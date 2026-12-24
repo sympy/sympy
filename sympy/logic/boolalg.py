@@ -1689,6 +1689,7 @@ def to_anf(expr, deep=True):
 
     Examples
     ========
+
     >>> from sympy.logic.boolalg import And, Or, Not, Implies, Equivalent
     >>> from sympy.logic.boolalg import to_anf
     >>> from sympy.abc import A, B, C
@@ -2619,6 +2620,7 @@ def ANFform(variables, truthvalues):
 
     Examples
     ========
+
     >>> from sympy.logic.boolalg import ANFform
     >>> from sympy.abc import x, y
     >>> ANFform([x], [1, 0])
@@ -2674,6 +2676,7 @@ def anf_coeffs(truthvalues):
 
     Examples
     ========
+
     >>> from sympy.logic.boolalg import anf_coeffs, bool_monomial, Xor
     >>> from sympy.abc import a, b, c
     >>> truthvalues = [0, 1, 1, 0, 0, 1, 0, 1]
@@ -2761,6 +2764,7 @@ def bool_maxterm(k, variables):
 
     Examples
     ========
+
     >>> from sympy.logic.boolalg import bool_maxterm
     >>> from sympy.abc import x, y, z
     >>> bool_maxterm([1, 0, 1], [x, y, z])
@@ -2807,6 +2811,7 @@ def bool_monomial(k, variables):
 
     Examples
     ========
+
     >>> from sympy.logic.boolalg import bool_monomial
     >>> from sympy.abc import x, y, z
     >>> bool_monomial([1, 0, 1], [x, y, z])

@@ -3,6 +3,7 @@ ordinary and partial differential equations.
 
 Contains
 ========
+
 _preprocess
 ode_order
 _desolve
@@ -170,6 +171,7 @@ def _desolve(eq, func=None, hint="default", ics=None, simplify=True, *, prep=Tru
 
     See Also
     ========
+
     classify_ode(ode.py)
     classify_pde(pde.py)
     """

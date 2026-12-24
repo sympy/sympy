@@ -547,6 +547,7 @@ class IndexedBase(Expr, NotIterable):
 
         Examples
         ==========
+
         >>> from sympy.printing import ccode
         >>> from sympy.tensor import IndexedBase, Idx
         >>> from sympy import symbols

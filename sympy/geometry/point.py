@@ -2,6 +2,7 @@
 
 Contains
 ========
+
 Point
 Point2D
 Point3D
@@ -994,6 +995,7 @@ class Point2D(Point):
 
         See Also
         ========
+
         sympy.geometry.point.Point2D.rotate
         sympy.geometry.point.Point2D.scale
         sympy.geometry.point.Point2D.translate
@@ -1286,6 +1288,7 @@ class Point3D(Point):
 
         See Also
         ========
+
         sympy.geometry.point.Point3D.scale
         sympy.geometry.point.Point3D.translate
         """

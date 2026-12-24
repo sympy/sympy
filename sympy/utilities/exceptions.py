@@ -49,6 +49,7 @@ class SymPyDeprecationWarning(DeprecationWarning):
 
     See Also
     ========
+
     sympy.utilities.exceptions.sympy_deprecation_warning
     sympy.utilities.exceptions.ignore_warnings
     sympy.utilities.decorator.deprecated
@@ -277,6 +278,7 @@ def ignore_warnings(warningcls: type[Warning]) -> Iterator[None]:
 
     See Also
     ========
+
     sympy.utilities.exceptions.SymPyDeprecationWarning
     sympy.utilities.exceptions.sympy_deprecation_warning
     sympy.utilities.decorator.deprecated
