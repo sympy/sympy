@@ -2533,7 +2533,7 @@ def test_issue_17452():
 
 
 def test_issue_17799():
-    assert solve(-erf(x**(S(1)/3))**pi + I, x) == []
+    assert solve(-erf(x**(S(1)/3))**pi + I, x) == [erfinv(I**(1/pi))**3]
 
 
 def test_issue_17650():
@@ -2803,3 +2803,19 @@ def test_issue_25849():
     eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
         - c**2/(48*d + 48*c) + c/48)
     assert solve([x*a - x*b, eq], x) == {x: 0}
+
+
+def test_issue_23603():
+    class f(Function):
+        pass
+
+    class g(Function):
+        def inverse(self, argindex=1):
+            return f
+
+    assert solve(g(x) - y, x) == [f(y)]
+    assert solve(g(x) - 1, x) == [f(1)]
+    assert solve(g(x), x) == [f(0)]
+    assert solve(g(2*x + 1) - 3, x) == [f(3)/2 - S.Half]
+    assert checksol(g(x) - 1, x, f(1)) is None
+    assert checksol(g(x) - 1, x, f(1), numerical=False) is None
