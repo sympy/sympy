@@ -156,7 +156,7 @@ class EllipticCurve:
         of the discriminant. The candidates are mapped back to the
         original model, so torsion points are found for curves in
         general Weierstrass form as well. According to Mazur's theorem,
-        there are at most 15 points in torsion collection.
+        there are at most 16 points in torsion collection.
 
         Examples
         ========
@@ -170,7 +170,7 @@ class EllipticCurve:
         if self.characteristic > 0:
             raise ValueError("No torsion point for Finite Field.")
         # Scale to an isomorphic model with integer coefficients:
-        # (x, y) -> (x/u**2, y/u**3) takes the curve to one with
+        # (x, y) -> (u**2*x, u**3*y) takes the curve to one with
         # coefficients u**i*a_i.
         coeffs = [QQ.to_sympy(a) for a in
                   (self._a1, self._a2, self._a3, self._a4, self._a6)]
