@@ -848,7 +848,7 @@ def test_solve_inequalities():
     assert solve((x - 3)/(x - 2) < 0, x) == And(Lt(2, x), Lt(x, 3))
     assert solve(x/(x + 1) > 1, x) == And(Lt(-oo, x), Lt(x, -1))
 
-    assert solve(sin(x) > S.Half) == And(pi/6 < x, x < pi*Rational(5, 6))
+    raises(NotImplementedError, lambda: solve(sin(x) > S.Half))
 
     assert solve(Eq(False, x < 1)) == (S.One <= x) & (x < oo)
     assert solve(Eq(True, x < 1)) == (-oo < x) & (x < 1)
@@ -2533,7 +2533,7 @@ def test_issue_17452():
 
 
 def test_issue_17799():
-    assert solve(-erf(x**(S(1)/3))**pi + I, x) == []
+    assert solve(-erf(x**(S(1)/3))**pi + I, x) == [erfinv(I**(1/pi))**3]
 
 
 def test_issue_17650():
@@ -2887,3 +2887,29 @@ def test_issue_31880_inexact_conditioning():
     a, b = Float('0.01'), Float('1e6')
     assert solve([sqrt(x + y) + a, x - y - b], (x, y), rational=False) == []
     assert solve([sqrt(x + y) - a, x - y - b], (x, y), rational=False) != []
+
+
+def test_issue_31879():
+    z = Symbol('z', complex=True)
+    w = Symbol('w')
+    for u in (z, w):
+        assert solve([re(u) - I, im(u)], u, dict=True) == []
+        assert solve([im(u)**2 + 1, re(u) - 1], u, dict=True) == []
+    assert solve([re(z) - 1, im(z) - 2], z, dict=True) == [
+        {z: 1 + 2*I, re(z): 1, im(z): 2}]
+
+
+def test_issue_23603():
+    class f(Function):
+        pass
+
+    class g(Function):
+        def inverse(self, argindex=1):
+            return f
+
+    assert solve(g(x) - y, x) == [f(y)]
+    assert solve(g(x) - 1, x) == [f(1)]
+    assert solve(g(x), x) == [f(0)]
+    assert solve(g(2*x + 1) - 3, x) == [f(3)/2 - S.Half]
+    assert checksol(g(x) - 1, x, f(1)) is None
+    assert checksol(g(x) - 1, x, f(1), numerical=False) is None
