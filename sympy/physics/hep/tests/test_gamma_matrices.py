@@ -1,6 +1,6 @@
 from __future__ import annotations
 from sympy.matrices.dense import eye, Matrix
-from sympy.tensor.tensor import tensor_indices, TensAdd, TensorHead, tensor_heads, \
+from sympy.tensor.tensor import tensor_indices, TensorHead, tensor_heads, \
     TensExpr, canon_bp
 from sympy.physics.hep.gamma_matrices import GammaMatrix as G, LorentzIndex, \
     kahane_simplify, gamma_trace, _simplify_single_line, simplify_gamma_expression
@@ -431,13 +431,13 @@ def test_bug_13636():
 def test_simplify_gamma_expression_addition():
     i, j = tensor_indices("i,j", LorentzIndex)
 
-    expr1 = G(i)*G(-i)+G(i)*G(j)*G(-j)*G(-i)
+    expr1 = G(i) * G(-i) + G(i) * G(j) * G(-j) * G(-i)
     result1 = simplify_gamma_expression(expr1)
 
-    assert result1 == 20*eye(4)
+    assert result1 == 20 * eye(4)
     assert trace(result1) == 80
 
-    expr2 = G(i)*G(j)+G(j)*G(i)
+    expr2 = G(i) * G(j) + G(j) * G(i)
     result2 = simplify_gamma_expression(expr2)
 
     assert result2 == expr2
