@@ -7765,6 +7765,14 @@ def test_issue_15583():
     assert e == result
 
 
+def test_issue_26960():
+    N = mechanics.ReferenceFrame('N')
+    v = 0*N.x
+    i = N.x.outer(N.x)
+    assert xpretty((v, i), use_unicode=True) == '(0, n_x⊗n_x)'
+    assert xpretty((v, i), use_unicode=False) == '(0, n_x|n_x)'
+
+
 def test_matrixSymbolBold():
     # Issue 15871
     def boldpretty(expr):
