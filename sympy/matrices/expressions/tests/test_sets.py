@@ -41,3 +41,16 @@ def test_MatrixSet():
 
 def test_SetKind_MatrixSet():
     assert MatrixSet(2, 2, set=S.Reals).kind is SetKind(MatrixKind(NumberKind))
+
+
+def test_MatrixSet_is_empty():
+    n, m = symbols('n m', integer=True)
+    p, q = symbols('p q', integer=True, positive=True)
+    assert MatrixSet(2, 2, S.EmptySet).is_empty is True
+    assert MatrixSet(0, 2, S.EmptySet).is_empty is False
+    assert MatrixSet(2, 0, S.EmptySet).is_empty is False
+    assert MatrixSet(0, 0, S.EmptySet).is_empty is False
+    assert MatrixSet(2, 2, S.Reals).is_empty is False
+    assert MatrixSet(n, m, S.Reals).is_empty is False
+    assert MatrixSet(n, m, S.EmptySet).is_empty is None
+    assert MatrixSet(p, q, S.EmptySet).is_empty is True
