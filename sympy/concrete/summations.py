@@ -242,11 +242,6 @@ class Sum(AddWithLimits, ExprWithIntLimits):
             return True
 
     def doit(self, **hints):
-        if hints.get('deep', True):
-            f = self.function.doit(**hints)
-        else:
-            f = self.function
-
         # first make sure any definite limits have summation
         # variables with matching assumptions
         reps = {}
@@ -265,7 +260,6 @@ class Sum(AddWithLimits, ExprWithIntLimits):
                 did = self
             return did
 
-
         if self.function.is_Matrix:
             expanded = self.expand()
             if self != expanded:
@@ -273,6 +267,11 @@ class Sum(AddWithLimits, ExprWithIntLimits):
             expr = _eval_matrix_sum(self)
             if expr is not None:
                 return expr
+
+
+        f = self.function
+        if hints.get('deep', True):
+            f = f.doit(**hints)
 
         for n, limit in enumerate(self.limits):
             i, a, b = limit
@@ -388,7 +387,7 @@ class Sum(AddWithLimits, ExprWithIntLimits):
                 # if there is an embedded sum here
                 # it is of the form x * (Sum(whatever))
                 # hence we make a Mul out of it, and simplify all interior sum terms
-                subterms = Mul.make_args(expand(term))
+                subterms = Mul.make_args(term)
                 out_terms = []
                 for subterm in subterms:
                     # go through each term
@@ -525,6 +524,7 @@ class Sum(AddWithLimits, ExprWithIntLimits):
             return S.true
 
         ###  -------- Divergence test ----------- ###
+        lim_val = None
         try:
             lim_val = limit_seq(sequence_term, sym)
             if lim_val is not None and lim_val.is_zero is False:
@@ -532,12 +532,13 @@ class Sum(AddWithLimits, ExprWithIntLimits):
         except NotImplementedError:
             pass
 
-        try:
-            lim_val_abs = limit_seq(abs(sequence_term), sym)
-            if lim_val_abs is not None and lim_val_abs.is_zero is False:
-                return S.false
-        except NotImplementedError:
-            pass
+        if lim_val is None or lim_val.is_zero is None:
+            try:
+                lim_val_abs = limit_seq(abs(sequence_term), sym)
+                if lim_val_abs is not None and lim_val_abs.is_zero is False:
+                    return S.false
+            except NotImplementedError:
+                pass
 
         order = O(sequence_term, (sym, S.Infinity))
 
@@ -586,8 +587,7 @@ class Sum(AddWithLimits, ExprWithIntLimits):
 
         ### ---------- Raabe's test -------------- ###
         if lim_ratio == 1:  # ratio test inconclusive
-            test_val = sym*(sequence_term/
-                         sequence_term.subs(sym, sym + 1) - 1)
+            test_val = sym*(sequence_term/next_sequence_term - 1)
             test_val = test_val.gammasimp()
             try:
                 lim_val = limit_seq(test_val, sym)
@@ -1140,7 +1140,7 @@ def eval_sum_direct(expr, limits):
         without_i, with_i = expr.as_independent(i)
         if without_i != 1:
             s = eval_sum_direct(with_i, (i, a, b))
-            if s:
+            if s is not None:
                 r = without_i*s
                 if r is not S.NaN:
                     return r
@@ -1172,7 +1172,7 @@ def eval_sum_direct(expr, limits):
         without_i, with_i = expr.as_independent(i)
         if without_i != 0:
             s = eval_sum_direct(with_i, (i, a, b))
-            if s:
+            if s is not None:
                 r = without_i*(dif + 1) + s
                 if r is not S.NaN:
                     return r
@@ -1202,7 +1202,7 @@ def eval_sum_symbolic(f, limits):
         without_i, with_i = f.as_independent(i)
         if without_i != 1:
             s = eval_sum_symbolic(with_i, (i, a, b))
-            if s:
+            if s is not None:
                 r = without_i*s
                 if r is not S.NaN:
                     return r
@@ -1212,12 +1212,12 @@ def eval_sum_symbolic(f, limits):
 
             if not L.has(i):
                 sR = eval_sum_symbolic(R, (i, a, b))
-                if sR:
+                if sR is not None:
                     return L*sR
 
             if not R.has(i):
                 sL = eval_sum_symbolic(L, (i, a, b))
-                if sL:
+                if sL is not None:
                     return sL*R
 
     # do this whether its an Add or Mul
@@ -1240,7 +1240,7 @@ def eval_sum_symbolic(f, limits):
         without_i, with_i = f.as_independent(i)
         if without_i != 0:
             s = eval_sum_symbolic(with_i, (i, a, b))
-            if s:
+            if s is not None:
                 r = without_i*(b - a + 1) + s
                 if r is not S.NaN:
                     return r
