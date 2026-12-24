@@ -5,7 +5,7 @@ from sympy.tensor.tensor import tensor_indices, TensAdd, TensorHead, tensor_head
 from sympy.physics.hep.gamma_matrices import GammaMatrix as G, LorentzIndex, \
     kahane_simplify, gamma_trace, _simplify_single_line, simplify_gamma_expression
 from sympy import Symbol, trace
-from sympy.testing.pytest import unchanged
+from sympy.core.expr import unchanged
 
 
 def _is_tensor_eq(arg1, arg2):
@@ -441,4 +441,4 @@ def test_simplify_gamma_expression_addition():
     expr2 = G(i)*G(j)+G(j)*G(i)
     result2 = simplify_gamma_expression(expr2)
 
-    assert unchanged(simplify_gamma_expression, expr2)
+    assert simplify_gamma_expression(expr2) == expr2
