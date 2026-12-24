@@ -1,6 +1,7 @@
 from __future__ import annotations
 from .vector import Vector, _check_vector
 from .frame import _check_frame
+from collections import deque
 from warnings import warn
 from sympy.utilities.misc import filldedent
 
@@ -542,13 +543,20 @@ class Point:
         if not (frame in self._vel_dict):
             valid_neighbor_found = False
             is_cyclic = False
-            visited = []
-            queue = [self]
+            visited = set()
+            queue = deque([self])
+            queued = {self: 1}
             candidate_neighbor = []
             while queue:  # BFS to find nearest point
-                node = queue.pop(0)
+                node = queue.popleft()
+                count = queued[node] - 1
+                if count:
+                    queued[node] = count
+                else:
+                    del queued[node]
+                
                 if node not in visited:
-                    visited.append(node)
+                    visited.add(node)
                     for neighbor, neighbor_pos in node._pos_dict.items():
                         if neighbor in visited:
                             continue
@@ -557,13 +565,14 @@ class Point:
                             neighbor_pos.express(frame)
                         except ValueError:
                             continue
-                        if neighbor in queue:
+                        if neighbor in queued:
                             is_cyclic = True
                         try:
                             # Checks if point has its vel defined in req frame
                             neighbor_velocity = neighbor._vel_dict[frame]
                         except KeyError:
                             queue.append(neighbor)
+                            queued[neighbor] = queued.get(neighbor,0) + 1
                             continue
                         candidate_neighbor.append(neighbor)
                         if not valid_neighbor_found:
