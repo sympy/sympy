@@ -375,9 +375,9 @@ def _reject_by_denominator(d, sol, **flags):
     denominator at ``sol`` is checked for finiteness as well. When a definite
     conclusion cannot be reached, the candidate is kept.
     """
-    if checksol(d, sol, **flags):
-        return True
     val = d.subs(sol)
+    if val.is_zero:
+        return True
     return bool(val.is_number and val.is_finite is False)
 
 

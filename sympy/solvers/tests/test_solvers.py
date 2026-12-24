@@ -125,6 +125,15 @@ def test_solve_rejects_nonfinite_denominator():
     assert solve(x/(x - 2), x) == [0]
 
 
+def test_issue_27548():
+    a, x = symbols('a x')
+    eq = 11000000000/a - 1/(100000000*a*x**2)
+    assert set(solve(eq, x)) == {
+        -sqrt(110)/11000000000,
+        sqrt(110)/11000000000,
+    }
+
+
 @slow
 def test_solve_args():
     # equation container, issue 5113
