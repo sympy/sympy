@@ -3,12 +3,14 @@ from sympy.core.function import expand, expand_func, expand_mul
 from sympy.core.numbers import (I, Rational, oo, pi)
 from sympy.core.singleton import S
 from sympy.core.sorting import default_sort_key
+from sympy.core.symbol import Symbol
 from sympy.functions.elementary.complexes import Abs, arg, re, unpolarify
 from sympy.functions.elementary.exponential import (exp, exp_polar, log)
 from sympy.functions.elementary.hyperbolic import cosh, acosh, sinh
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise, piecewise_fold
 from sympy.functions.elementary.trigonometric import (cos, sin, sinc, asin)
+from sympy.functions.special.bessel import besselj
 from sympy.functions.special.beta_functions import beta
 from sympy.functions.special.error_functions import (erf, erfc)
 from sympy.functions.special.gamma_functions import (gamma, polygamma)
@@ -822,6 +824,15 @@ def test_issue_29751():
     h = Rational(1, 10**6)
     deriv_est = (anti.subs(x, S.Half + h) - anti.subs(x, S.Half - h))/(2*h)
     assert abs(complex(deriv_est.evalf(15)) - complex(f.subs(x, S.Half).evalf(15))) < 1e-8
+
+    # Successive shifted calls with different assumptions must not share cached dummies
+    p = Symbol('p', positive=True)
+    xr = Symbol('xr', real=True)
+    assert meijerint_indefinite(sqrt(p + 1), p) is not None
+    assert meijerint_indefinite(Abs(xr + 1), xr) is None
+    assert integrate(besselj(1, x - 1), x, meijerg=True) == -besselj(0, x - 1)
+    assert integrate(1/sqrt((x - I)**2 - 1), meijerg=True) == \
+        Piecewise((acosh(x - I), Abs((x - I)**2) > 1), (-I*asin(x - I), True))
 
 
 
