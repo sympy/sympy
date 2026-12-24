@@ -1378,6 +1378,13 @@ def test_1st_autonomous_explicit_dep_symbolic_lambertw_ics():
     s1.get_general_solution()
     assert s1._solve_ics({f(0): a_nz**3 + a_nz}) is None
 
+    s_mixed = FirstAutonomousExplicitDep(
+        SingleODEProblem((f(x) - p**3 - p)*(f(x) - a_nz**3 - a_nz), f(x), x)
+    )
+    assert s_mixed.matches()
+    s_mixed.get_general_solution()
+    assert s_mixed._solve_ics({f(0): a_nz**3 + a_nz}) is None
+
     a_pos = Symbol('a', positive=True)
     s1p = FirstAutonomousExplicitDep(SingleODEProblem(p**3 + p - f(x), f(x), x))
     assert s1p.matches()

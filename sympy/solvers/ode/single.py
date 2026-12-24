@@ -3315,6 +3315,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         p_sym = self._p_sym
         results = []
         solve_err = None
+        has_unresolved_p0 = False
 
         for F, p_sol_entries, C_sym in self._branch_parametric_data:
             try:
@@ -3338,6 +3339,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                             results.append(cand)
 
                 c1_by_ip = {}
+                p0_matched = False
                 for ps, Ip_branch, power in p_sol_entries:
                     if Ip_branch not in c1_by_ip:
                         C1_val = x0 - Ip_branch.subs(p_sym, p0)
@@ -3373,10 +3375,13 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                         elif diff_p.is_zero or simplify(diff_p).is_zero:
                             matched = True
                         if matched:
+                            p0_matched = True
                             cand = Eq(fx, y_rhs)
                             if isinstance(cand, Equality) and cand not in results:
                                 results.append(cand)
                             break
+                if not p0_matched and not p0.is_zero and not p0.is_number:
+                    has_unresolved_p0 = True
 
         for F, branch_fallback_sols, C1 in self._branch_fallback_data:
             F0 = F.subs(p_sym, S.Zero)
@@ -3408,6 +3413,8 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 if isinstance(cand, Equality) and cand not in results:
                     results.append(cand)
 
+        if has_unresolved_p0:
+            return None
         if not results and solve_err is not None:
             raise solve_err
         return results or None
