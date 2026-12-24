@@ -426,7 +426,8 @@ class ImageSet(Set):
         return len(self.lamda.variables) > 1
 
     def _complement(self, other):
-        if isinstance(other, Interval):
+        L = self.lamda
+        if L.nargs == {1} and isinstance(L.expr, Expr) and isinstance(other, Interval):
             if other.start.is_finite and other.end.is_finite:
                 overlap = self.intersect(other)
                 if overlap.is_FiniteSet:

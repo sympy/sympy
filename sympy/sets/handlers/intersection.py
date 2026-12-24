@@ -11,6 +11,7 @@ from sympy.functions.elementary.complexes import sign
 from sympy.functions.elementary.integers import floor, ceiling
 from sympy.sets.fancysets import ComplexRegion
 from sympy.sets.sets import (FiniteSet, Intersection, Interval, Set, Union)
+from sympy.solvers.inequalities import solve_poly_inequality
 from sympy.multipledispatch import Dispatcher
 from sympy.sets.conditionset import ConditionSet
 from sympy.sets.fancysets import (Integers, Naturals, Reals, Range,
@@ -406,7 +407,6 @@ def _(self, other):
             return S.EmptySet
         if (isinstance(target, Range) and target.start.is_Integer
                 and target.stop.is_Integer):
-            from sympy.solvers.inequalities import solve_poly_inequality
             lower = Union(*solve_poly_inequality(q - target.start, '>='))
             upper = Union(*solve_poly_inequality(q - target.stop, '<'))
             n_vals = Intersection(base_set, lower, upper)
