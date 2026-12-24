@@ -8,7 +8,7 @@ from sympy.core.cache import clear_cache
 from sympy.core.containers import Dict, Tuple
 from sympy.core.expr import Expr, unchanged
 from sympy.core.function import (Subs, Function, diff, Lambda, expand,
-    nfloat, Derivative)
+    nfloat, Derivative, AppliedUndef, UndefinedFunction)
 from sympy.core.numbers import E, Float, zoo, Rational, pi, I, oo, nan
 from sympy.core.power import Pow
 from sympy.core.relational import Eq
@@ -31,6 +31,7 @@ from sympy.core.function import (PoleError, _mexpand, arity,
 from sympy.core.parameters import _exp_is_pow
 from sympy.core.sympify import sympify, SympifyError
 from sympy.matrices import MutableMatrix, ImmutableMatrix
+from sympy.matrices.expressions.matexpr import MatrixExpr
 from sympy.sets.sets import FiniteSet
 from sympy.sets.fancysets import Range
 from sympy.solvers.solveset import solveset
@@ -1750,6 +1751,15 @@ def test_eval_classmethod_check():
         class F(Function):
             def eval(self, x):
                 pass
+
+
+def test_issue_26431():
+    class MatrixFunction(UndefinedFunction):
+        def __new__(mcl, name, m, n, **kwargs):
+            return super().__new__(mcl, name, (AppliedUndef, MatrixExpr), {}, **kwargs)
+
+    M = MatrixFunction('M', 2, 3)
+    assert M.name == 'M'
 
 
 def test_issue_27163():
