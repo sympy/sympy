@@ -1192,6 +1192,7 @@ def TRmorrie(rv):
         for a in args:
             c = args[a]
             c.sort()
+            c = deque(c)
             while c:
                 k = 0
                 cc = ci = c[0]
@@ -1217,7 +1218,7 @@ def TRmorrie(rv):
                             c.remove(cc)
                     new.append(newarg**take)
                 else:
-                    b = cos(c.pop(0)*a)
+                    b = cos(c.popleft()*a)
                     other.append(b**coss[b])
 
         if new:
