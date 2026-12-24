@@ -177,13 +177,15 @@ class EllipticCurve:
         u = 1
         for a in coeffs:
             u = u*a.q // gcd(u, a.q)
-        a1, a2, a3, a4, a6 = (int(u**i*a) for i, a in enumerate(coeffs, 1))
+        # a_i picks up a factor u**i, so a6 is weighted by u**6.
+        a1, a2, a3, a4, a6 = (int(u**i*a) for i, a in
+                              zip((1, 2, 3, 4, 6), coeffs))
         b2 = a1**2 + 4*a2
         b4 = 2*a4 + a1*a3
         b6 = a3**2 + 4*a6
         c4 = b2**2 - 24*b4
         c6 = -b2**3 + 36*b2*b4 - 216*b6
-        # The isomorphism X = 36*x - 3*b2, Y = 216*y - 108*(a1*x + a3)
+        # The isomorphism X = 36*x + 3*b2, Y = 216*y + 108*(a1*x + a3)
         # takes the integral model to Y**2 = X**3 + A*X + B.
         A = -27*c4
         B = -54*c6
