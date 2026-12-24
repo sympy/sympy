@@ -4168,9 +4168,9 @@ class MatrixBase(Printable):
         # make sure we are working with explicit matrices
         b = [i.as_explicit() if hasattr(i, 'as_explicit') else i
             for i in matrices]
-        q = list(range(len(b)))
+        q = iter(range(ntop, len(b)))
         dat = [i.rows for i in b]
-        active = [q.pop(0) for _ in range(ntop)]
+        active = list(range(ntop))
         cols = sum(b[i].cols for i in active)
         rows = []
         while any(dat):
@@ -4178,8 +4178,10 @@ class MatrixBase(Printable):
             for a, j in enumerate(active):
                 r.extend(b[j][-dat[j], :].flat())
                 dat[j] -= 1
-                if dat[j] == 0 and q:
-                    active[a] = q.pop(0)
+                if dat[j] == 0:
+                    next_matrix = next(q, None)
+                    if next_matrix is not None:
+                        active[a] = next_matrix
             if len(r) != cols:
                 raise ValueError(filldedent('''
                     Matrices provided do not appear to fill
