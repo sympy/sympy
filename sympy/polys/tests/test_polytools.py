@@ -2226,6 +2226,12 @@ def test_gcd_list():
 
     assert gcd_list([x*(y + 42) - x*y - x*42]) == 0
 
+    # Poly arguments must not be passed to construct_domain, which only
+    # accepts Expr (gh-30680 fixed the zero-polynomial cases for lcm)
+    assert gcd_list([Poly(f) for f in F]) == Poly(x - 1)
+    assert gcd_list([Poly(x), x + 1]) == Poly(1, x)
+    assert gcd_list([Poly(0, x), Poly(0, x)]) == Poly(0, x)
+
     gcd = gcd_list([], x)
     assert gcd.is_Number and gcd is S.Zero
 
@@ -2249,6 +2255,13 @@ def test_lcm_list():
     assert lcm_list([4, 6, 8]) == 24
 
     assert lcm_list([x*(y + 42) - x*y - x*42]) == 0
+
+    # Poly arguments must not be passed to construct_domain, which only
+    # accepts Expr (gh-30680 fixed the zero-polynomial cases for lcm)
+    assert lcm_list([Poly(f) for f in F]) == Poly(x**5 - x**4 - 2*x**3 - x**2 + x + 2)
+    assert lcm_list([Poly(x), Poly(x + 1)]) == Poly(x**2 + x)
+    assert lcm_list([Poly(0, x), Poly(0, x)]) == Poly(0, x)
+    assert lcm_list([Poly(0, x), Poly(x)]) == Poly(0, x)
 
     lcm = lcm_list([], x)
     assert lcm.is_Number and lcm is S.One
