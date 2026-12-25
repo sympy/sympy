@@ -2045,7 +2045,7 @@ def dup_slice(f: dup[Er], m: int, n: int, K: Domain[Er]) -> dup[Er]:
     i = 0
     while i < len(f) and f[i] == K.zero:
         i += 1
-    f = f[i:]
+    if i: f = f[i:]
 
     if not f:
         return []
