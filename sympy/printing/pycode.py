@@ -8,6 +8,7 @@ from collections import defaultdict
 from itertools import chain
 from sympy.core import S
 from sympy.core.mod import Mod
+from sympy.core.mul import Mul
 from sympy.core.symbol import Dummy
 from .precedence import precedence, PRECEDENCE
 from .codeprinter import CodePrinter
@@ -597,6 +598,17 @@ class ArrayPrinter:
 
     _print_ElementwiseApplyFunction = _print_ArrayElementwiseApplyFunc
 
+    @staticmethod
+    def _is_elementwise_apply(expr):
+        from sympy.matrices.expressions.applyfunc import ElementwiseApplyFunction
+        from sympy.tensor.array.expressions.array_expressions import ArrayElementwiseApplyFunc
+        return isinstance(expr, (ArrayElementwiseApplyFunc, ElementwiseApplyFunction))
+
+    def parenthesize(self, item, level, strict=False):
+        if self._is_elementwise_apply(item):
+            item = self._elementwise_body(item)
+        return super().parenthesize(item, level, strict)
+
     def _elementwise_body(self, expr):
         # The function of ``expr`` applied to a placeholder printing as the
         # printed operand. Scalar functions and arithmetic are elementwise
@@ -604,18 +616,24 @@ class ArrayPrinter:
         # operand symbolically would turn e.g. d**2 into a matrix power
         # for a matrix operand.
         from sympy.core.function import Lambda
-        from sympy.matrices.expressions.applyfunc import ElementwiseApplyFunction
-        from sympy.tensor.array.expressions.array_expressions import ArrayElementwiseApplyFunc
         operand = expr.expr
-        if isinstance(operand, (ArrayElementwiseApplyFunc, ElementwiseApplyFunction)):
+        if self._is_elementwise_apply(operand):
             operand = self._elementwise_body(operand)
         code = self._print(operand)
         prec = PRECEDENCE["Atom"] if _is_atomic_code(code) else precedence(operand)
         placeholder = _ElementwiseOperand(code, prec)
         function = expr.function
         if isinstance(function, Lambda):
-            return function.expr.xreplace({function.variables[0]: placeholder})
-        return function(placeholder)
+            body = function.expr.xreplace({function.variables[0]: placeholder})
+        else:
+            body = function(placeholder)
+        if body.has(placeholder):
+            return body
+        ones = _ElementwiseOperand("%s(%s)" % (
+            self._module_format(self._module + ".ones_like"), code), PRECEDENCE["Atom"])
+        if body == 1:
+            return ones
+        return Mul(body, ones, evaluate=False)
 
     def _print__ElementwiseOperand(self, expr):
         return expr.name

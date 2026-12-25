@@ -2397,3 +2397,8 @@ def test_issue_28620_elementwise_applyfunc():
     assert numpy.allclose(f(Av, Bv), numpy.cos(Av @ Bv))
     f = lambdify(A, A.applyfunc(sin).applyfunc(lambda t: t + 1))
     assert numpy.allclose(f(Av), numpy.sin(Av) + 1)
+    f = lambdify(A, A.applyfunc(lambda t: S.Half))
+    assert numpy.allclose(f(Av), numpy.full((2, 2), 0.5))
+    assert f(Av).shape == (2, 2)
+    f = lambdify(A, A.applyfunc(lambda t: t + 1)[:1, :1])
+    assert numpy.allclose(f(Av), (Av + 1)[:1, :1])
