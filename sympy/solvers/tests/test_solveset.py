@@ -22,6 +22,7 @@ from sympy.functions.elementary.trigonometric import (
     cos, cot, csc, sec, sin, tan)
 from sympy.functions.special.error_functions import (erf, erfc,
     erfcinv, erfinv)
+from sympy.integrals.integrals import Integral
 from sympy.logic.boolalg import And
 from sympy.matrices.dense import MutableDenseMatrix as Matrix
 from sympy.matrices.immutable import ImmutableDenseMatrix
@@ -671,6 +672,29 @@ def test_solve_rational():
     assert solveset_real(2*x/(x + 2) - 1, x) == FiniteSet(2)
     assert solveset_real((x**2/(7 - x)).diff(x), x) == \
         FiniteSet(S.Zero, S(14))
+    assert solveset_real((x**2 - x)/(x - 1) - x, x) == \
+        S.Reals - FiniteSet(1)
+    f = ((x + 1)**2 - x**2 - 2*x - 1)/(x - 2)
+    g = (x**2 - 1)/(x - 1) - x - 1
+    assert solveset_real(f, x) == S.Reals - FiniteSet(2)
+    assert solveset_real(f + g, x) == S.Reals - FiniteSet(1, 2)
+    c = Integral(1/x, (x, 1, 2))
+    assert solveset_real(c*(x**2 - 1)/(x - 1) - c*x - c, x) == \
+        S.Reals - FiniteSet(1)
+    c = Integral(x, (x, 1, 2))
+    p = (x + 1)**2 - x**2 - 2*x - 1
+    assert solveset(p/c, x, S.Reals) == S.Reals
+    c = Integral(1/x, (x, 1, x + 2))
+    assert solveset(c*p, x, S.Reals).contains(0) is S.true
+    c = Integral(1/x, (x, 1, 1/y))
+    assert solveset(c*((y + 1)**2 - y**2 - 2*y - 1), y, S.Reals) == \
+        S.Reals - FiniteSet(0)
+    pw = Piecewise(((x + 1)**2 - x**2 - 2*x - 1, x < 0), (0, True))
+    assert solveset(pw, x, S.Reals) == S.Reals
+    pw2 = Piecewise((((x + 1)**2 - x**2 - 2*x - 1)/(x - 1), x < 0), (0, True))
+    assert solveset(pw2, x, S.Reals) == S.Reals
+    pw3 = Piecewise((((x + 1)**2 - x**2 - 2*x - 1)/(x - 1), (x < 0) & (y < 0)), (0, True))
+    assert solveset(pw3, x, S.Reals) == S.Reals
 
 
 def test_issue_23254():
@@ -871,6 +895,13 @@ def test_sol_zero_complex():
 def test_solveset_complex_rational():
     assert solveset_complex((x - 1)*(x - I)/(x - 3), x) == \
         FiniteSet(1, I)
+    assert solveset_complex((x**2 - x)/(x - 1) - x, x) == \
+        S.Complexes - FiniteSet(1)
+    p = (x + 1)**2 - x**2 - 2*x - 1
+    assert solveset(Piecewise((0, Eq(x, I)), (p/(x - I), True)),
+                    x, S.Complexes) == S.Complexes
+    assert solveset(Piecewise((p/(x - I), Eq(x, I)), (0, True)),
+                    x, S.Complexes) == S.Complexes - FiniteSet(I)
 
     assert solveset_complex((x - y**3)/((y**2)*sqrt(1 - y**2)), x) == \
         FiniteSet(y**3)
