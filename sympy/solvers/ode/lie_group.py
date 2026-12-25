@@ -241,6 +241,7 @@ def infinitesimals(eq, func=None, order=None, hint='default', match=None):
             # Matching differential equation of the form a*df + b
             a = Wild('a', exclude = [df])
             b = Wild('b', exclude = [df])
+            all_h = None
             if match:  # Used by lie_group hint
                 h = match['h']
                 y = match['y']
@@ -256,8 +257,36 @@ def infinitesimals(eq, func=None, order=None, hint='default', match=None):
                             "first order ODE could not be found")
                     else:
                         h = sol[0]  # Find infinitesimals for one solution
+                        if len(sol) > 1:
+                            all_h = sol
                 y = Dummy("y")
                 h = h.subs(func, y)
+                if all_h is not None:
+                    all_h = [hi.subs(func, y) for hi in all_h]
+
+            def _filter_all_branches(xieta):
+                # Candidates were generated from a single branch of an ODE
+                # nonlinear in df; keep only those that also satisfy the
+                # determining PDE for every other branch.
+                if not all_h or not xieta:
+                    return xieta
+                xi_key = Function('xi')(x, func)
+                eta_key = Function('eta')(x, func)
+                kept = []
+                for inf in xieta:
+                    xival = S(inf[xi_key]).subs(func, y)
+                    etaval = S(inf[eta_key]).subs(func, y)
+                    valid = True
+                    for hi in all_h[1:]:
+                        pde = (etaval.diff(x) + (etaval.diff(y) - xival.diff(x))*hi
+                            - xival.diff(y)*hi**2 - xival*hi.diff(x)
+                            - etaval*hi.diff(y))
+                        if simplify(pde.doit()):
+                            valid = False
+                            break
+                    if valid:
+                        kept.append(inf)
+                return kept
 
             u = Dummy("u")
             hx = h.diff(x)
@@ -271,6 +300,7 @@ def infinitesimals(eq, func=None, order=None, hint='default', match=None):
                     inflist = function(match, comp=True)
                     if inflist:
                         xieta.extend([inf for inf in inflist if inf not in xieta])
+                xieta = _filter_all_branches(xieta)
                 if xieta:
                     return xieta
                 else:
@@ -281,6 +311,7 @@ def infinitesimals(eq, func=None, order=None, hint='default', match=None):
                 for heuristic in lie_heuristics:
                     function = globals()['lie_heuristic_' + heuristic]
                     xieta = function(match, comp=False)
+                    xieta = _filter_all_branches(xieta)
                     if xieta:
                         return xieta
 
@@ -293,6 +324,7 @@ def infinitesimals(eq, func=None, order=None, hint='default', match=None):
             else:
                 function = globals()['lie_heuristic_' + hint]
                 xieta = function(match, comp=True)
+                xieta = _filter_all_branches(xieta)
                 if xieta:
                     return xieta
                 else:
