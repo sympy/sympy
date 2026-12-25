@@ -517,3 +517,41 @@ def test_solve_poly_system_linear_triangular():
 
     # strict=True preserves UnsolvableFactorError
     raises(UnsolvableFactorError, lambda: solve_poly_system([x - y, y**5 - y - 1], x, y, strict=True))
+
+
+def test_solve_poly_system_expression_generator():
+    t = y + 1
+
+    # Exact Codex reproduction: x - 2*t - 1 = 0, t**3 - 1 = 0
+    p = Poly({(1, 0): 1, (0, 1): -2, (0, 0): -1}, x, t)
+    q = Poly({(0, 3): 1, (0, 0): -1}, x, t)
+    assert solve_poly_system([p, q], x, t) == [
+        (3, 1),
+        (-sqrt(3)*I, -S.Half - sqrt(3)*I/2),
+        (sqrt(3)*I, -S.Half + sqrt(3)*I/2),
+    ]
+
+    # Constant relation and zero relation with expression-valued generator
+    p_const = Poly({(1, 0): 2, (0, 0): -6}, x, t)
+    q_quad = Poly({(0, 2): 1, (0, 0): -1}, x, t)
+    assert solve_poly_system([p_const, q_quad], x, t) == [(3, -1), (3, 1)]
+    assert solve_poly_system([p_const, q], x, t) == [
+        (3, 1),
+        (3, -S.Half - sqrt(3)*I/2),
+        (3, -S.Half + sqrt(3)*I/2),
+    ]
+    p_zero = Poly({(1, 0): 1}, x, t)
+    assert solve_poly_system([p_zero, q_quad], x, t) == [(0, -1), (0, 1)]
+    assert solve_poly_system([p_zero, q], x, t) == [
+        (0, 1),
+        (0, -S.Half - sqrt(3)*I/2),
+        (0, -S.Half + sqrt(3)*I/2),
+    ]
+
+    # Rational coefficients with expression-valued generator (degree 3 uses solve_generic)
+    p_rat = Poly({(1, 0): Rational(1, 2), (0, 1): -1, (0, 0): Rational(-1, 4)}, x, t)
+    assert solve_poly_system([p_rat, q], x, t) == [
+        (Rational(5, 2), 1),
+        (Rational(-1, 2) - sqrt(3)*I, -S.Half - sqrt(3)*I/2),
+        (Rational(-1, 2) + sqrt(3)*I, -S.Half + sqrt(3)*I/2),
+    ]

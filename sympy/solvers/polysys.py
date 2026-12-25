@@ -284,8 +284,8 @@ def solve_generic(polys, opt, strict=False):
         return p
 
     def _linear_triangular_relations(basis, gens):
-        """Return univariate expressions for ``gens[:-1]`` in ``gens[-1]`` if
-        ``basis`` has the exact linear triangular form
+        """Return univariate ``Poly`` relations for ``gens[:-1]`` in
+        ``gens[-1]`` if ``basis`` has the exact linear triangular form
         ``c_i*gens[i] + p_i(gens[-1])`` with nonzero constant ``c_i`` over
         ``ZZ`` or ``QQ`` and ``basis[-1]`` depending only on ``gens[-1]``.
         Otherwise return ``None``.
@@ -317,16 +317,13 @@ def solve_generic(polys, opt, strict=False):
             if lead_coeff is None or not lead_coeff:
                 return None
 
-            if not tail_dict:
-                relations.append(S.Zero)
-            else:
-                field = dom.get_field()
-                expr = Poly.from_dict(
-                    {d: field.from_sympy(-c / lead_coeff) for d, c in tail_dict.items()},
-                    gen,
-                    domain=field,
-                ).as_expr()
-                relations.append(expr)
+            field = dom.get_field()
+            rel = Poly.from_dict(
+                {d: field.from_sympy(-c / lead_coeff) for d, c in tail_dict.items()},
+                gen,
+                domain=field,
+            )
+            relations.append(rel)
 
         return relations
 
@@ -379,7 +376,7 @@ def solve_generic(polys, opt, strict=False):
             relations = _linear_triangular_relations(basis, gens)
             if relations is not None:
                 return [
-                    tuple(rel.subs(gen, zero) for rel in relations) + (zero,)
+                    tuple(rel.as_expr({gen: zero}) for rel in relations) + (zero,)
                     for zero in zeros
                 ]
 
