@@ -2418,7 +2418,8 @@ def subresultants_vv(p, q, x, method = 0):
         s2 = final_touches(s2, r, deg_g)
         pprint(s2)
     elif method != 0 and s2.rows == 2:
-        s2[1, :] = rotate_r(s2.row(1), 1)
+        if deg_g:
+            s2[1, :] = rotate_r(s2.row(1), 1)
         pprint(s2)
 
     return sr_list
