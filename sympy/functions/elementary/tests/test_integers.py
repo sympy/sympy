@@ -428,7 +428,7 @@ def test_ceiling():
     s = ImageSet(Lambda(n, n + (CRootOf(x**5 - x**2 + 1, 0))), Integers)
     f = CRootOf(x**5 - x**2 + 1, 0)
     s = ImageSet(Lambda(n, n + f), Integers)
-    assert s.intersect(Interval(-10, 10)) == {i + f for i in range(-9, 11)}
+    assert s.intersect(Interval(-10, 10)).doit() == {i + f for i in range(-9, 11)}
 
 
 def test_frac():
