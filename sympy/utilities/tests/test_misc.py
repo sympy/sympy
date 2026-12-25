@@ -1,4 +1,5 @@
 from __future__ import annotations
+from ast import literal_eval
 from textwrap import dedent
 import sys
 from subprocess import Popen, PIPE
@@ -103,8 +104,8 @@ def test_strlines():
     q = 'this\nother line'
     assert strlines(q) == rawlines(q)
 
-    from ast import literal_eval
     for s, width in [
+        ('', 64),
         (r'ab\cd', 6),
         (r'a\\\b', 7),
         (r'a\\bc', 6),
@@ -115,6 +116,7 @@ def test_strlines():
         res = strlines(s, width)
         assert literal_eval(res) == s
         assert all(len(line) <= width for line in res.splitlines())
+    assert strlines('', short=True) == "''"
 
 
 def test_translate_args():

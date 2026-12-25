@@ -72,7 +72,9 @@ def strlines(s, c=64, short=False):
     if '\n' in s:
         return rawlines(s)
     q = '"' if repr(s).startswith('"') else "'"
-    if '\\' not in s:
+    if not s:
+        out = [f'{q}{q}']
+    elif '\\' not in s:
         width = max(1, c - 2)
         out = []
         while s:
