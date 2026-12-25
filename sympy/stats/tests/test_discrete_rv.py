@@ -74,7 +74,8 @@ def test_FlorySchulz():
     x = FlorySchulz('x', a)
     assert E(x) == (2 - a)/a
     assert (variance(x) - 2*(1 - a)/a**2).simplify() == S(0)
-    assert density(x)(z) == a**2*z*(1 - a)**(z - 1)
+    assert density(x)(z) == Piecewise(
+        (a**2*z*(1 - a)**(z - 1), S.Naturals.as_relational(z)), (S.Zero, True))
 
 
 @slow
@@ -91,6 +92,21 @@ def test_GeometricDistribution():
     X = Geometric('X', Rational(1, 5))
     Y = Geometric('Y', Rational(3, 10))
     assert coskewness(X, X + Y, X + 2*Y).simplify() == sqrt(230)*Rational(81, 1150)
+
+
+def test_Geometric_outside_support():
+    G = Geometric('G', Rational(1, 2))
+    assert density(G)(0) == S.Zero
+    assert density(G)(-1) == S.Zero
+    assert density(G)(Rational(1, 2)) == S.Zero
+    assert density(G)(1) == Rational(1, 2)
+    assert density(G)(2) == Rational(1, 4)
+    z = Symbol('z')
+    assert density(G)(z) == Piecewise(
+        ((Rational(1, 2)**(z - 1))/2, S.Naturals.as_relational(z)),
+        (S.Zero, True))
+    k = Symbol('k', integer=True, positive=True)
+    assert density(G)(k) == Rational(1, 2)**(k - 1)/2
 
 
 def test_Hermite():
@@ -145,8 +161,9 @@ def test_skellam():
     z = Symbol('z')
     X = Skellam('x', mu1, mu2)
 
-    assert density(X)(z) == (mu1/mu2)**(z/2) * \
-        exp(-mu1 - mu2)*besseli(z, 2*sqrt(mu1*mu2))
+    assert density(X)(z) == Piecewise(
+        ((mu1/mu2)**(z/2) * exp(-mu1 - mu2)*besseli(z, 2*sqrt(mu1*mu2)),
+         S.Integers.as_relational(z)), (S.Zero, True))
     assert skewness(X).expand() == mu1/(mu1*sqrt(mu1 + mu2) + mu2 *
                 sqrt(mu1 + mu2)) - mu2/(mu1*sqrt(mu1 + mu2) + mu2*sqrt(mu1 + mu2))
     assert variance(X).expand() == mu1 + mu2

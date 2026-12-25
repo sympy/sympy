@@ -177,6 +177,16 @@ class SingleDiscreteDistribution(DiscreteDistribution, NamedArgsMixin):
                          (var, self.set.inf, self.set.sup), **kwargs)
 
     def __call__(self, *args):
+        if len(args) == 1:
+            in_domain = self.set.contains(args[0])
+            if in_domain == False:
+                return S.Zero
+            elif in_domain == True:
+                return self.pdf(args[0])
+            else:
+                return Piecewise((self.pdf(args[0]),
+                                  self.set.as_relational(args[0])),
+                                 (S.Zero, True))
         return self.pdf(*args)
 
 
