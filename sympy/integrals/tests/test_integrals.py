@@ -2436,6 +2436,29 @@ def test_issue_21041():
     assert F == -I*sqrt(pi)*exp(-1)*erf(I)/2
     assert F.rewrite(erfi) == sqrt(pi)*exp(-1)*erfi(1)/2
 
+def test_issue_27087():
+    from sympy import Q, Symbol, assuming, refine
+
+    a = Symbol('a', real=True, positive=True)
+    k, x = symbols('k x', real=True)
+
+    for assumption in (Q.positive(k), Q.negative(k)):
+        with assuming(assumption):
+            result1 = refine(
+                integrate(exp(-a*x - I*k*x), (x, 0, oo))
+            )
+            result2 = refine(
+                integrate(exp(-a*x + I*k*x), (x, 0, oo))
+            )
+
+            assert simplify(result1 - 1/(a + I*k)) == 0
+            assert simplify(result2 - 1/(a - I*k)) == 0
+
+    result1 = refine(integrate(exp(-a*x - I*k*x), (x, 0, oo)))
+    result2 = refine(integrate(exp(-a*x + I*k*x), (x, 0, oo)))
+    assert simplify(result1 - 1/(a + I*k)) == 0
+    assert simplify(result2 - 1/(a - I*k)) == 0
+
 
 def test_reverse_limits():
     x, y, a, b, c, d = symbols('x y a b c d')

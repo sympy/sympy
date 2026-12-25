@@ -368,6 +368,12 @@ def refine_arg(expr, assumptions):
         return S.Zero
     if ask(Q.negative(rg), assumptions):
         return S.Pi
+    if ask(Q.imaginary(rg), assumptions):
+        im_rg = rg.as_real_imag()[1]
+        if ask(Q.positive(im_rg), assumptions):
+            return S.Pi/2
+        if ask(Q.negative(im_rg), assumptions):
+            return -S.Pi/2
     return None
 
 

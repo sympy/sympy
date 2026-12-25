@@ -44,6 +44,7 @@ from sympy.core.relational import Eq, Ne, _canonical_coeff
 from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.symbol import Dummy, symbols, Wild, Symbol
 from sympy.core.sympify import sympify
+from sympy.assumptions.refine import refine
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.functions.elementary.complexes import (re, im, arg, Abs, sign,
         unpolarify, polarify, polar_lift, principal_branch, unbranched_argument,
@@ -781,6 +782,7 @@ def _check_antecedents_1(g, x, helper=False):
     # NOTE if you update these conditions, please update the documentation as well
     delta = g.delta
     eta, _ = _get_coeff_exp(g.argument, x)
+    eta_arg = _argument_for_convergence(g, eta)
     m, n, p, q = S([len(g.bm), len(g.an), len(g.ap), len(g.bq)])
 
     if p > q:
@@ -820,8 +822,8 @@ def _check_antecedents_1(g, x, helper=False):
     tmp2 = [1 <= p, 1 <= m, Eq(q, p + 1), Not(And(Eq(n, 0), Eq(m, p + 1)))]
     tmp3 = [1 <= p, Eq(q, p)]
     for k in range(ceiling(delta/2) + 1):
-        tmp3 += [Ne(Abs(unbranched_argument(eta)), (delta - 2*k)*pi)]
-    tmp = [delta > 0, Abs(unbranched_argument(eta)) < delta*pi]
+        tmp3 += [Ne(Abs(eta_arg), (delta - 2*k)*pi)]
+    tmp = [delta > 0, Abs(eta_arg) < delta*pi]
     extra = [Ne(eta, 0), cond_3]
     if helper:
         extra = []
@@ -835,7 +837,7 @@ def _check_antecedents_1(g, x, helper=False):
     if helper:
         extra = []
     case2 = [And(Eq(n, 0), p + 1 <= m, m <= q,
-                 Abs(unbranched_argument(eta)) < delta*pi, *extra)]
+                 Abs(eta_arg) < delta*pi, *extra)]
     conds += case2
     debug('  case 2:', case2)
 
@@ -843,9 +845,9 @@ def _check_antecedents_1(g, x, helper=False):
     extra = [cond_3, cond_4]
     if helper:
         extra = []
-    case3 = [And(p < q, 1 <= m, delta > 0, Eq(Abs(unbranched_argument(eta)), delta*pi),
+    case3 = [And(p < q, 1 <= m, delta > 0, Eq(Abs(eta_arg), delta*pi),
                  *extra)]
-    case3 += [And(p <= q - 2, Eq(delta, 0), Eq(Abs(unbranched_argument(eta)), 0), *extra)]
+    case3 += [And(p <= q - 2, Eq(delta, 0), Eq(Abs(eta_arg), 0), *extra)]
     conds += case3
     debug('  case 3:', case3)
 
@@ -855,7 +857,7 @@ def _check_antecedents_1(g, x, helper=False):
     # (reproduced verbatim from Prudnikov, section 2.24.2)
     # https://functions.wolfram.com/HypergeometricFunctions/MeijerG/21/02/01/
     case_extra = []
-    case_extra += [Eq(p, q), Eq(delta, 0), Eq(unbranched_argument(eta), 0), Ne(eta, 0)]
+    case_extra += [Eq(p, q), Eq(delta, 0), Eq(eta_arg, 0), Ne(eta, 0)]
     if not helper:
         case_extra += [cond_3]
     s = []
@@ -866,7 +868,7 @@ def _check_antecedents_1(g, x, helper=False):
     conds += [case_extra]
     debug('  extra case:', [case_extra])
 
-    case_extra_2 = [And(delta > 0, Abs(unbranched_argument(eta)) < delta*pi)]
+    case_extra_2 = [And(delta > 0, Abs(eta_arg) < delta*pi)]
     if not helper:
         case_extra_2 += [cond_3]
     case_extra_2 = And(*case_extra_2)
@@ -982,6 +984,26 @@ def _rewrite_saxena(fac, po, g1, g2, x, full_pb=False):
     return powdenest(fac, polar=True), g1, g2
 
 
+def _argument_for_convergence(g, coeff):
+    """Return an appropriate argument for convergence conditions."""
+    # G_{0,1}^{1,0}(z) = exp(-z) is entire. For this representation,
+    # use the principal argument of the unpolarified coefficient.
+    if (not g.an and not g.aother and
+            g.bm == (S.Zero,) and not g.bother):
+        principal = unpolarify(coeff)
+        refined = refine(arg(principal))
+        if refined != arg(principal):
+            return refined
+
+        real_part, imaginary_part = principal.as_real_imag()
+        if real_part == 0 and imaginary_part.is_real:
+            return pi/2
+
+        return arg(principal)
+
+    return unbranched_argument(coeff)
+
+
 def _check_antecedents(g1, g2, x):
     """ Return a condition under which the integral theorem applies. """
     #  Yes, this is madness.
@@ -997,6 +1019,8 @@ def _check_antecedents(g1, g2, x):
     # Note: k=l=r=alpha=1
     sigma, _ = _get_coeff_exp(g1.argument, x)
     omega, _ = _get_coeff_exp(g2.argument, x)
+    sigma_arg = _argument_for_convergence(g1, sigma)
+    omega_arg = _argument_for_convergence(g2, omega)
     s, t, u, v = S([len(g1.bm), len(g1.an), len(g1.ap), len(g1.bq)])
     m, n, p, q = S([len(g2.bm), len(g2.an), len(g2.ap), len(g2.bq)])
     bstar = s + t - (u + v)/2
@@ -1005,8 +1029,8 @@ def _check_antecedents(g1, g2, x):
     mu = g2.nu + (p - q)/2 + 1
     phi = q - p - (v - u)
     eta = 1 - (v - u) - mu - rho
-    psi = (pi*(q - m - n) + Abs(unbranched_argument(omega)))/(q - p)
-    theta = (pi*(v - s - t) + Abs(unbranched_argument(sigma)))/(v - u)
+    psi = (pi*(q - m - n) + Abs(omega_arg))/(q - p)
+    theta = (pi*(v - s - t) + Abs(sigma_arg))/(v - u)
 
     _debug('Checking antecedents:')
     _debugf('  sigma=%s, s=%s, t=%s, u=%s, v=%s, b*=%s, rho=%s',
@@ -1033,10 +1057,10 @@ def _check_antecedents(g1, g2, x):
           1)*(v - u)) > 0)
     c9 = (Abs(phi) - 2*re((rho - 1)*(q - p) + (v - u)*(q - p) + (mu -
           1)*(v - u)) > 0)
-    c10 = (Abs(unbranched_argument(sigma)) < bstar*pi)
-    c11 = Eq(Abs(unbranched_argument(sigma)), bstar*pi)
-    c12 = (Abs(unbranched_argument(omega)) < cstar*pi)
-    c13 = Eq(Abs(unbranched_argument(omega)), cstar*pi)
+    c10 = (Abs(sigma_arg) < bstar*pi)
+    c11 = Eq(Abs(sigma_arg), bstar*pi)
+    c12 = (Abs(omega_arg) < cstar*pi)
+    c13 = Eq(Abs(omega_arg), cstar*pi)
 
     # The following condition is *not* implemented as stated on the wolfram
     # function site. In the book of Prudnikov there is an additional part
@@ -1109,12 +1133,12 @@ def _check_antecedents(g1, g2, x):
                     + c2*(v - u)*Abs(sigma)**(1/(v - u))*sin(theta)
             lambda_s = Piecewise(
                 ((lambda_s0(+1, +1)*lambda_s0(-1, -1)),
-                 And(Eq(unbranched_argument(sigma), 0), Eq(unbranched_argument(omega), 0))),
-                (lambda_s0(sign(unbranched_argument(omega)), +1)*lambda_s0(sign(unbranched_argument(omega)), -1),
-                 And(Eq(unbranched_argument(sigma), 0), Ne(unbranched_argument(omega), 0))),
-                (lambda_s0(+1, sign(unbranched_argument(sigma)))*lambda_s0(-1, sign(unbranched_argument(sigma))),
-                 And(Ne(unbranched_argument(sigma), 0), Eq(unbranched_argument(omega), 0))),
-                (lambda_s0(sign(unbranched_argument(omega)), sign(unbranched_argument(sigma))), True))
+                 And(Eq(sigma_arg, 0), Eq(omega_arg, 0))),
+                (lambda_s0(sign(omega_arg), +1)*lambda_s0(sign(omega_arg), -1),
+                 And(Eq(sigma_arg, 0), Ne(omega_arg, 0))),
+                (lambda_s0(+1, sign(sigma_arg))*lambda_s0(-1, sign(sigma_arg)),
+                 And(Ne(sigma_arg, 0), Eq(omega_arg, 0))),
+                (lambda_s0(sign(omega_arg), sign(sigma_arg)), True))
             tmp = [lambda_c > 0,
                    And(Eq(lambda_c, 0), Ne(lambda_s, 0), re(eta) > -1),
                    And(Eq(lambda_c, 0), Eq(lambda_s, 0), re(eta) > 0)]
@@ -1223,60 +1247,60 @@ def _check_antecedents(g1, g2, x):
         return r
 
     conds += [And(m + n > p, Eq(t, 0), Eq(phi, 0), s.is_positive is True, bstar.is_positive is True, cstar.is_negative is True,
-                  Abs(unbranched_argument(omega)) < (m + n - p + 1)*pi,
+                  Abs(omega_arg) < (m + n - p + 1)*pi,
                   c1, c2, c10, c14, c15)]  # 24
     pr(24)
     conds += [And(m + n > q, Eq(s, 0), Eq(phi, 0), t.is_positive is True, bstar.is_positive is True, cstar.is_negative is True,
-                  Abs(unbranched_argument(omega)) < (m + n - q + 1)*pi,
+                  Abs(omega_arg) < (m + n - q + 1)*pi,
                   c1, c3, c10, c14, c15)]  # 25
     pr(25)
     conds += [And(Eq(p, q - 1), Eq(t, 0), Eq(phi, 0), s.is_positive is True, bstar.is_positive is True,
-                  cstar >= 0, cstar*pi < Abs(unbranched_argument(omega)),
+                  cstar >= 0, cstar*pi < Abs(omega_arg),
                   c1, c2, c10, c14, c15)]  # 26
     pr(26)
     conds += [And(Eq(p, q + 1), Eq(s, 0), Eq(phi, 0), t.is_positive is True, bstar.is_positive is True,
-                  cstar >= 0, cstar*pi < Abs(unbranched_argument(omega)),
+                  cstar >= 0, cstar*pi < Abs(omega_arg),
                   c1, c3, c10, c14, c15)]  # 27
     pr(27)
     conds += [And(p < q - 1, Eq(t, 0), Eq(phi, 0), s.is_positive is True, bstar.is_positive is True,
-                  cstar >= 0, cstar*pi < Abs(unbranched_argument(omega)),
-                  Abs(unbranched_argument(omega)) < (m + n - p + 1)*pi,
+                  cstar >= 0, cstar*pi < Abs(omega_arg),
+                  Abs(omega_arg) < (m + n - p + 1)*pi,
                   c1, c2, c10, c14, c15)]  # 28
     pr(28)
     conds += [And(
         p > q + 1, Eq(s, 0), Eq(phi, 0), t.is_positive is True, bstar.is_positive is True, cstar >= 0,
-                  cstar*pi < Abs(unbranched_argument(omega)),
-                  Abs(unbranched_argument(omega)) < (m + n - q + 1)*pi,
+                  cstar*pi < Abs(omega_arg),
+                  Abs(omega_arg) < (m + n - q + 1)*pi,
                   c1, c3, c10, c14, c15)]  # 29
     pr(29)
     conds += [And(Eq(n, 0), Eq(phi, 0), s + t > 0, m.is_positive is True, cstar.is_positive is True, bstar.is_negative is True,
-                  Abs(unbranched_argument(sigma)) < (s + t - u + 1)*pi,
+                  Abs(sigma_arg) < (s + t - u + 1)*pi,
                   c1, c2, c12, c14, c15)]  # 30
     pr(30)
     conds += [And(Eq(m, 0), Eq(phi, 0), s + t > v, n.is_positive is True, cstar.is_positive is True, bstar.is_negative is True,
-                  Abs(unbranched_argument(sigma)) < (s + t - v + 1)*pi,
+                  Abs(sigma_arg) < (s + t - v + 1)*pi,
                   c1, c3, c12, c14, c15)]  # 31
     pr(31)
     conds += [And(Eq(n, 0), Eq(phi, 0), Eq(u, v - 1), m.is_positive is True, cstar.is_positive is True,
-                  bstar >= 0, bstar*pi < Abs(unbranched_argument(sigma)),
-                  Abs(unbranched_argument(sigma)) < (bstar + 1)*pi,
+                  bstar >= 0, bstar*pi < Abs(sigma_arg),
+                  Abs(sigma_arg) < (bstar + 1)*pi,
                   c1, c2, c12, c14, c15)]  # 32
     pr(32)
     conds += [And(Eq(m, 0), Eq(phi, 0), Eq(u, v + 1), n.is_positive is True, cstar.is_positive is True,
-                  bstar >= 0, bstar*pi < Abs(unbranched_argument(sigma)),
-                  Abs(unbranched_argument(sigma)) < (bstar + 1)*pi,
+                  bstar >= 0, bstar*pi < Abs(sigma_arg),
+                  Abs(sigma_arg) < (bstar + 1)*pi,
                   c1, c3, c12, c14, c15)]  # 33
     pr(33)
     conds += [And(
         Eq(n, 0), Eq(phi, 0), u < v - 1, m.is_positive is True, cstar.is_positive is True, bstar >= 0,
-        bstar*pi < Abs(unbranched_argument(sigma)),
-        Abs(unbranched_argument(sigma)) < (s + t - u + 1)*pi,
+        bstar*pi < Abs(sigma_arg),
+        Abs(sigma_arg) < (s + t - u + 1)*pi,
         c1, c2, c12, c14, c15)]  # 34
     pr(34)
     conds += [And(
         Eq(m, 0), Eq(phi, 0), u > v + 1, n.is_positive is True, cstar.is_positive is True, bstar >= 0,
-        bstar*pi < Abs(unbranched_argument(sigma)),
-        Abs(unbranched_argument(sigma)) < (s + t - v + 1)*pi,
+        bstar*pi < Abs(sigma_arg),
+        Abs(sigma_arg) < (s + t - v + 1)*pi,
         c1, c3, c12, c14, c15)]  # 35
     pr(35)
 
