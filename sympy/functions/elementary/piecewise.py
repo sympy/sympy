@@ -6,7 +6,7 @@ from sympy.core.basic import Basic, as_Basic
 from sympy.core.function import DefinedFunction
 from sympy.core.numbers import Rational, NumberSymbol, _illegal
 from sympy.core.parameters import global_parameters
-from sympy.core.relational import (Lt, Gt, Eq, Ne, Relational,
+from sympy.core.relational import (Lt, Le, Gt, Ge, Eq, Ne, Relational,
     _canonical, _canonical_coeff)
 from sympy.core.sorting import ordered
 from sympy.functions.elementary.miscellaneous import Max, Min
@@ -1296,11 +1296,69 @@ def piecewise_simplify_arguments(expr, **kwargs):
             if not S.Reals.is_subset(covered):
                 args.append((Undefined, True))
     if args is None:
+        from sympy.solvers.inequalities import reduce_inequalities
+
+        def _forces_real(rel, sym):
+            if not isinstance(rel, (Eq, Lt, Le, Gt, Ge)):
+                return False
+            poly = (rel.lhs - rel.rhs).as_poly(sym)
+            if poly is None or poly.degree() != 1:
+                return False
+            a, b = poly.all_coeffs()
+            return a.is_real is True and a.is_zero is False and b.is_real is True
+
+        def _simplify_solvable_condition(c, sym):
+            if isinstance(c, Or):
+                return Or(*(_simplify_solvable_condition(a, sym) for a in c.args))
+            if isinstance(c, And):
+                parts = [_simplify_solvable_condition(a, sym) for a in And.make_args(c)]
+                c = And(*parts)
+                if not isinstance(c, And):
+                    return c
+                conjuncts = list(And.make_args(c))
+            elif isinstance(c, Relational):
+                conjuncts = [c]
+            else:
+                return c
+
+            rel_args = [a for a in conjuncts if isinstance(a, Relational)]
+            if not rel_args or len(rel_args) != len(conjuncts):
+                return c
+
+            if sym.is_real is not True and not any(
+                _forces_real(a, sym) for a in rel_args
+            ):
+                return c
+
+            try:
+                reduced = reduce_inequalities(rel_args, sym)
+            except (ValueError, NotImplementedError, TypeError):
+                return c
+
+            if reduced not in (S.true, S.false):
+                return c
+
+            if sym.is_real is not True:
+                if reduced is S.true:
+                    return c
+                for inf_val in (S.Infinity, S.NegativeInfinity):
+                    try:
+                        if c.subs(sym, inf_val) is not S.false:
+                            return c
+                    except (TypeError, ValueError):
+                        return c
+
+            return reduced
+
         args = list(expr.args)
         for i in range(len(args)):
-            e, c  = args[i]
+            e, c = args[i]
             if isinstance(c, Basic):
                 c = simplify(c, **kwargs)
+                if isinstance(c, Boolean) and c not in (S.true, S.false):
+                    free = c.free_symbols
+                    if len(free) == 1:
+                        c = _simplify_solvable_condition(c, next(iter(free)))
             args[i] = (e, c)
 
     # simplify expressions
