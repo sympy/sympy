@@ -6,7 +6,7 @@ from sympy.solvers.solvers import solve
 from sympy.physics.mechanics import dynamicsymbols, ReferenceFrame, Point,\
     dot, cross, inertia, KanesMethod, Particle, RigidBody, Lagrangian,\
     LagrangesMethod
-from sympy.testing.pytest import slow
+from sympy.testing.pytest import slow, raises
 from sympy.physics.mechanics.linearize import permutation_matrix
 
 
