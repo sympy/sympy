@@ -1537,7 +1537,7 @@ class Rational(Number):
                 return Rational.from_coprime_ints(p, q)
             elif isinstance(other, Float):
                 return self*(1/other)
-            return Number.__truediv__(self, other)
+        return Number.__truediv__(self, other)
     @_sympifyit('other', NotImplemented)
     def __rtruediv__(self, other) -> Expr:
         if global_parameters.evaluate:
@@ -2201,7 +2201,7 @@ class Integer(Rational):
             # cases -1, 0, 1 are done in their respective classes
             return S.Infinity + S.ImaginaryUnit*S.Infinity
         if expt is S.NegativeInfinity:
-            return Rational.from_coprime_ints(-1 if self.p<0 else 1, abs(self.p))**S.Infinity
+            return Rational.from_coprime_ints((-1 if self.p<0 else 1)*self.q, abs(self.p))**S.Infinity
         if not isinstance(expt, Number):
             # simplify when expt is even
             # (-2)**k --> 2**k
