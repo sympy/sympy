@@ -7,7 +7,7 @@ from sympy.core.logic import fuzzy_not
 from sympy.core.relational import Ne
 from sympy.core.sorting import default_sort_key
 from sympy.external.gmpy import SYMPY_INTS
-from sympy.functions.combinatorial.factorials import factorial
+from sympy.functions.elementary.complexes import sign
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.utilities.iterables import has_dups
 
@@ -33,11 +33,7 @@ def Eijk(*args, **kwargs):
 
 def eval_levicivita(*args):
     """Evaluate Levi-Civita symbol."""
-    n = len(args)
-    return prod(
-        prod(args[j] - args[i] for j in range(i + 1, n))
-        / factorial(i) for i in range(n))
-    # converting factorial(i) to int is slightly faster
+    return sign(prod(b - a for j, b in enumerate(args) for a in args[:j]))
 
 
 class LeviCivita(DefinedFunction):
@@ -80,6 +76,9 @@ class LeviCivita(DefinedFunction):
     @classmethod
     def eval(cls, *args):
         if all(isinstance(a, (SYMPY_INTS, Integer)) for a in args):
+            indices = set(args)
+            if indices != set(range(len(args))) and indices != set(range(1, len(args) + 1)):
+                return S.Zero
             return eval_levicivita(*args)
         if has_dups(args):
             return S.Zero
