@@ -71,7 +71,18 @@ def test_imageset():
         Interval(1, 2), Interval(2, 3)))
 
 
+def test_is_finite_iterable():
+    assert S.EmptySet.is_finite_iterable is True
+    assert FiniteSet(x).is_finite_iterable is True
+    assert Range(0, 4).is_finite_iterable is True
+    assert Range(0, oo).is_finite_iterable is False
+    assert ImageSet(Lambda(n, n**2), Range(0, 4)).is_finite_iterable is True
+    assert Union(Range(0, 4), Range(6, 10)).is_finite_iterable is True
+    assert Intersection(FiniteSet(x), S.Integers, evaluate=False).is_finite_iterable is None
+
+
 def test_imageset_interval_critical_points():
+    assert imageset(sin, Interval(0, 6*pi)) == Interval(-1, 1)
     # Solve only for critical points in the interval, not on all of C.
     assert imageset(Lambda(x, sin(x)), Interval(1, 2)) == \
         Interval(sin(1), 1)
