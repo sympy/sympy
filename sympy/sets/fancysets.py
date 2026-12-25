@@ -514,25 +514,15 @@ class ImageSet(Set):
     def is_iterable(self):
         return all(s.is_iterable for s in self.base_sets)
 
+    @property
+    def is_finite_iterable(self):
+        return fuzzy_and(s.is_finite_iterable for s in self.base_sets)
+
     def doit(self, **hints):
         from sympy.sets.setexpr import SetExpr
 
-        def enumerable(s):
-            # XXX A Set property like is_finite_iterable could be
-            # introduced, or is_iterable could return None when
-            # iteration depends on undecidable membership, e.g.
-            # `Intersection({(R - acos(1/r))/(2*pi)}, Integers)`
-            # reports itself as both finite and iterable.
-            if s.is_FiniteSet:
-                return True
-            if isinstance(s, Range):
-                return s.is_iterable and s.size.is_Integer
-            if isinstance(s, Union):
-                return all(enumerable(a) for a in s.args)
-            return False
-
         f = self.lamda
-        if all(enumerable(s) for s in self.base_sets):
+        if self.is_finite_iterable:
             return FiniteSet(*self)
         sig = f.signature
         if len(sig) == 1 and sig[0].is_symbol and isinstance(f.expr, Expr):
@@ -795,6 +785,10 @@ class Range(Set):
         if not (n.is_extended_nonnegative and all(i.is_integer for i in self.args)):
             return False
         return True
+
+    @property
+    def is_finite_iterable(self):
+        return self.is_iterable and self.size.is_Integer
 
     def __len__(self):
         rv = self.size
