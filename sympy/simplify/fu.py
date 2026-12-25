@@ -1192,7 +1192,7 @@ def TRmorrie(rv):
         for a in args:
             c = args[a]
             c.sort()
-            c = deque(c)
+            c = args[a] = deque(c)
             while c:
                 k = 0
                 cc = ci = c[0]
