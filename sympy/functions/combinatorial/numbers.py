@@ -2851,10 +2851,10 @@ class stirling(DefinedFunction):
         # you see DefinedFunction only works with positional arguments
         # while stirling supports them as keywords too
         args = [n, k]
-        if signed:
-            args.extend([S.Zero, 1, True])
-        elif d is not None and d != 0:
+        if d is not None and d != 0:
             args.append(d)
+        elif signed:
+            args.extend([S.Zero, 1, True])
         elif kind != 2:
             args.extend([S.Zero, kind])
         return super().__new__(cls, *args, **options)
@@ -2862,15 +2862,16 @@ class stirling(DefinedFunction):
     @classmethod
     def eval(cls, n, k, d=None, kind=2, signed=False):
         if d is not None and d != 0:
-            if n.is_number and k.is_number:
+            if n.is_number:
                 n = as_int(n)
-                k = as_int(k)
-                d = as_int(d)
                 if n < 0:
                     raise ValueError('n must be nonnegative')
-                if k > n:
-                    return S.Zero
-                return _eval_stirling2(n - d + 1, k - d + 1)
+                if k.is_number:
+                    k = as_int(k)
+                    d = as_int(d)
+                    if k > n:
+                        return S.Zero
+                    return _eval_stirling2(n - d + 1, k - d + 1)
             return cls(n - d + 1, k - d + 1)
 
         if kind not in (1, 2):
@@ -2887,12 +2888,24 @@ class stirling(DefinedFunction):
                 return S.NegativeOne**(n - k) * _eval_stirling1(n, k)
             return _eval_stirling1(n, k) if kind==1 else _eval_stirling2(n, k)
 
+    def _eval_expand_func(self, **hints):
+        args = self.args
+        n, k = args[:2]
+        d = args[2] if len(args) > 2 else S.Zero
+        kind = args[3] if len(args) > 3 else 2
+        signed = args[4] if len(args) > 4 else False
+
+        if d != 0: # this should be inaccessible
+            return self
+
         difference = n - k
         if difference.is_Integer and difference.is_nonnegative:
             m = int(difference)
-            if not m: return S.One
+            if not m:
+                return S.One
             result = binomial(n, m + 1) * _stirling_poly(m, kind).as_expr().subs(_sym, n)
-            if signed: result *= S.NegativeOne**m
+            if signed:
+                result *= S.NegativeOne**m
             return result
 
     def _eval_rewrite_as_Sum(self, n, k, d=None, kind=2, signed=False, **kwargs):
@@ -2903,6 +2916,8 @@ class stirling(DefinedFunction):
         if kind != 2 or not (k.is_integer and k.is_nonnegative):
             return self
 
+        if k == 0:
+            return S.Zero**n
         j = Dummy('j', integer=True, nonnegative=True)
         return Sum((-1)**(k - j) * binomial(k, j) * j**n, (j, 0, k)) / factorial(k)
 
@@ -2912,9 +2927,14 @@ class stirling(DefinedFunction):
         if not (k.is_Integer and k.is_nonnegative):
             return self
 
+        if k == 0:
+            return Piecewise((S.One, Eq(n, 0)), (S.Zero, True))
+
         result = factorial(n - 1)*_stirling1_column(n, int(k))
-        if signed: result *= S.NegativeOne**(n - k)
-        return result
+        if signed:
+            result *= S.NegativeOne**(n - k)
+
+        return Piecewise((S.Zero, Eq(n, 0)), (result, True))
 
 
 @cacheit
