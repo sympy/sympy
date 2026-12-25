@@ -472,7 +472,7 @@ def test_issue_27624():
     sols = solve_poly_system(eqs, a, b, c)
     assert len(sols) == 8
 
-    # Exact verification that the Gröbner basis relations satisfy all 3 equations
+    # Exact verification that the Groebner basis relations satisfy all 3 equations
     gb = groebner(eqs, a, b, c, polys=True)
     rel_a = -gb[0].as_expr().subs(a, 0) / 2
     rel_b = -gb[1].as_expr().subs(b, 0) / 2
