@@ -554,7 +554,7 @@ class Point:
                     queued[node] = count
                 else:
                     del queued[node]
-                
+
                 if node not in visited:
                     visited.add(node)
                     for neighbor, neighbor_pos in node._pos_dict.items():
