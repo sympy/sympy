@@ -1535,7 +1535,9 @@ class Rational(Number):
                 if other.p < 0:
                     p, q = -p, -q
                 return Rational.from_coprime_ints(p, q)
-        return Number.__truediv__(self, other)
+            elif isinstance(other, Float):
+                return self*(1/other)
+            return Number.__truediv__(self, other)
     @_sympifyit('other', NotImplemented)
     def __rtruediv__(self, other) -> Expr:
         if global_parameters.evaluate:
