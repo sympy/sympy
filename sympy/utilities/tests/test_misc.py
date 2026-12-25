@@ -103,6 +103,19 @@ def test_strlines():
     q = 'this\nother line'
     assert strlines(q) == rawlines(q)
 
+    from ast import literal_eval
+    for s, width in [
+        (r'ab\cd', 6),
+        (r'a\\\b', 7),
+        (r'a\\bc', 6),
+        ('abc\\', 64),
+        ('\\', 64),
+        (r'\a', 4),
+    ]:
+        res = strlines(s, width)
+        assert literal_eval(res) == s
+        assert all(len(line) <= width for line in res.splitlines())
+
 
 def test_translate_args():
     try:
