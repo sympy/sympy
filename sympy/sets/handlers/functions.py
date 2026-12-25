@@ -77,7 +77,7 @@ def _(f, x):
         from sympy.polys.polyutils import _nsort
         sing = singularities(expr, var, x)
         # Do not try to enumerate infinitely many or unresolved singularities.
-        if not sing.is_finite_set:
+        if not sing.is_finite_iterable:
             return
         sing = list(sing)
         if len(sing) > 1:
@@ -96,8 +96,7 @@ def _(f, x):
 
     if len(sing) == 0:
         soln_expr = solveset(diff(expr, var), var, x)
-        if not (isinstance(soln_expr, FiniteSet)
-                or soln_expr is S.EmptySet):
+        if not soln_expr.is_finite_iterable:
             return
         solns = list(soln_expr)
 
