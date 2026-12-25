@@ -21,10 +21,8 @@ from sympy.functions.elementary.hyperbolic import (sinh, cosh, tanh, coth,
 from sympy.polys.polytools import degree, lcm_list
 from sympy.sets.sets import (Interval, Intersection, FiniteSet, Union,
                              Complement)
-from sympy.sets.fancysets import ImageSet
 from sympy.sets.conditionset import ConditionSet
 from sympy.utilities import filldedent
-from sympy.utilities.iterables import iterable
 from sympy.matrices.dense import hessian
 
 
@@ -281,12 +279,9 @@ def function_range(f, symbol, domain):
 
             critical_points = solveset(f.diff(symbol), symbol, interval)
 
-            if not iterable(critical_points):
+            if not critical_points.is_finite_iterable:
                 raise NotImplementedError(
-                        'Unable to find critical points for {}'.format(f))
-            if isinstance(critical_points, ImageSet):
-                raise NotImplementedError(
-                        'Infinite number of critical points for {}'.format(f))
+                        'Unable to enumerate critical points for {}'.format(f))
 
             for critical_point in critical_points:
                 vals += FiniteSet(f.subs(symbol, critical_point))
