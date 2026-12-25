@@ -2165,11 +2165,10 @@ def rotate_r(L, k):
 
     '''
     ll = list(L)
-    if ll == []:
-        return []
-    for i in range(k):
-        el = ll.pop(len(ll) - 1)
-        ll.insert(0, el)
+    if ll and k > 0:
+        k %= len(ll)
+        if k:
+            ll = ll[-k:] + ll[:-k]
     return ll if isinstance(L, list) else Matrix([ll])
 
 def rotate_l(L, k):
@@ -2178,11 +2177,12 @@ def rotate_l(L, k):
 
     '''
     ll = list(L)
-    if ll == []:
+    if not ll:
         return []
-    for i in range(k):
-        el = ll.pop(0)
-        ll.insert(len(ll) - 1, el)
+    if k > 0:
+        k %= len(ll)
+        if k:
+            ll = ll[k:] + ll[:k]
     return ll if isinstance(L, list) else Matrix([ll])
 
 def row2poly(row, deg, x):
