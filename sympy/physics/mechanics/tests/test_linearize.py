@@ -379,7 +379,6 @@ def test_linearize_rolling_disc_lagrange():
 
 
 def test_permutation_matrix():
-
     a, b, c = symbols("a b c")
 
     orig_vec = [a, b, c]
@@ -388,3 +387,7 @@ def test_permutation_matrix():
     result = permutation_matrix(orig_vec, per_vec)
 
     assert result * Matrix(per_vec) == Matrix(orig_vec)
+
+    raises(ValueError, lambda: permutation_matrix([a, b, b], [a, a, b]))
+
+    raises(ValueError, lambda: permutation_matrix([a, a, b], [a, a, b]))

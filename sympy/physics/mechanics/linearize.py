@@ -465,7 +465,12 @@ def permutation_matrix(orig_vec, per_vec):
         orig_vec = flatten(orig_vec)
     if not isinstance(per_vec, (list, tuple)):
         per_vec = flatten(per_vec)
-    if len(orig_vec) != len(per_vec) or set(orig_vec) != set(per_vec):
+    if (
+        len(orig_vec) != len(per_vec)
+        or len(set(orig_vec)) != len(orig_vec)
+        or len(set(per_vec)) != len(per_vec)
+        or set(orig_vec) != set(per_vec)
+    ):
         raise ValueError(
             "orig_vec and per_vec must be the same length, "
             "and contain the same symbols."
