@@ -246,7 +246,7 @@ def function_range(f, symbol, domain):
                 ((sub_dom.inf - sub_dom.sup).is_infinite):
                     domain = Interval(0, period)
 
-    intervals = continuous_domain(f, symbol, domain)
+    intervals = continuous_domain(f, symbol, domain).doit()
     range_int = S.EmptySet
     if isinstance(intervals,(Interval, FiniteSet)):
         interval_iter = (intervals,)
