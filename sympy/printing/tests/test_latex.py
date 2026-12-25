@@ -3484,3 +3484,8 @@ def test_issue_30844():
     assert latex(Not(Eq(x, y), evaluate=False)) == r"\neg \left(x = y\right)"
     assert latex(Not(Contains(x, Interval(0, 1)), evaluate=False)) == r"\neg \left(x \in \left[0, 1\right]\right)"
     assert latex(Not(Not(x, evaluate=False), evaluate=False)) == r"\neg \neg x"
+
+
+def test_latex_DMP():
+    p = Poly(x**2 + 1, x).rep
+    assert latex(p) == r'\mathtt{\text{DMP\_Python([1, 0, 1], ZZ)}}'
