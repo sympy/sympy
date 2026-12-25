@@ -175,6 +175,14 @@ def test_MatrixSymbol():
     assert X.doit() == X
 
 
+def test_MatrixSymbol_ellipsis_getitem():
+    A = MatrixSymbol('A', 3, 3)
+    assert A[...] == A[:, :]
+    assert A[..., 0] == A[:, 0]
+    assert A[0, ...] == A[0, :]
+    raises(IndexError, lambda: A[...,...])
+
+
 def test_dense_conversion():
     X = MatrixSymbol('X', 2, 2)
     assert ImmutableMatrix(X) == ImmutableMatrix(2, 2, lambda i, j: X[i, j])

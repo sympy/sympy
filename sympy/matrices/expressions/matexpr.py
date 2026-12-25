@@ -293,6 +293,18 @@ class MatrixExpr(Expr):
                 (j >= -self.cols) != False and (j < self.cols) != False)
 
     def __getitem__(self, key):
+        if key is Ellipsis:
+            key = (slice(None), slice(None))
+        elif isinstance(key, tuple) and any(k is Ellipsis for k in key):
+            if sum(k is Ellipsis for k in key) > 1:
+                raise IndexError("an index can only have a single ellipsis ('...')")
+            key = list(key)
+            missing = 2 - (len(key) - 1)
+            if missing < 0:
+                raise IndexError("too many indices for matrix")
+            pos = next(i for i, k in enumerate(key) if k is Ellipsis)
+            key[pos:pos + 1] = [slice(None)]*missing
+            key = tuple(key)
         if not isinstance(key, tuple) and isinstance(key, slice):
             from sympy.matrices.expressions.slice import MatrixSlice
             return MatrixSlice(self, key, (0, None, 1))

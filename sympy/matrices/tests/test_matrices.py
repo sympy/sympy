@@ -857,6 +857,12 @@ def test_slicing():
     assert m2[:, -1] == Matrix(4, 1, [3, 7, 11, 15])
     assert m2[-2:, :] == Matrix([[8, 9, 10, 11], [12, 13, 14, 15]])
 
+    assert m2[...] == m2
+    assert m2[..., 0] == Matrix(4, 1, [0, 4, 8, 12])
+    assert m2[0, ...] == Matrix(1, 4, [0, 1, 2, 3])
+    assert m2[..., 1:3] == Matrix(4, 2, [1, 2, 5, 6, 9, 10, 13, 14])
+    raises(IndexError, lambda: m2[...,...])
+
 
 def test_submatrix_assignment():
     m = zeros(4)
