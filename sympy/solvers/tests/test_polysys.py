@@ -8,7 +8,7 @@ from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.polys.domains.rationalfield import QQ
 from sympy.polys.polyerrors import UnsolvableFactorError
 from sympy.polys.polyoptions import Options
-from sympy.polys.polytools import Poly
+from sympy.polys.polytools import Poly, groebner, rem
 from sympy.polys.rootoftools import CRootOf
 from sympy.solvers.solvers import solve
 from sympy.utilities.iterables import flatten
@@ -461,3 +461,59 @@ def test_factor_sets():
     for _ in range(100):
         system = generate_random_system()
         assert _factor_sets(system) == _factor_sets_slow(system)
+
+
+def test_issue_27624():
+    eqs = [
+        (a - b)**2 + b**2 - 1,
+        (a - c)**2 + 2*c**2 - 1,
+        2*(b - c)**2 + c**2 - 1,
+    ]
+    sols = solve_poly_system(eqs, a, b, c)
+    assert len(sols) == 8
+
+    # Exact verification that the Gröbner basis relations satisfy all 3 equations
+    gb = groebner(eqs, a, b, c, polys=True)
+    rel_a = -gb[0].as_expr().subs(a, 0) / 2
+    rel_b = -gb[1].as_expr().subs(b, 0) / 2
+    for eq in eqs:
+        assert rem(Poly(eq.subs({a: rel_a, b: rel_b}), c), gb[2]).is_zero
+
+    # Distinctness, exact association with returned solutions, and root count (4 real, 4 complex)
+    assert len(set(sols)) == 8
+    assert sum(1 for _, _, sc in sols if sc.is_real) == 4
+    for sa, sb, sc in sols:
+        assert sa == rel_a.subs(c, sc)
+        assert sb == rel_b.subs(c, sc)
+
+
+def test_solve_poly_system_linear_triangular():
+    # Repeated root in the final generator (returns distinct roots)
+    assert solve_poly_system([x - 2*y - 1, (y - 3)**2], x, y) == [(7, 3)]
+
+    # Purely zero tail (b == 0 -> x = 0)
+    assert solve_poly_system([x, y**2 + 1], x, y) == [(0, -I), (0, I)]
+
+    # Generator ordering is preserved
+    assert solve_poly_system([x - y - 1, y**2 - 1], x, y) == [(0, -1), (2, 1)]
+    assert solve_poly_system([x - y - 1, y**2 - 1], y, x) == [(-1, 0), (1, 2)]
+
+    # Rational domain (QQ) with non-integer coefficients
+    assert solve_poly_system([Rational(1, 2)*x - y - Rational(1, 4), y**2 - 1], x, y) == [
+        (Rational(-3, 2), -1),
+        (Rational(5, 2), 1),
+    ]
+
+    # Non-linear earlier generator falls back to recursive path cleanly
+    sols = solve_poly_system([x**2 - y, y - 4], x, y)
+    assert set(sols) == {(-2, 4), (2, 4)}
+
+    # Symbolic parameter domain (outside ZZ/QQ) falls back cleanly
+    assert solve_poly_system([a*x - y, y - 1], x, y) == [(1/a, 1)]
+
+    # Inconsistent and positive-dimensional systems
+    assert solve_poly_system([x - 1, x - 2], x) is None
+    raises(NotImplementedError, lambda: solve_poly_system([x + y - 1], x, y))
+
+    # strict=True preserves UnsolvableFactorError
+    raises(UnsolvableFactorError, lambda: solve_poly_system([x - y, y**5 - y - 1], x, y, strict=True))
