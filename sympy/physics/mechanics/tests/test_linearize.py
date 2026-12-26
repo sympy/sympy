@@ -6,7 +6,8 @@ from sympy.solvers.solvers import solve
 from sympy.physics.mechanics import dynamicsymbols, ReferenceFrame, Point,\
     dot, cross, inertia, KanesMethod, Particle, RigidBody, Lagrangian,\
     LagrangesMethod
-from sympy.testing.pytest import slow
+from sympy.physics.mechanics.linearize import permutation_matrix
+from sympy.testing.pytest import raises, slow
 
 
 @slow
@@ -375,3 +376,22 @@ def test_linearize_rolling_disc_lagrange():
                   [0, 0, 0, 0, 0, 0]])
 
     assert A == sol
+
+
+def test_permutation_matrix_rejects_mismatched_vectors():
+    q1, q2, q3 = symbols('q1 q2 q3')
+
+    # Different lengths (with duplicates, so the old set check passed and
+    # matrix assignment raised an IndexError instead).
+    raises(ValueError,
+           lambda: permutation_matrix([q1, q2], [q1, q2, q1]))
+
+    # Duplicates in either vector, even at the same length.
+    raises(ValueError,
+           lambda: permutation_matrix([q1, q1, q2], [q1, q2, q2]))
+    raises(ValueError,
+           lambda: permutation_matrix([q1, q2], [q1, q1]))
+
+    # Still works for valid, permutation-free vectors.
+    p = permutation_matrix([q1, q2, q3], [q3, q1, q2])
+    assert p == Matrix([[0, 0, 1], [1, 0, 0], [0, 1, 0]])
