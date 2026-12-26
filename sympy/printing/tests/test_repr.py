@@ -22,6 +22,7 @@ from sympy.combinatorics import Cycle, Permutation
 from sympy.core.symbol import Str
 from sympy.geometry import Point, Ellipse
 from sympy.printing import srepr
+from sympy.utilities.lambdify import implemented_function
 from sympy.polys import ring, field, ZZ, QQ, lex, grlex, Poly
 from sympy.polys.polyclasses import DMP
 from sympy.polys.agca.extensions import FiniteExtension
@@ -81,6 +82,30 @@ def test_Function():
 
     sT(sin(x), "sin(Symbol('x'))")
     sT(sin, "sin")
+
+
+def test_Function_assumptions():
+    for f in (Function('x', negative=0, integer=1),
+              Function(Symbol('v'), integer=True),
+              Function(Symbol('f', integer=True), odd=True),
+              Function('g', commutative=False)):
+        assert eval(srepr(f), ENV) == f
+        assert eval(srepr(f(x)), ENV) == f(x)
+
+
+def test_Function_keywords():
+    sT(Function('f', tag=42, nargs=1), "Function('f', **{'nargs': 1, 'tag': 42})")
+    for f in (Function('f', nargs=1), Function('g', real=True, nargs=(1, 2)),
+              Function("f'z", **{'custom-key': 'value'})):
+        assert eval(srepr(f), ENV) == f
+
+
+def test_implemented_function():
+    f = implemented_function('f', lambda t: t + 1)
+    assert srepr(f) == "Function('f')"
+    assert eval(srepr(f(x)), ENV) == Function('f')(x)
+    g = Function('g', real=True)
+    assert eval(srepr(implemented_function(g, lambda t: t + 1)), ENV) == g
 
 
 def test_Heaviside():

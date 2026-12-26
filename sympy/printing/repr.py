@@ -111,7 +111,17 @@ class ReprPrinter(Printer):
 
     def _print_FunctionClass(self, expr):
         if issubclass(expr, AppliedUndef):
-            return 'Function(%r)' % (expr.__name__)
+            name = repr(expr.__name__)
+            kwargs = dict(sorted(getattr(expr, '_kwargs', {}).items()))
+            # implemented_function stores a Python callback that srepr cannot rebuild.
+            kwargs.pop('_imp_', None)
+            # A Symbol name merges extra assumptions without inferring more.
+            # Passing them to a string name would infer additional assumptions.
+            if 'commutative' in kwargs:
+                name = "Symbol(%s, commutative=%s)" % (name, kwargs.pop('commutative'))
+            if kwargs:
+                return "Function(%s, **%s)" % (name, self._print(kwargs))
+            return "Function(%s)" % name
         else:
             return expr.__name__
 
