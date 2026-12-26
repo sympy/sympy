@@ -1,5 +1,5 @@
 from __future__ import annotations
-from sympy.core.numbers import I
+from sympy.core.numbers import I, Rational
 from sympy.core.symbol import symbols
 from sympy.physics.paulialgebra import Pauli
 from sympy.testing.pytest import XFAIL
@@ -51,6 +51,26 @@ def test_evaluate_pauli_product():
         sigma3*((tau1**2).subs(tau1, I*sigma1)) + \
         TensorProduct(I*sigma1*sigma2*sigma1*sigma2, 1)
     ) == 1 -I + I*sigma3*tau1*sigma2 - 1 - sigma3 - I*TensorProduct(1,1)
+
+
+def test_evaluate_pauli_product_unknown_parity():
+    from sympy.physics.paulialgebra import evaluate_pauli_product
+
+    n, k = symbols("n k")
+    m = symbols("m", even=True)
+    r = symbols("r", odd=True)
+
+    assert evaluate_pauli_product(sigma1**n) == sigma1**n
+    assert evaluate_pauli_product(sigma1**k) == sigma1**k
+    assert evaluate_pauli_product(sigma1**Rational(1, 2)) == sigma1**Rational(1, 2)
+
+    assert evaluate_pauli_product(sigma1**m) == 1
+    assert evaluate_pauli_product(sigma1**r) == sigma1
+
+    assert evaluate_pauli_product(sigma2*sigma1**n) == sigma2*sigma1**n
+    assert evaluate_pauli_product(sigma2*sigma1**m) == sigma2
+    assert evaluate_pauli_product(sigma2*sigma1**r) == -I*sigma3
+    assert evaluate_pauli_product(sigma1**n*sigma2**m) == sigma1**n
 
 
 @XFAIL
