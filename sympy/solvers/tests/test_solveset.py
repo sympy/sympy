@@ -1130,7 +1130,7 @@ def test_solve_trig_hyp_by_inversion():
         ImageSet(Lambda(n, sqrt(3)*(2*n*pi - 4 - asec(-I))/3), S.Integers),
         ImageSet(Lambda(n, sqrt(3)*(2*n*pi - 4 + asec(-I))/3), S.Integers)))
 
-    assert all_close(solveset(tan(3.14*x)**(S(3)/2)-5.678, x, Interval(0, 3)),
+    assert all_close(solveset(tan(3.14*x)**(S(3)/2)-5.678, x, Interval(0, 3)).doit(),
         FiniteSet(0.403301114561067, 0.403301114561067 + 0.318471337579618*pi,
                 0.403301114561067 + 0.636942675159236*pi))
 

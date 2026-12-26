@@ -79,6 +79,8 @@ class Set(Basic, EvalfMixin):
 
     is_empty: FuzzyBool = None
     is_finite_set: FuzzyBool = None
+    # True if iteration is known to terminate and yield all elements.
+    is_finite_iterable: FuzzyBool = None
 
     @property  # type: ignore
     @deprecated(
@@ -1514,6 +1516,10 @@ class Union(Set, LatticeOp):
     def is_iterable(self):
         return all(arg.is_iterable for arg in self.args)
 
+    @property
+    def is_finite_iterable(self):
+        return fuzzy_and(arg.is_finite_iterable for arg in self.args)
+
     def __iter__(self):
         return roundrobin(*(iter(arg) for arg in self.args))
 
@@ -1850,7 +1856,7 @@ class Complement(Set):
         A, B = self.args
         for a in A:
             if a not in B:
-                    yield a
+                yield a
             else:
                 continue
 
@@ -1882,6 +1888,7 @@ class EmptySet(Set, metaclass=Singleton):
     """
     is_empty = True
     is_finite_set = True
+    is_finite_iterable = True
     is_FiniteSet = True
 
     @property  # type: ignore
@@ -2015,6 +2022,7 @@ class FiniteSet(Set):
     """
     is_FiniteSet = True
     is_iterable = True
+    is_finite_iterable = True
     is_empty = False
     is_finite_set = True
 

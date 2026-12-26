@@ -1,6 +1,5 @@
 from __future__ import annotations
 from functools import reduce
-from itertools import product
 
 from sympy.assumptions import Q, global_assumptions
 from sympy.core.basic import Basic
@@ -20,7 +19,7 @@ from sympy.core.sympify import _sympify, sympify, _sympy_converter
 from sympy.functions.elementary.integers import ceiling, floor
 from sympy.functions.elementary.trigonometric import sin, cos
 from sympy.logic.boolalg import And, Or
-from .sets import tfn, Set, Interval, Union, FiniteSet, ProductSet, SetKind
+from .sets import tfn, Complement, Set, Interval, Intersection, Union, FiniteSet, ProductSet, SetKind
 from sympy.utilities.misc import filldedent
 
 
@@ -425,6 +424,17 @@ class ImageSet(Set):
     def _is_multivariate(self):
         return len(self.lamda.variables) > 1
 
+    def _complement(self, other):
+        L = self.lamda
+        if L.nargs == {1} and isinstance(L.expr, Expr) and isinstance(other, Interval):
+            if other.start.is_finite and other.end.is_finite:
+                overlap = self.intersect(other)
+                if overlap.is_FiniteSet:
+                    return other - overlap
+                if not isinstance(overlap, Intersection):
+                    return Complement(other, overlap, evaluate=False)
+        return super()._complement(other)
+
     def _contains(self, other):
         from sympy.solvers.solveset import _solveset_multi
 
@@ -504,15 +514,19 @@ class ImageSet(Set):
     def is_iterable(self):
         return all(s.is_iterable for s in self.base_sets)
 
+    @property
+    def is_finite_iterable(self):
+        return fuzzy_and(s.is_finite_iterable for s in self.base_sets)
+
     def doit(self, **hints):
         from sympy.sets.setexpr import SetExpr
+
         f = self.lamda
+        if self.is_finite_iterable:
+            return FiniteSet(*self)
         sig = f.signature
         if len(sig) == 1 and sig[0].is_symbol and isinstance(f.expr, Expr):
-            base_set = self.base_sets[0]
-            return SetExpr(base_set)._eval_func(f).set
-        if all(s.is_FiniteSet for s in self.base_sets):
-            return FiniteSet(*(f(*a) for a in product(*self.base_sets)))
+            return SetExpr(self.base_sets[0])._eval_func(f).set
         return self
 
     def _kind(self):
@@ -771,6 +785,10 @@ class Range(Set):
         if not (n.is_extended_nonnegative and all(i.is_integer for i in self.args)):
             return False
         return True
+
+    @property
+    def is_finite_iterable(self):
+        return self.is_iterable and self.size.is_Integer
 
     def __len__(self):
         rv = self.size

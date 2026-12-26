@@ -11,6 +11,7 @@ from sympy.functions.elementary.complexes import sign
 from sympy.functions.elementary.integers import floor, ceiling
 from sympy.sets.fancysets import ComplexRegion
 from sympy.sets.sets import (FiniteSet, Intersection, Interval, Set, Union)
+from sympy.solvers.inequalities import solve_poly_inequality
 from sympy.multipledispatch import Dispatcher
 from sympy.sets.conditionset import ConditionSet
 from sympy.sets.fancysets import (Integers, Naturals, Reals, Range,
@@ -388,10 +389,26 @@ def _(self, other):
 
             if new_int is not None:
                 n_vals = new_int.intersect(base_set)
-                if isinstance(n_vals, Range) and n_vals.size is not S.Infinity:
-                    return FiniteSet(*(a*n + b for n in n_vals))
-                elif not isinstance(n_vals, Intersection):
+                if not isinstance(n_vals, Intersection):
                     return imageset(Lambda(n, a*n + b), n_vals)
+
+    elif (p is not None and p.degree() > 1
+            and (p.domain.is_ZZ or p.domain.is_QQ)
+            and isinstance(base_set, (Integers, Naturals))
+            and all(v.is_comparable and v.is_finite and not v.has(Float)
+                for v in (other.start, other.end))):
+        # Scale to integer values so the bounds can be rounded exactly.
+        scale, q = p.clear_denoms(convert=True)
+        target = Interval(scale*other.start, scale*other.end,
+            other.left_open, other.right_open).intersect(S.Integers)
+        if target is S.EmptySet:
+            return S.EmptySet
+        if (isinstance(target, Range) and target.size.is_Integer):
+            lower = Union(*solve_poly_inequality(q - target.start, '>='))
+            upper = Union(*solve_poly_inequality(q - target.stop, '<'))
+            n_vals = Intersection(base_set, lower, upper)
+            if n_vals.is_finite_set and n_vals.is_iterable:
+                return imageset(Lambda(n, p.as_expr()), n_vals)
 
     return
 
