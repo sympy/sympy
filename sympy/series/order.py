@@ -1,5 +1,5 @@
 from __future__ import annotations
-from sympy.core import S, sympify, Expr, Dummy, Add, Mul
+from sympy.core import S, sympify, Expr, Dummy, Add, Mul, Pow
 from sympy.core.cache import cacheit
 from sympy.core.containers import Tuple
 from sympy.core.function import Function, PoleError, expand_power_base, expand_log
@@ -204,7 +204,10 @@ class Order(Expr):
             expr = expr.subs(s)
 
             if expr.is_Add:
-                expr = expr.factor()
+                # factor() expands Adds, which is prohibitive for large powers
+                if not any(p.exp.is_Integer and abs(p.exp) >= 100
+                        for p in expr.atoms(Pow)):
+                    expr = expr.factor()
 
             if s:
                 args = tuple([r[0] for r in rs.items()])
@@ -223,8 +226,22 @@ class Order(Expr):
             while old_expr != expr:
                 old_expr = expr
                 if expr.is_Add:
+                    add_expr = expr
                     lst = expr.extract_leading_order(args)
                     expr = Add(*[f.expr for (e, f) in lst])
+                    if (len(args) == 1 and not expr.has(*args)
+                            and add_expr.has(*args)):
+                        extracted = expr
+                        try:
+                            lead = add_expr.as_leading_term(*args)
+                        except PoleError:
+                            lead = extracted
+                        if lead.is_zero:
+                            expr = S.Zero
+                        elif lead != add_expr:
+                            expr = lead
+                        else:
+                            expr = extracted
 
                 elif expr:
                     try:

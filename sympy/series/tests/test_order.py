@@ -350,6 +350,43 @@ def test_issue_6753():
     assert (1 + x**2)**10000*O(x) == O(x)
 
 
+def test_issue_31925():
+    n = Symbol('n', positive=True, integer=True)
+    h = exp(1/n) - 1
+    bound = O(1/n, (n, oo))
+
+    assert O(h, (n, oo)) == O(1/n, (n, oo))
+    assert O(2*h, (n, oo)) == O(1/n, (n, oo))
+    assert 1 not in O(h, (n, oo))
+    assert 1 not in O(2*h, (n, oo))
+    assert h in bound
+    assert 2*h in bound
+
+    assert O(exp(x) - 1, x) == O(x)
+    assert O(exp(x) - 1, (x, oo)) == O(exp(x), (x, oo))
+    assert O(cos(x) - 1, x) == O(x**2)
+    assert O(exp(x) + x - 1, x) == O(x)
+
+
+def test_order_cancelled_zero_identity():
+    z = sin(x)**2 + cos(x)**2 - 1
+    assert z.as_leading_term(x) == 0
+    assert O(z, x) == O(0, x)
+
+
+def test_order_symbolic_positive_exponent():
+    a = Symbol('a', positive=True)
+    assert O(cos(x**a) - 1, x) == O(x**(2*a), x)
+    assert O(exp(x**a) - 1, x) == O(x**a, x)
+    assert (cos(x**a) - 1).as_leading_term(x) == -x**(2*a)/2
+
+
+def test_order_high_degree_binomial():
+    e = (1 + x)**100000 - 1
+    assert O(e, x) == O(x)
+    assert e.as_leading_term(x) == 100000*x
+
+
 def test_order_at_infinity():
     assert Order(1 + x, (x, oo)) == Order(x, (x, oo))
     assert Order(3*x, (x, oo)) == Order(x, (x, oo))
