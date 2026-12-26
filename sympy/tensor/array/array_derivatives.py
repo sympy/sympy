@@ -75,11 +75,14 @@ class ArrayDerivative(Derivative):
         return expr.applyfunc(lambda x: x.diff(v))
 
     @staticmethod
-    def _call_derive_default(expr: Expr, v: Expr) -> Expr | None:
+    def _call_derive_default(expr: MatrixExpr, v: MatrixExpr) -> Expr | None:
         if expr.has(v):
             return _matrix_derivative(expr, v)
-        else:
-            return None
+        # Vector derivatives have one axis for the variable and one for
+        # the expression, regardless of row or column orientation.
+        if 1 in v.shape and 1 in expr.shape:
+            return ZeroMatrix(v.rows*v.cols, expr.rows*expr.cols)
+        return None
 
     @classmethod
     def _dispatch_eval_derivative_n_times(cls, expr, v, count):
