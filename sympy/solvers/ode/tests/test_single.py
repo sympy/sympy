@@ -660,6 +660,55 @@ def test_2nd_linear_bessel_transform_rejects_euler_case():
     assert '2nd_linear_bessel_transform' not in hints
 
 
+def test_1st_autonomous_explicit_dep():
+    _ode_solver_test(_get_examples_ode_sol_1st_autonomous_explicit_dep)
+
+
+@slow
+def test_slow_examples_1st_autonomous_explicit_dep():
+    _ode_solver_test(_get_examples_ode_sol_1st_autonomous_explicit_dep, run_slow_test=True)
+
+
+def test_1st_autonomous_explicit_dep_rejects():
+    assert '1st_autonomous_explicit_dep' not in classify_ode(f(x).diff(x)**2 + x - f(x), f(x))
+    assert '1st_autonomous_explicit_dep' not in classify_ode(f(x).diff(x)**2, f(x))
+    assert '1st_autonomous_explicit_dep' not in classify_ode(f(x) - 1, f(x))
+    assert '1st_autonomous_explicit_dep' not in classify_ode(f(x).diff(x, 2) - f(x), f(x))
+    assert '1st_autonomous_explicit_dep' not in classify_ode(Abs(f(x).diff(x)) - f(x), f(x))
+    eq_exp = exp(f(x).diff(x)) - f(x)
+    sol_exp = dsolve(eq_exp, f(x))
+    assert all(res[0] is True for res in checkodesol(eq_exp, sol_exp, f(x), solve_for_func=False))
+    raises(
+        NotImplementedError,
+        lambda: dsolve(f(x).diff(x) + exp(exp(f(x).diff(x))) - f(x), f(x), hint='1st_autonomous_explicit_dep'),
+    )
+    eq_exp2 = exp(exp(f(x).diff(x))) - f(x)
+    sol_exp2 = dsolve(eq_exp2, f(x))
+    assert any(s.has(Integral) for s in (sol_exp2 if isinstance(sol_exp2, list) else [sol_exp2]))
+    assert all(res[0] is True for res in checkodesol(eq_exp2, sol_exp2, f(x), solve_for_func=False))
+
+
+def test_1st_autonomous_explicit_dep_fallback_and_const_abs():
+    ar = Symbol('a', real=True)
+    eq_const_abs = exp(f(x).diff(x)) + Abs(ar) - f(x)
+    sol_const_abs = dsolve(eq_const_abs, f(x))
+    assert all(res[0] is True for res in checkodesol(eq_const_abs, sol_const_abs, f(x), solve_for_func=False))
+
+
+@slow
+def test_1st_autonomous_explicit_dep_sextic_fallback():
+    sol_sextic = dsolve(5*f(x).diff(x)**6 + 3*f(x).diff(x)**2 - f(x), f(x), hint='1st_autonomous_explicit_dep')
+    assert len(sol_sextic) == 7
+    assert Eq(f(x), S.Zero) in sol_sextic
+
+
+def test_1st_autonomous_explicit_dep_assumptions():
+    fp = Function('f', positive=True)
+    sol_pos = dsolve(fp(x).diff(x)**5 + fp(x).diff(x) - fp(x), fp(x), hint='1st_autonomous_explicit_dep')
+    assert len(sol_pos) == 2
+    assert all(isinstance(s, Eq) for s in sol_pos)
+
+
 @_add_example_keys
 def _get_examples_ode_sol_euler_homogeneous():
     r1, r2, r3, r4, r5 = [rootof(x**5 - 14*x**4 + 71*x**3 - 154*x**2 + 120*x - 1, n) for n in range(5)]
@@ -2151,6 +2200,67 @@ def _get_examples_ode_sol_2nd_linear_bessel_transform():
 
 
 @_add_example_keys
+def _get_examples_ode_sol_1st_autonomous_explicit_dep():
+    return {
+        'hint': "1st_autonomous_explicit_dep",
+        'func': f(x),
+        'examples': {
+            '1st_autonomous_explicit_dep_01': {
+                'eq': f(x).diff(x)**5 + f(x).diff(x) - f(x),
+                'sol': [
+                    Eq(f(x), S(5)**(S(3)/4)*(LambertW(5*exp(4*x - 4*C1)) + 5)*LambertW(5*exp(4*x - 4*C1))**(S(1)/4)/25),
+                    Eq(f(x), S(5)**(S(3)/4)*(-LambertW(5*exp(4*x - 4*C1)) - 5)*LambertW(5*exp(4*x - 4*C1))**(S(1)/4)/25),
+                    Eq(f(x), S.Zero),
+                ],
+                'slow': True,
+            },
+            '1st_autonomous_explicit_dep_02': {
+                'eq': f(x).diff(x)**4 + f(x).diff(x) - f(x),
+                'sol': [
+                    Eq(f(x), S(2)**(S(1)/3)*(LambertW(4*exp(3*x - 3*C1)) + 4)*LambertW(4*exp(3*x - 3*C1))**(S(1)/3)/8),
+                    Eq(f(x), S(2)**(S(1)/3)*(-LambertW(-4*exp(3*x - 3*C1)))**(S(1)/3)*(-LambertW(-4*exp(3*x - 3*C1)) - 4)/8),
+                    Eq(f(x), S(2)**(S(1)/3)*(-LambertW(-4*exp(3*x - 3*C1), -1))**(S(1)/3)*(-LambertW(-4*exp(3*x - 3*C1), -1) - 4)/8),
+                    Eq(f(x), S.Zero),
+                ],
+                'slow': True,
+            },
+            '1st_autonomous_explicit_dep_03': {
+                'eq': f(x).diff(x)**2 + f(x).diff(x) - f(x),
+                'sol': [
+                    Eq(f(x), (LambertW(2*exp(x - C1)) + 2)*LambertW(2*exp(x - C1))/4),
+                    Eq(f(x), (LambertW(-2*exp(x - C1)) + 2)*LambertW(-2*exp(x - C1))/4),
+                    Eq(f(x), (LambertW(-2*exp(x - C1), -1) + 2)*LambertW(-2*exp(x - C1), -1)/4),
+                    Eq(f(x), S.Zero),
+                ],
+                'slow': True,
+            },
+            '1st_autonomous_explicit_dep_04': {
+                'eq': f(x).diff(x)**2 - f(x),
+                'sol': [
+                    Eq(f(x), (C1 + x/2)**2),
+                    Eq(f(x), S.Zero),
+                ],
+            },
+            '1st_autonomous_explicit_dep_05': {
+                'eq': log(f(x).diff(x)) + f(x).diff(x) - f(x),
+                'sol': [
+                    Eq(f(x), log(1/LambertW(exp(C1 - x))) + 1/LambertW(exp(C1 - x))),
+                ],
+            },
+            '1st_autonomous_explicit_dep_06': {
+                'eq': a*f(x).diff(x)**3 + b*f(x).diff(x) - f(x),
+                'sol': [
+                    Eq(f(x), sqrt(3)*b*sqrt(b*LambertW(3*a*exp(S(2)/b*(x - C1))/b)/a)*(LambertW(3*a*exp(S(2)/b*(x - C1))/b) + 3)/9),
+                    Eq(f(x), sqrt(3)*b*sqrt(b*LambertW(3*a*exp(S(2)/b*(x - C1))/b)/a)*(-LambertW(3*a*exp(S(2)/b*(x - C1))/b) - 3)/9),
+                    Eq(f(x), S.Zero),
+                ],
+                'slow': True,
+            },
+        },
+    }
+
+
+@_add_example_keys
 def _get_examples_ode_sol_2nd_2F1_hypergeometric():
     return {
             'hint': "2nd_hypergeometric",
@@ -2967,6 +3077,7 @@ def _get_all_examples():
     _get_examples_ode_sol_nth_linear_constant_coeff_homogeneous +\
     _get_examples_ode_sol_1st_homogeneous_coeff_best +\
     _get_examples_ode_sol_1st_homogeneous_coeff_subs_dep_div_indep +\
-    _get_examples_ode_sol_linear_coefficients
+    _get_examples_ode_sol_linear_coefficients +\
+    _get_examples_ode_sol_1st_autonomous_explicit_dep
 
     return all_examples

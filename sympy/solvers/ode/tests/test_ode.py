@@ -5,8 +5,8 @@ from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.special.bessel import besselj, bessely
-from sympy.functions.elementary.complexes import (im, re)
-from sympy.functions.elementary.exponential import (exp, log)
+from sympy.functions.elementary.complexes import (Abs, im, re)
+from sympy.functions.elementary.exponential import (LambertW, exp, log)
 from sympy.functions.elementary.hyperbolic import acosh
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import (atan2, cos, sin, tan)
@@ -21,10 +21,10 @@ from sympy.solvers.ode import (classify_ode,
 from sympy.solvers.ode.subscheck import checkodesol
 from sympy.solvers.ode.ode import (classify_sysode,
     constant_renumber, constantsimp, get_numbered_constants, solve_ics,
-    _get_constant_solutions)
+    _get_constant_solutions, SingleODEProblem)
 
 from sympy.solvers.ode.nonhomogeneous import _undetermined_coefficients_match
-from sympy.solvers.ode.single import LinearCoefficients
+from sympy.solvers.ode.single import FirstAutonomousExplicitDep, LinearCoefficients
 from sympy.solvers.deutils import ode_order
 from sympy.testing.pytest import XFAIL, raises, slow, SKIP
 from sympy.utilities.misc import filldedent
@@ -1199,3 +1199,207 @@ def test_issue_29827():
 
     ode = Eq(Derivative(f(x), x), f(x)*(1 - f(x)))
     assert dsolve(ode, f(x), ics={f(0): 0}) == Eq(f(x), 0)
+
+
+def test_issue_31841():
+    p = f(x).diff(x)
+    eq = p**5 + p - f(x)
+    assert classify_ode(eq, f(x)) == ('1st_autonomous_explicit_dep', 'lie_group')
+    sol = dsolve(eq, f(x))
+    expected = [
+        Eq(f(x), S(5)**(S(3)/4)*(LambertW(5*exp(4*x - 4*C1)) + 5)*LambertW(5*exp(4*x - 4*C1))**(S(1)/4)/25),
+        Eq(f(x), S(5)**(S(3)/4)*(-LambertW(5*exp(4*x - 4*C1)) - 5)*LambertW(5*exp(4*x - 4*C1))**(S(1)/4)/25),
+        Eq(f(x), S.Zero),
+    ]
+    assert sol == expected
+    assert checkodesol(eq, sol) == [(True, 0), (True, 0), (True, 0)]
+
+
+def test_lambertw_special_case_removal():
+    eq = (f(x) - LambertW(x))*(x*(1 + f(x))*f(x).diff(x) - f(x))
+    assert dsolve(eq, f(x)) == Eq(f(x), LambertW(C1*x))
+
+
+def test_1st_autonomous_explicit_dep_ics_quintic():
+    p = f(x).diff(x)
+    sol_q = dsolve(p**5 + p - f(x), f(x), ics={f(0): 2})
+    assert abs(sol_q.rhs.subs(x, 0).evalf() - 2) < 1e-12
+    assert checkodesol(p**5 + p - f(x), sol_q, f(x)) == (True, 0)
+
+
+def test_1st_autonomous_explicit_dep_ics_quadratic():
+    p = f(x).diff(x)
+    sol_quad = dsolve(p**2 + p - f(x), f(x), ics={f(0): 0})
+    assert len(sol_quad) == 2
+    assert Eq(f(x), S.Zero) in sol_quad
+    assert any(s.has(LambertW(-2*exp(x - 2), -1)) for s in sol_quad)
+
+
+@slow
+def test_1st_autonomous_explicit_dep_ics_quartic():
+    p = f(x).diff(x)
+    eq = p**4 + p - f(x)
+    sol_quartic = dsolve(eq, f(x), ics={f(0): 0})
+    assert len(sol_quartic) == 2
+    assert Eq(f(x), S.Zero) in sol_quartic
+    nonconst = [s for s in sol_quartic if s != Eq(f(x), S.Zero)]
+    assert len(nonconst) == 1
+    assert nonconst[0].has(LambertW(-4*exp(3*x - 4), -1))
+    assert checkodesol(eq, nonconst[0], f(x)) == (True, 0)
+    assert abs(nonconst[0].rhs.subs(x, 0).evalf()) < 1e-12
+
+
+@slow
+def test_1st_autonomous_explicit_dep_multi_branch_fallback():
+    p = f(x).diff(x)
+    H = 5*p**6 + 3*p**2
+    sol = dsolve((f(x) - H)*(f(x) + H), f(x), hint='1st_autonomous_explicit_dep')
+    assert len(sol) == 13
+    assert Eq(f(x), S.Zero) in sol
+
+
+def test_1st_autonomous_explicit_dep_mixed_branch_ics():
+    p = f(x).diff(x)
+    sol = dsolve(
+        (f(x) - p**2)*(f(x) - exp(p)),
+        f(x),
+        hint='1st_autonomous_explicit_dep',
+        ics={f(0): 1},
+        simplify=False,
+    )
+    assert Eq(f(x), (x/2 - 1)**2) in sol
+    assert Eq(f(x), (x/2 + 1)**2) in sol
+    assert Eq(f(x), S.One) in sol
+    assert len(sol) == 3
+
+
+def test_1st_autonomous_explicit_dep_const_branch():
+    p = f(x).diff(x)
+    eq = (f(x) - 1)*(f(x) - p**2)
+    sol = dsolve(eq, f(x), hint='1st_autonomous_explicit_dep')
+    assert Eq(f(x), S.One) in sol
+    assert Eq(f(x), S.Zero) in sol
+    assert Eq(f(x), (C1 + x/2)**2) in sol
+    assert len(sol) == 3
+    sol_ics = dsolve(eq, f(x), hint='1st_autonomous_explicit_dep', ics={f(0): 1})
+    assert Eq(f(x), S.One) in sol_ics
+    assert Eq(f(x), (x/2 - 1)**2) in sol_ics
+    assert Eq(f(x), (x/2 + 1)**2) in sol_ics
+    assert len(sol_ics) == 3
+
+    sol_par = dsolve(p**2 - f(x), f(x), hint='1st_autonomous_explicit_dep', ics={f(0): 0})
+    assert set(sol_par) == {Eq(f(x), x**2/4), Eq(f(x), S.Zero)}
+
+
+def test_1st_autonomous_explicit_dep_const_validation_and_coeff_zero():
+    p = f(x).diff(x)
+    eq_den = (f(x) - 1)*(f(x) - p**2)/p
+    sol_den = dsolve(eq_den, f(x), hint='1st_autonomous_explicit_dep')
+    assert sol_den == Eq(f(x), (C1 + x/2)**2)
+    sol_den_ics = dsolve(eq_den, f(x), hint='1st_autonomous_explicit_dep', ics={f(0): 1})
+    assert set(sol_den_ics) == {Eq(f(x), (x/2 - 1)**2), Eq(f(x), (x/2 + 1)**2)}
+
+    eq_coeff = p*f(x) - p**2
+    assert '1st_autonomous_explicit_dep' not in classify_ode(eq_coeff, f(x))
+    sol_coeff_ics = dsolve(eq_coeff, f(x), ics={f(0): 1})
+    assert set(sol_coeff_ics) == {Eq(f(x), S.One), Eq(f(x), exp(x))}
+
+    eq_nl_slope = p*(f(x) - p**2)*(f(x) - p**3)
+    assert '1st_autonomous_explicit_dep' not in classify_ode(eq_nl_slope, f(x))
+    assert Eq(f(x), C1) in dsolve(eq_nl_slope, f(x))
+
+    a = Symbol('a')
+    assert '1st_autonomous_explicit_dep' not in classify_ode(
+        (p + exp(exp(p)) - a)*f(x) - 1, f(x)
+    )
+
+    eq_partial_abs = (f(x) - p**2)*(f(x) - Abs(p))
+    assert '1st_autonomous_explicit_dep' not in classify_ode(eq_partial_abs, f(x))
+
+    eq_complex = p - I*p**2 - f(x)
+    sol_complex = dsolve(
+        eq_complex, f(x), hint='1st_autonomous_explicit_dep', ics={f(0): 0}, simplify=False
+    )
+    assert len(sol_complex) == 2
+    assert Eq(f(x), S.Zero) in sol_complex
+    assert any(s.has(LambertW(-2*exp(x - 2), -1)) for s in sol_complex)
+    assert checkodesol(eq_complex, sol_complex, f(x)) == [(True, 0), (True, 0)]
+
+
+def test_1st_autonomous_explicit_dep_unhandled_septic():
+    p = f(x).diff(x)
+    raises(
+        NotImplementedError,
+        lambda: dsolve(p**7 + p**2 - f(x), f(x), hint='1st_autonomous_explicit_dep'),
+    )
+
+
+@slow
+def test_1st_autonomous_explicit_dep_complex_quintic_ics():
+    p = f(x).diff(x)
+    sol_quintic_imag = dsolve(
+        p**5 + p - f(x),
+        f(x),
+        hint='1st_autonomous_explicit_dep',
+        ics={f(0): 2*I},
+        simplify=False,
+    )
+    assert not isinstance(sol_quintic_imag, list)
+    assert sol_quintic_imag.has(I*LambertW(5*exp(4*x + 5))**(S(1)/4))
+    assert abs(sol_quintic_imag.rhs.subs(x, 0).evalf() - 2*I) < 1e-12
+    assert checkodesol(p**5 + p - f(x), sol_quintic_imag, f(x)) == (True, 0)
+
+
+def test_1st_autonomous_explicit_dep_explicit_only():
+    p = f(x).diff(x)
+    assert '1st_autonomous_explicit_dep' not in classify_ode(sqrt(f(x)) - p, f(x))
+    assert '1st_autonomous_explicit_dep' not in classify_ode(sqrt(f(x)) - p**2 + 2, f(x))
+    assert '1st_autonomous_explicit_dep' not in classify_ode(
+        (f(x) - p**2)*(f(x)**5 + f(x) - p), f(x)
+    )
+    assert classify_ode(p**2 + p - f(x)**2, f(x)) == ('lie_group',)
+    assert len(dsolve(p**2 + p - f(x)**2, f(x), simplify=False)) == 2
+
+
+def test_1st_autonomous_explicit_dep_exact_lambertw_ics():
+    p = f(x).diff(x)
+    v = -Rational(1, 4) + Rational(1, 10**22)
+    sol_v = dsolve(p**2 + p - f(x), f(x), ics={f(0): v}, simplify=False)
+    assert len(sol_v) == 2
+    assert any(s.has(LambertW(-Rational(50000000001, 50000000000)*exp(x - Rational(50000000001, 50000000000)), -1)) for s in sol_v)
+    assert any(s.has(LambertW(-Rational(49999999999, 50000000000)*exp(x - Rational(49999999999, 50000000000)))) for s in sol_v)
+
+
+def test_1st_autonomous_explicit_dep_symbolic_lambertw_ics():
+    p = f(x).diff(x)
+    a_nz = Symbol('a', real=True, nonzero=True)
+    s1 = FirstAutonomousExplicitDep(SingleODEProblem(p**3 + p - f(x), f(x), x))
+    assert s1.matches()
+    s1.get_general_solution()
+    assert s1._solve_ics({f(0): a_nz**3 + a_nz}) is None
+
+    s_mixed = FirstAutonomousExplicitDep(
+        SingleODEProblem((f(x) - p**3 - p)*(f(x) - a_nz**3 - a_nz), f(x), x)
+    )
+    assert s_mixed.matches()
+    s_mixed.get_general_solution()
+    assert s_mixed._solve_ics({f(0): a_nz**3 + a_nz}) is None
+
+    a_pos = Symbol('a', positive=True)
+    s1p = FirstAutonomousExplicitDep(SingleODEProblem(p**3 + p - f(x), f(x), x))
+    assert s1p.matches()
+    s1p.get_general_solution()
+    sol_pos = s1p._solve_ics({f(0): a_pos**3 + a_pos})
+    assert sol_pos is not None and len(sol_pos) == 1
+    assert sol_pos[0].has(LambertW(3*a_pos**2*exp(3*a_pos**2 + 2*x)))
+
+    a_real = Symbol('a', real=True)
+    s2 = FirstAutonomousExplicitDep(SingleODEProblem(p**2 + p - f(x), f(x), x))
+    assert s2.matches()
+    s2.get_general_solution()
+    assert s2._solve_ics({f(0): (a_real**2 - 1)/4}) is None
+
+    s6 = FirstAutonomousExplicitDep(SingleODEProblem(p**6 + p - f(x), f(x), x))
+    assert s6.matches()
+    s6.get_general_solution()
+    raises(NotImplementedError, lambda: s6._solve_ics({f(0): a_pos**6 + a_pos}))

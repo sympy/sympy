@@ -243,7 +243,7 @@ from sympy.core.traversal import bottom_up, preorder_traversal
 
 from sympy.logic.boolalg import (BooleanAtom, BooleanTrue,
                                 BooleanFalse)
-from sympy.functions import exp, log, sqrt
+from sympy.functions import exp, LambertW, log, re, sqrt
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.integrals.integrals import Integral
 from sympy.polys import (Poly, terms_gcd, PolynomialError, lcm)
@@ -289,6 +289,7 @@ allhints = (
     "almost_linear",
     "linear_coefficients",
     "separable_reduced",
+    "1st_autonomous_explicit_dep",
     "1st_power_series",
     "lie_group",
     "nth_linear_constant_coeff_homogeneous",
@@ -702,6 +703,14 @@ def _helper_simplify(eq, hint, match, simplify=True, ics=None, **kwargs):
         if len(rv) == 1:
             rv = rv[0]
     if ics and 'power_series' not in hint:
+        if isinstance(solvefunc, SingleODESolver) and hasattr(solvefunc, '_solve_ics'):
+            ic_sols = solvefunc._solve_ics(ics)
+            if ic_sols is not None:
+                if simplify and len(ic_sols) > 1:
+                    ic_sols = _remove_redundant_solutions(eq, ic_sols, order, func.args[0])
+                if len(ic_sols) == 1:
+                    return ic_sols[0]
+                return ic_sols
         rv1 = []
         if not isinstance(rv, list):
             rv = [rv]
@@ -2743,6 +2752,89 @@ def _remove_redundant_solutions(eq, solns, order, var):
 
     return unique_solns
 
+def _has_distinct_lambertw_signs(soln1, soln2, eq, var):
+    if (
+        not (isinstance(soln1, Equality) and isinstance(soln2, Equality))
+        or soln1.lhs != soln2.lhs
+        or not (soln1.rhs.has(LambertW) and soln2.rhs.has(LambertW))
+    ):
+        return False
+
+    eq_syms = eq.free_symbols
+    all_constants = (soln1.free_symbols | soln2.free_symbols).difference(eq_syms)
+
+    def _extract_sign_info(expr):
+        w_subs = {}
+        branches = set()
+        k_val = None
+        k_sign = None
+        all_real_k = True
+        for w in expr.atoms(LambertW):
+            if len(w.args) not in (1, 2):
+                return None
+            branches.add(w.args[1] if len(w.args) == 2 else S.Zero)
+            factors = Mul.make_args(w.args[0])
+            exp_sum = S.Zero
+            coeff_factors = []
+            for fac in factors:
+                if isinstance(fac, exp):
+                    exp_sum += fac.args[0]
+                else:
+                    coeff_factors.append(fac)
+            if not exp_sum.has(var):
+                return None
+            coeff = Mul(*coeff_factors)
+            if coeff.has(var) or not coeff.free_symbols.isdisjoint(all_constants) or coeff.is_zero is True:
+                return None
+            k = diff(exp_sum, var)
+            if k.has(var) or not k.free_symbols.isdisjoint(all_constants) or k.is_zero is True:
+                return None
+            if k.is_real is not True:
+                all_real_k = False
+            else:
+                cur_sign = k.is_positive
+                if k_sign is None:
+                    k_sign = cur_sign
+                elif k_sign != cur_sign:
+                    return None
+            if k_val is None:
+                k_val = k
+            elif k_val != k:
+                k_val = False
+            w_subs[w] = Dummy('w', positive=True)
+        if not w_subs:
+            return None
+        reduced = expr.subs(w_subs)
+        if reduced.has(var) or not reduced.free_symbols.isdisjoint(all_constants):
+            return None
+        re_part = reduced if reduced.is_real is True else re(reduced)
+        sign_val = None
+        if all_real_k:
+            if re_part.is_positive is True:
+                sign_val = S.One
+            elif re_part.is_negative is True:
+                sign_val = S.NegativeOne
+        return (sign_val, k_sign if all_real_k else None, k_val, list(w_subs.values()), reduced, branches)
+
+    info1 = _extract_sign_info(soln1.rhs)
+    info2 = _extract_sign_info(soln2.rhs)
+    if info1 is None or info2 is None:
+        return False
+    sign1, k_sign1, k1, ws1, red1, branches1 = info1
+    sign2, k_sign2, k2, ws2, red2, branches2 = info2
+    if branches1 != branches2:
+        return True
+    if sign1 is not None and sign2 is not None and k_sign1 == k_sign2 and sign1 == -sign2:
+        return True
+    if len(ws1) == 1 and len(ws2) == 1 and k1 is not False and k1 == k2:
+        w = Dummy('w')
+        r1 = red1.subs(ws1[0], w)
+        r2 = red2.subs(ws2[0], w)
+        if r1.has(w) and expand(r1 + r2).is_zero:
+            return True
+    return False
+
+
 def _is_special_case_of(soln1, soln2, eq, order, var):
     r"""
     True if soln1 is found to be a special case of soln2 wrt some value of the
@@ -2761,9 +2853,15 @@ def _is_special_case_of(soln1, soln2, eq, order, var):
     # means that some value of the constants in sol1 is a special case of
     # sol2 corresponding to a particular choice of the integration constants.
 
+    if _has_distinct_lambertw_signs(soln1, soln2, eq, var):
+        return False
+
     # In case the solution is in implicit form we subtract the sides
     soln1 = soln1.rhs - soln1.lhs
     soln2 = soln2.rhs - soln2.lhs
+
+    if soln1 == soln2:
+        return True
 
     # Work for the series solution
     if soln1.has(Order) and soln2.has(Order):
@@ -2807,6 +2905,9 @@ def _is_special_case_of(soln1, soln2, eq, order, var):
     # Sometimes returns a dict and sometimes a list of dicts
     if isinstance(constant_solns, dict):
         constant_solns = [constant_solns]
+
+    if all(any(c.has(var) for c in cs.values()) for cs in constant_solns):
+        return False
 
     # after solving the issue 17418, maybe we don't need the following checksol code.
     for constant_soln in constant_solns:
