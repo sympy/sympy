@@ -3,7 +3,7 @@ from __future__ import annotations
 from math import prod
 from typing import TYPE_CHECKING, overload
 
-from sympy.core import sympify
+from sympy.core import S, sympify
 from sympy.core.evalf import pure_complex
 from sympy.core.sorting import ordered
 from sympy.polys.domains import ZZ, QQ, ZZ_I, QQ_I, EX
@@ -102,13 +102,28 @@ if TYPE_CHECKING:
     )
 
 
+def _is_supported_algebraic(expr):
+    from sympy.functions.elementary.exponential import exp
+    from sympy.functions.elementary.trigonometric import cos, cot, csc, sec, sin, tan
+    from sympy.polys.rootoftools import CRootOf
+
+    if (expr.is_Rational or expr.is_AlgebraicNumber or expr is S.ImaginaryUnit
+            or expr is S.GoldenRatio or expr is S.TribonacciConstant):
+        return True
+    if expr.is_Add or expr.is_Mul or expr.is_Pow:
+        return all(_is_supported_algebraic(arg) for arg in expr.args)
+    return expr.__class__ in (sin, cos, tan, sec, csc, cot, exp, CRootOf)
+
+
 def _construct_simple(coeffs, opt):
     """Handle simple domains, e.g.: ZZ, QQ, RR and algebraic domains. """
     rationals = floats = complexes = algebraics = False
     float_numbers = []
 
     if opt.extension is True:
-        is_algebraic = lambda coeff: coeff.is_number and coeff.is_algebraic
+        is_algebraic = lambda coeff: (
+            coeff.is_number and coeff.is_algebraic and _is_supported_algebraic(coeff)
+        )
     else:
         is_algebraic = lambda coeff: False
 

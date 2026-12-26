@@ -2608,3 +2608,12 @@ def test_dsolve_linsystem_symbol():
     sol1 = [Eq(f(x), -C1*eps*cos(eps*x) - C2*eps*sin(eps*x)),
             Eq(g(x), -C1*eps*sin(eps*x) + C2*eps*cos(eps*x))]
     assert checksysodesol(eq1, sol1) == (True, [0, 0])
+
+
+def test_issue_22226():
+    t = Symbol('t')
+    x1, y1 = symbols('x1 y1', cls=Function)
+    eqs = [Eq(y1(t).diff(t), 1), Eq(x1(t).diff(t), 1)]
+    assert dsolve_system(eqs, ics={x1(0): 1, y1(0): 2}, doit=True) == [
+        [Eq(y1(t), t + 2), Eq(x1(t), t + 1)]
+    ]
