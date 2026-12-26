@@ -1380,6 +1380,14 @@ tan (x)\
     assert pretty(expr) == ascii_str
     assert upretty(expr) == ucode_str
 
+    expr = Rational(1, 2)**n
+    assert pretty(expr) == "     n\n(1/2) "
+    assert upretty(expr) == "     n\n(1/2) "
+
+    expr = Rational(-1, 2)**n
+    assert pretty(expr) == "      n\n(-1/2) "
+    assert upretty(expr) == "      n\n(-1/2) "
+
 
 @_both_exp_pow
 def test_pretty_functions():

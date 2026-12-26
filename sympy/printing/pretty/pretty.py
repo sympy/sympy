@@ -2217,23 +2217,14 @@ class PrettyPrinter(Printer):
             else:
                 return prettyForm(str(p))/prettyForm(str(q))
         else:
-            return None
+            binding = prettyForm.NEG if p < 0 else prettyForm.DIV
+            return prettyForm(f"{p}/{q}", binding=binding)
 
     def _print_Rational(self, expr):
-        result = self.__print_numer_denom(expr.p, expr.q)
-
-        if result is not None:
-            return result
-        else:
-            return self.emptyPrinter(expr)
+        return self.__print_numer_denom(expr.p, expr.q)
 
     def _print_Fraction(self, expr):
-        result = self.__print_numer_denom(expr.numerator, expr.denominator)
-
-        if result is not None:
-            return result
-        else:
-            return self.emptyPrinter(expr)
+        return self.__print_numer_denom(expr.numerator, expr.denominator)
 
     def _print_ProductSet(self, p):
         if len(p.sets) >= 1 and not has_variety(p.sets):
