@@ -705,6 +705,53 @@ def test_diff():
     assert Sum(x, (x, 1, 2)).diff(y) == 0
 
 
+def test_issue_31943():
+    # Partial sums of binomial(n, k) with a symbolic upper limit must give
+    # the right values when the limit is replaced by an integer.
+    k, m = symbols('k m', integer=True)
+    n = Symbol('n', integer=True)
+
+    def partial(f, lo, hi):
+        return Sum(f, (k, lo, hi)).doit()
+
+    for top in (1, 6):
+        s = summation(binomial(top, k), (k, 0, m))
+        for j in range(-1, top + 3):
+            assert (s.subs(m, j) - partial(binomial(top, k), 0, j)).equals(0)
+
+    # other lower limits, including reversed limits (m < lower limit)
+    for lo in (1,):
+        s = summation(binomial(6, k), (k, lo, m))
+        for j in range(lo - 2, 9):
+            assert (s.subs(m, j) - partial(binomial(6, k), lo, j)).equals(0)
+
+    # upper limits that are linear expressions in the symbol
+    s = summation(binomial(6, k), (k, 0, m + 1))
+    assert (s.subs(m, 2) - 42).equals(0)
+
+    # related sums affected by the same problem
+    s = summation(binomial(6, k)/(k + 1), (k, 0, m))
+    for j in range(0, 8):
+        assert (s.subs(m, j) - partial(binomial(6, k)/(k + 1), 0, j)).equals(0)
+    s = summation(k*binomial(6, k), (k, 0, m))
+    for j in range(0, 8):
+        assert (s.subs(m, j) - partial(k*binomial(6, k), 0, j)).equals(0)
+
+    # symbolic n is unchanged and still correct after substitution
+    s = summation(binomial(n, k), (k, 0, m))
+    assert (s.subs({n: 6, m: 3}) - 42).equals(0)
+    assert (s.subs({n: 4, m: 2}) - 11).equals(0)
+
+    # upper limits that are affine in several symbols
+    p = symbols('p', integer=True)
+    s = summation(binomial(6, k), (k, 0, m + p))
+    assert (s.subs({m: 3, p: 0}) - 42).equals(0)
+    for i in range(-1, 8):
+        for j in (-3, 0, 2):
+            d = s.subs({m: i - j, p: j}) - partial(binomial(6, k), 0, i)
+            assert d.equals(0)
+
+
 def test_hypersum():
     assert simplify(summation(x**n/fac(n), (n, 1, oo))) == -1 + exp(x)
     assert summation((-1)**n * x**(2*n) / fac(2*n), (n, 0, oo)) == cos(x)
