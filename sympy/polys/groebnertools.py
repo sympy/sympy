@@ -10,10 +10,17 @@ from sympy.polys.polyerrors import DomainError
 from sympy.polys.polyconfig import query
 
 
-def _is_coupled_system(seq, ring):
-    """Return True if ``seq`` has at least ``ngens`` non-constant generators
-    coupling at least 3 variables in a single connected component."""
+def _is_coupled_system(seq, ring, max_gens=6):
+    """Return True if ``seq`` is a small, moderately determined coupled system
+    (``ngens <= nonzero <= 2 * ngens``, ``3 <= ngens <= max_gens``) with
+    non-constant generators coupling at least 3 variables in one component.
+
+    Large or heavily overdetermined systems (e.g. graph-coloring ideals) can
+    blow up under ``grevlex`` while collapsing quickly under direct ``lex``.
+    """
     ngens = ring.ngens
+    if ngens < 3 or ngens > max_gens:
+        return False
     zero_monom = ring.zero_monom
     parent = list(range(ngens))
 
@@ -30,6 +37,8 @@ def _is_coupled_system(seq, ring):
         if poly.LM == zero_monom:
             return False
         nonzero += 1
+        if nonzero > 2 * ngens:
+            return False
         vars_in_poly = set()
         for monom in poly.monoms():
             for i, exp in enumerate(monom):
@@ -133,7 +142,7 @@ def groebner(seq, ring, method=None):
 
     if (
         ring.order == lex
-        and ring.ngens >= 3
+        and 3 <= ring.ngens <= 6
         and ring.domain.is_Field
         and ring.domain.is_Exact
         and _is_coupled_system(seq, ring)

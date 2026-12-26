@@ -593,3 +593,17 @@ def test_groebner_fglm_issue_30609():
     sys_rr = [xr**2 + yr + zr - 1, yr**2 + xr + zr - 1, zr**2 + xr + yr - 1]
     assert not R_rr.domain.is_Exact
     assert groebner(sys_rr, R_rr) == _buchberger(sys_rr, R_rr)
+
+    # Large (ngens > 6) and heavily overdetermined (> 2 * ngens) systems stay on the direct path
+    # because grevlex can delay elimination and blow up intermediate S-polynomial queues.
+    R_lg, xs = xring([f"v{i}" for i in range(7)], QQ, lex)
+    sys_lg = [xs[i] * xs[(i + 1) % 7] - 1 for i in range(7)]
+    assert _is_coupled_system(sys_lg, R_lg) is False
+
+    R_ov, ox, oy, oz = ring("x,y,z", QQ, lex)
+    sys_ov = [
+        ox + oy + oz, ox**2 + oy, oy**2 + oz, oz**2 + ox,
+        ox*oy + 1, oy*oz + 1, oz*ox + 1,
+    ]
+    assert len(sys_ov) > 2 * R_ov.ngens
+    assert _is_coupled_system(sys_ov, R_ov) is False
