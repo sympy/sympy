@@ -381,8 +381,7 @@ def test_linearize_rolling_disc_lagrange():
 def test_permutation_matrix_rejects_mismatched_vectors():
     q1, q2, q3 = symbols('q1 q2 q3')
 
-    # Different lengths (with duplicates, so the old set check passed and
-    # matrix assignment raised an IndexError instead).
+    # Mismatched lengths, with duplicate symbols present.
     raises(ValueError,
            lambda: permutation_matrix([q1, q2], [q1, q2, q1]))
 
