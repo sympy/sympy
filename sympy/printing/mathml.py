@@ -209,8 +209,8 @@ class MathMLContentPrinter(MathMLPrinterBase):
             return lastProcessed
         x = self.dom.createElement('apply')
         x.appendChild(self.dom.createElement('plus'))
-        while plusNodes:
-            x.appendChild(plusNodes.pop(0))
+        for node in plusNodes:
+            x.appendChild(node)
         return x
 
     def _print_Piecewise(self, expr):

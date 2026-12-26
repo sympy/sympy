@@ -11,6 +11,8 @@ methods of the quantum classes, which were found to be inconsistent.
 THIS IS EXPERIMENTAL.
 """
 from __future__ import annotations
+from collections import deque
+
 from sympy.core.basic import Basic
 from sympy.core.expr import Expr
 from sympy.core.mul import Mul
@@ -213,13 +215,13 @@ def _postprocess_state_mul(expr):
     to extend the algorithm to have the entire tuple go back into the args for
     further transformation.
     """
-    args = list(expr.args)
+    args = deque(expr.args)
     result = []
 
     # Continue as long as we have at least 2 elements
     while len(args) > 1:
         # Get first two elements
-        first = args.pop(0)
+        first = args.popleft()
         second = args[0]  # Look at second element without popping yet
 
         transformed = _transform_state_pair(first, second)
@@ -229,9 +231,9 @@ def _postprocess_state_mul(expr):
             result.append(first)
         else:
             # This item was transformed, pop and discard
-            args.pop(0)
+            args.popleft()
             # The last item goes back to be transformed again
-            args.insert(0, transformed[-1])
+            args.appendleft(transformed[-1])
             # All other items go directly into the result
             result.extend(transformed[:-1])
 

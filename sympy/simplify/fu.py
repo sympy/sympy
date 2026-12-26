@@ -1,5 +1,5 @@
 from __future__ import annotations
-from collections import defaultdict
+from collections import defaultdict, deque
 
 from sympy.core.add import Add
 from sympy.core.cache import cacheit
@@ -1192,6 +1192,7 @@ def TRmorrie(rv):
         for a in args:
             c = args[a]
             c.sort()
+            c = args[a] = deque(c)
             while c:
                 k = 0
                 cc = ci = c[0]
@@ -1217,7 +1218,7 @@ def TRmorrie(rv):
                             c.remove(cc)
                     new.append(newarg**take)
                 else:
-                    b = cos(c.pop(0)*a)
+                    b = cos(c.popleft()*a)
                     other.append(b**coss[b])
 
         if new:
@@ -1288,7 +1289,7 @@ def TR14(rv, first=True):
             process.append((g, e.is_Number, e, f, si, a))
 
         # sort them to get like terms next to each other
-        process = list(ordered(process))
+        process = deque(ordered(process))
 
         # keep track of whether there was any change
         nother = len(other)
@@ -1297,7 +1298,7 @@ def TR14(rv, first=True):
         keys = (g, t, e, f, si, a) = list(range(6))
 
         while process:
-            A = process.pop(0)
+            A = process.popleft()
             if process:
                 B = process[0]
 
@@ -1305,7 +1306,7 @@ def TR14(rv, first=True):
                     # both exponents are numbers
                     if A[f] == B[f]:
                         if A[si] != B[si]:
-                            B = process.pop(0)
+                            B = process.popleft()
                             take = min(A[e], B[e])
 
                             # reinsert any remainder
@@ -1313,11 +1314,11 @@ def TR14(rv, first=True):
                             if B[e] != take:
                                 rem = [B[i] for i in keys]
                                 rem[e] -= take
-                                process.insert(0, rem)
+                                process.appendleft(rem)
                             elif A[e] != take:
                                 rem = [A[i] for i in keys]
                                 rem[e] -= take
-                                process.insert(0, rem)
+                                process.appendleft(rem)
 
                             if isinstance(A[f], cos):
                                 t = sin
@@ -1330,7 +1331,7 @@ def TR14(rv, first=True):
                     # both exponents are equal symbols
                     if A[f] == B[f]:
                         if A[si] != B[si]:
-                            B = process.pop(0)
+                            B = process.popleft()
                             take = A[e]
                             if isinstance(A[f], cos):
                                 t = sin

@@ -34,9 +34,7 @@ def load(s):
     pComment = re.compile(r'c.*')
     pStats = re.compile(r'p\s*cnf\s*(\d*)\s*(\d*)')
 
-    while len(lines) > 0:
-        line = lines.pop(0)
-
+    for line in lines:
         # Only deal with lines that aren't comments
         if not pComment.match(line):
             m = pStats.match(line)
