@@ -3009,6 +3009,12 @@ def test_matrix_norm():
     M = Matrix(3, 3, [1, 3, 0, -2, -1, 0, 3, 9, 6])
     assert M.norm(1) == 13
 
+    # issue 31979
+    M = Matrix([[1, 2, 3], [4, 5, 6], [7, 8, 10]])
+    p = x**3 - 304*x**2 + 244*x - 9
+    assert M.norm(2) == sqrt(RootOf(p, 2))
+    assert M.norm(-2) == sqrt(RootOf(p, 0))
+
 
 def test_condition_number():
     x = Symbol('x', real=True)
@@ -3027,6 +3033,11 @@ def test_condition_number():
 
     #issue 10782
     assert Matrix([]).condition_number() == 0
+
+    # issue 31979
+    M = Matrix([[1, 2, 3], [4, 5, 6], [7, 8, 10]])
+    p = x**3 - 304*x**2 + 244*x - 9
+    assert M.condition_number() == sqrt(RootOf(p, 2)) / sqrt(RootOf(p, 0))
 
 
 def test_equality():

@@ -76,7 +76,8 @@ from .eigen import (
     _is_diagonalizable, _diagonalize,
     _is_positive_definite, _is_positive_semidefinite,
     _is_negative_definite, _is_negative_semidefinite, _is_indefinite,
-    _jordan_form, _left_eigenvects, _singular_values)
+    _jordan_form, _left_eigenvects, _singular_values,
+    _singular_values_comparable)
 
 from .decompositions import (
     _rank_decomposition, _cholesky, _LDLdecomposition,
@@ -4459,7 +4460,7 @@ class MatrixBase(Printable):
 
         if not self:
             return self.zero
-        singularvalues = self.singular_values()
+        singularvalues = _singular_values_comparable(self)
         return Max(*singularvalues) / Min(*singularvalues)
 
     def copy(self) -> Self:
@@ -5328,11 +5329,11 @@ class MatrixBase(Printable):
 
             elif ord == 2:  # Spectral Norm
                 # Maximum singular value
-                return Max(*self.singular_values())
+                return Max(*_singular_values_comparable(self))
 
             elif ord == -2:
                 # Minimum singular value
-                return Min(*self.singular_values())
+                return Min(*_singular_values_comparable(self))
 
             elif ord is S.Infinity:   # Infinity Norm - Maximum row sum
                 m = self.applyfunc(abs)
