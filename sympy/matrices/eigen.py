@@ -1598,9 +1598,14 @@ def _singular_values(M):
     """
 
     if M.rows >= M.cols:
-        valmultpairs = M.H.multiply(M).eigenvals()
+        gram = M.H.multiply(M)
     else:
-        valmultpairs = M.multiply(M.H).eigenvals()
+        gram = M.multiply(M.H)
+
+    # Cubic and quartic formulas can obscure the reality of the eigenvalues
+    # with complex radicals. Over the rationals, use isolated roots instead.
+    radicals = gram._rep.domain not in (ZZ, QQ)
+    valmultpairs = gram.eigenvals(cubics=radicals, quartics=radicals)
 
     # Expands result from eigenvals into a simple list
     vals = []
