@@ -339,3 +339,14 @@ def test_parallel_axis():
                           ixy=-m * a * b)
     assert not P.is_rigidbody
     assert Ip == Ip_expected
+
+
+def test_kinetic_energy():
+    N = ReferenceFrame("N")
+    A = Body("A")
+    B = Body("B", frame=N)
+
+    A.frame.set_ang_vel(N, 0)
+    A.masscenter.set_vel(N, 5 * N.x)
+
+    assert A.kinetic_energy(B) == A.mass * 25 / 2
