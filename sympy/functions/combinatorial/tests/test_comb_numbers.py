@@ -1095,14 +1095,15 @@ def test_nC_nP_nT():
     # http://oeis.org/A008275
     assert [stirling(n, k, signed=1)
         for n in range(10) for k in range(1, n + 1)] == [
-            1, -1,
-            1, 2, -3,
-            1, -6, 11, -6,
-            1, 24, -50, 35, -10,
-            1, -120, 274, -225, 85, -15,
-            1, 720, -1764, 1624, -735, 175, -21,
-            1, -5040, 13068, -13132, 6769, -1960, 322, -28,
-            1, 40320, -109584, 118124, -67284, 22449, -4536, 546, -36, 1]
+            1,
+            -1, 1,
+            2, -3, 1,
+            -6, 11, -6, 1,
+            24, -50, 35, -10, 1,
+            -120, 274, -225, 85, -15, 1,
+            720, -1764, 1624, -735, 175, -21, 1,
+            -5040, 13068, -13132, 6769, -1960, 322, -28, 1,
+            40320, -109584, 118124, -67284, 22449, -4536, 546, -36, 1]
     # https://en.wikipedia.org/wiki/Stirling_numbers_of_the_first_kind
     assert  [stirling(n, k, kind=1)
         for n in range(10) for k in range(n+1)] == [
@@ -1165,6 +1166,62 @@ def test_nC_nP_nT():
     assert sum(_AOP_product(t)[i] for i in range(55)) == 58212000
     raises(ValueError, lambda: _multiset_histogram({1:'a'}))
 
+def test_stirling_sum_rewrite():
+    from sympy import Sum
+    from sympy.functions.combinatorial.numbers import stirling
+    n = Symbol('n')
+    for k in range(8):
+        expr = stirling(n, k).rewrite(Sum)
+        for i in range(8):
+            assert expr.subs(n, i).doit() == stirling(i, k)
+
+def test_stirling_harmonic_rewrite():
+    from sympy import harmonic
+    from sympy.functions.combinatorial.numbers import stirling
+    n = Symbol('n')
+    for k in range(5):
+        expr = stirling(n, k, kind=1).rewrite(harmonic)
+        assert expr.subs(n, 0) == (S.One if k == 0 else S.Zero)
+    for k in range(1, 8):
+        expr = stirling(n, k, kind=1).rewrite(harmonic)
+        for i in range(8):
+            assert expr.subs(n, i) == stirling(i, k, kind=1)
+
+def test_stirling_expand_func():
+    from sympy import S, Poly, binomial, expand_func, symbols
+    from sympy.functions.combinatorial.numbers import stirling
+    n, k, offset = symbols('n k offset')
+    # up to a factorial factor, these are the https://en.wikipedia.org/wiki/Stirling_polynomials#Stirling_convolution_polynomials
+    polynomials = [
+        [S.One, (3*n - 1)/4, n * (n - 1)/2, (15*n**3 - 30*n**2 + 5*n + 2)/48],
+        [S.One, (3*n - 5)/4, (n-2)*(n-3)/2, (15*n**3 - 150*n**2 + 485*n - 502)/48]
+    ]
+
+    for kind, polys in enumerate(polynomials,start=1):
+        for m, p in enumerate(polys, 1):
+            expr = stirling(n, n - m, kind=kind)
+            # do not perform polynomial expansion unless asked to
+            assert expr.func is stirling
+
+            expanded = expand_func(expr)
+            assert expanded == binomial(n, m + 1)*p
+            assert Poly(expanded, n).degree() == 2*m
+            # these are roots of the binomial(n, m + 1) factor
+            for i in range(m + 1):
+                assert expanded.subs(n, i) == 0
+            # check that expand_func agrees with direct computation
+            for i in range(m + 1, m + 6):
+                assert expanded.subs(n, i) == stirling(i, i - m, kind=kind)
+    # signed version of that
+    for m, p in enumerate(polynomials[0], 1):
+        expanded = expand_func(stirling(n, n - m, signed=True))
+        assert expanded == (-1)**m * binomial(n, m + 1)*p
+        for i in range(m + 1, m + 6):
+            assert expanded.subs(n, i) == stirling(i, i - m, signed=True)
+
+    # do not expand when n - k is unknown
+    assert expand_func(expr := stirling(n, k)) == expr
+    assert expand_func(expr := stirling(n, n - offset)) == expr
 
 def test_PR_14617():
     from sympy.functions.combinatorial.numbers import nT
