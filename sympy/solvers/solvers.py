@@ -367,6 +367,65 @@ def checksol(f, symbol, sol=None, **flags):
     # TODO: improve solution testing
 
 
+def _is_roundoff_residual(e, sol, res):
+    """Return True if ``res`` is a floating-point roundoff residual.
+
+    A candidate obtained from an inexact (``Float``-containing) equation can
+    leave a small nonzero residual when substituted back, e.g. for
+    ``log(x + y) - 0.1``. Such a residual is accepted when it is negligible
+    compared with the magnitude of the largest substituted term or the
+    numerical conditioning of the equation, at the precision of the floats
+    involved. Otherwise a genuinely nonzero residual, such as that of
+    ``sqrt(x + y) + 1e-12`` (which cannot vanish), would be mistaken for
+    roundoff. For a symbolic residual, compare coefficients of a shared
+    nonzero factor instead of evaluating at an arbitrary point.
+    """
+    if not res.has(Float):
+        return False
+    e = factor_terms(e)
+    indep, e = e.as_independent(*sol, as_Add=False)
+    if indep is not S.One:
+        if indep.is_zero is not False:
+            return False
+        res = e.subs(sol)
+    if res.is_zero is not False:
+        return False
+    sol_eval = sol
+    if res.free_symbols - set(sol):
+        # The residual still contains free parameters. Compare its numeric
+        # coefficient with the terms of the equation only when the residual
+        # and every term share a provably nonzero symbolic factor; otherwise
+        # the decision is left inconclusive.
+        coeff, common = expand_mul(res).as_coeff_Mul()
+        if not common.free_symbols or common.is_zero is not False:
+            return False
+        ratios = [expand_mul(t.subs(sol))/common
+                  for t in Add.make_args(expand_mul(e))]
+        if any(v.is_number is not True or v.is_finite is not True
+               for v in ratios):
+            return False
+        prec = min([53] + [f._prec for f in res.atoms(Float) | e.atoms(Float)])
+        return abs(coeff) <= 8 * S(2)**(1 - prec) * max(
+            abs(v.evalf()) for v in ratios)
+    if res.is_number is not True or res.is_finite is not True:
+        return False
+    res_val = abs(res.evalf())
+    prec = 53
+    for f in res.atoms(Float) | e.atoms(Float):
+        prec = min(prec, f._prec)
+    scale = S.Zero
+    for t in Add.make_args(expand_mul(e)):
+        val = t.subs(sol_eval).evalf()
+        if val.is_number is not True or val.is_finite is not True:
+            return False
+        scale = max(scale, abs(val))
+    for s in sol:
+        val = (s*e.diff(s)).subs(sol_eval).evalf()
+        if val.is_number is True and val.is_finite is True:
+            scale = max(scale, abs(val))
+    return res_val <= 8 * S(2)**(1 - prec) * scale
+
+
 def _reject_by_denominator(d, sol, **flags):
     """Return True if a solution makes a captured denominator invalid.
 
@@ -1857,6 +1916,20 @@ def _solve_system(exprs, symbols, **flags):
     for j, g in enumerate(exprs):
         dens.update(_simple_dens(g, symbols))
         i, d = _invert(g, *symbols)
+        # A tiny positive target of acos can round its cosine to an endpoint
+        # before the linear solve, losing the information needed to verify
+        # the candidate. Recompose the cosine at extra precision when the
+        # target is a Float strictly inside (0, pi).
+        if (check and i.is_Float and abs(i) == Float(1, precision=i._prec)
+                and g.is_Add and g.has(acos)):
+            target = acos(d) - g
+            if (target.is_Float and target.is_positive
+                    and (S.Pi - target).is_positive):
+                # Convert the stored Float exactly and keep guard bits in
+                # the result, or the cosine rounds back to the endpoint.
+                n = max(0, -target._mpf_[2] - target._mpf_[3] + 1)
+                bits = min(4096, 2 * (target._prec + n) + 16)
+                i = cos(Float(Rational(target), precision=bits))
         if d in symbols:
             if linear:
                 linear = solve_linear(g, 0, [d])[0] == d
@@ -2064,6 +2137,21 @@ def _solve_system(exprs, symbols, **flags):
     if check and not linear:
         result = [r for r in result
             if not any(checksol(e, r, **flags) is False for e in exprs)]
+    elif check:
+        # Inversion can introduce extraneous roots even when the transformed
+        # system is linear, so check the original non-polynomial equations
+        # and reject candidates with a known nonzero residual.
+        to_check = [e for e in exprs if not e.is_polynomial(*symbols)]
+        if to_check:
+            verified = []
+            for r in result:
+                for e in to_check:
+                    res = e.subs(r)
+                    if res.is_zero is False and not _is_roundoff_residual(e, r, res):
+                        break
+                else:
+                    verified.append(r)
+            result = verified
 
     result = [r for r in result if r]
     return linear, result

@@ -2805,6 +2805,90 @@ def test_issue_25849():
     assert solve([x*a - x*b, eq], x) == {x: 0}
 
 
+def test_issue_31880():
+    # Inversion can introduce extraneous roots even when the transformed
+    # system is linear, so candidates must still be checked.
+    x, y = symbols('x y', real=True)
+    assert solve([sqrt(x + y) + 2, x - y], (x, y)) == []
+    assert solve([atan(x + y) - pi, x - y], (x, y)) == []
+    assert solve([sqrt(x + y) - 2, x - y], (x, y)) == {x: 2, y: 2}
+    assert solve([atan(x + y), x - y], (x, y)) == {x: 0, y: 0}
+
+
+def test_issue_31880_conditional():
+    x, y, a = symbols('x y a', real=True)
+    assert solve([sqrt(x + y) + sqrt(2)/10**12, x - y], (x, y)) == []
+    # Preserve the conditional candidate, which is valid for a <= 0.
+    assert solve([sqrt(x + y) + a, x - y], (x, y)) == {x: a**2/2, y: a**2/2}
+
+
+def test_issue_31880_inexact():
+    sol = solve([log(x + y) - 0.1, x - y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert sol[x] == sol[y]
+    assert abs(sol[x] - 0.552585459037824) < 1e-12
+
+
+def test_issue_31880_inexact_extraneous():
+    # A small float constant does not make an infeasible equation feasible,
+    # so a residual of that size is not float roundoff.
+    for val in ('1e-10', '1e-12', '1e-16'):
+        a = Float(val)
+        assert solve([sqrt(x + y) + a, x - y], (x, y), rational=False) == []
+        sol = solve([sqrt(x + y) - a, x - y], (x, y), rational=False)
+        assert set(sol) == {x, y}
+        assert sol[x] == sol[y]
+
+
+def test_issue_31880_inexact_scale():
+    sol = solve([exp(x + y) - 1e20, x - y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert sol[x] == sol[y]
+    assert abs(sol[x] - 23.025850929940457) < 1e-12
+    sol = solve([pi*(log(x + y) - 0.1), x - y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert sol[x] == sol[y]
+    assert abs(sol[x] - 0.552585459037824) < 1e-12
+    sol = solve([log(49.0*x + y), y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert abs(sol[x] - 1/49.0) < 1e-12
+    assert abs(sol[y]) < 1e-12
+
+
+def test_issue_31880_inexact_symbolic_factor():
+    a = symbols('a', positive=True)
+    sol = solve([a*(log(x + y) - 0.1), x - y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert sol[x] == sol[y]
+    assert abs(sol[x] - 0.552585459037824) < 1e-12
+
+
+def test_issue_31880_inexact_symbolic_target():
+    # A residual proportional to a free parameter is also roundoff.
+    a = symbols('a', positive=True)
+    sol = solve([sqrt(49.0*x + y) - a, y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert sol[y] == 0
+    assert abs(sol[x].subs(a, 2) - 4/49.0) < 1e-12
+
+
+def test_issue_31880_inexact_precision():
+    # The tolerance follows the precision of the Float input.
+    sol = solve([log(x + y) - Float('0.1', 6), x - y], (x, y),
+        rational=False)
+    assert set(sol) == {x, y}
+    assert sol[x] == sol[y]
+    assert abs(sol[x] - 0.552585) < 1e-6
+
+
+def test_issue_31880_inexact_conditioning():
+    # Large coordinates inflate the conditioning scale, but a real nonzero
+    # residual must still be rejected.
+    a, b = Float('0.01'), Float('1e6')
+    assert solve([sqrt(x + y) + a, x - y - b], (x, y), rational=False) == []
+    assert solve([sqrt(x + y) - a, x - y - b], (x, y), rational=False) != []
+
+
 def test_issue_31879():
     z = Symbol('z', complex=True)
     w = Symbol('w')
@@ -2829,3 +2913,28 @@ def test_issue_23603():
     assert solve(g(2*x + 1) - 3, x) == [f(3)/2 - S.Half]
     assert checksol(g(x) - 1, x, f(1)) is None
     assert checksol(g(x) - 1, x, f(1), numerical=False) is None
+
+
+def test_issue_31880_inexact_symbolic_parameter():
+    # A symbolic target is checked through its coefficients rather than by
+    # choosing a probe point that may violate the parameter assumptions.
+    a = symbols('a', negative=True)
+    for target in (log(1 - a), log(1 - 1/a)):
+        sol = solve([sqrt(49.0*x + y) - target, y], (x, y),
+            rational=False)
+        assert set(sol) == {x, y}
+        assert sol[y] == 0
+        assert solve([sqrt(49.0*x + y) + target, y], (x, y),
+            rational=False) == []
+
+
+def test_issue_31880_inexact_acos_endpoint():
+    # A tiny positive acos target rounds its cosine to 1; recompute the
+    # cosine at extra precision instead of rejecting the valid candidate.
+    t = Float('1e-8')
+    sol = solve([acos(x + y) - t, x - y], (x, y), rational=False)
+    assert set(sol) == {x, y}
+    assert sol[x] == sol[y]
+    assert 2*sol[x] < 1
+    assert abs((acos(2*Rational(sol[x])) - Rational(t)).evalf(60)) < 1e-23
+    assert solve([acos(x + y) + t, x - y], (x, y), rational=False) == []
