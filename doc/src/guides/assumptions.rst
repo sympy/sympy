@@ -8,13 +8,10 @@ This page outlines the core assumptions system in SymPy. It explains what the
 core assumptions system is, how the assumptions system is used and what the
 different assumptions predicates mean.
 
-.. note:: This page describes the core assumptions system also often referred
-   to as the "old assumptions" system. There is also a "new assumptions"
-   system which is described elsewhere. Note that the system described here is
-   actually the system that is widely used in SymPy. The "new assumptions"
-   system is not really used anywhere in SymPy yet and the "old assumptions"
-   system will not be removed. At the time of writing (SymPy 1.7) it is
-   still recommended for users to use the old assumption system.
+.. note:: This guide covers the core (or "old") assumptions system, which
+   uses properties such as ``x.is_positive``. This is the system used throughout
+   SymPy. For queries such as ``ask(Q.positive(x))``, see the
+   :ref:`reference for the "new" assumptions system <assumptions_module>`.
 
 Firstly we consider what happens when taking the square root of the square of
 a concrete integer such as $2$ or $-2$:
