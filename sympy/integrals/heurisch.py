@@ -13,7 +13,7 @@ from sympy.core.numbers import Rational, pi, I
 from sympy.core.relational import Eq, Ne
 from sympy.core.singleton import S
 from sympy.core.sorting import ordered
-from sympy.core.traversal import iterfreeargs
+from sympy.core.traversal import iterargs, iterfreeargs
 
 from sympy.functions import exp, sin, cos, tan, cot, asin, atan
 from sympy.functions import log, sinh, cosh, tanh, coth, asinh
@@ -33,6 +33,7 @@ from sympy.utilities.iterables import uniq
 
 from sympy.polys import quo, gcd, lcm, factor_list, cancel, PolynomialError
 from sympy.polys.monomials import itermonomials
+from sympy.polys.polyerrors import CoercionFailed
 from sympy.polys.polyroots import root_factors
 
 from sympy.polys.rings import PolyRing
@@ -317,6 +318,26 @@ def _prune_generators(F, denom, numers, inactive):
             return numers
         numers = {w: d for w, d in numers.items() if w not in remove}
         inactive = inactive | remove
+
+
+def _use_algebraic_field(coeffs):
+    """Return whether the coefficients generate a small field of radicals."""
+    # Each distinct q-th root increases the degree by at most a factor of q.
+    # Computing the exact degree can be as expensive as building the field.
+    degree = 1
+    for a in uniq(t for c in coeffs for t in iterargs(c)):
+        if a.is_Rational or a.is_Add or a.is_Mul:
+            continue
+        if a is I:
+            degree *= 2
+        elif a.is_Pow and a.base.is_Rational and a.exp.is_Rational:
+            degree *= a.exp.q
+        else:
+            return False
+        # Allow up to four independent square roots.
+        if degree > 16:
+            return False
+    return degree > 1
 
 
 def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
@@ -770,15 +791,20 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
             find_non_syms(raw_numer)
         except PolynomialError:
             return None
-        else:
-            ground, _ = construct_domain(non_syms, field=True)
 
+        coeffs = list(non_syms)
+        extension = True if _use_algebraic_field(coeffs) else None
+        ground, elements = construct_domain(coeffs, field=True, extension=extension)
         coeff_ring = PolyRing(poly_coeffs, ground)
         # Inactive generators still constrain the coefficient equations.
         ring = PolyRing(V, coeff_ring)
+        # Lift the converted coefficients from K to K[coeffs][V] once.
+        poly_mapping = dict(zip(V, ring.gens))
+        for expr, elem in zip(coeffs, elements):
+            poly_mapping[expr] = ring.ground_new(coeff_ring.ground_new(elem))
         try:
-            numer = ring.from_expr(raw_numer)
-        except ValueError:
+            numer = ring._rebuild_expr(raw_numer, poly_mapping)
+        except (CoercionFailed, ValueError):
             raise PolynomialError
         solution = solve_lin_sys(numer.coeffs(), coeff_ring, _raw=False)
 
