@@ -1752,7 +1752,9 @@ def is_ge(lhs, rhs, assumptions=None):
     >>> is_le(a, b)
     True
     """
-    from sympy.assumptions.wrapper import AssumptionsWrapper, is_extended_nonnegative
+    from sympy.assumptions import Q, ask
+    from sympy.assumptions.wrapper import (
+        is_extended_nonnegative, is_extended_real, is_infinite)
 
     if not (isinstance(lhs, Expr) and isinstance(rhs, Expr)):
         raise TypeError("Can only compare inequalities with Expr")
@@ -1770,11 +1772,51 @@ def is_ge(lhs, rhs, assumptions=None):
                 n2 = float(n2)
             return n2 >= 0
 
-        _lhs = AssumptionsWrapper(lhs, assumptions)
-        _rhs = AssumptionsWrapper(rhs, assumptions)
-        if _lhs.is_extended_real and _rhs.is_extended_real:
-            if (_lhs.is_infinite and _lhs.is_extended_positive) or (_rhs.is_infinite and _rhs.is_extended_negative):
+        if is_extended_real(lhs, assumptions) and is_extended_real(rhs, assumptions):
+            if lhs.is_Symbol and lhs == rhs:
                 return True
+
+            def _is_finite(expr):
+                if expr.is_finite is not None or assumptions is None:
+                    return expr.is_finite
+                return ask(Q.finite(expr), assumptions)
+
+            def _is_real(expr):
+                if expr.is_real is not None or assumptions is None:
+                    return expr.is_real
+                return ask(Q.real(expr), assumptions)
+
+            lhs_inf = is_infinite(lhs, assumptions)
+            if lhs_inf:
+                lhs_pos = lhs.is_extended_positive if assumptions is None else ask(Q.extended_positive(lhs), assumptions)
+                if lhs_pos:
+                    return True
+            rhs_inf = is_infinite(rhs, assumptions)
+            if rhs_inf:
+                rhs_neg = rhs.is_extended_negative if assumptions is None else ask(Q.extended_negative(rhs), assumptions)
+                if rhs_neg:
+                    return True
+            if not (_is_finite(lhs) is True and _is_finite(rhs) is True):
+                L = lhs.as_coefficients_dict()
+                R = rhs.as_coefficients_dict()
+                non_finite = [
+                    (term, L[term])
+                    for term in set(L).intersection(R)
+                    if term is not S.One and L[term] == R[term] and _is_finite(term) is not True
+                ]
+                if non_finite:
+                    if len(non_finite) == 1:
+                        term, coeff = non_finite[0]
+                        if (term.is_Symbol and coeff.is_real and coeff.is_nonzero
+                                and is_extended_real(term, assumptions)):
+                            rem_lhs = lhs - coeff * term
+                            rem_rhs = rhs - coeff * term
+                            if _is_real(rem_lhs) is True and _is_real(rem_rhs) is True:
+                                if is_infinite(term, assumptions) is True:
+                                    return True
+                                if is_extended_nonnegative(rem_lhs - rem_rhs, assumptions) is True:
+                                    return True
+                    return None
             diff = lhs - rhs
             if diff is not S.NaN:
                 rv = is_extended_nonnegative(diff, assumptions)
