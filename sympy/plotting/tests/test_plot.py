@@ -1175,8 +1175,8 @@ def test_plot3d_plot_contour_arguments():
     p = plot3d(x + y)
     assert isinstance(p[0], SurfaceOver2DRangeSeries)
     assert p[0].expr == x + y
-    assert p[0].ranges[0] == (x, -10, 10) or (y, -10, 10)
-    assert p[0].ranges[1] == (x, -10, 10) or (y, -10, 10)
+    assert len(p[0].ranges) == 2
+    assert set(p[0].ranges) == {(x, -10, 10), (y, -10, 10)}
     assert p[0].get_label(False) == "x + y"
     assert p[0].rendering_kw == {}
 
@@ -1196,13 +1196,13 @@ def test_plot3d_plot_contour_arguments():
     # multiple expressions
     p = plot3d(x + y, x * y)
     assert p[0].expr == x + y
-    assert p[0].ranges[0] == (x, -10, 10) or (y, -10, 10)
-    assert p[0].ranges[1] == (x, -10, 10) or (y, -10, 10)
+    assert len(p[0].ranges) == 2
+    assert set(p[0].ranges) == {(x, -10, 10), (y, -10, 10)}
     assert p[0].get_label(False) == "x + y"
     assert p[0].rendering_kw == {}
     assert p[1].expr == x * y
-    assert p[1].ranges[0] == (x, -10, 10) or (y, -10, 10)
-    assert p[1].ranges[1] == (x, -10, 10) or (y, -10, 10)
+    assert len(p[1].ranges) == 2
+    assert set(p[1].ranges) == {(x, -10, 10), (y, -10, 10)}
     assert p[1].get_label(False) == "x*y"
     assert p[1].rendering_kw == {}
 
@@ -1273,8 +1273,8 @@ def test_plot3d_parametric_surface_arguments():
     p = plot3d_parametric_surface(x + y, cos(x + y), sin(x + y))
     assert isinstance(p[0], ParametricSurfaceSeries)
     assert p[0].expr == (x + y, cos(x + y), sin(x + y))
-    assert p[0].ranges[0] == (x, -10, 10) or (y, -10, 10)
-    assert p[0].ranges[1] == (x, -10, 10) or (y, -10, 10)
+    assert len(p[0].ranges) == 2
+    assert set(p[0].ranges) == {(x, -10, 10), (y, -10, 10)}
     assert p[0].get_label(False) == "(x + y, cos(x + y), sin(x + y))"
     assert p[0].rendering_kw == {}
 
@@ -1293,13 +1293,13 @@ def test_plot3d_parametric_surface_arguments():
         (x + y, cos(x + y), sin(x + y)),
         (x - y, cos(x - y), sin(x - y), "test"))
     assert p[0].expr == (x + y, cos(x + y), sin(x + y))
-    assert p[0].ranges[0] == (x, -10, 10) or (y, -10, 10)
-    assert p[0].ranges[1] == (x, -10, 10) or (y, -10, 10)
+    assert len(p[0].ranges) == 2
+    assert set(p[0].ranges) == {(x, -10, 10), (y, -10, 10)}
     assert p[0].get_label(False) == "(x + y, cos(x + y), sin(x + y))"
     assert p[0].rendering_kw == {}
     assert p[1].expr == (x - y, cos(x - y), sin(x - y))
-    assert p[1].ranges[0] == (x, -10, 10) or (y, -10, 10)
-    assert p[1].ranges[1] == (x, -10, 10) or (y, -10, 10)
+    assert len(p[1].ranges) == 2
+    assert set(p[1].ranges) == {(x, -10, 10), (y, -10, 10)}
     assert p[1].get_label(False) == "test"
     assert p[1].rendering_kw == {}
 
