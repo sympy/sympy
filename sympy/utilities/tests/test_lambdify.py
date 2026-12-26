@@ -2371,3 +2371,34 @@ def test_issue_28803_jointrandonsymbol_recursion():
 def test_frac_math():
     f = lambdify(x, [2*frac(x), -frac(x), frac(x)**2], 'math')
     assert f(1.75) == [1.5, -0.75, 0.5625]
+
+
+def test_issue_28620_elementwise_applyfunc():
+    if not numpy:
+        skip("numpy not installed.")
+    p = MatrixSymbol('p', 4, 1)
+    A = MatrixSymbol('A', 2, 2)
+    B = MatrixSymbol('B', 2, 2)
+    pv = numpy.arange(1.0, 5.0).reshape(4, 1)
+    Av = numpy.array([[1.0, 2.0], [3.0, 4.0]])
+    Bv = numpy.array([[0.5, 1.5], [2.5, 0.25]])
+
+    f = lambdify(p, p.applyfunc(lambda t: 2*t))
+    assert numpy.allclose(f(pv), 2*pv)
+    f = lambdify(A, A.applyfunc(lambda t: t**2))
+    assert numpy.allclose(f(Av), Av**2)
+    f = lambdify(A, A.T.applyfunc(sin))
+    assert numpy.allclose(f(Av), numpy.sin(Av.T))
+    f = lambdify(A, (A**2).applyfunc(exp))
+    assert numpy.allclose(f(Av), numpy.exp(Av @ Av))
+    f = lambdify((A, B), (A + B).applyfunc(log))
+    assert numpy.allclose(f(Av, Bv), numpy.log(Av + Bv))
+    f = lambdify((A, B), (A*B).applyfunc(cos))
+    assert numpy.allclose(f(Av, Bv), numpy.cos(Av @ Bv))
+    f = lambdify(A, A.applyfunc(sin).applyfunc(lambda t: t + 1))
+    assert numpy.allclose(f(Av), numpy.sin(Av) + 1)
+    f = lambdify(A, A.applyfunc(lambda t: S.Half))
+    assert numpy.allclose(f(Av), numpy.full((2, 2), 0.5))
+    assert f(Av).shape == (2, 2)
+    f = lambdify(A, A.applyfunc(lambda t: t + 1)[:1, :1])
+    assert numpy.allclose(f(Av), (Av + 1)[:1, :1])
