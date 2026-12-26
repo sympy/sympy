@@ -156,3 +156,8 @@ a:visited:hover {
     text-decoration-color: var(--color-link);
 }
 
+/* Center the sidebar container content (fixes #27885) */
+.sidebar-container {
+    margin: 0 auto;
+    align-items: center;
+}
