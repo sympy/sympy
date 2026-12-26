@@ -2,7 +2,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from sympy.core.basic import Basic
-from sympy.core.containers import (Dict, Tuple)
+from sympy.core.containers import (Dict, OrderedSet, Tuple)
 from sympy.core.numbers import Float, Integer, pi
 from sympy.core.kind import NumberKind
 from sympy.matrices.kind import MatrixKind
@@ -229,3 +229,12 @@ def test_Tuple_evalf():
     x, y, z = symbols('x y z')
     assert Tuple(x + y - z).evalf(
         subs={x: 1e16, y: 1, z: 1e16}) == Tuple(Float(1))
+
+
+def test_OrderedSet_discard():
+    s = OrderedSet([1, 2])
+    s.discard(5)
+    assert list(s) == [1, 2]
+    s.discard(1)
+    assert list(s) == [2]
+    raises(KeyError, lambda: s.remove(5))
