@@ -51,8 +51,8 @@ class GrayCode(Basic):
     """
 
     _skip = False
-    _current = 0
-    _rank = None
+    _current: str | int = 0
+    _rank: int | None = None
 
     def __new__(cls: type[GrayCode], n: Integer | int, *args: Any, **kw_args: Any) -> GrayCode:
         """
@@ -87,19 +87,27 @@ class GrayCode(Basic):
             raise ValueError(
                 'Gray code dimension must be a positive integer, not %i' % n)
         n = Integer(n)
-        args = (n,) + args
-        obj = Basic.__new__(cls, *args)
-        if 'start' in kw_args:
-            obj._current = kw_args["start"]
-            if len(obj._current) > n:
+        rank = 0
+        if args:
+            if len(args) > 1 or int(args[0]) != args[0]:
+                raise ValueError('Gray code rank must be a positive integer, '
+                'not %s' % (args,))
+            rank = int(args[0]) % (2**int(n))
+        elif 'start' in kw_args:
+            start = kw_args["start"]
+            if len(start) > n:
                 raise ValueError('Gray code start has length %i but '
-                'should not be greater than %i' % (len(obj._current), n))
+                'should not be greater than %i' % (len(start), n))
+            rank = int(gray_to_bin(start), 2)
         elif 'rank' in kw_args:
             if int(kw_args["rank"]) != kw_args["rank"]:
                 raise ValueError('Gray code rank must be a positive integer, '
                 'not %i' % kw_args["rank"])
-            obj._rank = int(kw_args["rank"]) % obj.selections
-            obj._current = obj.unrank(n, obj._rank)
+            rank = int(kw_args["rank"]) % (2**int(n))
+        obj_args: tuple[Integer, ...] = (n, Integer(rank)) if rank else (n,)
+        obj = Basic.__new__(cls, *obj_args)
+        obj._rank = rank
+        obj._current = obj.unrank(n, rank) if rank else 0
         return obj
 
     def next(self, delta: int = 1) -> GrayCode:
@@ -186,12 +194,14 @@ class GrayCode(Basic):
             start = GrayCode.unrank(self.n, hints["rank"])
         if start is not None:
             self._current = start
+            self._rank = None
         current = self.current
         graycode_bin = gray_to_bin(current)
         if len(graycode_bin) > self.n:
             raise ValueError('Gray code start has length %i but should '
             'not be greater than %i' % (len(graycode_bin), bits))
         self._current = int(current, 2)
+        self._rank = None
         graycode_int = int(''.join(graycode_bin), 2)
         for i in range(graycode_int, 1 << bits):
             if self._skip:
@@ -201,7 +211,9 @@ class GrayCode(Basic):
             bbtc = (i ^ (i + 1))
             gbtc = (bbtc ^ (bbtc >> 1))
             self._current = (self._current ^ gbtc)
+            self._rank = None
         self._current = 0
+        self._rank = None
 
     def skip(self):
         """
