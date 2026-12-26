@@ -1,4 +1,5 @@
 from __future__ import annotations
+from sympy.core.numbers import Rational
 from sympy.ntheory.elliptic_curve import EllipticCurve, EllipticCurvePoint
 
 
@@ -25,3 +26,36 @@ def test_elliptic_curve():
     # Issue 28529
     curv = EllipticCurve(0, 0, 0, 1, 1, 0)
     assert (curv(0,0,1) + -curv(0,0,1)).z == 0
+
+
+def test_torsion_points_general_weierstrass():
+    # Issue 31417: candidate generation assumed the short Weierstrass form
+    # and missed (or invented) torsion points on general models. The
+    # expected torsion subgroups below were checked against PARI/GP.
+    def coords(curve):
+        to_sympy = curve._domain.to_sympy
+        return {(to_sympy(p.x), to_sympy(p.y), to_sympy(p.z))
+                for p in curve.torsion_points()}
+
+    # y**2 - 2*x*y + 2*y = x**3 + 4*x, torsion subgroup Z/3
+    e = EllipticCurve(4, 0, a1=-2, a2=0, a3=2)
+    assert coords(e) == {(0, 0, 1), (0, -2, 1), (0, 1, 0)}
+    # [a1, a2, a3, a4, a6] = [-2, -1, 0, -5, -3], trivial torsion subgroup
+    e = EllipticCurve(-5, -3, a1=-2, a2=-1, a3=0)
+    assert coords(e) == {(0, 1, 0)}
+    # [a1, a2, a3, a4, a6] = [2, 0, 2, -1, 0], torsion subgroup Z/2
+    e = EllipticCurve(-1, 0, a1=2, a2=0, a3=2)
+    assert coords(e) == {(-1, 0, 1), (0, 1, 0)}
+    # Rational coefficients: y**2 = x**3 + x/4, torsion subgroup Z/4
+    e = EllipticCurve(Rational(1, 4), 0)
+    assert coords(e) == {(0, 0, 1), (Rational(1, 2), Rational(-1, 2), 1),
+                         (Rational(1, 2), Rational(1, 2), 1), (0, 1, 0)}
+    # Rational coefficients with a6 != 0: 11a2 (y**2 + y = x**3 - x**2
+    # - 10*x - 20) scaled by 1/2. Scaling the coefficients has to weight a6
+    # by u**6, otherwise the integral model is wrong. Torsion subgroup Z/5.
+    e = EllipticCurve(Rational(-5, 8), Rational(-5, 16),
+                      a2=Rational(-1, 4), a3=Rational(1, 8))
+    assert coords(e) == {(Rational(5, 4), Rational(5, 8), 1),
+                         (Rational(5, 4), Rational(-3, 4), 1),
+                         (4, Rational(15, 2), 1), (4, Rational(-61, 8), 1),
+                         (0, 1, 0)}
