@@ -373,6 +373,29 @@ def test_rot90():
     assert A.rot90() == A.rot90(-7) == A.rot90(-3) == Matrix(((3, 1), (4, 2)))
 
 
+def test_pow_one_and_rot90_return_copy():
+    # M**1
+    M = Matrix([[1, 2], [3, 4]])
+    P = M**1
+    assert P == M
+    P[0, 0] = 100
+    assert M[0, 0] == 1
+
+    # M**1.0
+    M = Matrix([[1, 2], [3, 4]])
+    P = M**1.0
+    assert P == M
+    P[0, 0] = 100
+    assert M[0, 0] == 1
+
+    # rot90(4)
+    M = Matrix([[1, 2], [3, 4]])
+    P = M.rot90(4)
+    assert P == M
+    P[0, 0] = 100
+    assert M[0, 0] == 1
+
+
 def test_subs():
     assert Matrix([[1, x], [x, 4]]).subs(x, 5) == Matrix([[1, 5], [5, 4]])
     assert Matrix([[x, 2], [x + y, 4]]).subs([[x, -1], [y, -2]]) == \
