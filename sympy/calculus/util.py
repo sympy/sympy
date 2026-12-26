@@ -238,7 +238,8 @@ def function_range(f, symbol, domain):
 
     if period is not None:
         if isinstance(domain, Interval):
-            if (domain.inf - domain.sup).is_infinite:
+            if (domain.sup - domain.inf).is_infinite or (
+                    domain.sup - domain.inf > period) is S.true:
                 domain = Interval(0, period)
         elif isinstance(domain, Union):
             for sub_dom in domain.args:
@@ -274,8 +275,7 @@ def function_range(f, symbol, domain):
                     vals += FiniteSet(f.subs(symbol, limit_point))
 
             if vals.inf == S.NegativeInfinity and vals.sup == S.Infinity:
-                range_int += S.Reals
-                continue
+                return S.Reals
 
             critical_points = solveset(f.diff(symbol), symbol, interval)
 
@@ -298,6 +298,8 @@ def function_range(f, symbol, domain):
             range_int += Interval(vals.inf, vals.sup, left_open, right_open)
         else:
             raise NotImplementedError("Unable to find range for the given domain.")
+        if range_int is S.Reals:
+            return range_int
 
     excluded = domain - intervals
     if isinstance(excluded, FiniteSet):
