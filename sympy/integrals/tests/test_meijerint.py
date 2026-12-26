@@ -708,6 +708,98 @@ def test_issue_6860():
     assert meijerint_indefinite(x**x**x, x) is None
 
 
+def test_issue_31365():
+    from sympy.core.function import diff, expand_complex
+    from sympy.core.symbol import Symbol
+    from sympy.series.limits import limit
+
+    for assumptions in ({}, {'real': True}, {'complex': True}):
+        xr = Symbol('x', **assumptions)
+        cases = [
+            ((xr - 1)**2*sqrt(xr)*sqrt(1 - xr), 5*pi/128),
+            ((1 - xr)*(xr - 1)**2*sqrt(xr)*sqrt(1 - xr), 7*pi/256),
+            (xr*(1 - xr)*(xr - 1)**2*sqrt(xr)*sqrt(1 - xr), 7*pi/1024),
+            (xr*(1 - xr)*diff((1 - xr)**2, xr)**2*sqrt(xr)*sqrt(1 - xr), 7*pi/256),
+            (4*xr*(1 - xr)**3*sqrt(xr)*sqrt(1 - xr), 7*pi/256),
+            ((xr - 1)**2*sqrt(xr)*sqrt(2 - 2*xr), 5*sqrt(2)*pi/128),
+            (4*xr*(1 - xr)*(xr - 1)**2*sqrt(xr)*sqrt(2 - 2*xr), 7*sqrt(2)*pi/256),
+        ]
+        for idx, (f, expected) in enumerate(cases):
+            F = meijerint_indefinite(f, xr)
+            assert F is not None
+            assert not F.has(Piecewise)
+            for pt in (-2, S.Half, 2):
+                assert cancel((F.diff(xr) - f).subs(xr, pt)) == 0
+            # Check endpoint continuity on representative unscaled and scaled cases
+            if idx in (0, 5):
+                for root in (S.Zero, S.One):
+                    val = F.subs(xr, root)
+                    assert cancel(limit(F, xr, root, '-') - val) == 0
+                    assert cancel(limit(F, xr, root, '+') - val) == 0
+            for opts in ({}, {'meijerg': True}):
+                assert integrate(f, (xr, 0, 1), **opts) == expected
+                assert integrate(f, (xr, 1, 0), **opts) == -expected
+
+    # Generalized opposite-sign rational linear roots
+    gen_cases = [
+        (sqrt(x + 1)*sqrt(1 - x), -1, 1, pi/2, (-2, S.Zero, 2)),
+        ((x - 2)**2*sqrt(x - 1)*sqrt(3 - x), 1, 3, pi/8, (S.Zero, 2, 4)),
+        (sqrt(2*x + 1)*sqrt(5 - 3*x), Rational(-1, 2), Rational(5, 3),
+         Rational(169, 288)*sqrt(6)*pi, (-2, S.One, 3)),
+    ]
+    for f, r1, r2, expected, pts in gen_cases:
+        F = meijerint_indefinite(f, x)
+        assert F is not None
+        for pt in pts:
+            assert simplify((F.diff(x) - f).subs(x, pt).expand()) == 0
+        assert cancel(integrate(f, (x, r1, r2)) - expected) == 0
+        assert cancel(integrate(f, (x, r2, r1)) + expected) == 0
+
+    # Purely algebraic case where log coefficient cancels
+    f_alg = (1 - 2*x)*sqrt(x)*sqrt(1 - x)
+    F_alg = meijerint_indefinite(f_alg, x)
+    assert not F_alg.has(log)
+    assert integrate(f_alg, (x, 0, 1)) == 0
+
+    # Non-real shift edge case (no TypeError on x < I)
+    xr = Symbol('x', real=True)
+    f_c = exp(I - xr)/sqrt(I - xr)
+    F_c = integrate(f_c, xr)
+    assert not F_c.has(Integral)
+    assert simplify(expand_complex((F_c.diff(xr) - f_c).subs(xr, 0))) == 0
+
+
+def test_two_root_matcher():
+    from sympy.integrals.meijerint import _integrate_sqrt_x_one_minus_x as primitive
+
+    n = 10**8
+    for f in (x**(-3*S.Half)*sqrt(1 - x), sqrt(x)*sqrt(x + 1),
+              sqrt(x - 1)*sqrt(-x), sqrt(x)*sqrt(x + 1)*sqrt(1 - x),
+              x**0.5*sqrt(1 - x), sqrt(x)*sqrt(y - x),
+              oo*sqrt(x)*sqrt(1 - x), -oo*sqrt(x)*sqrt(1 - x),
+              S.ComplexInfinity*sqrt(x)*sqrt(1 - x),
+              (1.0*x - n)*sqrt(x - n)*sqrt(n + 1 - x)):
+        assert primitive(f, x) is None
+
+    f = 1/(sqrt(x)*sqrt(1 - x))
+    assert primitive(f, x).diff(x).subs(x, S.Half).simplify() == 2
+    assert primitive(((x + 1)**2 - x**2 - 2*x - 1)*f, x) == 0
+    assert primitive(y*f, x) == y*primitive(f, x)
+
+    # Shifted exact primitive stays centered in u = (x - r1)/L (no catastrophic cancellation)
+    f_shift = (x - n)**2*sqrt(x - n)*sqrt(n + 1 - x)
+    F_shift = primitive(f_shift, x)
+    assert F_shift is not None
+    exact = simplify(F_shift.subs(x, n + S.Half) - F_shift.subs(x, n))
+    at_f64 = (F_shift.subs(x, n + 0.5) - F_shift.subs(x, float(n))).evalf(15)
+    assert abs(exact.evalf(15) - at_f64) < 1e-8
+
+    # Float-containing shifted integrand defers cleanly to fallback
+    g_float = (1.0*x - n)*sqrt(x - n)*sqrt(n + 1 - x)
+    val = integrate(g_float, (x, n, n + S.Half), meijerg=True)
+    assert abs((val - (pi/32 - S.One/24)).evalf()) < 1e-12
+
+
 def test_issue_7337():
     f = meijerint_indefinite(x*sqrt(2*x + 3), x).together()
     assert f == sqrt(2*x + 3)*(2*x**2 + x - 3)/5

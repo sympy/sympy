@@ -39,7 +39,7 @@ from sympy.core.function import (expand, expand_mul, expand_power_base,
                                  expand_trig, DefinedFunction, Function)
 from sympy.core.mul import Mul
 from sympy.core.intfunc import ilcm
-from sympy.core.numbers import Rational, pi
+from sympy.core.numbers import Float, Rational, pi
 from sympy.core.relational import Eq, Ne, _canonical_coeff
 from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.symbol import Dummy, symbols, Wild, Symbol
@@ -1650,6 +1650,79 @@ def _rewrite2(f, x):
                 return fac, po, g1[0], g2[0], cond
 
 
+def _integrate_sqrt_x_one_minus_x(f, x):
+    """Integrate ``P(x)*(a1*x + b1)**(m1 - 1/2)*(a2*x + b2)**(m2 - 1/2)``
+    for polynomial ``P``, integers ``m1, m2 >= 0``, and opposite-sign
+    rational linear factors with ordered roots ``-b1/a1 < -b2/a2``.
+
+    Maps ``u = (x - r1)/(r2 - r1)`` so both bases are positive rational
+    multiples of ``u`` and ``1 - u``, then evaluates via the backward
+    recurrence for ``J_k' = u**k/(sqrt(u)*sqrt(1 - u))`` with
+    ``J_0 = -2*I*log(sqrt(1 - u) + I*sqrt(u))``. For ``w = sqrt(1 - u) + I*sqrt(u)``,
+    ``w*(sqrt(1 - u) - I*sqrt(u)) = 1`` and ``w + 1/w = 2*sqrt(1 - u)``.
+    Because ``Re(sqrt(z)) >= 0`` on the principal branch, ``w`` never lies on
+    ``(-oo, 0]`` anywhere in ``C``. The logarithm therefore adds no branch cut;
+    the square roots retain their principal cuts on ``(-oo, r1]`` and
+    ``[r2, oo)``, so the primitive is holomorphic on the slit plane,
+    continuous at both real roots, and differentiates along ``x`` on all three
+    open real intervals without ``Piecewise``.
+    """
+    if f.has(Float, S.Infinity, S.NegativeInfinity, S.ComplexInfinity, S.NaN):
+        return None
+    factors = Mul.make_args(f)
+    roots = []
+    for i, term in enumerate(factors):
+        if not (term.is_Pow and term.exp.is_Rational
+                and term.exp.q == 2 and term.exp.p >= -1):
+            continue
+        b, ax = term.base.as_independent(x, as_Add=True)
+        a, rest = ax.as_coeff_mul(x)
+        if rest == (x,) and a.is_Rational and b.is_Rational and a:
+            roots.append((i, a, b, (term.exp.p + 1) // 2))
+    if len(roots) != 2:
+        return None
+    (i1, a1, b1, m1), (i2, a2, b2, m2) = roots
+    if a1 * a2 >= 0:
+        return None
+    if a1 < 0:
+        (i1, a1, b1, m1), (i2, a2, b2, m2) = (i2, a2, b2, m2), (i1, a1, b1, m1)
+    r1 = -b1 / a1
+    r2 = -b2 / a2
+    L = r2 - r1
+    if L <= 0:
+        return None
+    poly = Mul(*(term for k, term in enumerate(factors) if k not in (i1, i2)))
+    if not poly.is_polynomial(x):
+        return None
+    u_sym = Dummy('u')
+    q = (poly.subs(x, r1 + L*u_sym) * u_sym**m1 * (1 - u_sym)**m2).as_poly(u_sym)
+    if q is None:
+        return None
+    if q.is_zero:
+        return S.Zero
+    deg = q.degree()
+    u = (x - r1) / L
+    one_minus_u = (r2 - x) / L
+    # Reduce the highest remaining moment first. Each step leaves
+    # one lower moment and one radical term in u.
+    coeffs = q.all_coeffs()
+    log_coeff = coeffs[0]
+    terms = []
+    for k, c in zip(range(deg, 0, -1), coeffs[1:]):
+        terms.append(-log_coeff * u_sym**(k - 1) / k)
+        log_coeff = c + Rational(2*k - 1, 2*k) * log_coeff
+    alg_poly = Add(*terms)
+    scale = L * (a1 * L)**(m1 - S.Half) * ((-a2) * L)**(m2 - S.Half)
+    res = S.Zero
+    if log_coeff:
+        j0 = -2*S.ImaginaryUnit*log(sqrt(one_minus_u) + S.ImaginaryUnit*sqrt(u))
+        res += log_coeff * j0
+    if alg_poly:
+        v = sqrt(u) * sqrt(one_minus_u)
+        res += alg_poly.subs(u_sym, u) * v
+    return scale * res
+
+
 def meijerint_indefinite(f, x):
     """
     Compute an indefinite integral of ``f`` by rewriting it as a G function.
@@ -1664,6 +1737,10 @@ def meijerint_indefinite(f, x):
     -cos(x)
     """
     f = sympify(f)
+    if f.is_Mul:
+        primitive = _integrate_sqrt_x_one_minus_x(f, x)
+        if primitive is not None:
+            return primitive
     results = []
     for a in sorted(_find_splitting_points(f, x) | {S.Zero}, key=default_sort_key):
         res = _meijerint_indefinite_1(f.subs(x, x + a), x)
