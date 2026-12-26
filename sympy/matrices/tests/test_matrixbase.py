@@ -3009,6 +3009,13 @@ def test_matrix_norm():
     M = Matrix(3, 3, [1, 3, 0, -2, -1, 0, 3, 9, 6])
     assert M.norm(1) == 13
 
+def test_norm_negative_infinity_with_zero():
+    assert Matrix([0, 2]).norm(-oo) == 0
+    assert Matrix([2, 0]).norm(-oo) == 0
+    assert Matrix([[0, -2]]).norm(-oo) == 0
+    assert Matrix([0, 0]).norm(-oo) == 0
+    assert Matrix([-1, 2]).norm(-oo) == 1
+
 
 def test_condition_number():
     x = Symbol('x', real=True)

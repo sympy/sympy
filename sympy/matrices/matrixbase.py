@@ -5311,6 +5311,8 @@ class MatrixBase(Printable):
                 return Max(*[abs(i) for i in vals])
 
             elif ord is S.NegativeInfinity:  # min(abs(x))
+                if len(vals) < len(self):
+                    return S.Zero
                 return Min(*[abs(i) for i in vals])
 
             # Otherwise generalize the 2-norm, Sum(x_i**ord)**(1/ord)
