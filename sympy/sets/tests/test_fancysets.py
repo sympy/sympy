@@ -361,6 +361,25 @@ def test_Range_set():
     assert Range(oo, 1, -2).as_relational(x) == (x >= 3) & (x < oo)  & Eq(Mod(x + 1, -2), 0)
 
 
+def test_imageset_symbolic_range():
+    J, L = symbols('J L', integer=True, positive=True)
+    for r in (Range(J/L), Range(floor(J/L))):
+        assert imageset(lambda x: x, r) == r
+        assert imageset(lambda x: x + 1, r) == ImageSet(Lambda(x, x + 1), r)
+
+
+def test_imageset_symbolic_step():
+    m = Symbol('m', integer=True, positive=True)
+    r = Range(0, 1, m + 1)
+    assert imageset(lambda x: x, r) == r
+    assert imageset(lambda x: x + 1, r).subs(m, 1).doit() == FiniteSet(1)
+
+
+def test_imageset_empty_range():
+    assert imageset(lambda x: x, Range(0)) is S.EmptySet
+    assert imageset(lambda x: x + 1, Range(0)) is S.EmptySet
+
+
 def test_Range_symbolic():
     # symbolic Range
     xr = Range(x, x + 4, 5)
@@ -989,11 +1008,10 @@ def test_symbolic_Range():
 
 def test_issue_18400():
     n = Symbol('n', integer=True)
-    raises(ValueError, lambda: imageset(lambda x: x*2, Range(n)))
+    assert imageset(lambda x: x*2, Range(n)) == ImageSet(Lambda(x, 2*x), Range(n))
 
     n = Symbol('n', integer=True, positive=True)
-    # No exception
-    assert imageset(lambda x: x*2, Range(n)) == imageset(lambda x: x*2, Range(n))
+    assert imageset(lambda x: x*2, Range(n)) == ImageSet(Lambda(x, 2*x), Range(n))
 
 
 def test_ComplexRegion_intersect():
