@@ -10,7 +10,7 @@ from sympy.testing.pytest import raises
 from sympy.core.numbers import I
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
-from sympy.abc import x, y, z
+from sympy.abc import a, x, y, z
 
 from sympy.polys.matrices.linsolve import _linsolve
 from sympy.polys.solvers import PolyNonlinearError
@@ -111,3 +111,11 @@ def test__linsolve_deprecated():
         _linsolve([(x + y)**2 - x**2], [x]))
     raises(PolyNonlinearError, lambda:
         _linsolve([Eq((x + y)**2, x**2)], [x]))
+
+
+def test_issue_23775():
+    assert _linsolve([x*(y + 1)*(y - 1) - x*y**2 + x - 2], [x]) is None
+    z0 = (a + 1)**2 - a**2 - 2*a - 1
+    assert _linsolve([z0*x + y - 1], [x, y]) == {x: x, y: S.One}
+    assert _linsolve([z0*x - 1], [x, y]) is None
+    assert _linsolve([z0*x + z0*y], [x, y]) == {x: x, y: y}
