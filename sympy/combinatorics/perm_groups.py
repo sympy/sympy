@@ -1307,6 +1307,8 @@ class PermutationGroup(Basic):
         """
         factors = self.coset_factor(g, True)
         if not factors:
+            if not self._base and self.contains(g):
+                return 0
             return None
         rank = 0
         b = 1
