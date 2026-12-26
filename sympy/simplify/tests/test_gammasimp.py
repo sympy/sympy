@@ -90,6 +90,10 @@ def test_gammasimp():
 
     # issue 6153
     assert gammasimp(gamma(Rational(1, 4))/gamma(Rational(5, 4))) == 4
+    # negative proper rationals
+    assert gammasimp(gamma(Rational(-1, 4))/gamma(Rational(3, 4))) == -4
+    assert gammasimp(gamma(Rational(-3, 4))/gamma(Rational(1, 4))) == Rational(-4, 3)
+    assert gammasimp(gamma(Rational(-5, 4))/gamma(Rational(-1, 4))) == Rational(-4, 5)
 
     # was part of test_combsimp() in test_combsimp.py
     assert gammasimp(binomial(n + 2, k + S.Half)) == gamma(n + 3)/ \
