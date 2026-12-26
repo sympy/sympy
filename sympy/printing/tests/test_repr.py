@@ -108,6 +108,19 @@ def test_implemented_function():
     assert eval(srepr(implemented_function(g, lambda t: t + 1)), ENV) == g
 
 
+def test_Function_callbacks():
+    f = Function('f', fdiff=lambda self, i=1: 1)
+    assert srepr(f) == "Function('f')"
+    assert eval(srepr(f(x)), ENV) == Function('f')(x)
+
+    g = Function('g', real=True, nargs=1, tag=sin,
+                 eval=classmethod(lambda cls, t: None),
+                 fdiff=lambda self, i=1: 1)
+    expected = Function('g', real=True, nargs=1, tag=sin)
+    assert eval(srepr(g), ENV) == expected
+    assert eval(srepr(g(x)), ENV) == expected(x)
+
+
 def test_Heaviside():
     sT(Heaviside(x), "Heaviside(Symbol('x'))")
     sT(Heaviside(x, 1), "Heaviside(Symbol('x'), Integer(1))")

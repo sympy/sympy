@@ -8,7 +8,8 @@ relation eval(srepr(expr))=expr holds in an appropriate environment.
 from __future__ import annotations
 from typing import Any
 
-from sympy.core.function import AppliedUndef
+from sympy.core.basic import Basic
+from sympy.core.function import AppliedUndef, FunctionClass
 from sympy.core.mul import Mul
 from sympy.core.add import Add
 from sympy.external.mpmath import repr_dps, to_str as mlib_to_str
@@ -112,9 +113,14 @@ class ReprPrinter(Printer):
     def _print_FunctionClass(self, expr):
         if issubclass(expr, AppliedUndef):
             name = repr(expr.__name__)
-            kwargs = dict(sorted(getattr(expr, '_kwargs', {}).items()))
-            # implemented_function stores a Python callback that srepr cannot rebuild.
-            kwargs.pop('_imp_', None)
+            # Python callbacks cannot be reconstructed, but symbolic callables can.
+            kwargs = {}
+            for key, value in sorted(getattr(expr, '_kwargs', {}).items()):
+                if key == '_imp_' or isinstance(value, (classmethod, staticmethod)):
+                    continue
+                if callable(value) and not isinstance(value, (Basic, FunctionClass)):
+                    continue
+                kwargs[key] = value
             # A Symbol name merges extra assumptions without inferring more.
             # Passing them to a string name would infer additional assumptions.
             if 'commutative' in kwargs:
