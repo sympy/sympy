@@ -1,8 +1,10 @@
 from __future__ import annotations
-from sympy.core.function import expand, expand_func, expand_mul
+from sympy.core.function import (
+    diff, expand, expand_complex, expand_func, expand_mul)
 from sympy.core.numbers import (I, Rational, oo, pi)
 from sympy.core.singleton import S
 from sympy.core.sorting import default_sort_key
+from sympy.core.symbol import Symbol
 from sympy.functions.elementary.complexes import Abs, arg, re, unpolarify
 from sympy.functions.elementary.exponential import (exp, exp_polar, log)
 from sympy.functions.elementary.hyperbolic import cosh, acosh, sinh
@@ -14,11 +16,12 @@ from sympy.functions.special.gamma_functions import (gamma, polygamma)
 from sympy.functions.special.hyper import (hyper, meijerg)
 from sympy.integrals.integrals import (Integral, integrate)
 from sympy.polys.polytools import cancel
+from sympy.series.limits import limit
 from sympy.simplify.hyperexpand import hyperexpand
 from sympy.simplify.simplify import simplify
 from sympy.integrals.meijerint import (_rewrite_single, _rewrite1,
     meijerint_indefinite, _inflate_g, _create_lookup_table,
-    meijerint_definite, meijerint_inversion)
+    meijerint_definite, meijerint_inversion, _integrate_sqrt_x_one_minus_x)
 from sympy.testing.pytest import slow
 from sympy.core.random import (verify_numerically,
         random_complex_number as randcplx)
@@ -709,10 +712,6 @@ def test_issue_6860():
 
 
 def test_issue_31365():
-    from sympy.core.function import diff, expand_complex
-    from sympy.core.symbol import Symbol
-    from sympy.series.limits import limit
-
     for assumptions in ({}, {'real': True}, {'complex': True}):
         xr = Symbol('x', **assumptions)
         cases = [
@@ -770,8 +769,7 @@ def test_issue_31365():
 
 
 def test_two_root_matcher():
-    from sympy.integrals.meijerint import _integrate_sqrt_x_one_minus_x as primitive
-
+    primitive = _integrate_sqrt_x_one_minus_x
     n = 10**8
     for f in (x**(-3*S.Half)*sqrt(1 - x), sqrt(x)*sqrt(x + 1),
               sqrt(x - 1)*sqrt(-x), sqrt(x)*sqrt(x + 1)*sqrt(1 - x),
