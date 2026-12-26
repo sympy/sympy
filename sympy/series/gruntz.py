@@ -288,6 +288,17 @@ def mrv(e, x):
         # be simplified here, and doing so is vital for termination.
         if isinstance(e.exp, log):
             return mrv(e.exp.args[0], x)
+        if e.exp.is_real is not True:
+            from sympy.functions.elementary.complexes import Abs, arg, im as _im, re as _re
+            re_exp, im_exp = e.exp.as_real_imag()
+            if (
+                im_exp != 0
+                and not re_exp.has(_re, _im, arg, Abs)
+                and not im_exp.has(_re, _im, arg, Abs)
+                and any(_.is_infinite for _ in Mul.make_args(limitinf(re_exp, x)))
+            ):
+                s, expr = mrv(exp(re_exp), x)
+                return s, expr*exp(I*im_exp)
         # if a product has an infinite factor the result will be
         # infinite if there is no zero, otherwise NaN; here, we
         # consider the result infinite if any factor is infinite
@@ -409,6 +420,13 @@ def sign(e, x):
             return 0
         return sa * sign(b, x)
     elif isinstance(e, exp):
+        if e.exp.is_real is not True and e.exp.has(x):
+            from sympy.functions.elementary.complexes import Abs, arg, im as _im, re as _re
+            _, im_exp = e.exp.as_real_imag()
+            if im_exp != 0 and not im_exp.has(_re, _im, arg, Abs):
+                raise NotImplementedError(
+                    "Sign of complex exponential %s is not defined" % e
+                )
         return 1
     elif e.is_Pow:
         if e.base == S.Exp1:
