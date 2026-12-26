@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from functools import total_ordering
 from typing import cast
 
 from sympy.core import Basic, Integer, S
 
 
+@total_ordering
 class OmegaPower(Basic):
     """
     Represents ordinal exponential and multiplication terms one of the
@@ -36,6 +38,8 @@ class OmegaPower(Basic):
         if not isinstance(other, OmegaPower):
             if not isinstance(other, (Integer, int)):
                 return NotImplemented
+            if other == 0:
+                return False
             other = OmegaPower(0, other)
         return self.args == other.args
 
@@ -44,6 +48,8 @@ class OmegaPower(Basic):
 
     def __lt__(self, other: OmegaPower | Integer | int) -> bool:
         if not isinstance(other, OmegaPower):
+            if isinstance(other, (Integer, int)) and other == 0:
+                return False
             try:
                 other = OmegaPower(0, other)
             except TypeError:

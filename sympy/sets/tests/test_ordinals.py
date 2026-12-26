@@ -1,4 +1,6 @@
 from __future__ import annotations
+
+from sympy.core import Integer
 from sympy.sets.ordinals import Ordinal, OrdinalOmega, OrdinalZero, OmegaPower, ord0, omega
 from sympy.testing.pytest import raises
 
@@ -61,6 +63,34 @@ def test_compare_not_instance():
     assert(not (w is None))
     assert(not (w < 5))
     raises(TypeError, lambda: w < 6.66)
+
+def test_omega_power_comparisons():
+    finite = OmegaPower(0, 5)
+    infinite = OmegaPower(1, 1)
+
+    assert finite <= infinite
+    assert infinite > finite
+    assert not (infinite <= finite)
+    assert infinite <= OmegaPower(1, 2)
+    assert infinite >= OmegaPower(1, 1)
+
+    for five in (5, Integer(5)):
+        assert five <= finite <= five
+        assert five >= finite >= five
+        assert not (finite > five)
+
+    for other in (-1, 6.66, "x"):
+        raises(TypeError, lambda: finite <= other)
+        raises(TypeError, lambda: finite > other)
+        raises(TypeError, lambda: finite >= other)
+
+def test_omega_power_comparisons_with_zero():
+    power = OmegaPower(0, 1)
+    for zero in (0, Integer(0)):
+        assert not (power <= zero)
+        assert power >= zero
+        assert power != zero
+        assert zero < power
 
 def test_is_successor():
     w = Ordinal(OmegaPower(5, 1))
