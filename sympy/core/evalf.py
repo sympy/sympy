@@ -823,37 +823,38 @@ def evalf_pow(v: 'Pow', prec: int, options) -> TMP_RES:
             return fone, None, prec, None
         # Exponentiation by p magnifies relative error by |p|, so the
         # base must be evaluated with increased precision if p is large
-        prec += int(math.log2(abs(p)))
+        accuracy_loss = (abs(p) - 1).bit_length()
+        prec += accuracy_loss
         result = evalf(base, prec + 5, options)
         if result is S.ComplexInfinity:
             if p < 0:
                 return None, None, None, None
             return result
-        re, im, re_acc, im_acc = result
+        re, im, _, _ = result
+        # Zero raised to an integer power
+        if not re and not im:
+            if p < 0:
+                return S.ComplexInfinity
+            return None, None, None, None
+        power_acc = min(target_prec, complex_accuracy(result) - accuracy_loss)
         # Real to integer power
         if re and not im:
-            return mpf_pow_int(re, p, target_prec), None, target_prec, None
+            return mpf_pow_int(re, p, target_prec), None, power_acc, None
         # (x*I)**n = I**n * x**n
         if im and not re:
             z = mpf_pow_int(im, p, target_prec)
             case = p % 4
             if case == 0:
-                return z, None, target_prec, None
+                return z, None, power_acc, None
             if case == 1:
-                return None, z, None, target_prec
+                return None, z, None, power_acc
             if case == 2:
-                return mpf_neg(z), None, target_prec, None
+                return mpf_neg(z), None, power_acc, None
             if case == 3:
-                return None, mpf_neg(z), None, target_prec
-        # Zero raised to an integer power
-        if not re:
-            if p < 0:
-                return S.ComplexInfinity
-            return None, None, None, None
+                return None, mpf_neg(z), None, power_acc
         # General complex number to arbitrary integer power
         re, im = mpc_pow_int((re, im), p, prec)
-        # Assumes full accuracy in input
-        return finalize_complex(re, im, target_prec)
+        return finalize_complex(re, im, power_acc)
 
     result = evalf(base, prec + 5, options)
     if result is S.ComplexInfinity:
