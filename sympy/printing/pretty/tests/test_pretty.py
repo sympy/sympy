@@ -8120,3 +8120,9 @@ def test_issue_2747():
 """
     assert pretty(expr) == ascii_str
     assert upretty(expr) == ucode_str
+
+
+def test_pretty_DMP():
+    from sympy.polys.polytools import Poly
+    p = Poly(x**2 + 1, x).rep
+    assert pretty(p) == 'DMP_Python([1, 0, 1], ZZ)'

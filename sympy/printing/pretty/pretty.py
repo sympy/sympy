@@ -10,7 +10,6 @@ from sympy.core.numbers import Number, Rational
 from sympy.core.power import Pow
 from sympy.core.sorting import default_sort_key
 from sympy.core.symbol import Symbol
-from sympy.core.sympify import SympifyError
 from sympy.printing.conventions import requires_partial, elementwise_function
 from sympy.printing.precedence import PRECEDENCE, precedence, precedence_traditional
 from sympy.printing.printer import Printer, print_function
@@ -2768,12 +2767,6 @@ class PrettyPrinter(Printer):
             return self._print(None)
 
     def _print_DMP(self, p):
-        try:
-            if p.ring is not None:
-                # TODO incorporate order
-                return self._print(p.ring.to_sympy(p))
-        except SympifyError:
-            pass
         return self._print(repr(p))
 
     def _print_DMF(self, p):
