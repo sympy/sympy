@@ -2183,3 +2183,32 @@ def test_mathml_presentation_inv_trig_style():
     # Content printer ignores inv_trig_style
     assert mathml(asin(x), inv_trig_style='abbreviated') == '<apply><arcsin/><ci>x</ci></apply>'
     assert mathml(asin(x), inv_trig_style='power') == '<apply><arcsin/><ci>x</ci></apply>'
+
+    # All 12 inverse trigonometric and hyperbolic functions across all styles
+    inv_trig_funcs = (
+        (asin, 'asin', 'arcsin', 'sin'),
+        (acos, 'acos', 'arccos', 'cos'),
+        (atan, 'atan', 'arctan', 'tan'),
+        (acsc, 'acsc', 'arccsc', 'csc'),
+        (asec, 'asec', 'arcsec', 'sec'),
+        (acot, 'acot', 'arccot', 'cot'),
+        (asinh, 'asinh', 'arcsinh', 'sinh'),
+        (acosh, 'acosh', 'arccosh', 'cosh'),
+        (atanh, 'atanh', 'arctanh', 'tanh'),
+        (acsch, 'acsch', 'arccsch', 'csch'),
+        (asech, 'asech', 'arcsech', 'sech'),
+        (acoth, 'acoth', 'arccoth', 'coth'),
+    )
+    for func, abbrev, full, base in inv_trig_funcs:
+        assert mathml(func(x), printer='presentation') == \
+            f'<mrow><mi>{full}</mi><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+        assert mathml(func(x), printer='presentation', inv_trig_style='full') == \
+            f'<mrow><mi>{full}</mi><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+        assert mathml(func(x), printer='presentation', inv_trig_style='abbreviated') == \
+            f'<mrow><mi>{abbrev}</mi><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+        assert mathml(func(x), printer='presentation', inv_trig_style='power') == \
+            f'<mrow><msup><mi>{base}</mi><mn>-1</mn></msup><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
+
+    # Non-inverse-trig ln_notation formatting is preserved when inv_trig_style is set
+    assert mathml(log(x), printer='presentation', inv_trig_style='power', ln_notation=True) == \
+        '<mrow><mi>ln</mi><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>'
