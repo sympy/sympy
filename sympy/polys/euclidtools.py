@@ -25,7 +25,7 @@ from sympy.polys.densebasic import (
     dup, dmp, _dup, _dmp,
     dup_strip, dmp_raise,
     dmp_zero, dmp_one, dmp_ground,
-    dmp_one_p, dmp_zero_p,
+    dmp_one_p, dmp_zero_p, dmp_ground_p,
     dmp_zeros,
     dup_degree, dmp_degree, dmp_degree_in,
     dup_LC, dmp_LC, dmp_ground_LC,
@@ -1036,6 +1036,10 @@ def _dmp_rr_trivial_gcd(f, g, u, K):
             return dmp_neg(f, u, K), dmp_ground(-K.one, u, K), dmp_zero(u, K)
     elif if_contain_one:
         return dmp_one(u, K), f, g
+    elif ((K.is_ZZ or K.is_ZZ_I) and
+            (dmp_ground_p(f, None, u) or dmp_ground_p(g, None, u))):
+        h, cff, cfg = dmp_ground_extract(f, g, u, K)
+        return dmp_ground(h, u, K), cff, cfg
     elif query('USE_SIMPLIFY_GCD'):
         return _dmp_simplify_gcd(f, g, u, K)
     else:
@@ -1057,6 +1061,8 @@ def _dmp_ff_trivial_gcd(f, g, u, K):
         return (dmp_ground_monic(f, u, K),
                 dmp_ground(dmp_ground_LC(f, u, K), u, K),
                 dmp_zero(u, K))
+    elif dmp_ground_p(f, None, u) or dmp_ground_p(g, None, u):
+        return dmp_one(u, K), f, g
     elif query('USE_SIMPLIFY_GCD'):
         return _dmp_simplify_gcd(f, g, u, K)
     else:

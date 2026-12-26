@@ -4942,6 +4942,13 @@ def _parallel_poly_from_expr(exprs, opt):
 
             return [f, g], opt
 
+    reps, opt = _parallel_domain_dict_from_expr(exprs, opt)
+
+    return [Poly._from_dict(rep, opt) for rep in reps], opt
+
+
+def _parallel_domain_dict_from_expr(exprs, opt):
+    """Construct dicts with coefficients in a common domain from expressions. """
     origs, exprs = list(exprs), []
     _exprs, _polys = [], []
 
@@ -5004,17 +5011,90 @@ def _parallel_poly_from_expr(exprs, opt):
         all_coeffs.append(coeffs_list[:k])
         coeffs_list = coeffs_list[k:]
 
-    polys = []
-
-    for monoms, coeffs in zip(all_monoms, all_coeffs):
-        rep = dict(list(zip(monoms, coeffs)))
-        poly = Poly._from_dict(rep, opt)
-        polys.append(poly)
-
     if opt.polys is None:
         opt.polys = bool(_polys)
 
-    return polys, opt
+    reps = [dict(zip(monoms, coeffs))
+            for monoms, coeffs in zip(all_monoms, all_coeffs)]
+
+    return reps, opt
+
+
+def _parallel_gcd_polys_from_expr(exprs, *gens, **args):
+    """Construct polynomials that have the same GCD as ``exprs``. """
+    opt = options.build_options(gens, args)
+
+    if any(isinstance(expr, Poly) for expr in exprs):
+        return _parallel_poly_from_expr(exprs, opt)
+
+    reps, opt = _parallel_domain_dict_from_expr(exprs, opt)
+
+    # Other domains are left alone because the GCD could then depend on the
+    # order of the computation: it can be rounded or differ by a unit.
+    if not opt.polys and (opt.domain.is_ZZ or opt.domain.is_QQ):
+        reps, opt = _drop_unshared_gens(reps, opt)
+
+    return [Poly._from_dict(rep, opt) for rep in reps], opt
+
+
+def _drop_unshared_gens(reps, opt):
+    """Eliminate generators that cannot occur in the GCD of ``reps``.
+
+    A common divisor of polynomials over an integral domain can only contain
+    generators that occur in every nonzero polynomial. Such a divisor divides
+    a polynomial exactly when it divides each of its coefficients with respect
+    to the other generators, so every polynomial can be replaced by those
+    coefficients. This is repeated as long as it eliminates generators.
+
+    The cost and the recursion depth of the dense algorithms grow with the
+    number of generators, so this is done before constructing any ``Poly``.
+    """
+    gens = opt.gens
+
+    while True:
+        used = [{i for monom, coeff in rep.items() if coeff
+                 for i, exp in enumerate(monom) if exp}
+                for rep in reps if any(rep.values())]
+
+        # A polynomial needs at least one generator.
+        shared = sorted(set(range(len(gens))).intersection(*used)) or [0]
+
+        if len(shared) == len(gens):
+            return reps, opt.clone({'gens': gens})
+
+        coeffs = []
+
+        for rep in reps:
+            collected = defaultdict(dict)
+
+            for monom, coeff in rep.items():
+                rest = list(monom)
+
+                for i in shared:
+                    rest[i] = 0
+
+                collected[tuple(rest)][tuple([monom[i] for i in shared])] = coeff
+
+            coeffs.extend(collected.values())
+
+        reps = coeffs
+        gens = tuple([gens[i] for i in shared])
+
+
+def _gcd_polys(polys, opt):
+    """Compute GCD of a nonempty list of polynomials. """
+    result, polys = polys[0], polys[1:]
+
+    for poly in polys:
+        result = result.gcd(poly)
+
+        if result.is_one:
+            break
+
+    if not opt.polys:
+        return result.as_expr()
+    else:
+        return result
 
 
 def _update_args(args, key, value):
@@ -6048,7 +6128,7 @@ def gcd_list(seq, *gens, **args):
     options.allowed_flags(args, ['polys'])
 
     try:
-        polys, opt = parallel_poly_from_expr(seq, *gens, **args)
+        polys, opt = _parallel_gcd_polys_from_expr(seq, *gens, **args)
 
         # gcd for domain Q[irrational] (purely algebraic irrational)
         if len(seq) > 1 and all(elt.is_algebraic and elt.is_irrational for elt in seq):
@@ -6075,18 +6155,7 @@ def gcd_list(seq, *gens, **args):
         else:
             return Poly(0, opt=opt)
 
-    result, polys = polys[0], polys[1:]
-
-    for poly in polys:
-        result = result.gcd(poly)
-
-        if result.is_one:
-            break
-
-    if not opt.polys:
-        return result.as_expr()
-    else:
-        return result
+    return _gcd_polys(polys, opt)
 
 
 @public
@@ -6115,7 +6184,7 @@ def gcd(f, g=None, *gens, **args):
     options.allowed_flags(args, ['polys'])
 
     try:
-        (F, G), opt = parallel_poly_from_expr((f, g), *gens, **args)
+        polys, opt = _parallel_gcd_polys_from_expr((f, g), *gens, **args)
 
         # gcd for domain Q[irrational] (purely algebraic irrational)
         a, b = map(sympify, (f, g))
@@ -6133,12 +6202,7 @@ def gcd(f, g=None, *gens, **args):
         except NotImplementedError:
             raise ComputationFailed('gcd', 2, exc)
 
-    result = F.gcd(G)
-
-    if not opt.polys:
-        return result.as_expr()
-    else:
-        return result
+    return _gcd_polys(polys, opt)
 
 
 @public
