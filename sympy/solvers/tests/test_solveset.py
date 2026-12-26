@@ -3881,3 +3881,9 @@ def test_issue_30386():
     # capture original expression before simplification
     f = (1 + cos(x))*sin(2*x)/sin(x)
     assert pi not in _solve_trig2(f, x, S.Reals)
+
+
+def test_solve_logarithm_no_progress():
+    x = Symbol('x')
+    expr = log(-x**2 - 1) - log(-x**2 - 2) + log(2)
+    assert solveset(expr, x, S.Reals) == ConditionSet(x, Eq(expr, 0), S.Reals)
