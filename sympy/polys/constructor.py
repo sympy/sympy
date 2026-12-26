@@ -1,11 +1,14 @@
 """Tools for constructing domains for expressions. """
 from __future__ import annotations
-from math import prod
+from math import exp as mexp, lgamma, log, prod
 from typing import TYPE_CHECKING, overload
 
-from sympy.core import sympify
+from sympy.core import S, sympify
 from sympy.core.evalf import pure_complex
+from sympy.core.function import _mexpand
+from sympy.core.power import Pow
 from sympy.core.sorting import ordered
+from sympy.core.traversal import preorder_traversal
 from sympy.polys.domains import ZZ, QQ, ZZ_I, QQ_I, EX
 from sympy.polys.domains.complexfield import ComplexField
 from sympy.polys.domains.realfield import RealField
@@ -102,10 +105,124 @@ if TYPE_CHECKING:
     )
 
 
+def _collect_algebraic_exts(coeffs):
+    """Collect extension atoms using the same Add/Mul split as _construct_algebraic."""
+    exts = set()
+
+    def _visit(expr):
+        if expr.is_Rational:
+            return
+        if expr.is_Add or expr.is_Mul:
+            for arg in expr.args:
+                _visit(arg)
+        else:
+            exts.add(expr)
+
+    for coeff in coeffs:
+        _visit(coeff)
+    return exts
+
+
+def _expand_cost(expr):
+    """Estimate log multinomial expansion size for sorting unresolved extensions."""
+    from sympy.functions.elementary.complexes import Abs
+
+    def _estimate(node):
+        if node.is_Atom:
+            return 0.0, 0.0
+        if isinstance(node, Abs):
+            return _estimate(node.args[0])
+        if node.is_Add:
+            items = [_estimate(arg) for arg in node.args]
+            max_cost = max((c for _, c in items), default=0.0)
+            max_t = max((t for t, _ in items), default=0.0)
+            if max_t == float('inf'):
+                return float('inf'), float('inf')
+            log_terms = max_t + log(sum(mexp(t - max_t) for t, _ in items))
+            return log_terms, max_cost
+        if node.is_Mul:
+            items = [_estimate(arg) for arg in node.args]
+            max_cost = max((c for _, c in items), default=0.0)
+            log_terms = sum(t for t, _ in items)
+            return log_terms, max(max_cost, log_terms)
+        if isinstance(node, Pow) and node.exp.is_Rational:
+            base_terms, base_cost = _estimate(node.base)
+            exp = node.exp
+            if exp.p > 0 or abs(exp.p) > exp.q:
+                n = abs(exp.p) // exp.q
+                if n and base_terms > 0.0:
+                    if n > 10**15 or base_terms == float('inf'):
+                        return float('inf'), float('inf')
+                    if base_terms > 40.0:
+                        log_terms = n * base_terms - lgamma(n + 1)
+                    else:
+                        k = mexp(base_terms)
+                        log_terms = lgamma(n + k) - lgamma(n + 1) - lgamma(k)
+                    return log_terms, max(base_cost, log_terms)
+            return base_terms, base_cost
+        max_cost = max((_estimate(arg)[1] for arg in node.args), default=0.0)
+        return 0.0, max_cost
+
+    return _estimate(expr)[1]
+
+
+def _is_supported_algebraic(expr, allow_expand=True):
+    from sympy.functions.elementary.complexes import conjugate
+    from sympy.functions.elementary.exponential import exp
+    from sympy.functions.elementary.trigonometric import cos, cot, csc, sec, sin, tan
+    from sympy.polys.rootoftools import CRootOf
+
+    def _uses_groebner(node):
+        # minimal_polynomial() selects _minpoly_groebner when an
+        # AlgebraicNumber occurs anywhere in the extension.
+        return any(sub.is_AlgebraicNumber for sub in preorder_traversal(node))
+
+    def _check(node, in_groebner):
+        if node.is_Rational or node.is_AlgebraicNumber or node is S.ImaginaryUnit:
+            return True
+        if node is S.GoldenRatio or node is S.TribonacciConstant:
+            return not in_groebner
+        if node.is_Add or node.is_Mul:
+            return all(_check(arg, in_groebner) for arg in node.args)
+        if node.is_Pow:
+            base, exponent = node.args
+            if _check(base, in_groebner) and _check(exponent, in_groebner):
+                return True
+            if (in_groebner and allow_expand and exponent.is_Rational
+                    and exponent.p > 0 and not exponent.is_Integer):
+                # _minpoly_groebner computes (base**exponent.p).expand() before
+                # recursively scanning the base of a positive fractional power.
+                expanded_base = (base**exponent.p).expand()
+                if expanded_base != node and _check(expanded_base, in_groebner):
+                    return True
+            return False
+        if isinstance(node, conjugate):
+            # _minpoly_groebner handles conjugate by recursively calling
+            # minimal_polynomial() on its argument.
+            arg = node.args[0]
+            return in_groebner and _check(arg, _uses_groebner(arg))
+        if in_groebner:
+            return False
+        return node.__class__ in (sin, cos, tan, sec, csc, cot, exp, CRootOf)
+
+    in_groebner = _uses_groebner(expr)
+    # When _minpoly_groebner is used with conjugate, minimal_polynomial()
+    # runs _mexpand() before checking for AlgebraicNumber, which can drop an
+    # AlgebraicNumber (e.g. 0*AlgebraicNumber(2)) and switch to compose=True.
+    needs_expand_check = expr.is_number and in_groebner and expr.has(conjugate)
+    if not needs_expand_check and _check(expr, in_groebner):
+        return True
+    if allow_expand and expr.is_number:
+        expanded = _mexpand(expr, recursive=True)
+        return _check(expanded, _uses_groebner(expanded))
+    return False
+
+
 def _construct_simple(coeffs, opt):
     """Handle simple domains, e.g.: ZZ, QQ, RR and algebraic domains. """
     rationals = floats = complexes = algebraics = False
     float_numbers = []
+    algebraic_coeffs = []
 
     if opt.extension is True:
         is_algebraic = lambda coeff: coeff.is_number and coeff.is_algebraic
@@ -135,6 +252,9 @@ def _construct_simple(coeffs, opt):
                         rationals = True
                     continue
                 else:
+                    if algebraics:
+                        # there are both algebraics and complex floats -> EX
+                        return False
                     floats = True
                     if x.is_Float:
                         float_numbers.append(x)
@@ -145,6 +265,7 @@ def _construct_simple(coeffs, opt):
                     # there are both algebraics and reals -> EX
                     return False
                 algebraics = True
+                algebraic_coeffs.append(coeff)
             else:
                 # this is a composite domain, e.g. ZZ[X], EX
                 return None
@@ -154,6 +275,16 @@ def _construct_simple(coeffs, opt):
     max_prec = max(c._prec for c in float_numbers) if float_numbers else 53
 
     if algebraics:
+        exts = _collect_algebraic_exts(algebraic_coeffs)
+        unresolved = [
+            ext for ext in exts
+            if not _is_supported_algebraic(ext, allow_expand=False)
+        ]
+        if unresolved:
+            unresolved.sort(key=_expand_cost)
+            if not all(_is_supported_algebraic(ext) for ext in unresolved):
+                # cannot build algebraic domain; skip composite -> EX
+                return False
         domain, result = _construct_algebraic(coeffs, opt)
     else:
         if floats and complexes:

@@ -8,14 +8,15 @@ from sympy.polys.domains import ZZ, QQ, ZZ_I, QQ_I, RR, CC, EX
 from sympy.polys.domains.realfield import RealField
 from sympy.polys.domains.complexfield import ComplexField
 
-from sympy.core import (Catalan, GoldenRatio)
-from sympy.core.numbers import (E, Float, I, Rational, oo, pi)
+from sympy.core import (Add, Catalan, GoldenRatio, Mul)
+from sympy.core.numbers import (AlgebraicNumber, E, Float, I, Rational, oo, pi)
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol
+from sympy.functions.elementary.complexes import Abs, conjugate
 from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import sin
-from sympy import rootof
+from sympy import Integral, Poly, rootof
 
 from sympy.abc import x, y
 
@@ -287,3 +288,201 @@ def test_issue_30061():
 
     for k in invalid:
         assert construct_domain(k) == (EX, EX(k))
+
+
+def test_issue_22226():
+    expr = Integral(1, (y, 0))
+    assert construct_domain([expr], extension=True) == (EX, [EX(expr)])
+    assert construct_domain([1, expr], extension=True) == (EX, [EX(1), EX(expr)])
+    assert construct_domain([sqrt(2), expr], extension=True) == (EX, [EX(sqrt(2)), EX(expr)])
+    assert expr.as_poly(x, extension=True).domain == EX
+    assert expr.as_poly(x, extension=True).is_zero
+
+
+def test_construct_domain_conjugate_algebraic():
+    a = AlgebraicNumber(sqrt(2) + I*sqrt(2))
+    b = conjugate(a, evaluate=False)
+    dom, coeffs = construct_domain([b], extension=True)
+    assert dom.is_AlgebraicField
+    assert len(coeffs) == 1
+    p = Poly((x - 1)*(x - b), x, extension=True)
+    assert p.domain.is_AlgebraicField
+    _, factors = p.factor_list()
+    assert len(factors) == 2
+
+
+def test_construct_domain_abs_algebraic():
+    b = Abs((sqrt(2) + sqrt(3))**2, evaluate=False)
+    dom, coeffs = construct_domain([b], extension=True)
+    assert dom.is_AlgebraicField
+    assert len(coeffs) == 1
+    p = Poly((x - 1)*(x - b), x, extension=True)
+    assert p.domain.is_AlgebraicField
+    _, factors = p.factor_list()
+    assert len(factors) == 2
+
+
+def test_construct_domain_abs_fractional_groebner():
+    a = AlgebraicNumber(sqrt(2))
+    b = Abs(a, evaluate=False)**Rational(2, 3)
+    dom, coeffs = construct_domain([b], extension=True)
+    assert dom.is_AlgebraicField
+    assert dom.ext.minpoly.as_expr(x) == x**3 - 2
+    assert len(coeffs) == 1
+
+    # Negative-root even-numerator fractional power also simplifies via base**p.
+    an = AlgebraicNumber(-sqrt(2))
+    bn = Abs(an, evaluate=False)**Rational(4, 3)
+    dom_n, coeffs_n = construct_domain([bn], extension=True)
+    assert dom_n.is_AlgebraicField
+    assert dom_n.ext.minpoly.as_expr(x) == x**3 - 4
+    assert len(coeffs_n) == 1
+
+    # Compound expressions using the preprocessed base remain supported.
+    dom_sum, _ = construct_domain([b + 1], extension=True)
+    assert dom_sum.is_AlgebraicField
+    dom_sqrt, _ = construct_domain([sqrt(b + 1)], extension=True)
+    assert dom_sqrt.is_AlgebraicField
+    dom_conj, _ = construct_domain([conjugate(b, evaluate=False)], extension=True)
+    assert dom_conj.is_AlgebraicField
+
+    # Negative, odd/unit-numerator, complex, and non-groebner cases stay EX.
+    for unsupported in (
+        Abs(a, evaluate=False)**Rational(-2, 3),
+        Abs(a, evaluate=False)**Rational(1, 3),
+        Abs(AlgebraicNumber(sqrt(2) + I), evaluate=False)**Rational(2, 3),
+        Abs(sqrt(2), evaluate=False)**Rational(2, 3),
+    ):
+        assert construct_domain([unsupported], extension=True) == (
+            EX, [EX(unsupported)]
+        )
+
+    # Large Abs fractional power still sorts after cheaper unsupported terms.
+    huge_alg_frac = Abs(a + sqrt(2) + sqrt(3), evaluate=False)**Rational(20001, 2)
+    bad = Integral((y + 1)**2, (y, 0, 0))
+    assert construct_domain([huge_alg_frac, bad], extension=True) == (
+        EX, [EX(huge_alg_frac), EX(bad)]
+    )
+
+
+def test_construct_domain_mixed_float_large_algebraic():
+    expr = (1 + sqrt(2) + sqrt(3))**10000
+    assert construct_domain([1.0, expr], extension=True) == (EX, [EX(1.0), EX(expr)])
+    assert construct_domain([expr, 1.0], extension=True) == (EX, [EX(expr), EX(1.0)])
+    abs_expr = Abs(expr, evaluate=False)
+    assert construct_domain([1.0, abs_expr], extension=True) == (
+        EX, [EX(1.0), EX(abs_expr)]
+    )
+
+
+def test_construct_domain_conjugate_without_algebraic_number():
+    b = conjugate(sqrt(2) + I, evaluate=False)
+    assert construct_domain([b], extension=True) == (EX, [EX(b)])
+
+
+def test_construct_domain_conjugate_sibling_algebraic_number():
+    b = conjugate(1 + I, evaluate=False)
+    c = sqrt(AlgebraicNumber(2) + b)
+    dom, coeffs = construct_domain([c], extension=True)
+    assert dom.is_AlgebraicField
+    assert len(coeffs) == 1
+
+    b_sqrt = conjugate(sqrt(2) + I, evaluate=False)
+    c_sqrt = sqrt(AlgebraicNumber(2) + b_sqrt)
+    dom_sqrt, coeffs_sqrt = construct_domain([c_sqrt], extension=True)
+    assert dom_sqrt.is_AlgebraicField
+    assert len(coeffs_sqrt) == 1
+
+    # Separate extension atoms still run minimal_polynomial individually.
+    sum_expr = AlgebraicNumber(2) + b
+    assert construct_domain([sum_expr], extension=True) == (EX, [EX(sum_expr)])
+    assert construct_domain([AlgebraicNumber(2), b], extension=True) == (
+        EX, [EX(AlgebraicNumber(2)), EX(b)]
+    )
+
+    # Nested conjugate without an AlgebraicNumber inside the outer argument
+    # falls back to compose=True in _minpoly_groebner and is unsupported.
+    nested = sqrt(AlgebraicNumber(2) + conjugate(b, evaluate=False))
+    assert construct_domain([nested], extension=True) == (EX, [EX(nested)])
+
+    # When the outer conjugate argument contains an AlgebraicNumber, its
+    # recursive minimal_polynomial call also uses _minpoly_groebner.
+    nested_ok = sqrt(
+        AlgebraicNumber(2) + conjugate(AlgebraicNumber(sqrt(2)) + b, evaluate=False)
+    )
+    dom_ok, coeffs_ok = construct_domain([nested_ok], extension=True)
+    assert dom_ok.is_AlgebraicField
+    assert len(coeffs_ok) == 1
+
+    # Unevaluated AlgebraicNumber terms eliminated by _mexpand() must not
+    # enable _minpoly_groebner support for conjugate().
+    a2 = AlgebraicNumber(2)
+    as2 = AlgebraicNumber(sqrt(2))
+    dropped = [
+        sqrt(Add(Mul(0, a2, evaluate=False), b, evaluate=False)),
+        sqrt(Add(Mul(0, as2, evaluate=False), b, evaluate=False)),
+        sqrt(Add(Mul(as2, Add(1, -1, evaluate=False), evaluate=False), b, evaluate=False)),
+        sqrt(Add(Mul(as2, Add(as2, -as2, evaluate=False), evaluate=False), b, evaluate=False)),
+    ]
+    for expr in dropped:
+        assert construct_domain([expr], extension=True) == (EX, [EX(expr)])
+
+    # Nodes unsupported by _minpoly_groebner fall back to EX instead of raising.
+    sin_in_groebner = sqrt(AlgebraicNumber(2) + sin(pi/7))
+    assert construct_domain([sin_in_groebner], extension=True) == (
+        EX, [EX(sin_in_groebner)]
+    )
+    phi_in_groebner = sqrt(AlgebraicNumber(2) + GoldenRatio)
+    assert construct_domain([phi_in_groebner], extension=True) == (
+        EX, [EX(phi_in_groebner)]
+    )
+
+
+def test_construct_domain_unsupported_before_large_abs():
+    huge = Abs((1 + sqrt(2) + sqrt(3))**10000, evaluate=False)
+    bad = Integral(1, (y, 0))
+    assert construct_domain([huge, bad], extension=True) == (EX, [EX(huge), EX(bad)])
+    assert construct_domain([huge + bad], extension=True) == (EX, [EX(huge + bad)])
+    assert construct_domain([huge * bad], extension=True) == (EX, [EX(huge * bad)])
+    assert construct_domain([huge + bad**2], extension=True) == (EX, [EX(huge + bad**2)])
+
+    huge_frac = Abs((1 + sqrt(2) + sqrt(3))**Rational(20001, 2), evaluate=False)
+    huge_neg_frac = Abs((1 + sqrt(2) + sqrt(3))**Rational(-20001, 2), evaluate=False)
+    bad_pow = Integral((y + 1)**2, (y, 0, 0))
+    assert construct_domain([huge_frac, bad_pow], extension=True) == (
+        EX, [EX(huge_frac), EX(bad_pow)]
+    )
+    assert construct_domain([huge_frac + bad_pow], extension=True) == (
+        EX, [EX(huge_frac + bad_pow)]
+    )
+    assert construct_domain([huge_neg_frac, bad_pow], extension=True) == (
+        EX, [EX(huge_neg_frac), EX(bad_pow)]
+    )
+
+    # Multi-term low-degree and non-expanding Integral powers must not sort
+    # after smaller-term high-degree multinomial expansions.
+    huge_6_terms = Abs(
+        (1 + sqrt(2) + sqrt(3) + sqrt(5) + sqrt(7) + sqrt(11))**8,
+        evaluate=False,
+    )
+    bad_pow_9 = Integral((y + 1)**9, (y, 0, 0))
+    assert construct_domain([huge_6_terms, bad_pow_9], extension=True) == (
+        EX, [EX(huge_6_terms), EX(bad_pow_9)]
+    )
+    bad_non_expanding = Integral(y + 1, (y, 0, 0))**10000
+    assert construct_domain([huge_frac, bad_non_expanding], extension=True) == (
+        EX, [EX(huge_frac), EX(bad_non_expanding)]
+    )
+    bad_mul_non_expanding = (2 * Integral(y + 1, (y, 0, 0)))**10000
+    assert construct_domain([huge_frac, bad_mul_non_expanding], extension=True) == (
+        EX, [EX(huge_frac), EX(bad_mul_non_expanding)]
+    )
+
+
+def test_construct_domain_mixed_algebraic_complex_float():
+    assert construct_domain([sqrt(2), 1 + 2.0*I], extension=True) == (
+        EX, [EX(sqrt(2)), EX(1 + 2.0*I)]
+    )
+    assert construct_domain([1 + 2.0*I, sqrt(2)], extension=True) == (
+        EX, [EX(1 + 2.0*I), EX(sqrt(2))]
+    )
