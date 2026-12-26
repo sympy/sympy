@@ -226,7 +226,7 @@ def _sqrtdenest0(expr):
         if d is S.One:  # n is a square root
             if n.base.is_Add:
                 args = sorted(n.base.args, key=default_sort_key)
-                if len(args) > 2 and all((x**2).is_Integer for x in args):
+                if len(args) > 2 and all((x**2).is_Integer and x.is_real for x in args):
                     try:
                         return _sqrtdenest_rec(n)
                     except SqrtdenestStopIteration:
@@ -510,7 +510,8 @@ def sqrt_biquadratic_denest(expr, a, b, r, d2):
     sqrt(2) + sqrt(sqrt(2) + 2) + 2
     """
     from sympy.simplify.radsimp import radsimp, rad_rationalize
-    if r <= 0 or d2 < 0 or not b or sqrt_depth(expr.base) < 2:
+    if (not r.is_extended_real or not d2.is_extended_real or
+            r <= 0 or d2 < 0 or not b or sqrt_depth(expr.base) < 2):
         return None
     for x in (a, b, r):
         for y in x.args:
