@@ -72,22 +72,41 @@ def strlines(s, c=64, short=False):
     if '\n' in s:
         return rawlines(s)
     q = '"' if repr(s).startswith('"') else "'"
-    q = (q,)*2
-    if '\\' in s:  # use r-string
-        m = '(\nr%s%%s%s\n)' % q
-        j = '%s\nr%s' % q
-        c -= 3
+    if not s:
+        out = [f'{q}{q}']
+    elif '\\' not in s:
+        width = max(1, c - 2)
+        out = []
+        while s:
+            out.append(f'{q}{s[:width]}{q}')
+            s = s[width:]
     else:
-        m = '(\n%s%%s%s\n)' % q
-        j = '%s\n%s' % q
-        c -= 2
-    out = []
-    while s:
-        out.append(s[:c])
-        s=s[c:]
+        # Use r-strings where possible, avoiding chunks ending with an odd
+        # number of backslashes since a trailing backslash escapes the quote.
+        width = c - 3
+        out = []
+        while s:
+            if width <= 0:
+                escaped = s[0].replace('\\', '\\\\')
+                out.append(f'{q}{escaped}{q}')
+                s = s[1:]
+                continue
+            part = s[:width]
+            trailing = len(part) - len(part.rstrip('\\'))
+            if trailing % 2 == 1:
+                if len(part) > 1:
+                    part = part[:-1]
+                    out.append(f'r{q}{part}{q}')
+                    s = s[len(part):]
+                else:
+                    out.append(f'{q}\\\\{q}')
+                    s = s[1:]
+            else:
+                out.append(f'r{q}{part}{q}')
+                s = s[len(part):]
     if short and len(out) == 1:
-        return (m % out[0]).splitlines()[1]  # strip bounding (\n...\n)
-    return m % j.join(out)
+        return out[0]
+    return '(\n%s\n)' % '\n'.join(out)
 
 
 def rawlines(s):
