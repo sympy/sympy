@@ -438,3 +438,31 @@ def test_heurisch_function_products():
 
 def test_nonrational_derivatives():
     assert heurisch(Ci(x)*besselj(0, 2*sqrt(7*x)), x) is None
+
+
+def test_no_coefficient_leak_between_attempts():
+    # https://github.com/sympy/sympy/issues/31902
+    # heurisch retries with algebraic factors when the rational attempt fails.
+    # The retry must not inherit the log and atan coefficients of the first
+    # attempt, which would duplicate them in the coefficient ring.
+    from sympy.integrals import heurisch as heurisch_module
+
+    recorded = []
+    original = heurisch_module.solve_lin_sys
+
+    def recording_solve_lin_sys(eqs, coeff_ring, **kwargs):
+        recorded.append(list(coeff_ring.symbols))
+        return original(eqs, coeff_ring, **kwargs)
+
+    heurisch_module.solve_lin_sys = recording_solve_lin_sys
+    try:
+        x = Symbol('x')
+        heurisch(1/(x**2 - 2), x)
+    finally:
+        heurisch_module.solve_lin_sys = original
+
+    assert len(recorded) == 2
+    for coeff_symbols in recorded:
+        assert len(coeff_symbols) == len(set(coeff_symbols))
+    # The second attempt adds its own log coefficient to the polynomial ones.
+    assert len(recorded[1]) == len(recorded[0]) + 1
