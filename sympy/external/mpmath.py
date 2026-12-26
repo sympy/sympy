@@ -23,7 +23,6 @@ from mpmath import (
     make_mpc,
     make_mpf,
     mp,
-    mpc,
     mpi,
     ninf,
     sqrt,
@@ -31,9 +30,10 @@ from mpmath import (
 )
 
 if TYPE_CHECKING:
+    from mpmath.ctx_mp_python import _mpc as mpc
     from mpmath.ctx_mp_python import _mpf as mpf
 else:
-    from mpmath import mpf
+    from mpmath import mpc, mpf
 
 NoConvergence = mp.NoConvergence
 
