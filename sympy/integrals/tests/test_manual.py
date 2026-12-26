@@ -1471,3 +1471,12 @@ def test_manualintegrate_trig_log_hang():
     expr = log((cos(x)/2 + 1) / (1 - cos(x)/2)) / cos(x)
     res = manualintegrate(expr, x)
     assert res is not None
+
+
+def test_manualintegrate_negated_bases():
+    x = Symbol('x', real=True)
+    f = 1/(sqrt(x)*sqrt(-x - I)*(x + I))
+    F = manualintegrate(f, x)
+    assert not F.has(Integral)
+    for t in (Rational(3, 4), Rational(-3, 4)):
+        assert (F.diff(x)/f).subs(x, t).expand(complex=True) == 1
