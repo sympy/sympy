@@ -28,7 +28,7 @@ class MathMLPrinterBase(Printer):
         "fold_frac_powers": False,
         "fold_func_brackets": False,
         "fold_short_frac": None,
-        "inv_trig_style": "abbreviated",
+        "inv_trig_style": "full",
         "ln_notation": False,
         "long_frac_ratio": None,
         "mat_delim": "[",
@@ -1185,11 +1185,36 @@ class MathMLPresentationPrinter(MathMLPrinterBase):
         return mrow
 
     def _print_Function(self, e):
-        x = self.dom.createElement('mi')
-        if self.mathml_tag(e) == 'log' and self._settings["ln_notation"]:
-            x.appendChild(self.dom.createTextNode('ln'))
+        inv_trig_table = (
+            "asin", "acos", "atan",
+            "acsc", "asec", "acot",
+            "asinh", "acosh", "atanh",
+            "acsch", "asech", "acoth",
+        )
+        func_name = e.func.__name__
+        if func_name in inv_trig_table:
+            inv_trig_style = self._settings["inv_trig_style"]
+            if inv_trig_style == "power":
+                x = self.dom.createElement('msup')
+                mi = self.dom.createElement('mi')
+                mi.appendChild(self.dom.createTextNode(func_name[1:]))
+                mn = self.dom.createElement('mn')
+                mn.appendChild(self.dom.createTextNode('-1'))
+                x.appendChild(mi)
+                x.appendChild(mn)
+            else:
+                x = self.dom.createElement('mi')
+                if inv_trig_style == "abbreviated":
+                    name = func_name
+                else:
+                    name = "arc" + func_name[1:]
+                x.appendChild(self.dom.createTextNode(name))
         else:
-            x.appendChild(self.dom.createTextNode(self.mathml_tag(e)))
+            x = self.dom.createElement('mi')
+            if self.mathml_tag(e) == 'log' and self._settings["ln_notation"]:
+                x.appendChild(self.dom.createTextNode('ln'))
+            else:
+                x.appendChild(self.dom.createTextNode(self.mathml_tag(e)))
         mrow = self.dom.createElement('mrow')
         mrow.appendChild(x)
         mrow.appendChild(self._paren_comma_separated(*e.args))
