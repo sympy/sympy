@@ -135,6 +135,7 @@ def groebner(seq, ring, method=None):
         ring.order == lex
         and ring.ngens >= 3
         and ring.domain.is_Field
+        and ring.domain.is_Exact
         and _is_coupled_system(seq, ring)
     ):
         grevlex_ring = ring.clone(order=grevlex)
