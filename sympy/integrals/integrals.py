@@ -7,7 +7,7 @@ from sympy.core.add import Add
 from sympy.core.basic import Basic
 from sympy.core.expr import Expr
 from sympy.core.exprtools import factor_terms
-from sympy.core.function import diff
+from sympy.core.function import Derivative, diff
 from sympy.core.logic import fuzzy_bool
 from sympy.core.mul import Mul
 from sympy.core.numbers import oo, pi
@@ -17,7 +17,7 @@ from sympy.core.sorting import ordered
 from sympy.core.symbol import (Dummy, Symbol, Wild)
 from sympy.core.sympify import sympify
 from sympy.functions import Piecewise, sqrt, piecewise_fold, tan, cot, atan
-from sympy.functions.elementary.exponential import log
+from sympy.functions.elementary.exponential import exp, log
 from sympy.functions.elementary.integers import floor
 from sympy.functions.elementary.complexes import Abs, sign
 from sympy.functions.elementary.miscellaneous import Min, Max
@@ -37,6 +37,59 @@ from sympy.utilities.misc import filldedent
 if TYPE_CHECKING:
     from sympy.core.containers import Tuple
     SymbolLimits = Expr | tuple[Expr, Expr] | tuple[Expr, Expr, Expr]
+
+
+def _reverse_product_rule(f, x):
+    """Recognize complete sums of product derivatives before splitting an Add.
+
+    A term of (u*v)' can itself be proportional to u*v (for example
+    when one factor is exponential), or contain an explicit derivative.
+    Only accept a candidate if its derivative accounts for whole terms.
+    """
+    if not f.has(Derivative, exp):
+        return None
+
+    def terms(expr):
+        # Distribute a single sum, never a product of sums.
+        for term in Add.make_args(expr):
+            factors = Mul.make_args(term)
+            sums = [a for a in factors if a.is_Add]
+            if len(sums) == 1:
+                rest = Mul(*(a for a in factors if not a.is_Add))
+                for part in sums[0].args:
+                    yield rest*part
+            else:
+                yield term
+
+    remaining = Add(*terms(f)).as_coefficients_dict()
+    result = []
+    for term in list(remaining):
+        if term not in remaining or not term.is_Mul:
+            continue
+        factors = term.args
+        candidate = term
+        for factor in factors:
+            if factor.is_Derivative and factor.variable_count == ((x, 1),):
+                candidate = term.xreplace({factor: factor.expr})
+                break
+        else:
+            # An exponential can reproduce the original term, even
+            # inside a power, e.g. sqrt(x*exp(x)).
+            if not term.has(exp):
+                continue
+
+        derivative = Add(*terms(candidate.diff(x))).as_coefficients_dict()
+        if term not in derivative or len(derivative) < 2:
+            continue
+        scale = remaining[term]/derivative[term]
+        if all(k in remaining and remaining[k] == scale*v
+               for k, v in derivative.items()):
+            result.append(scale*candidate)
+            for k in derivative:
+                del remaining[k]
+            if not remaining:
+                return Add(*result)
+    return None
 
 
 def _add_atan_floor_terms(antideriv, x):
@@ -1195,6 +1248,11 @@ class Integral(AddWithLimits):
         poly = f.as_poly(x)
         if poly is not None and not (manual or meijerg or risch):
             return poly.integrate().as_expr()
+
+        if f.is_Add and f.is_commutative and not (meijerg or heurisch):
+            result = _reverse_product_rule(f, x)
+            if result is not None:
+                return result
 
         if risch is not False:
             try:
