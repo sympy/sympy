@@ -256,6 +256,8 @@ def test_igcd():
         raises(ValueError, lambda: igcd(*args))
     for args in permutations((1, 2, None)):
         raises(ValueError, lambda: igcd(*args))
+    assert igcd(4, 6) == 2
+    raises(ValueError, lambda: igcd(4.0, 6))
 
 
 def test_igcd_lehmer():
