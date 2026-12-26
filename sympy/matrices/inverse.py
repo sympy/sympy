@@ -236,7 +236,7 @@ def _inv_LU(M, iszerofunc=_iszero):
     if not M.is_square:
         raise NonSquareMatrixError("A Matrix must be square to invert.")
 
-    return M.LUsolve(M.eye(M.rows), iszerofunc=_iszero)
+    return M.LUsolve(M.eye(M.rows), iszerofunc=iszerofunc)
 
 def _inv_CH(M, iszerofunc=_iszero):
     """Calculates the inverse using cholesky decomposition.
@@ -376,23 +376,23 @@ def _inv_block(M: MatrixBase, iszerofunc: Callable[[Expr], bool | None] = _iszer
     """
     from sympy.matrices.expressions.blockmatrix import BlockMatrix
     i = M.shape[0]
-    if i <= 20 :
-        return M.inv(method="LU", iszerofunc=_iszero)
+    if i <= 20:
+        return M.inv(method="LU", iszerofunc=iszerofunc)
     A = M[:i // 2, :i //2]
     B = M[:i // 2, i // 2:]
     C = M[i // 2:, :i // 2]
     D = M[i // 2:, i // 2:]
     try:
-        D_inv = _inv_block(D)
+        D_inv = _inv_block(D, iszerofunc=iszerofunc)
     except NonInvertibleMatrixError:
-        return M.inv(method="LU", iszerofunc=_iszero)
+        return M.inv(method="LU", iszerofunc=iszerofunc)
     B_D_i = B*D_inv
     BDC = B_D_i*C
     A_n = A - BDC
     try:
-        A_n = _inv_block(A_n)
+        A_n = _inv_block(A_n, iszerofunc=iszerofunc)
     except NonInvertibleMatrixError:
-        return M.inv(method="LU", iszerofunc=_iszero)
+        return M.inv(method="LU", iszerofunc=iszerofunc)
     B_n = -A_n*B_D_i
     dc = D_inv*C
     C_n = -dc*A_n
@@ -525,9 +525,7 @@ def _inv(M: Tmat,
             method = 'GE'
 
     if dM is not None:
-        rv = _inv_DM(dM)
-    elif method == "DMNC":
-        rv = _inv_DM(dM, cancel=False)
+        rv = _inv_DM(dM, cancel=method != "DMNC")
     elif method == "GE":
         rv = M.inverse_GE(iszerofunc=iszerofunc)
     elif method == "LU":

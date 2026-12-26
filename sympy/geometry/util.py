@@ -13,22 +13,22 @@ are_similar
 from __future__ import annotations
 
 from collections import deque
-from math import sqrt as _sqrt
+from functools import cmp_to_key
+from itertools import combinations, product
 
 from sympy import nsimplify
 from .entity import GeometryEntity
 from .exceptions import GeometryError
-from .point import Point, Point2D, Point3D
+from .point import Point, Point3D
 from sympy.core.containers import OrderedSet
 from sympy.core.exprtools import factor_terms
-from sympy.core.function import Function, expand_mul
-from sympy.core.numbers import Float
+from sympy.core.function import Function, expand_mul, expand_multinomial
+from sympy.core.numbers import Float, Rational
 from sympy.core.sorting import ordered
 from sympy.core.symbol import Symbol
 from sympy.core.singleton import S
-from sympy.external.mpmath import prec_to_dps
+from sympy.external.mpmath import prec_to_dps, to_str
 from sympy.polys.polytools import cancel
-from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.utilities.iterables import is_sequence
 
 
@@ -206,18 +206,26 @@ def are_similar(e1, e2):
 
 
 def centroid(*args):
-    """Find the centroid (center of mass) of the collection containing only Points,
-    Segments or Polygons. The centroid is the weighted average of the individual centroid
-    where the weights are the lengths (of segments) or areas (of polygons).
-    Overlapping regions will add to the weight of that region.
+    """Find the centroid (center of mass) of a collection containing only Points,
+    Segments, Polygons or Ellipses. The centroid is the weighted average of the individual
+    centroids, where the weights are the lengths (of segments) or signed areas
+    (of polygons and ellipses).
 
-    If there are no objects (or a mixture of objects) then None is returned.
+    For polygons, the sign of the area depends on vertex orientation. An
+    oppositely oriented polygon contributes negatively and can represent a
+    hole in another polygon. This function combines the supplied entities
+    additively; it does not compute their geometric union. With equally
+    oriented polygons, overlapping regions add to the weight of that region.
+    If the total signed area is zero, the centroid is undefined.
+
+    None is returned unless the objects are all Points, all
+    Segments, or a combination of Polygons and Ellipses.
 
     See Also
     ========
 
     sympy.geometry.point.Point, sympy.geometry.line.Segment,
-    sympy.geometry.polygon.Polygon
+    sympy.geometry.polygon.Polygon, sympy.geometry.ellipse.Ellipse
 
     Examples
     ========
@@ -252,9 +260,20 @@ def centroid(*args):
     >>> centroid(p, p.translate(0, 1), p.translate(0, -1), q)
     Point2D(11/10, 1/2)
 
+    An oppositely oriented polygon contributes negative area and can
+    represent a hole in a larger polygonal region:
+
+    >>> p = Polygon((0, 0), (4, 0), (4, 4), (0, 4))
+    >>> h = Polygon((2, 1), (2, 2), (3, 2), (3, 1))
+    >>> p.area, h.area
+    (16, -1)
+    >>> centroid(p, h)
+    Point2D(59/30, 61/30)
+
     """
     from .line import Segment
     from .polygon import Polygon
+    from .ellipse import Ellipse
     if args:
         if all(isinstance(g, Point) for g in args):
             c = Point(0, 0)
@@ -269,7 +288,7 @@ def centroid(*args):
                 c += g.midpoint*l
                 L += l
             den = L
-        elif all(isinstance(g, Polygon) for g in args):
+        elif all(isinstance(g, (Polygon, Ellipse)) for g in args):
             c = Point(0, 0)
             A = 0
             for g in args:
@@ -281,6 +300,61 @@ def centroid(*args):
             return None
         c /= den
         return c.func(*[i.simplify() for i in c.args])
+
+
+def _original_points(points):
+    """Group distinct input points by their coordinates for distance calculations."""
+    points = dict.fromkeys(points)
+    replacements = {}
+    for f in {f for p in points for f in p.atoms(Float)}:
+        # Use the decimal value only if it round-trips at this Float's precision.
+        decimal = to_str(f._mpf_, prec_to_dps(f._prec))
+        if Float(decimal, precision=f._prec) == f:
+            replacements[f] = Rational(decimal)
+        else:
+            replacements[f] = Rational(f)
+
+    originals = {}
+    for p in points:
+        originals.setdefault(p.xreplace(replacements), []).append(p)
+    return originals
+
+
+def _coincident_pairs(originals):
+    """Return zero-distance pairs, breaking ties by structural order."""
+    pairs = set()
+    for group in originals.values():
+        if len(group) > 1:
+            group = sorted(group, key=cmp_to_key(Point.compare))
+            pairs.update(combinations(group, 2))
+    return pairs
+
+
+def _distance_components(p, q):
+    # raw unsimplified difference of components
+    return p.x - q.x, p.y - q.y
+
+
+def _distance_difference(a, b):
+    """Return the difference of squared distances from their components."""
+    diff = sum((u - v)*(u + v) for u, v in zip(a, b))
+    if diff.is_Rational or diff.is_positive is not None:
+        return diff
+
+    factored = factor_terms(sum(u**2 - v**2 for u, v in zip(a, b)))
+    if factored.is_positive is not None:
+        return factored
+
+    diff = expand_mul(diff)
+    if diff.is_positive is not None:
+        return diff
+
+    # Expanding inner powers can hide the sign of terms like (x - y)**2.
+    def square(t):
+        t = expand_mul(t)
+        return expand_multinomial(t**2, deep=False) if t.is_Add else t**2
+
+    return sum(square(u) - square(v) for u, v in zip(a, b))
 
 
 def closest_points(*args):
@@ -300,6 +374,12 @@ def closest_points(*args):
     be ordered on the number line. If there are no ties then a single
     pair of Points will be in the set.
 
+    For points created with ``evaluate=False``, each Float is converted
+    to a rational using its decimal representation if that reproduces
+    the Float at its original precision. Otherwise its exact stored
+    value is used. Distinct inputs that map to the same location form
+    a pair at distance zero. The results contain the original points.
+
     Examples
     ========
 
@@ -318,45 +398,42 @@ def closest_points(*args):
         https://en.wikipedia.org/wiki/Sweep_line_algorithm
 
     """
-    p = [Point2D(i) for i in set(args)]
-    if len(p) < 2:
+    originals = _original_points(Point(i, dim=2) for i in args)
+    coincident = _coincident_pairs(originals)
+    if coincident:
+        return coincident
+    if len(originals) < 2:
         raise ValueError('At least 2 distinct points must be given.')
 
     try:
-        p.sort(key=lambda x: x.args)
+        p = sorted(originals, key=lambda x: x.args)
     except TypeError:
         raise ValueError("The points could not be sorted.")
 
-    if not all(i.is_Rational for j in p for i in j.args):
-        def hypot(x, y):
-            arg = x*x + y*y
-            if arg.is_Rational:
-                return _sqrt(arg)
-            return sqrt(arg)
-    else:
-        from math import hypot
-
     rv = [(0, 1)]
-    best_dist = hypot(p[1].x - p[0].x, p[1].y - p[0].y)
+    best = _distance_components(p[0], p[1])
     left = 0
     box = deque([0, 1])
     for i in range(2, len(p)):
-        while left < i and p[i][0] - p[left][0] > best_dist:
+        while left < i:
+            dx = p[i].x - p[left].x
+            # An undecidable horizontal bound must not discard a candidate.
+            if not _distance_difference((dx, S.Zero), best).is_positive:
+                break
             box.popleft()
             left += 1
 
         for j in box:
-            d = hypot(p[i].x - p[j].x, p[i].y - p[j].y)
-            if d < best_dist:
+            components = _distance_components(p[i], p[j])
+            diff = _distance_difference(best, components)
+            if diff > 0:
+                best = components
                 rv = [(j, i)]
-            elif d == best_dist:
+            elif diff.is_zero:
                 rv.append((j, i))
-            else:
-                continue
-            best_dist = d
         box.append(i)
 
-    return {tuple([p[i] for i in pair]) for pair in rv}
+    return {(originals[p[i]][0], originals[p[j]][0]) for i, j in rv}
 
 
 def convex_hull(*args, polygon=True):
@@ -473,6 +550,7 @@ def convex_hull(*args, polygon=True):
         U.reverse()
         return (U, L)
 
+
 def farthest_points(*args):
     """Return the subset of points from a set of points that were
     the furthest apart from each other in the 2D plane.
@@ -489,6 +567,9 @@ def farthest_points(*args):
     This can only be performed on a set of points whose coordinates can
     be ordered on the number line. If there are no ties then a single
     pair of Points will be in the set.
+
+    Unevaluated floating-point coordinates are handled as in
+    :func:`closest_points`. The returned pairs contain the original points.
 
     Examples
     ========
@@ -509,12 +590,8 @@ def farthest_points(*args):
 
     """
 
-    def rotatingCalipers(Points):
-        U, L = convex_hull(*Points, **{"polygon": False})
-
+    def rotatingCalipers(U, L):
         if L is None:
-            if isinstance(U, Point):
-                raise ValueError('At least two distinct points must be given.')
             yield U.args
         else:
             i = 0
@@ -534,31 +611,26 @@ def farthest_points(*args):
                 else:
                     j -= 1
 
-    p = [Point2D(i) for i in set(args)]
-
-    if not all(i.is_Rational for j in p for i in j.args):
-        def hypot(x, y):
-            arg = x*x + y*y
-            if arg.is_Rational:
-                return _sqrt(arg)
-            return sqrt(arg)
-    else:
-        from math import hypot
-
+    originals = _original_points(Point(i) for i in args)
+    U, L = convex_hull(*originals, polygon=False)
+    if isinstance(U, Point):
+        coincident = _coincident_pairs(originals)
+        if coincident:
+            return coincident
+        raise ValueError('At least two distinct points must be given.')
     rv = []
-    diam = 0
-    for pair in rotatingCalipers(args):
+    diameter = (S.Zero, S.Zero)
+    for pair in rotatingCalipers(U, L):
         h, q = _ordered_points(pair)
-        d = hypot(h.x - q.x, h.y - q.y)
-        if d > diam:
+        components = _distance_components(h, q)
+        diff = _distance_difference(components, diameter)
+        if diff > 0:
+            diameter = components
             rv = [(h, q)]
-        elif d == diam:
+        elif diff.is_zero:
             rv.append((h, q))
-        else:
-            continue
-        diam = d
 
-    return set(rv)
+    return {pair for a, b in rv for pair in product(originals[a], originals[b])}
 
 
 def idiff(eq, y, x, n=1):

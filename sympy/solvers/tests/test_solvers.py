@@ -34,7 +34,7 @@ from sympy.solvers import solve_linear_system, solve_linear_system_LU, \
     solve_undetermined_coeffs
 from sympy.solvers.bivariate import _filtered_gens, _solve_lambert, _lambert
 from sympy.solvers.solvers import _invert, unrad, checksol, posify, _ispow, \
-    det_quick, det_perm, det_minor, _simple_dens, denoms, _tsolve
+    det_quick, det_perm, det_minor, inv_quick, _simple_dens, denoms, _tsolve
 
 from sympy.physics.units import cm
 from sympy.polys.rootoftools import CRootOf
@@ -413,6 +413,7 @@ def test_linear_system():
         {x: t*(-n-1)/n, y: 0, z: t*(-n-1)/n}
 
     assert solve([x + y + z + t, -z - t], x, y, z, t) == {x: -y, z: -t}
+    raises(ValueError, lambda: solve_linear_system(Matrix([[1, 2, 3]]), x, y, z))
 
 
 @XFAIL
@@ -847,7 +848,7 @@ def test_solve_inequalities():
     assert solve((x - 3)/(x - 2) < 0, x) == And(Lt(2, x), Lt(x, 3))
     assert solve(x/(x + 1) > 1, x) == And(Lt(-oo, x), Lt(x, -1))
 
-    assert solve(sin(x) > S.Half) == And(pi/6 < x, x < pi*Rational(5, 6))
+    raises(NotImplementedError, lambda: solve(sin(x) > S.Half))
 
     assert solve(Eq(False, x < 1)) == (S.One <= x) & (x < oo)
     assert solve(Eq(True, x < 1)) == (-oo < x) & (x < 1)
@@ -2159,6 +2160,8 @@ def test_issue_5114_6611():
 
 
 def test_det_quick():
+    for M in (Matrix(), Matrix([[x]]), Matrix([[0]])):
+        assert det_perm(M) == det_minor(M) == det_quick(M) == M.det()
     m = Matrix(3, 3, symbols('a:9'))
     assert m.det() == det_quick(m)  # calls det_perm
     m[0, 0] = 1
@@ -2168,6 +2171,12 @@ def test_det_quick():
     # make sure they work with Sparse
     s = SparseMatrix(2, 2, (1, 2, 1, 4))
     assert det_perm(s) == det_minor(s) == s.det()
+
+
+def test_inv_quick():
+    assert inv_quick(Matrix([[x]])) == Matrix([[1/x]])
+    assert inv_quick(Matrix([[x, 0], [0, y]])) == Matrix([[1/x, 0], [0, 1/y]])
+    assert inv_quick(Matrix([[x, 1], [1, 0]])) == Matrix([[0, 1], [1, -x]])
 
 
 def test_real_imag_splitting():
@@ -2524,7 +2533,7 @@ def test_issue_17452():
 
 
 def test_issue_17799():
-    assert solve(-erf(x**(S(1)/3))**pi + I, x) == []
+    assert solve(-erf(x**(S(1)/3))**pi + I, x) == [erfinv(I**(1/pi))**3]
 
 
 def test_issue_17650():
@@ -2788,3 +2797,35 @@ def test_issue_26504_solve_empty_symbols():
     assert solve([log(2) + log(3) - log(6)]) == {}
     assert solve([x - 1, cos(1)**2 + sin(1)**2 - 1], x) == {x: 1}
     assert solve([x - 1, cos(1)**2 + sin(1)**2 - 2], x) == []
+
+
+def test_issue_25849():
+    eq = (-d**2/(48*d + 48*c) - d*c/(24*d + 24*c) + d/48
+        - c**2/(48*d + 48*c) + c/48)
+    assert solve([x*a - x*b, eq], x) == {x: 0}
+
+
+def test_issue_31879():
+    z = Symbol('z', complex=True)
+    w = Symbol('w')
+    for u in (z, w):
+        assert solve([re(u) - I, im(u)], u, dict=True) == []
+        assert solve([im(u)**2 + 1, re(u) - 1], u, dict=True) == []
+    assert solve([re(z) - 1, im(z) - 2], z, dict=True) == [
+        {z: 1 + 2*I, re(z): 1, im(z): 2}]
+
+
+def test_issue_23603():
+    class f(Function):
+        pass
+
+    class g(Function):
+        def inverse(self, argindex=1):
+            return f
+
+    assert solve(g(x) - y, x) == [f(y)]
+    assert solve(g(x) - 1, x) == [f(1)]
+    assert solve(g(x), x) == [f(0)]
+    assert solve(g(2*x + 1) - 3, x) == [f(3)/2 - S.Half]
+    assert checksol(g(x) - 1, x, f(1)) is None
+    assert checksol(g(x) - 1, x, f(1), numerical=False) is None

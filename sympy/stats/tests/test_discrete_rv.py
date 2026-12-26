@@ -203,6 +203,11 @@ def test_discrete_probability():
     assert P(X >= 3) == Rational(16, 25)
     assert P(X <= 3) == Rational(61, 125)
     assert P(Ne(X, 3)) == Rational(109, 125)
+    assert P(Ne(X, X, evaluate=False)) is S.Zero
+    assert P(Ne(X, X + 1, evaluate=False)) is S.One
+    assert P(Ne(X, 0)) is S.One
+    assert P(Ne(Y, Rational(5, 2))) is S.One
+    assert P(Ne(Y, -1)) is S.One
     assert P(Eq(Y, 3)) == 32*exp(-4)/3
     assert P(Y < 3) == 13*exp(-4)
     assert P(Y > 3).equals(32*(Rational(-71, 32) + 3*exp(4)/32)*exp(-4)/3)

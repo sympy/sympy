@@ -295,9 +295,11 @@ def test_is_convex():
     assert is_convex(1/x**3, x, domain=Interval.Lopen(0, oo)) == True
     assert is_convex(-1/x**3, x, domain=Interval.Ropen(-oo, 0)) == True
     assert is_convex(log(x) ,x) == False
-    assert is_convex(x**2+y**2, x, y) == True
+    assert is_convex(x**2 + y**2, x, y) == True
     assert is_convex(cos(x) + cos(y), x) == False
     assert is_convex(8*x**2 - 2*y**2, x, y) == False
+    assert is_convex(x**3/6 - sin(x), x) == False
+    assert is_convex(x**3/6 - cos(x), x, domain=Interval(-2, 2)) == False
 
 
 def test_stationary_points():
@@ -412,3 +414,8 @@ def test_issue_25942():
 
 def test_function_range_acot():
     assert function_range(acot(x), x, S.Reals) == Union(Interval.Lopen(0, pi/2), Interval.open(-pi/2, 0))
+
+def test_issue_30386():
+    x = Symbol('x')
+    rng = function_range(cos(4*x)*cos(x), x, S.Reals)
+    assert rng == Interval(-1, 1)

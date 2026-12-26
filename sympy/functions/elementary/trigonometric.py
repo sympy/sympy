@@ -457,10 +457,7 @@ class sin(TrigonometricFunction):
         return super()._eval_nseries(x, n=n, logx=logx, cdir=cdir)
 
     def _eval_rewrite_as_exp(self, arg, **kwargs):
-        from sympy.functions.elementary.hyperbolic import HyperbolicFunction
         I = S.ImaginaryUnit
-        if isinstance(arg, (TrigonometricFunction, HyperbolicFunction)):
-            arg = arg.func(arg.args[0]).rewrite(exp)
         return (exp(arg*I) - exp(-arg*I))/(2*I)
 
     def _eval_rewrite_as_Pow(self, arg, **kwargs):
@@ -812,9 +809,6 @@ class cos(TrigonometricFunction):
 
     def _eval_rewrite_as_exp(self, arg, **kwargs):
         I = S.ImaginaryUnit
-        from sympy.functions.elementary.hyperbolic import HyperbolicFunction
-        if isinstance(arg, (TrigonometricFunction, HyperbolicFunction)):
-            arg = arg.func(arg.args[0]).rewrite(exp, **kwargs)
         return (exp(arg*I) + exp(-arg*I))/2
 
     def _eval_rewrite_as_Pow(self, arg, **kwargs):
@@ -1233,9 +1227,6 @@ class tan(TrigonometricFunction):
 
     def _eval_rewrite_as_exp(self, arg, **kwargs):
         I = S.ImaginaryUnit
-        from sympy.functions.elementary.hyperbolic import HyperbolicFunction
-        if isinstance(arg, (TrigonometricFunction, HyperbolicFunction)):
-            arg = arg.func(arg.args[0]).rewrite(exp)
         neg_exp, pos_exp = exp(-arg*I), exp(arg*I)
         return I*(neg_exp - pos_exp)/(neg_exp + pos_exp)
 
@@ -1524,10 +1515,7 @@ class cot(TrigonometricFunction):
             return (self.func(re), S.Zero)
 
     def _eval_rewrite_as_exp(self, arg, **kwargs):
-        from sympy.functions.elementary.hyperbolic import HyperbolicFunction
         I = S.ImaginaryUnit
-        if isinstance(arg, (TrigonometricFunction, HyperbolicFunction)):
-            arg = arg.func(arg.args[0]).rewrite(exp, **kwargs)
         neg_exp, pos_exp = exp(-arg*I), exp(arg*I)
         return I*(pos_exp + neg_exp)/(pos_exp - neg_exp)
 
@@ -1675,9 +1663,7 @@ class ReciprocalTrigonometricFunction(TrigonometricFunction):
                 return -cls(-arg)
 
         pi_coeff = _pi_coeff(arg)
-        if (pi_coeff is not None
-            and not (2*pi_coeff).is_integer
-            and pi_coeff.is_Rational):
+        if pi_coeff is not None and pi_coeff.is_Rational and pi_coeff.q > 2:
                 q = pi_coeff.q
                 p = pi_coeff.p % (2*q)
                 if p > q:
@@ -3742,7 +3728,7 @@ class atan2(InverseTrigonometricFunction):
             return 2*pi*(Heaviside(re(y))) - pi
         elif x is S.Infinity:
             return S.Zero
-        elif x.is_imaginary and y.is_imaginary and x.is_number and y.is_number:
+        elif x.is_number and y.is_number and x.is_imaginary and y.is_imaginary:
             x = im(x)
             y = im(y)
 

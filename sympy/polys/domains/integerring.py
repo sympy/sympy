@@ -19,8 +19,6 @@ from sympy.polys.domains.conjugatedomain import ConjugateDomain
 from sympy.polys.polyerrors import CoercionFailed
 from sympy.utilities import public
 
-import math
-
 if TYPE_CHECKING:
     from sympy.polys.domains.cyclotomicfield import CyclotomicField
 
@@ -149,38 +147,6 @@ class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain, ConjugateDomain):
         if a.is_ground:
             return K1.convert(a.LC(), K0.dom)
 
-    def log(self, a, b):
-        r"""Logarithm of *a* to the base *b*.
-
-        Parameters
-        ==========
-
-        a: number
-        b: number
-
-        Returns
-        =======
-
-        $\\lfloor\log(a, b)\\rfloor$:
-            Floor of the logarithm of *a* to the base *b*
-
-        Examples
-        ========
-
-        >>> from sympy import ZZ
-        >>> ZZ.log(ZZ(8), ZZ(2))
-        3
-        >>> ZZ.log(ZZ(9), ZZ(2))
-        3
-
-        Notes
-        =====
-
-        This function uses ``math.log`` which is based on ``float`` so it will
-        fail for large integer arguments.
-        """
-        return self.dtype(int(math.log(int(a), b)))
-
     def from_FF(K1, a, K0):
         """Convert ``ModularInteger(int)`` to GMPY's ``mpz``. """
         return MPZ(K0.to_int(a))
@@ -233,6 +199,10 @@ class IntegerRing(Ring[MPZ], CharacteristicZero, SimpleDomain, ConjugateDomain):
     def from_GaussianIntegerRing(K1, a, K0):
         if a.y == 0:
             return a.x
+
+    def from_GaussianRationalField(K1, a, K0):
+        if a.y == 0 and a.x.denominator == 1:
+            return a.x.numerator
 
     def from_EX(K1, a, K0):
         """Convert ``Expression`` to GMPY's ``mpz``. """

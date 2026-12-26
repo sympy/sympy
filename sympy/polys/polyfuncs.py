@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 from sympy.core import S, Basic, symbols, Dummy
+from sympy.core.numbers import equal_valued, int_valued
 from sympy.polys.polyerrors import (
     PolificationFailed, ComputationFailed,
     MultivariatePolynomialError, OptionError)
@@ -71,7 +72,7 @@ def symmetrize(F, *gens, **args):
 
     if not opt.formal:
         for i, (sym, non_sym) in enumerate(result):
-            result[i] = (sym.subs(polys), non_sym)
+            result[i] = (sym.xreplace(dict(polys)), non_sym)
 
     if not iterable:
         result, = result
@@ -145,6 +146,7 @@ def interpolate(data, x):
     """
     Construct an interpolating polynomial for the data points
     evaluated at point x (which can be symbolic or numeric).
+    The interpolation coordinates must be distinct.
 
     Examples
     ========
@@ -183,21 +185,25 @@ def interpolate(data, x):
     [(1, a), (2, b), (3, 2*b - a)]
     """
     n = len(data)
-
-    if isinstance(data, dict):
-        if x in data:
-            return S(data[x])
-        X, Y = list(zip(*data.items()))
+    if not isinstance(data, dict) and not isinstance(data[0], tuple):
+        if int_valued(x) and int(x) in range(1, n+1):
+            return S(data[int(x)-1])
+        Y = list(data)
+        X = list(range(1, n + 1))
     else:
-        if isinstance(data[0], tuple):
+        if isinstance(data, dict):
+            if x in data:
+                return S(data[x])
+            X, Y = list(zip(*data.items()))
+        else:
             X, Y = list(zip(*data))
             if x in X:
                 return S(Y[X.index(x)])
-        else:
-            if x in range(1, n + 1):
-                return S(data[x - 1])
-            Y = list(data)
-            X = list(range(1, n + 1))
+        v = S(x)
+        if v.is_Rational or v.is_Float:
+            for a, b in zip(X, Y):
+                if equal_valued(a, v):
+                    return S(b)
 
     try:
         return interpolating_poly(n, x, X, Y).expand()
