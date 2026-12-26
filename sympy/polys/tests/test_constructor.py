@@ -15,7 +15,7 @@ from sympy.core.symbol import Symbol
 from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import sin
-from sympy import rootof
+from sympy import Integral, rootof
 
 from sympy.abc import x, y
 
@@ -287,3 +287,12 @@ def test_issue_30061():
 
     for k in invalid:
         assert construct_domain(k) == (EX, EX(k))
+
+
+def test_issue_22226():
+    expr = Integral(1, (y, 0))
+    assert construct_domain([expr], extension=True) == (EX, [EX(expr)])
+    assert construct_domain([1, expr], extension=True) == (EX, [EX(1), EX(expr)])
+    assert construct_domain([sqrt(2), expr], extension=True) == (EX, [EX(sqrt(2)), EX(expr)])
+    assert expr.as_poly(x, extension=True).domain == EX
+    assert expr.as_poly(x, extension=True).is_zero
