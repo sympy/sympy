@@ -233,7 +233,7 @@ from sympy.core import Add, S, Mul, Pow, oo
 from sympy.core.containers import Tuple
 from sympy.core.expr import AtomicExpr, Expr
 from sympy.core.function import (Function, Derivative, AppliedUndef, diff,
-    expand, expand_mul, Subs)
+    expand, expand_mul, Lambda, Subs)
 from sympy.core.numbers import nan, zoo, Number
 from sympy.core.relational import Equality, Eq
 from sympy.core.sorting import default_sort_key, ordered
@@ -706,6 +706,12 @@ def _helper_simplify(eq, hint, match, simplify=True, ics=None, **kwargs):
         if not isinstance(rv, list):
             rv = [rv]
         for s in rv:
+            if not cons(s):
+                # A particular solution with no constants to fit, such as a
+                # singular solution: keep it if it satisfies the conditions.
+                if _satisfies_ics(s, func, ics):
+                    rv1.append(s)
+                continue
             try:
                 solved_constants = solve_ics([s], [func], cons(s), ics)
             except ValueError:
@@ -826,6 +832,35 @@ def solve_ics(sols, funcs, constants, ics):
         raise NotImplementedError("Initial conditions produced too many solutions for constants")
 
     return solved_constants[0]
+
+
+def _satisfies_ics(sol, func, ics):
+    """
+    Return True if the explicit solution ``sol`` (``func = g(x)``, with no
+    arbitrary constants) satisfies every condition in ``ics``.
+
+    Examples
+    ========
+
+    >>> from sympy import Eq, Function, symbols
+    >>> from sympy.solvers.ode.ode import _satisfies_ics
+    >>> x = symbols("x")
+    >>> f = Function("f")
+    >>> _satisfies_ics(Eq(f(x), x - 1), f(x), {f(2): 1})
+    True
+    >>> _satisfies_ics(Eq(f(x), x - 1), f(x), {f(2): 0})
+    False
+
+    """
+    if sol.lhs != func or sol.rhs.has(func.func):
+        return False
+    g = Lambda(func.args[0], sol.rhs)
+    for funcarg, value in ics.items():
+        if not funcarg.has(func.func):
+            return False
+        if simplify(funcarg.replace(func.func, g).doit() - value) != 0:
+            return False
+    return True
 
 
 def _get_constant_solutions(eq, func, ics):
