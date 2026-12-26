@@ -743,13 +743,11 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
         # due to slow polynomial GCD algorithms. If this gets improved then
         # revise this code.
         candidate = poly_part/poly_denom + Add(*log_part) + Add(*atan_part)
-        h = F - _derivation(candidate) / denom
-        raw_numer = h.as_numer_denom()[0]
 
-        # Rewrite raw_numer as a polynomial in K[coeffs][V] where K is a field
-        # that we have to determine. We can't use simply atoms() because log(3),
-        # sqrt(y) and similar expressions can appear, leading to non-trivial
-        # domains.
+        # Rewrite the numerator of F - _derivation(candidate)/denom as a
+        # polynomial in K[coeffs][V] where K is a field that we have to
+        # determine. We can't use simply atoms() because log(3), sqrt(y) and
+        # similar expressions can appear, leading to non-trivial domains.
         syms = set(poly_coeffs) | set(V)
         non_syms = set()
 
@@ -766,21 +764,133 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
                 # Non-polynomial expressions should not reach this stage.
                 raise PolynomialError
 
+        _non_syms_before = set(non_syms)
         try:
-            find_non_syms(raw_numer)
-        except PolynomialError:
-            return None
-        else:
+            # Construct the coefficient equations directly in the polynomial
+            # ring, clearing denominators with polynomial LCMs, instead of
+            # differentiating the symbolic candidate and simplifying.
+            log_polys = []
+            log_coeffs = []
+            for poly, b in reversed(list(zip(ordered(irreducibles), B))):
+                if poly.has(*active) and not (inactive and poly.has(*inactive)):
+                    log_polys.append(poly)
+                    log_coeffs.append(b)
+            atan_args = []
+            atan_coeffs = []
+            for poly, c in reversed(list(zip(ordered(atans), C))):
+                if poly.has(*active) and not (inactive and poly.has(*inactive)):
+                    atan_args.append(poly.args[0])
+                    atan_coeffs.append(c)
+
+            for expr in [P, Q, denom, poly_denom, *numers.values(), *log_polys, *atan_args]:
+                find_non_syms(expr)
             ground, _ = construct_domain(non_syms, field=True)
 
-        coeff_ring = PolyRing(poly_coeffs, ground)
-        # Inactive generators still constrain the coefficient equations.
-        ring = PolyRing(V, coeff_ring)
-        try:
-            numer = ring.from_expr(raw_numer)
-        except ValueError:
-            raise PolynomialError
-        solution = solve_lin_sys(numer.coeffs(), coeff_ring, _raw=False)
+            ground_ring = PolyRing(V, ground)
+            coeff_ring = PolyRing(poly_coeffs, ground)
+            # Inactive generators still constrain the coefficient equations.
+            ring = PolyRing(V, coeff_ring)
+
+            def _to_ground(expr):
+                return ground_ring.from_expr(expr)
+
+            def _to_ring(elem):
+                return ring.from_expr(elem.as_expr())
+
+            ground_P = _to_ground(P)
+            ground_Q = _to_ground(Q)
+            ground_denom = _to_ground(denom)
+            ground_poly_denom = _to_ground(poly_denom)
+            ground_numers = {v: _to_ground(d) for v, d in numers.items()}
+            ground_log_polys = [_to_ground(p) for p in log_polys]
+            ground_atan_numers = []
+            ground_atan_denoms = []
+            for u in atan_args:
+                u_numer, u_denom = u.as_numer_denom()
+                u_numer_ground = _to_ground(u_numer)
+                u_denom_ground = _to_ground(u_denom)
+                ground_atan_numers.append((u_numer_ground, u_denom_ground))
+                ground_atan_denoms.append(u_denom_ground*u_denom_ground + u_numer_ground*u_numer_ground)
+
+            def _exact_quo(elem, divisor):
+                quotient = elem.quo(divisor)
+                if not elem.rem(divisor).is_zero:
+                    raise PolynomialError
+                return quotient
+
+            common_denom = ground_Q
+            for d in [
+                ground_denom*ground_poly_denom*ground_poly_denom,
+                *[ground_denom*p for p in ground_log_polys],
+                *[ground_denom*p for p in ground_atan_denoms],
+            ]:
+                common_denom = common_denom.lcm(d)
+
+            poly_part_ring = ring.from_expr(poly_part)
+            poly_denom_ring = _to_ring(ground_poly_denom)
+            numers_ring = {v: _to_ring(d) for v, d in ground_numers.items()}
+            log_polys_ring = [_to_ring(p) for p in ground_log_polys]
+            atan_numers_ring = [(_to_ring(n), _to_ring(d)) for n, d in ground_atan_numers]
+
+            gen_index = {v: i for i, v in enumerate(V)}
+
+            numer_ring = _to_ring(ground_P) * _to_ring(_exact_quo(common_denom, ground_Q))
+
+            rational_part = ring.zero
+            for v, d in numers_ring.items():
+                i = gen_index[v]
+                rational_part += d * (
+                    poly_part_ring.diff(i)*poly_denom_ring - poly_part_ring*poly_denom_ring.diff(i)
+                )
+            numer_ring -= (
+                _to_ring(_exact_quo(common_denom, ground_denom*ground_poly_denom*ground_poly_denom)) * rational_part
+            )
+
+            for b, ground_log_poly, log_poly in zip(log_coeffs, ground_log_polys, log_polys_ring):
+                log_deriv = ring.zero
+                for v, d in numers_ring.items():
+                    log_deriv += d * log_poly.diff(gen_index[v])
+                numer_ring -= (
+                    ring.from_expr(b) * _to_ring(_exact_quo(common_denom, ground_denom*ground_log_poly)) * log_deriv
+                )
+
+            for c, (u_numer_ring, u_denom_ring), ground_atan_denom in zip(
+                atan_coeffs, atan_numers_ring, ground_atan_denoms
+            ):
+                atan_deriv = ring.zero
+                for v, d in numers_ring.items():
+                    i = gen_index[v]
+                    atan_deriv += d * (
+                        u_numer_ring.diff(i)*u_denom_ring - u_numer_ring*u_denom_ring.diff(i)
+                    )
+                numer_ring -= (
+                    ring.from_expr(c) * _to_ring(_exact_quo(common_denom, ground_denom*ground_atan_denom)) * atan_deriv
+                )
+
+            numer_coeffs = numer_ring.coeffs()
+        except (PolynomialError, ValueError):
+            non_syms.clear()
+            non_syms.update(_non_syms_before)
+            h = F - _derivation(candidate) / denom
+            raw_numer = h.as_numer_denom()[0]
+
+            try:
+                find_non_syms(raw_numer)
+            except PolynomialError:
+                return None
+            else:
+                ground, _ = construct_domain(non_syms, field=True)
+
+            coeff_ring = PolyRing(poly_coeffs, ground)
+            # Inactive generators still constrain the coefficient equations.
+            ring = PolyRing(V, coeff_ring)
+            try:
+                numer = ring.from_expr(raw_numer)
+            except ValueError:
+                raise PolynomialError
+            numer_coeffs = numer.coeffs()
+
+        solution = solve_lin_sys(numer_coeffs, coeff_ring, _raw=False)
 
         if solution is None:
             return None
