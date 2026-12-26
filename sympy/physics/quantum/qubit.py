@@ -599,7 +599,7 @@ def measure_partial(qubit, bits, format='sympy', normalize=True):
     Parameters
     ==========
 
-    qubits : Qubit
+    qubit : Qubit
         The qubit to measure.  This can be any Qubit or a linear combination
         of them.
     bits : tuple
@@ -679,7 +679,7 @@ def measure_partial_oneshot(qubit, bits, format='sympy'):
 
     Parameters
     ----------
-    qubits : Qubit
+    qubit : Qubit
         The qubit to measure.  This can be any Qubit or a linear combination
         of them.
     bits : tuple
@@ -778,7 +778,7 @@ def measure_all_oneshot(qubit, format='sympy'):
 
     Parameters
     ----------
-    qubits : Qubit
+    qubit : Qubit
         The qubit to measure.  This can be any Qubit or a linear combination
         of them.
     format : str

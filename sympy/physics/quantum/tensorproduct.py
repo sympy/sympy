@@ -46,7 +46,7 @@ def combined_tensor_printing(combined):
 
     Parameters
     ----------
-    combine : bool
+    combined : bool
         When true, tensor product states are combined into one ket/bra. When
         false, each ket/bra is printed on its own: two kets or two bras are
         written next to each other, e.g. ``|a>|b>``, and the tensor product
