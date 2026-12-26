@@ -4260,6 +4260,11 @@ class MatrixBase(Printable):
 
             [arg1] = args
 
+            if isinstance(arg1, NDimArray) and arg1.ndim > 2:
+                raise ValueError(
+                    "Cannot create a matrix from an array with more than two dimensions."
+                )
+
             # Matrix(SparseMatrix(...))
             if isinstance(arg1, SparseMatrix):
                 return arg1.rows, arg1.cols, flatten(arg1.tolist())
