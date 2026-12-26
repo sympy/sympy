@@ -175,7 +175,7 @@ def _peeloff_pi(arg):
     return arg, S.Zero
 
 
-def _pi_coeff(arg: Expr, cycles: int = 1) -> Expr | None:
+def _pi_coeff(arg: Expr) -> Expr | None:
     r"""
     When arg is a Number times $\pi$ (e.g. $3\pi/2$) then return the Number
     normalized to be in the range $[0, 2]$, else `None`.
@@ -340,15 +340,14 @@ class sin(TrigonometricFunction):
                 min = min - d*2*pi
             if max is not S.Infinity:
                 max = max - d*2*pi
-            if AccumBounds(min, max).intersection(FiniteSet(pi/2, pi*Rational(5, 2))) \
-                    is not S.EmptySet and \
-                    AccumBounds(min, max).intersection(FiniteSet(pi*Rational(3, 2),
-                        pi*Rational(7, 2))) is not S.EmptySet:
-                return AccumBounds(-1, 1)
-            elif AccumBounds(min, max).intersection(FiniteSet(pi/2, pi*Rational(5, 2))) \
-                    is not S.EmptySet:
+            bounds = AccumBounds(min, max)
+            extrema = bounds.intersection(FiniteSet(pi/2, pi*Rational(5, 2)))
+            if extrema is not S.EmptySet:
+                if bounds.intersection(FiniteSet(pi*Rational(3, 2), pi*Rational(7, 2))) \
+                        is not S.EmptySet:
+                    return AccumBounds(-1, 1)
                 return AccumBounds(Min(sin(min), sin(max)), 1)
-            elif AccumBounds(min, max).intersection(FiniteSet(pi*Rational(3, 2), pi*Rational(8, 2))) \
+            elif bounds.intersection(FiniteSet(pi*Rational(3, 2), pi*Rational(8, 2))) \
                         is not S.EmptySet:
                 return AccumBounds(-1, Max(sin(min), sin(max)))
             else:
@@ -384,19 +383,18 @@ class sin(TrigonometricFunction):
 
             # https://github.com/sympy/sympy/issues/6048
             # transform a sine to a cosine, to avoid redundant code
-            if pi_coeff.is_Rational:
-                x = pi_coeff % 2
-                if x > 1:
-                    return -cls((x % 1)*pi)
-                if 2*x > 1:
-                    return cls((1 - x)*pi)
-                narg = ((pi_coeff + Rational(3, 2)) % 2)*pi
-                result = cos(narg)
-                if not isinstance(result, cos):
-                    return result
-                if pi_coeff*pi != arg:
-                    return cls(pi_coeff*pi)
-                return None
+            x = pi_coeff % 2
+            if x > 1:
+                return -cls((x % 1)*pi)
+            if 2*x > 1:
+                return cls((1 - x)*pi)
+            narg = ((pi_coeff + Rational(3, 2)) % 2)*pi
+            result = cos(narg)
+            if not isinstance(result, cos):
+                return result
+            if pi_coeff*pi != arg:
+                return cls(pi_coeff*pi)
+            return None
 
         if arg.is_Add:
             x, m = _peeloff_pi(arg)
@@ -705,48 +703,47 @@ class cos(TrigonometricFunction):
             # Some other exact values like cos(k pi/240) can be
             # calculated using a partial-fraction decomposition
             # by calling cos( X ).rewrite(sqrt)
-            if pi_coeff.is_Rational:
-                q = pi_coeff.q
-                p = pi_coeff.p % (2*q)
-                if p > q:
-                    narg = (pi_coeff - 1)*pi
-                    return -cls(narg)
-                if 2*p > q:
-                    narg = (1 - pi_coeff)*pi
-                    return -cls(narg)
+            q = pi_coeff.q
+            p = pi_coeff.p % (2*q)
+            if p > q:
+                narg = (pi_coeff - 1)*pi
+                return -cls(narg)
+            if 2*p > q:
+                narg = (1 - pi_coeff)*pi
+                return -cls(narg)
 
-                # If nested sqrt's are worse than un-evaluation
-                # you can require q to be in (1, 2, 3, 4, 6, 12)
-                # q <= 12, q=15, q=20, q=24, q=30, q=40, q=60, q=120 return
-                # expressions with 2 or fewer sqrt nestings.
-                table2 = _table2()
-                if q in table2:
-                    a, b = table2[q]
-                    a, b = p*pi/a, p*pi/b
-                    nvala, nvalb = cls(a), cls(b)
-                    if None in (nvala, nvalb):
-                        return None
-                    return nvala*nvalb + cls(pi/2 - a)*cls(pi/2 - b)
-
-                if q > 12:
+            # If nested sqrt's are worse than un-evaluation
+            # you can require q to be in (1, 2, 3, 4, 6, 12)
+            # q <= 12, q=15, q=20, q=24, q=30, q=40, q=60, q=120 return
+            # expressions with 2 or fewer sqrt nestings.
+            table2 = _table2()
+            if q in table2:
+                a, b = table2[q]
+                a, b = p*pi/a, p*pi/b
+                nvala, nvalb = cls(a), cls(b)
+                if None in (nvala, nvalb):
                     return None
+                return nvala*nvalb + cls(pi/2 - a)*cls(pi/2 - b)
 
-                cst_table_some = {
-                    3: S.Half,
-                    5: (sqrt(5) + 1) / 4,
-                }
-                if q in cst_table_some:
-                    cts = cst_table_some[pi_coeff.q]
-                    return chebyshevt(pi_coeff.p, cts).expand()
+            if q > 12:
+                return None
 
-                if 0 == q % 2:
-                    narg = (pi_coeff*2)*pi
-                    nval = cls(narg)
-                    if None == nval:  # noqa: E711
-                        return None
-                    x = (2*pi_coeff + 1)/2
-                    sign_cos = (-1)**((-1 if x < 0 else 1)*int(abs(x)))
-                    return sign_cos*sqrt( (1 + nval)/2 )
+            cst_table_some = {
+                3: S.Half,
+                5: (sqrt(5) + 1) / 4,
+            }
+            if q in cst_table_some:
+                cts = cst_table_some[pi_coeff.q]
+                return chebyshevt(pi_coeff.p, cts).expand()
+
+            if 0 == q % 2:
+                narg = (pi_coeff*2)*pi
+                nval = cls(narg)
+                if None == nval:  # noqa: E711
+                    return None
+                x = (2*pi_coeff + 1)/2
+                sign_cos = (-1)**((-1 if x < 0 else 1)*int(abs(x)))
+                return sign_cos*sqrt( (1 + nval)/2 )
             return None
 
         if arg.is_Add:
@@ -1064,7 +1061,7 @@ class tan(TrigonometricFunction):
             from sympy.functions.elementary.hyperbolic import tanh
             return S.ImaginaryUnit*tanh(i_coeff)
 
-        pi_coeff = _pi_coeff(arg, 2)
+        pi_coeff = _pi_coeff(arg)
         if pi_coeff is not None:
             if pi_coeff.is_integer:
                 return S.Zero
@@ -1075,50 +1072,49 @@ class tan(TrigonometricFunction):
                     return cls(narg)
                 return None
 
-            if pi_coeff.is_Rational:
-                q = pi_coeff.q
-                p = pi_coeff.p % q
-                # ensure simplified results are returned for n*pi/5, n*pi/10
+            q = pi_coeff.q
+            p = pi_coeff.p % q
+            # ensure simplified results are returned for n*pi/5, n*pi/10
+            if q in (5, 10):
                 table10 = {
                     1: sqrt(1 - 2*sqrt(5)/5),
                     2: sqrt(5 - 2*sqrt(5)),
                     3: sqrt(1 + 2*sqrt(5)/5),
                     4: sqrt(5 + 2*sqrt(5))
                     }
-                if q in (5, 10):
-                    n = 10*p/q
-                    if n > 5:
-                        n = 10 - n
-                        return -table10[n]
-                    else:
-                        return table10[n]
-                if not pi_coeff.q % 2:
-                    narg = pi_coeff*pi*2
-                    cresult, sresult = cos(narg), cos(narg - pi/2)
-                    if not isinstance(cresult, cos) \
-                            and not isinstance(sresult, cos):
-                        if sresult == 0:
-                            return S.ComplexInfinity
-                        return 1/sresult - cresult/sresult
-
-                table2 = _table2()
-                if q in table2:
-                    a, b = table2[q]
-                    nvala, nvalb = cls(p*pi/a), cls(p*pi/b)
-                    if None in (nvala, nvalb):
-                        return None
-                    return (nvala - nvalb)/(1 + nvala*nvalb)
-                narg = ((pi_coeff + S.Half) % 1 - S.Half)*pi
-                # see cos() to specify which expressions should  be
-                # expanded automatically in terms of radicals
+                n = 10*p/q
+                if n > 5:
+                    n = 10 - n
+                    return -table10[n]
+                else:
+                    return table10[n]
+            if not pi_coeff.q % 2:
+                narg = pi_coeff*pi*2
                 cresult, sresult = cos(narg), cos(narg - pi/2)
                 if not isinstance(cresult, cos) \
                         and not isinstance(sresult, cos):
-                    if cresult == 0:
+                    if sresult == 0:
                         return S.ComplexInfinity
-                    return (sresult/cresult)
-                if narg != arg:
-                    return cls(narg)
+                    return 1/sresult - cresult/sresult
+
+            table2 = _table2()
+            if q in table2:
+                a, b = table2[q]
+                nvala, nvalb = cls(p*pi/a), cls(p*pi/b)
+                if None in (nvala, nvalb):
+                    return None
+                return (nvala - nvalb)/(1 + nvala*nvalb)
+            narg = ((pi_coeff + S.Half) % 1 - S.Half)*pi
+            # see cos() to specify which expressions should  be
+            # expanded automatically in terms of radicals
+            cresult, sresult = cos(narg), cos(narg - pi/2)
+            if not isinstance(cresult, cos) \
+                    and not isinstance(sresult, cos):
+                if cresult == 0:
+                    return S.ComplexInfinity
+                return (sresult/cresult)
+            if narg != arg:
+                return cls(narg)
 
         if arg.is_Add:
             x, m = _peeloff_pi(arg)
@@ -1401,7 +1397,7 @@ class cot(TrigonometricFunction):
             from sympy.functions.elementary.hyperbolic import coth
             return -S.ImaginaryUnit*coth(i_coeff)
 
-        pi_coeff = _pi_coeff(arg, 2)
+        pi_coeff = _pi_coeff(arg)
         if pi_coeff is not None:
             if pi_coeff.is_integer:
                 return S.ComplexInfinity
@@ -1412,35 +1408,34 @@ class cot(TrigonometricFunction):
                     return cls(narg)
                 return None
 
-            if pi_coeff.is_Rational:
-                if pi_coeff.q in (5, 10):
-                    return tan(pi/2 - arg)
-                if pi_coeff.q > 2 and not pi_coeff.q % 2:
-                    narg = pi_coeff*pi*2
-                    cresult, sresult = cos(narg), cos(narg - pi/2)
-                    if not isinstance(cresult, cos) \
-                            and not isinstance(sresult, cos):
-                        return 1/sresult + cresult/sresult
-                q = pi_coeff.q
-                p = pi_coeff.p % q
-                table2 = _table2()
-                if q in table2:
-                    a, b = table2[q]
-                    nvala, nvalb = cls(p*pi/a), cls(p*pi/b)
-                    if None in (nvala, nvalb):
-                        return None
-                    return (1 + nvala*nvalb)/(nvalb - nvala)
-                narg = (((pi_coeff + S.Half) % 1) - S.Half)*pi
-                # see cos() to specify which expressions should be
-                # expanded automatically in terms of radicals
+            if pi_coeff.q in (5, 10):
+                return tan(pi/2 - arg)
+            if pi_coeff.q > 2 and not pi_coeff.q % 2:
+                narg = pi_coeff*pi*2
                 cresult, sresult = cos(narg), cos(narg - pi/2)
                 if not isinstance(cresult, cos) \
                         and not isinstance(sresult, cos):
-                    if sresult == 0:
-                        return S.ComplexInfinity
-                    return cresult/sresult
-                if narg != arg:
-                    return cls(narg)
+                    return 1/sresult + cresult/sresult
+            q = pi_coeff.q
+            p = pi_coeff.p % q
+            table2 = _table2()
+            if q in table2:
+                a, b = table2[q]
+                nvala, nvalb = cls(p*pi/a), cls(p*pi/b)
+                if None in (nvala, nvalb):
+                    return None
+                return (1 + nvala*nvalb)/(nvalb - nvala)
+            narg = (((pi_coeff + S.Half) % 1) - S.Half)*pi
+            # see cos() to specify which expressions should be
+            # expanded automatically in terms of radicals
+            cresult, sresult = cos(narg), cos(narg - pi/2)
+            if not isinstance(cresult, cos) \
+                    and not isinstance(sresult, cos):
+                if sresult == 0:
+                    return S.ComplexInfinity
+                return cresult/sresult
+            if narg != arg:
+                return cls(narg)
 
         if arg.is_Add:
             x, m = _peeloff_pi(arg)
@@ -1691,7 +1686,7 @@ class ReciprocalTrigonometricFunction(TrigonometricFunction):
 
     def _call_reciprocal(self, method_name, *args, **kwargs):
         # Calls method_name on _reciprocal_of
-        o = self._reciprocal_of(self.args[0])
+        o = self._reciprocal_of(self.args[0], evaluate=False)
         return getattr(o, method_name)(*args, **kwargs)
 
     def _calculate_reciprocal(self, method_name, *args, **kwargs):
@@ -1746,7 +1741,7 @@ class ReciprocalTrigonometricFunction(TrigonometricFunction):
         return self._calculate_reciprocal("_eval_expand_trig", **hints)
 
     def _eval_is_extended_real(self):
-        return self._reciprocal_of(self.args[0])._eval_is_extended_real()
+        return self._reciprocal_of(self.args[0]).is_extended_real
 
     def _eval_as_leading_term(self, x, logx, cdir):
         return (1/self._reciprocal_of(self.args[0]))._eval_as_leading_term(x, logx=logx, cdir=cdir)
