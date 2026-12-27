@@ -2014,14 +2014,33 @@ class RegularPolygon(Polygon):
         Polygon(Point2D(2, 0), Point2D(0, 1), Point2D(-2, 0), Point2D(0, -1))
 
         """
+
         if pt:
             pt = Point(pt, dim=2)
             return self.translate(*(-pt).args).scale(x, y).translate(*pt.args)
+
         if x != y:
             return Polygon(*self.vertices).scale(x, y)
+
         c, r, n, rot = self.args
-        r *= x
+        x = sympify(x)
+        c = c.scale(x, x)
+
+        if x.is_negative:
+            r *= -x
+            rot += S.Pi
+        elif x.is_nonnegative:
+            r *= x
+        elif x.is_real:
+            r *= abs(x)
+            rot += Piecewise(
+                (S.Pi, x < 0),
+                (S.Zero, True)
+            )
+        else:
+            r *= x
         return self.func(c, r, n, rot)
+
 
     def reflect(self, line):
         """Override GeometryEntity.reflect since this is not made of only

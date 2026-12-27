@@ -715,7 +715,6 @@ def test_do_poly_distance():
     triangle2 = Polygon(Point(0, -1), Point(2, -1), Point(S.Half, S.Half))
     assert triangle2._do_poly_distance(square1) == 0
 
-
 def test_rectangle_boundary_distance():
     horizontal = Polygon((-3, -1), (3, -1), (3, 1), (-3, 1))
     vertical = Polygon((-1, -3), (1, -3), (1, 3), (-1, 3))
@@ -723,6 +722,36 @@ def test_rectangle_boundary_distance():
     assert horizontal.distance(vertical) == vertical.distance(horizontal) == 0
     assert horizontal.distance(outer) == outer.distance(horizontal) == 2
 
+
+def test_regular_polygon_scale_symbolic():
+    k = Symbol('k', real=True)
+    p = RegularPolygon((1, 2), 2, 3, pi/6)
+
+    q = p.scale(k, k)
+
+    for value in (2, -2):
+        actual = q.subs(k, value)
+        expected = p.scale(value, value)
+
+        assert actual.center == expected.center
+        assert actual.radius == expected.radius
+        assert actual.area == expected.area
+        assert set(actual.vertices) == set(expected.vertices)
+
+def test_regular_polygon_scale_symbolic_negative_radius():
+    k = Symbol('k', real=True)
+    p = RegularPolygon((1, 2), -2, 3, pi/6)
+
+    q = p.scale(k, k)
+
+    for value in (2, -2):
+        actual = q.subs(k, value)
+        expected = p.scale(value, value)
+
+        assert actual.center == expected.center
+        assert actual.radius == expected.radius
+        assert actual.area == expected.area
+        assert set(actual.vertices) == set(expected.vertices)
 
 def test_polygon_as_curve():
     t, a = symbols('t polygon_dummy', real=True)
@@ -742,7 +771,59 @@ def test_polygon_as_curve():
     p = Polygon((0, 0), (3, 0), (0, 4))
     assert p.as_curve().length == p.perimeter
 
-
 def test_centroid_zero_area():
     p = Polygon((0, 2), (2, 2), (0, 0), (2, 0))
     raises(GeometryError, lambda: p.centroid)
+
+def test_regular_polygon_scale_center():
+    p = RegularPolygon((1, 2), 1, 4)
+    q = p.scale(2, 2)
+
+    assert isinstance(q, RegularPolygon)
+    assert q.center == Point(2, 4)
+    assert q.radius == 2
+
+def test_regular_polygon_scale_reference_point():
+    p = RegularPolygon((1, 2), 1, 4)
+    q = p.scale(2, 2, pt=(1, 1))
+
+    assert isinstance(q, RegularPolygon)
+    assert q.center == Point(1, 3)
+    assert q.radius == 2
+
+def test_regular_polygon_scale_orientation():
+    p = RegularPolygon((0, 0), 1, 3)
+    q = p.scale(-1, -1)
+
+    assert isinstance(q, RegularPolygon)
+    assert q.area == p.area
+    assert q.radius == p.radius
+
+def test_regular_polygon_scale_vertices():
+    p = RegularPolygon((0, 0), 1, 3)
+    q = p.scale(-1, -1)
+
+    expected = {v.scale(-1, -1) for v in p.vertices}
+
+    assert set(q.vertices) == expected
+
+def test_regular_polygon_scale_containment():
+    p = RegularPolygon((0, 0), 1, 3)
+    q = p.scale(-1, -1)
+
+    reference = Polygon(*p.vertices).scale(-1, -1)
+    test_point = Point(Rational(3, 4), 0)
+
+    assert reference.encloses_point(test_point) is False
+    assert q.encloses_point(test_point) is False
+
+def test_regular_polygon_scale_negative_radius():
+    p = RegularPolygon((1, 2), -1, 3)
+    q = p.scale(-2, -2)
+
+    assert isinstance(q, RegularPolygon)
+    assert q.radius == -2
+    assert q.center == Point(-2, -4)
+    assert q.area == 4*p.area
+    expected = {v.scale(-2, -2) for v in p.vertices}
+    assert set(q.vertices) == expected
