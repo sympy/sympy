@@ -194,3 +194,33 @@ def test_no_methods_implicit_multiplication():
     expr = parse_expr('(exp(x) / (1 + exp(2x))).subs(exp(x), u)',
                       transformations=transformations)
     assert expr == u/(u**2 + 1)
+
+
+def test_issue_20948():
+    transformations = standard_transformations + (convert_xor,)
+    t_app = transformations + (implicit_application,)
+    app_cases = {
+        'sin cos x + 1': 'sin(cos(x)) + 1',
+        'sin cos tan x + cos x': 'sin(cos(tan(x))) + cos(x)',
+        'sin cos cot 5*x + tan x': 'sin(cos(cot(5*x))) + tan(x)',
+        'sin cos x / 2': 'sin(cos(x)) / 2',
+        'sin cos x**2 - 1': 'sin(cos(x**2)) - 1',
+    }
+    for case, expected in app_cases.items():
+        assert parse_expr(case, transformations=t_app) == parse_expr(
+            expected, transformations=transformations
+        )
+
+    t_all = transformations + (implicit_multiplication_application,)
+    all_cases = {
+        'sin cos 5x + tan x': 'sin(cos(5*x)) + tan(x)',
+        'sin cos cot 5x + tan x': 'sin(cos(cot(5*x))) + tan(x)',
+        'sin cos cot x + 1': 'sin(cos(cot(x))) + 1',
+        'sin cos x * y + z': 'sin(cos(x*y)) + z',
+        'sin cos^2 x + 1': 'sin(cos(x)**2) + 1',
+        'sin cos tan(x + 1) + 1': 'sin(cos(tan(x + 1))) + 1',
+    }
+    for case, expected in all_cases.items():
+        assert parse_expr(case, transformations=t_all) == parse_expr(
+            expected, transformations=transformations
+        )
