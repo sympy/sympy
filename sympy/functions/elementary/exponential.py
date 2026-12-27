@@ -1047,7 +1047,10 @@ class log(DefinedFunction):
         try:
             a, b = z.leadterm(t, logx=logx, cdir=1)
         except (ValueError, NotImplementedError, PoleError) as exc:
-            if isinstance(exc, NotImplementedError) and "sign" in str(exc):
+            if isinstance(exc, NotImplementedError) and (
+                "Not sure of sign of" in str(exc)
+                or "Result depends on the sign of" in str(exc)
+            ):
                 raise
             s = z._eval_nseries(t, n=n, logx=logx, cdir=1)
             while s.is_Order:

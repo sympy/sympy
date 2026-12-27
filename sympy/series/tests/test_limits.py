@@ -1518,3 +1518,4 @@ def test_issue_31017_w7():
     assert limit(log(n**3 + n**2)/log(n), n, oo) == 3
     assert limit(log(n**2 + n**3)/log(n), n, oo) == 3
     raises(NotImplementedError, lambda: log(n + n**(a/b)).series(n, 0, 2))
+    assert log(2 + sign(x - x**2)).series(x, 0, 2) == log(3) + Order(x**2)
