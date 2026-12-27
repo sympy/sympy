@@ -565,6 +565,12 @@ def test_convert_array_to_hadamard_products():
     ret = convert_array_to_matrix(cg)
     assert ret == expr
 
+    # A factor of the Hadamard product may itself be a matrix product:
+    expr = HadamardProduct(A*B, M)*N
+    cg = convert_matrix_to_array(expr)
+    ret = convert_array_to_matrix(cg)
+    assert ret == expr
+
     expr = Q*HadamardProduct(M, N)*P
     cg = convert_matrix_to_array(expr)
     ret = convert_array_to_matrix(cg)

@@ -999,7 +999,8 @@ def identify_hadamard_products(expr: ArrayContraction | ArrayDiagonal):
                 continue
 
         def check_transpose(x):
-            x = [i if i >= 0 else -1-i for i in x]
+            # Negative entries are diagonal groups, not contraction indices:
+            x = [(0, i) if i >= 0 else (1, -1 - i) for i in x]
             return x == sorted(x)
 
         # Check if expression is a trace:
