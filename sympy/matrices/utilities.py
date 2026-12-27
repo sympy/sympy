@@ -82,3 +82,21 @@ def _simplify(expr: Expr) -> Expr:
     """ Wrapper to avoid circular imports. """
     from sympy.simplify.simplify import simplify
     return simplify(expr)
+
+
+def _normalize_ellipsis(key):
+    """Expand ``Ellipsis`` (``...``) in a 2D matrix indexing key."""
+    if key is Ellipsis:
+        return (slice(None), slice(None))
+    if isinstance(key, tuple) and any(k is Ellipsis for k in key):
+        ellipsis_count = sum(1 for k in key if k is Ellipsis)
+        if ellipsis_count > 1:
+            raise IndexError("an index can only have a single ellipsis ('...')")
+        if len(key) > 3:
+            raise IndexError("too many indices for matrix")
+        if len(key) == 1:
+            return (slice(None), slice(None))
+        if len(key) == 2:
+            return tuple(slice(None) if k is Ellipsis else k for k in key)
+        return tuple(k for k in key if k is not Ellipsis)
+    return key

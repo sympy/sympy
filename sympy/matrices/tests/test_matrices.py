@@ -858,6 +858,37 @@ def test_slicing():
     assert m2[-2:, :] == Matrix([[8, 9, 10, 11], [12, 13, 14, 15]])
 
 
+def test_ellipsis_slicing():
+    m = Matrix([[1, 2], [3, 4]])
+    assert m[...] == m
+    assert m[...,] == m
+    assert m[..., 1] == Matrix([2, 4])
+    assert m[0, ...] == Matrix([[1, 2]])
+    assert m[1, ..., 0] == 3
+    assert m[..., 1, 0] == 3
+    assert m[1, 0, ...] == 3
+    raises(IndexError, lambda: m[..., ...])
+    raises(IndexError, lambda: m[0, ..., ...])
+    raises(IndexError, lambda: m[0, 1, 2, ...])
+
+    im = ImmutableMatrix(m)
+    assert im[...] == im
+    assert im[..., 0] == Matrix([1, 3])
+    assert im[1, ...] == Matrix([[3, 4]])
+
+    sm = SparseMatrix(m)
+    assert sm[...] == sm
+    assert sm[..., 0] == SparseMatrix([[1], [3]])
+    assert sm[1, ...] == SparseMatrix([[3, 4]])
+
+    m_assign = zeros(2)
+    m_assign[..., 0] = [1, 3]
+    m_assign[0, ...] = [[1, 2]]
+    assert m_assign == Matrix([[1, 2], [3, 0]])
+    m_assign[...] = Matrix([[5, 6], [7, 8]])
+    assert m_assign == Matrix([[5, 6], [7, 8]])
+
+
 def test_submatrix_assignment():
     m = zeros(4)
     m[2:4, 2:4] = eye(2)

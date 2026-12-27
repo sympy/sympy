@@ -24,6 +24,7 @@ from sympy.utilities.misc import filldedent, as_int
 from .exceptions import ShapeError, NonSquareMatrixError, NonInvertibleMatrixError
 from .matrixbase import classof, MatrixBase
 from .kind import MatrixKind
+from .utilities import _normalize_ellipsis
 
 
 if TYPE_CHECKING:
@@ -669,6 +670,7 @@ class MutableRepMatrix(RepMatrix):
         [0, 0, 4, 0],
         [2, 2, 4, 2]])
         """
+        key = _normalize_ellipsis(key)
         is_slice = isinstance(key, slice)
         i, j = key = self.key2ij(key)
         is_mat = isinstance(value, MatrixBase)
@@ -1037,6 +1039,7 @@ def _getitem_RepMatrix(self, key):
     >>> m[::2]
     [1, 3]
     """
+    key = _normalize_ellipsis(key)
     if isinstance(key, tuple):
         i, j = key
         try:

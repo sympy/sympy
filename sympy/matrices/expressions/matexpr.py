@@ -13,6 +13,7 @@ from sympy.functions.special.tensor_functions import KroneckerDelta
 from sympy.matrices.exceptions import NonSquareMatrixError
 from sympy.matrices.kind import MatrixKind
 from sympy.matrices.matrixbase import MatrixBase
+from sympy.matrices.utilities import _normalize_ellipsis
 from sympy.multipledispatch import dispatch
 from sympy.utilities.misc import filldedent
 from typing import TYPE_CHECKING
@@ -293,6 +294,7 @@ class MatrixExpr(Expr):
                 (j >= -self.cols) != False and (j < self.cols) != False)
 
     def __getitem__(self, key):
+        key = _normalize_ellipsis(key)
         if not isinstance(key, tuple) and isinstance(key, slice):
             from sympy.matrices.expressions.slice import MatrixSlice
             return MatrixSlice(self, key, (0, None, 1))
