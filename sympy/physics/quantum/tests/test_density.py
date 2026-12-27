@@ -170,8 +170,16 @@ def test_entropy():
 
     # test for density object
     ent = entropy(d)
-    assert entropy(d) == log(2)/2
-    assert d.entropy() == log(2)/2
+    assert entropy(d) == log(2)
+    assert d.entropy() == log(2)
+
+    # repeated eigenvalues are counted with their multiplicity
+    assert entropy(Matrix.diag(S.Half, S.One/4, S.One/4)) == 3*log(2)/2
+
+    # zero eigenvalues do not contribute
+    pure = Density((up, 1))
+    assert entropy(pure) == 0
+    assert entropy(Matrix.diag(S.Half, S.Half, 0)) == log(2)
 
     np = import_module('numpy', min_module_version='1.4.0')
     if np:
@@ -181,6 +189,10 @@ def test_entropy():
         assert isinstance(np_mat, np.ndarray)
         assert ent.real == 0.69314718055994529
         assert ent.imag == 0
+        assert entropy(represent(pure, format='numpy')) == 0
+
+        # rounding can make a zero eigenvalue slightly negative
+        assert entropy(np.diag([1.0, -1e-17])) == 0
 
     scipy = import_module('scipy', import_kwargs={'fromlist': ['sparse']})
     if scipy and np:
