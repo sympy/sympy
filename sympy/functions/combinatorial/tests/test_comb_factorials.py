@@ -472,6 +472,11 @@ def test_binomial():
     assert binomial(-10, 2, evaluate=False).is_nonnegative is True
     assert binomial(-10, 1, evaluate=False).is_nonnegative is False
     assert binomial(-10, 7, evaluate=False).is_nonnegative is False
+    m = Symbol('m', integer=True)
+    j = Symbol('j', odd=True)
+    assert binomial(m, j).is_nonnegative is None
+    assert binomial(Symbol('m', integer=True, negative=True),
+                    Symbol('j', odd=True, positive=True)).is_nonnegative is False
 
     # issue #14625
     for _ in (pi, -pi, nt, v, a):
@@ -498,6 +503,10 @@ def test_binomial():
     assert binomial(0, Rational(3, 2)) == S(-2)/(3*pi)
     assert binomial(-3, Rational(-7, 2)) is zoo
     assert binomial(kn, kt) is zoo
+    x = Symbol('x')
+    assert unchanged(binomial, -3, x)
+    assert binomial(-3, x).subs(x, 2) == 6
+    assert binomial(-3, x).subs(x, S.Half) is zoo
 
     assert binomial(nt, kt).func == binomial
     assert binomial(nt, Rational(15, 6)) == 8*gamma(nt + 1)/(15*sqrt(pi)*gamma(nt - Rational(3, 2)))

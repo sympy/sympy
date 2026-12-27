@@ -979,7 +979,8 @@ class binomial(CombinatorialFunction):
                 return res.expand(basic=True) if res else res
         elif n_nonneg is False and n_isint:
             # a special case when binomial evaluates to complex infinity
-            return S.ComplexInfinity
+            if k.is_integer is False or k.is_number:
+                return S.ComplexInfinity
         elif k.is_number:
             from sympy.functions.special.gamma_functions import gamma
             return gamma(n + 1)/(gamma(k + 1)*gamma(n - k + 1))
@@ -1120,8 +1121,8 @@ class binomial(CombinatorialFunction):
         if n.is_integer and k.is_integer:
             if n.is_nonnegative or k.is_negative or k.is_even:
                 return True
-            elif k.is_even is False:
-                return  False
+            elif n.is_negative and k.is_positive and k.is_odd:
+                return False
 
     def _eval_as_leading_term(self, x, logx, cdir):
         from sympy.functions.special.gamma_functions import gamma
