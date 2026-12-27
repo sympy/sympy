@@ -192,6 +192,29 @@ def _may_be_indeterminate(terms):
     return False
 
 
+def _cannot_be_nan(expr):
+    """Return True if *expr* cannot evaluate to NaN."""
+    if expr.is_finite is True or expr.is_Symbol:
+        return True
+    if expr.is_Number:
+        return expr is not S.NaN
+    if expr.is_Mul:
+        non_finite = 0
+        for arg in expr.args:
+            if arg.is_finite is True:
+                if arg.is_zero is not False:
+                    return False
+            else:
+                non_finite += 1
+                if non_finite > 1 or not _cannot_be_nan(arg):
+                    return False
+        return True
+    from sympy.functions.elementary.complexes import Abs
+    if expr.func is Abs:
+        return _cannot_be_nan(expr.args[0])
+    return False
+
+
 class Relational(Boolean, EvalfMixin):
     """Base class for all relation types.
 
@@ -1773,7 +1796,7 @@ def is_ge(lhs, rhs, assumptions=None):
             return n2 >= 0
 
         if is_extended_real(lhs, assumptions) and is_extended_real(rhs, assumptions):
-            if lhs.is_Symbol and lhs == rhs:
+            if lhs == rhs and _cannot_be_nan(lhs):
                 return True
 
             def _is_finite(expr):

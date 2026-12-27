@@ -1393,6 +1393,17 @@ def test_is_ge_le():
     assert is_gt(x + 1, x, Q.real(x)) is True
     assert is_le(x + 1, x, Q.real(x)) is False
     assert is_ge(x - y, x - y, Q.extended_real(x) & Q.extended_real(y)) is None
+    l = Symbol('l', positive=True)
+    p = Symbol('P')
+    expr = l*Abs(p)/2
+    assert is_ge(expr, expr) is True
+    assert is_gt(expr, expr) is False
+    assert is_le(expr, expr) is True
+    assert is_lt(expr, expr) is False
+    assert is_ge(x*y, x*y, Q.extended_real(x) & Q.extended_real(y)) is None
+    assert is_ge(l*Abs(x - y)/2, l*Abs(x - y)/2) is None
+    assert is_ge(oo + 1, oo) is True
+    assert is_gt(oo + 1, oo) is False
 
     # test registration
     class PowTest(Expr):
