@@ -1077,13 +1077,15 @@ class MathematicaParser:
                 open_seq.append(token)
                 stack.append([])
             elif token == ",":
+                if not open_seq:
+                    raise SyntaxError("unexpected comma ,")
                 if len(stack[-1]) == 0 and stack[-2][-1] == open_seq[-1]:
                     raise SyntaxError("%s cannot be followed by comma ," % open_seq[-1])
                 stack[-1] = self._parse_after_braces(stack[-1])
                 stack.append([])
             elif token in self._enclosure_close:
                 ind = self._enclosure_close.index(token)
-                if self._enclosure_open[ind] != open_seq[-1]:
+                if not open_seq or self._enclosure_open[ind] != open_seq[-1]:
                     unmatched_enclosure = SyntaxError("unmatched enclosure")
                     if token == "]]" and open_seq[-1] == "[":
                         if open_seq[-2] == "[":
@@ -1118,7 +1120,7 @@ class MathematicaParser:
                 stack[-1].append(token)
             pointer += 1
         if len(stack) != 1:
-            raise RuntimeError("Stack should have only one element")
+            raise SyntaxError("unmatched enclosure")
         return self._parse_after_braces(stack[0])
 
     def _util_remove_newlines(self, lines: list, tokens: list, inside_enclosure: bool):
@@ -1322,7 +1324,7 @@ class MathematicaParser:
                             else:
                                 node.extend([operands[0], rest])
                         elif grouping_strat == self.LEFT:
-                            while pointer + 1 < size and tokens[pointer+1] == token:
+                            while pointer + 2 < size and tokens[pointer+1] == token:
                                 if isinstance(op_name, str):
                                     node_p[first_index] = [op_name, node_p[first_index], arg2]
                                 else:
