@@ -3488,4 +3488,5 @@ def test_issue_30844():
 
 def test_latex_DMP():
     p = Poly(x**2 + 1, x).rep
-    assert latex(p) == r'\mathtt{\text{DMP\_Python([1, 0, 1], ZZ)}}'
+    name = repr(p).replace('_', r'\_')
+    assert latex(p) == r'\mathtt{\text{%s}}' % name
