@@ -767,6 +767,9 @@ def auto_number(tokens: list[TOKEN], local_dict: DICT, global_dict: DICT):
 
     for toknum, tokval in tokens:
         if toknum == NUMBER:
+            if result and result[-1] == (OP, '.'):
+                result.append((toknum, tokval))
+                continue
             number = tokval
             postfix = []
 
