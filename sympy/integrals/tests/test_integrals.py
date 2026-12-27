@@ -2475,3 +2475,38 @@ def test_piecewise_condition_with_Ne_not_restricted_to_reals():
     assert r.subs(y, I) == -I*exp(I*z) + I
     r = integrate(Piecewise((x, Eq(y, I)), (2*x, True)), (x, 0, 1))
     assert r == Piecewise((S.Half, Eq(y, I)), (1, True))
+
+
+def test_integrate_affine_fractional_power():
+    from sympy import Symbol, sqrt, Rational, simplify
+    from sympy import integrate, I, oo, re, im
+
+    x = Symbol('x')
+    f = x/sqrt(1 - x)
+
+    # Original definite integral.
+    assert integrate(f, (x, -3, 1)) == -Rational(4, 3)
+
+    # Negative interval.
+    assert integrate(f, (x, -3, -2)) == -Rational(4, 3)
+
+    # Reversed interval.
+    assert integrate(f, (x, -2, -3)) == Rational(4, 3)
+
+    # Indefinite integral.
+    result = integrate(f, x)
+    assert simplify(result.diff(x) - f) == 0
+
+    # Complex-valued interval.
+    assert simplify(integrate(f, (x, 2, 5))) == -20*I/3
+
+    # Improper integrals.
+    g = x**2/(1 - x)**Rational(3, 2)
+
+    assert integrate(g, (x, -3, 1)) == oo
+
+    result = integrate(g, (x, 1, 3))
+
+    assert simplify(re(result)) == 0
+    assert simplify(im(result)) == oo
+    assert simplify(result) == I*oo

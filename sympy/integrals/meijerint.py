@@ -1650,6 +1650,52 @@ def _rewrite2(f, x):
                 return fac, po, g1[0], g2[0], cond
 
 
+def _integrate_affine_power(f, x):
+    """Integrate a polynomial times a rational affine power."""
+    if not f.is_Mul:
+        return None
+
+    factors = Mul.make_args(f)
+
+    for i, power in enumerate(factors):
+        base, r = power.as_base_exp()
+
+        if not r.is_Rational or r.is_Integer or r.is_negative is not True:
+            continue
+
+        linear = base.as_poly(x)
+
+        if linear is None or linear.degree() != 1:
+            continue
+
+        b, a = linear.all_coeffs()
+
+        if not (a.is_Rational and b.is_Rational):
+            continue
+
+        if b == 0:
+            continue
+
+        p = Mul(*(factors[:i] + factors[i + 1:]))
+
+        if not p.is_polynomial(x):
+            continue
+
+        u = Dummy('u')
+
+        q = p.subs(x, (u - a)/b).as_poly(u)
+
+        if q is None:
+            continue
+
+        return Add(*(
+            c * base**(r + k + 1) / (b * (r + k + 1))
+            for (k,), c in q.terms()
+        ))
+
+    return None
+
+
 def meijerint_indefinite(f, x):
     """
     Compute an indefinite integral of ``f`` by rewriting it as a G function.
@@ -1664,6 +1710,11 @@ def meijerint_indefinite(f, x):
     -cos(x)
     """
     f = sympify(f)
+
+    res = _integrate_affine_power(f, x)
+    if res is not None:
+        return res
+
     results = []
     for a in sorted(_find_splitting_points(f, x) | {S.Zero}, key=default_sort_key):
         res = _meijerint_indefinite_1(f.subs(x, x + a), x)

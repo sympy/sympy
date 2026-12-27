@@ -802,3 +802,37 @@ def test_issue_25949():
     from sympy.core.symbol import symbols
     y = symbols("y", nonzero=True)
     assert integrate(cosh(y*(x + 1)), (x, -1, -0.25), meijerg=True) == sinh(0.75*y)/y
+
+
+def test_meijerint_affine_power():
+    from sympy import Symbol, sqrt, Rational, simplify
+    from sympy.integrals.meijerint import meijerint_indefinite
+
+    x = Symbol('x')
+    f = x/sqrt(1 - x)
+
+    result = meijerint_indefinite(f, x)
+
+    assert result is not None
+
+    derivative = result.diff(x)
+
+    assert simplify(
+        derivative.subs(x, -3) - f.subs(x, -3)
+    ) == 0
+
+    assert simplify(
+        derivative.subs(x, -2) - f.subs(x, -2)
+    ) == 0
+
+    assert simplify(
+        derivative.subs(x, 0) - f.subs(x, 0)
+    ) == 0
+
+    assert simplify(
+        derivative.subs(x, 2) - f.subs(x, 2)
+    ) == 0
+
+    assert simplify(
+        derivative.subs(x, 5) - f.subs(x, 5)
+    ) == 0
