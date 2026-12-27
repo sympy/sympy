@@ -210,7 +210,7 @@ def _cannot_be_nan(expr):
                     return False
         return True
     from sympy.functions.elementary.complexes import Abs
-    if expr.func is Abs:
+    if isinstance(expr, Abs):
         return _cannot_be_nan(expr.args[0])
     return False
 
