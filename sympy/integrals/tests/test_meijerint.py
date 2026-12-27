@@ -805,7 +805,7 @@ def test_issue_25949():
 
 
 def test_meijerint_affine_power():
-    from sympy import Symbol, sqrt, Rational, simplify
+    from sympy import Symbol, sqrt, simplify
     from sympy.integrals.meijerint import meijerint_indefinite
 
     x = Symbol('x')
