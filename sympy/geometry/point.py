@@ -23,6 +23,7 @@ import warnings
 from sympy.core import S, sympify, Expr
 from sympy.core.add import Add
 from sympy.core.containers import Tuple
+from sympy.core.function import Function
 from sympy.core.numbers import Float
 from sympy.core.parameters import global_parameters
 from sympy.external.mpmath import prec_to_dps
@@ -331,6 +332,8 @@ class Point(GeometryEntity):
 
         def is_zero(x):
             if x.is_Rational or not x.is_number:
+                return x.is_zero
+            if not x.has(Float, Function) and x.is_algebraic is True:
                 return x.is_zero
             return abs(x.n(2)) < 1e-12
 

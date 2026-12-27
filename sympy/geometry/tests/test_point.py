@@ -180,6 +180,15 @@ def test_affine_rank_exact_rationals():
     assert Point.affine_rank(a, Point(h**2, 0, 0)) == 1
 
 
+def test_affine_rank_mixed_exact_coordinates():
+    h = Rational(1, 10**13)
+    r = sqrt(2)
+    points = ((0, 0, 0), (h, 1, 1), (h*r, r, r))
+    for ordering in permutations(points):
+        assert Point.affine_rank(*ordering) == 1
+        assert Point.is_collinear(*ordering)
+
+
 def test_point3D():
     x = Symbol('x', real=True)
     y = Symbol('y', real=True)
