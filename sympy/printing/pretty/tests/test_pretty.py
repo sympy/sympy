@@ -8125,4 +8125,4 @@ def test_issue_2747():
 def test_pretty_DMP():
     from sympy.polys.polytools import Poly
     p = Poly(x**2 + 1, x).rep
-        assert pretty(p) == repr(p)
+    assert pretty(p) == repr(p)
