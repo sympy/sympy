@@ -1579,6 +1579,13 @@ class Rational(Number):
         return Number.__mod__(self, other)
 
     @_sympifyit('other', NotImplemented)
+    def __floordiv__(self, other):
+        if global_parameters.evaluate:
+            if isinstance(other, Rational) and other.p:
+                return Integer((self.p*other.q)//(self.q*other.p))
+        return Number.__floordiv__(self, other)
+
+    @_sympifyit('other', NotImplemented)
     def __rmod__(self, other):
         if isinstance(other, Rational):
             return Rational.__mod__(other, self)
@@ -1819,17 +1826,6 @@ class Rational(Number):
     def as_coeff_Add(self, rational: bool = False) -> tuple[Rational, Zero]:
         """Efficiently extract the coefficient of a summation."""
         return self, S.Zero
-
-    @overload
-    def __floordiv__(self, other: Rational | int) -> Integer: ...
-    @overload
-    def __floordiv__(self, other: Expr | complex) -> Expr: ...
-
-    @_sympifyit('other', NotImplemented)
-    def __floordiv__(self, other: Expr | complex) -> Expr:
-        if isinstance(other, Rational) and other.p:
-            return Integer((self.p*other.q)//(self.q*other.p))
-        return Expr.__floordiv__(self, other)
 
 class Integer(Rational):
     """Represents integer numbers of any size.
