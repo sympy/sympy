@@ -378,19 +378,22 @@ class NDimArray(Printable):
 
     def tolist(self):
         """
-        Converting MutableDenseNDimArray to one-dim list
+        Convert the array to a nested list.
+
+        For zero-dimensional arrays, return the scalar value.
 
         Examples
         ========
 
         >>> from sympy import MutableDenseNDimArray
         >>> a = MutableDenseNDimArray([1, 2, 3, 4], (2, 2))
-        >>> a
+        >>> a.tolist()
         [[1, 2], [3, 4]]
-        >>> b = a.tolist()
-        >>> b
-        [[1, 2], [3, 4]]
+        >>> MutableDenseNDimArray(5).tolist()
+        5
         """
+        if self.ndim == 0:
+            return self[()]
 
         def f(sh, shape_left, i, j):
             if len(shape_left) == 1:
