@@ -1185,10 +1185,10 @@ class SineTransform(SineCosineTypeTransform):
 
 def sine_transform(f, x, k, **hints):
     r"""
-    Compute the unitary, ordinary-frequency sine transform of `f`, defined
+    Compute the unitary, angular-frequency sine transform of `f`, defined
     as
 
-    .. math:: F(k) = \sqrt{\frac{2}{\pi}} \int_{0}^\infty f(x) \sin(2\pi x k) \mathrm{d} x.
+    .. math:: F(k) = \sqrt{\frac{2}{\pi}} \int_{0}^\infty f(x) \sin(x k) \mathrm{d} x.
 
     Explanation
     ===========
@@ -1244,10 +1244,10 @@ class InverseSineTransform(SineCosineTypeTransform):
 
 def inverse_sine_transform(F, k, x, **hints):
     r"""
-    Compute the unitary, ordinary-frequency inverse sine transform of `F`,
+    Compute the unitary, angular-frequency inverse sine transform of `F`,
     defined as
 
-    .. math:: f(x) = \sqrt{\frac{2}{\pi}} \int_{0}^\infty F(k) \sin(2\pi x k) \mathrm{d} k.
+    .. math:: f(x) = \sqrt{\frac{2}{\pi}} \int_{0}^\infty F(k) \sin(x k) \mathrm{d} k.
 
     Explanation
     ===========
@@ -1304,10 +1304,10 @@ class CosineTransform(SineCosineTypeTransform):
 
 def cosine_transform(f, x, k, **hints):
     r"""
-    Compute the unitary, ordinary-frequency cosine transform of `f`, defined
+    Compute the unitary, angular-frequency cosine transform of `f`, defined
     as
 
-    .. math:: F(k) = \sqrt{\frac{2}{\pi}} \int_{0}^\infty f(x) \cos(2\pi x k) \mathrm{d} x.
+    .. math:: F(k) = \sqrt{\frac{2}{\pi}} \int_{0}^\infty f(x) \cos(x k) \mathrm{d} x.
 
     Explanation
     ===========
@@ -1363,10 +1363,10 @@ class InverseCosineTransform(SineCosineTypeTransform):
 
 def inverse_cosine_transform(F, k, x, **hints):
     r"""
-    Compute the unitary, ordinary-frequency inverse cosine transform of `F`,
+    Compute the unitary, angular-frequency inverse cosine transform of `F`,
     defined as
 
-    .. math:: f(x) = \sqrt{\frac{2}{\pi}} \int_{0}^\infty F(k) \cos(2\pi x k) \mathrm{d} k.
+    .. math:: f(x) = \sqrt{\frac{2}{\pi}} \int_{0}^\infty F(k) \cos(x k) \mathrm{d} k.
 
     Explanation
     ===========
