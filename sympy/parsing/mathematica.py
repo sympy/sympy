@@ -1087,17 +1087,17 @@ class MathematicaParser:
                 ind = self._enclosure_close.index(token)
                 if not open_seq or self._enclosure_open[ind] != open_seq[-1]:
                     unmatched_enclosure = SyntaxError("unmatched enclosure")
-                    if token == "]]" and open_seq[-1] == "[":
+                    if token == "]]" and open_seq[-2:] in (["[", "["], ["[[", "["]):
                         if open_seq[-2] == "[":
                             # These two lines would be logically correct, but are
                             # unnecessary:
                             # token = "]"
                             # tokens[pointer] = "]"
                             tokens.insert(pointer+1, "]")
-                        elif open_seq[-2] == "[[":
-                            if tokens[pointer+1] == "]":
+                        else:
+                            if tokens[pointer+1:pointer+2] == ["]"]:
                                 tokens[pointer+1] = "]]"
-                            elif tokens[pointer+1] == "]]":
+                            elif tokens[pointer+1:pointer+2] == ["]]"]:
                                 tokens[pointer+1] = "]]"
                                 tokens.insert(pointer+2, "]")
                             else:
