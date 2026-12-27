@@ -329,10 +329,13 @@ class Point(GeometryEntity):
         origin = points[0]
         points = [i - origin for i in points[1:]]
 
+        def is_zero(x):
+            if x.is_Rational or not x.is_number:
+                return x.is_zero
+            return abs(x.n(2)) < 1e-12
+
         m = Matrix([i.args for i in points])
-        # XXX fragile -- what is a better way?
-        return m.rank(iszerofunc = lambda x:
-            abs(x.n(2)) < 1e-12 if x.is_number else x.is_zero)
+        return m.rank(iszerofunc=is_zero)
 
     @property
     def ambient_dimension(self):

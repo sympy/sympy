@@ -389,6 +389,13 @@ def test_encloses():
     assert s.encloses(Point(Rational(3, 4), S.Half)) is True
 
 
+def test_triangle_small_rational_coordinates():
+    h = Rational(1, 10**7)
+    t = Triangle((0, 0), (h, 0), (0, h))
+    assert isinstance(t, Triangle)
+    assert t.area == h**2/2
+
+
 def test_triangle_kwargs():
     assert Triangle(sss=(3, 4, 5)) == \
         Triangle(Point(0, 0), Point(3, 0), Point(3, 4))

@@ -167,6 +167,19 @@ def test_point():
     assert Point.affine_rank() == -1
 
 
+def test_affine_rank_exact_rationals():
+    h = Rational(1, 10**7)
+    a = Point(0, 0, 0)
+    b = Point(h, 0, 0)
+    c = Point(0, h, 0)
+    d = Point(0, 0, h)
+    for points in permutations((a, b, c, d)):
+        assert Point.affine_rank(*points) == 3
+        assert not Point.are_coplanar(*points)
+    assert Point.affine_rank(a, b, c, b + c) == 2
+    assert Point.affine_rank(a, Point(h**2, 0, 0)) == 1
+
+
 def test_point3D():
     x = Symbol('x', real=True)
     y = Symbol('y', real=True)
