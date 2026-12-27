@@ -258,6 +258,19 @@ class Dict(Basic):
     >>> D[1]
     one
 
+    When a key occurs more than once, its last value is retained.
+
+    >>> a = Dict((1, 2), (1, 3))
+    >>> b = Dict((1, 3), (1, 2))
+    >>> a[1], b[1]
+    (3, 2)
+    >>> a == b
+    False
+    >>> a == Dict({1: 3})
+    True
+    >>> b == Dict({1: 2})
+    True
+
     """
 
     elements: frozenset[Tuple]
@@ -270,10 +283,13 @@ class Dict(Basic):
             items = [Tuple(k, v) for k, v in args]
         else:
             raise TypeError('Pass Dict args as Dict((k1, v1), ...) or Dict({k1: v1, ...})')
+        mapping = dict(items)
+        if len(mapping) != len(items):
+            items = [Tuple(k, v, sympify=False) for k, v in mapping.items()]
         elements = frozenset(items)
         obj = Basic.__new__(cls, *ordered(items))
         obj.elements = elements
-        obj._dict = dict(items)  # In case Tuple decides it wants to sympify
+        obj._dict = mapping
         return obj
 
     def __getitem__(self, key):
