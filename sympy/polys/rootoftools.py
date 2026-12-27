@@ -4,12 +4,19 @@ from __future__ import annotations
 
 
 from sympy.core.basic import Basic
-from sympy.core import (S, Expr, Integer, Float, I, oo, Add, Lambda,
+from sympy.core import (S, Expr, Integer, Float, I, oo, Add, Mul, Pow, Lambda,
     symbols, sympify, Rational, Dummy)
 from sympy.core.cache import cacheit
+from sympy.core.exprtools import factor_terms
+from sympy.core.function import Function
 from sympy.core.relational import is_le
 from sympy.core.sorting import ordered
 from sympy.external.mpmath import local_workprec, dps_to_prec, prec_to_dps
+from sympy.functions.elementary.complexes import im, re
+from sympy.functions.elementary.exponential import exp, log
+from sympy.functions.elementary.hyperbolic import HyperbolicFunction, cosh, sinh
+from sympy.functions.elementary.trigonometric import TrigonometricFunction, cos, sin
+from sympy.functions.special.delta_functions import Heaviside
 from sympy.polys.domains import QQ
 from sympy.polys.polyerrors import (
     MultivariatePolynomialError,
@@ -20,7 +27,7 @@ from sympy.polys.polyfuncs import symmetrize, viete
 from sympy.polys.polyroots import (
     roots_linear, roots_quadratic, roots_binomial,
     preprocess_roots, roots)
-from sympy.polys.polytools import Poly, factor
+from sympy.polys.polytools import Poly, factor, rem, resultant
 from sympy.polys.rationaltools import together
 from sympy.polys.rootisolation import (
     dup_isolate_complex_roots_sqf,
@@ -1131,6 +1138,72 @@ def _eval_is_eq(lhs, rhs): # noqa:F811
     return is_le(r1, re) and is_le(re,r2) and is_le(i1,im) and is_le(im,i2)
 
 
+def _has_root_zero_or_pole(e, dummy, poly_expr):
+    if e.has(S.NaN, S.ComplexInfinity, S.Infinity, S.NegativeInfinity):
+        return True
+    if e.is_zero:
+        return True
+    if not e.has(dummy):
+        return False
+    num, den = e.as_numer_denom()
+    for part in (num, den):
+        for f in Mul.make_args(part):
+            if not f.has(dummy) or isinstance(f, exp):
+                continue
+            if isinstance(f, Pow):
+                if f.base != S.Exp1 and _has_root_zero_or_pole(f.base, dummy, poly_expr):
+                    return True
+                if f.exp.has(dummy) and _has_root_term_singularity(f.exp, dummy, poly_expr):
+                    return True
+            elif f.is_polynomial(dummy):
+                if resultant(f, poly_expr, dummy).is_zero is True:
+                    return True
+            else:
+                return True
+    return False
+
+
+def _is_real_heaviside_arg(arg, dummy):
+    if not arg.has(dummy):
+        return arg.is_real is not False
+    if isinstance(arg, (im, re)):
+        return True
+    if isinstance(arg, (Add, Mul)):
+        return all(_is_real_heaviside_arg(a, dummy) for a in arg.args)
+    return False
+
+
+def _has_root_term_singularity(e, dummy, poly_expr):
+    if e.has(S.NaN, S.ComplexInfinity, S.Infinity, S.NegativeInfinity):
+        return True
+    if not e.has(dummy):
+        return False
+    for f in e.atoms(Function):
+        if (f.has(dummy) and
+                not isinstance(f, (exp, log, sin, cos, sinh, cosh, im, re)) and
+                not (isinstance(f, Heaviside) and _is_real_heaviside_arg(f.args[0], dummy))):
+            return True
+    for l in e.atoms(log):
+        if _has_root_zero_or_pole(l.args[0], dummy, poly_expr):
+            return True
+    for p in e.atoms(Pow):
+        if (p.base != S.Exp1 and p.base.has(dummy) and
+                p.exp.is_nonnegative is not True and
+                _has_root_zero_or_pole(p.base, dummy, poly_expr)):
+            return True
+    _, den = e.as_numer_denom()
+    return den.has(dummy) and _has_root_zero_or_pole(den, dummy, poly_expr)
+
+
+def _is_odd_rootsum(expr_d, dummy, poly_expr):
+    return (
+        poly_expr.subs(dummy, -dummy) in (poly_expr, -poly_expr) and
+        (poly_expr.subs(dummy, 0) != 0 or expr_d.subs(dummy, 0).is_zero) and
+        not _has_root_term_singularity(expr_d, dummy, poly_expr) and
+        (expr_d + expr_d.subs(dummy, -dummy)).is_zero is True
+    )
+
+
 @public
 class RootSum(Expr):
     """Represents a sum of all roots of a univariate polynomial. """
@@ -1332,3 +1405,271 @@ class RootSum(Expr):
         var, expr = self.fun.args
         func = Lambda(var, expr.diff(x))
         return self.new(self.poly, func, self.auto)
+
+    def _rootsum_nseries_fallback(self, x, n, logx, cdir, msg):
+        from sympy.simplify.powsimp import powdenest
+        _roots = roots(self.poly, multiple=True)
+        if len(_roots) == self.poly.degree():
+            terms = []
+            for r in _roots:
+                val = self.fun(r)
+                if val.has(S.ComplexInfinity, S.Infinity, S.NegativeInfinity):
+                    raise NotImplementedError(msg)
+                if any(p.has(x) and p.base.is_positive is not True and
+                       powdenest(p, force=True) != p
+                       for p in val.atoms(Pow)):
+                    raise NotImplementedError(msg)
+                if x not in val.free_symbols:
+                    terms.append(val)
+                else:
+                    terms.append(val._eval_nseries(x, n=n, logx=logx, cdir=cdir))
+            return Add(*terms)
+        raise NotImplementedError(msg)
+
+    def _eval_as_leading_term(self, x, logx, cdir):
+        if x not in self.free_symbols:
+            return self
+        raise NotImplementedError(
+            "Leading term of RootSum is not implemented.")
+
+    def _eval_nseries(self, x, n, logx, cdir=0):
+        if x not in self.free_symbols:
+            return self
+        if x in self.poly.free_symbols - {self.poly.gen}:
+            raise NotImplementedError(
+                "Series expansion of RootSum with respect to a variable "
+                "in its polynomial is not implemented.")
+        var, expr = self.fun.variables[0], self.fun.expr
+        from sympy.simplify.powsimp import powdenest
+        dummy = Dummy()
+        expr_d = expr.subs(var, dummy)
+        poly_d = self.poly.replace(dummy)
+        poly_expr = poly_d.as_expr()
+        poly_deg = poly_d.degree()
+        if _is_odd_rootsum(expr_d, dummy, poly_expr):
+            return S.Zero
+        cdir_sym = sympify(cdir)
+        complex_dir = cdir_sym != 0 and cdir_sym.is_real is not True
+        known_sign = bool(
+            cdir_sym.is_zero or cdir_sym.is_positive or cdir_sym.is_negative
+        )
+        dir_mismatch = bool(
+            (x.is_negative and not cdir_sym.is_negative) or
+            (x.is_positive and cdir_sym.is_negative)
+        )
+        pos = Dummy(positive=True)
+        if complex_dir or not known_sign:
+            x_sub = None
+        elif cdir_sym.is_negative:
+            x_sub = -pos
+        else:
+            x_sub = pos
+
+        def _is_real_in_limit(diff):
+            if diff == 0:
+                return True
+            if complex_dir or diff.has(I):
+                return False
+            if x_sub is None:
+                return (diff.subs(x, pos).is_real is True and
+                        diff.subs(x, -pos).is_real is True)
+            return diff.subs(x, x_sub).is_real is True
+
+        def _is_pos_lead(lead):
+            if not lead.has(x) and lead.is_positive is True:
+                return True
+            if x_sub is None or dir_mismatch:
+                return False
+            return lead.subs(x, x_sub).is_positive is True
+
+        def _check_expr(e):
+            if not e.has(dummy):
+                return None
+            if not e.has(x):
+                if _has_root_term_singularity(e, dummy, poly_expr):
+                    return (
+                        "Series expansion of RootSum has coefficients "
+                        "vanishing at roots of its polynomial."
+                    )
+                return None
+            if isinstance(e, (Add, Mul, exp, sin, cos, sinh, cosh)):
+                for arg in e.args:
+                    msg = _check_expr(arg)
+                    if msg is not None:
+                        return msg
+                return None
+            if isinstance(e, log):
+                arg = e.args[0]
+                msg = _check_expr(arg)
+                if msg is not None:
+                    return msg
+                arg0 = arg.as_leading_term(x, logx=logx, cdir=cdir)
+                if _has_root_zero_or_pole(arg0, dummy, poly_expr):
+                    return (
+                        "Series expansion of RootSum has coefficients "
+                        "vanishing at roots of its polynomial."
+                    )
+                if arg0.has(dummy):
+                    if not _is_real_in_limit(arg - arg0):
+                        return (
+                            "Series expansion of RootSum with "
+                            "branch-sensitive logarithm is not implemented."
+                        )
+                elif (arg - arg0).has(dummy) and not _is_pos_lead(arg0):
+                    if complex_dir or x_sub is None or dir_mismatch:
+                        return (
+                            "Series expansion of RootSum with "
+                            "branch-sensitive logarithm is not implemented."
+                        )
+                    rem_arg = arg - arg0
+                    rem_lead = rem_arg.as_leading_term(x, logx=logx, cdir=cdir)
+                    if not _is_real_in_limit(rem_arg - rem_lead):
+                        return (
+                            "Series expansion of RootSum with "
+                            "branch-sensitive logarithm is not implemented."
+                        )
+                return None
+            if isinstance(e, Pow):
+                base, exponent = e.as_base_exp()
+                msg = _check_expr(base)
+                if msg is not None:
+                    return msg
+                msg = _check_expr(exponent)
+                if msg is not None:
+                    return msg
+                if base == S.Exp1:
+                    return None
+                if powdenest(e, force=True) != e:
+                    return (
+                        "Series expansion of RootSum with nested "
+                        "root-dependent power is not implemented."
+                    )
+                const_int = (exponent.is_integer and
+                             not exponent.has(x) and
+                             not exponent.has(dummy))
+                if const_int and exponent.is_nonnegative:
+                    return None
+                if exponent.has(dummy) and base.has(x):
+                    exp_base0 = base.as_leading_term(x, logx=logx, cdir=cdir)
+                    if exp_base0.has(x) or exp_base0.is_positive is not True:
+                        return (
+                            "Series expansion of RootSum with root-dependent "
+                            "exponent is not implemented."
+                        )
+                if not base.has(dummy):
+                    return None
+                base0 = base.as_leading_term(x, logx=logx, cdir=cdir)
+                if _has_root_zero_or_pole(base0, dummy, poly_expr):
+                    return (
+                        "Series expansion of RootSum has coefficients "
+                        "vanishing at roots of its polynomial."
+                    )
+                if const_int or not base.has(x):
+                    return None
+                if base0.has(dummy):
+                    if not _is_real_in_limit(base - base0):
+                        return (
+                            "Series expansion of RootSum with "
+                            "branch-sensitive power is not implemented."
+                        )
+                elif ((base - base0).has(dummy) and
+                        not _is_pos_lead(base0)):
+                    return (
+                        "Series expansion of RootSum with "
+                        "branch-sensitive power is not implemented."
+                    )
+                return None
+            return (
+                "Series expansion of RootSum with function "
+                "%s is not implemented." % e.func
+            )
+
+        msg = _check_expr(expr_d)
+        if msg is not None:
+            return self._rootsum_nseries_fallback(x, n, logx, cdir, msg)
+
+        def _reduce_mod_poly(e):
+            if not e.has(dummy):
+                return e
+            if isinstance(e, Pow) and e.exp.is_integer and e.exp.is_positive:
+                base_r = _reduce_mod_poly(e.base)
+                if base_r != e.base:
+                    return base_r**e.exp
+                return e
+            if isinstance(e, Mul):
+                new_args = tuple(_reduce_mod_poly(a) for a in e.args)
+                if new_args != e.args:
+                    e = e.func(*new_args)
+                    if not e.has(dummy):
+                        return e
+            if e.is_polynomial(dummy) and not any(
+                isinstance(a, Pow) and a.base.is_Add for a in e.args
+            ):
+                p = Poly(e, dummy)
+                if p.degree() >= poly_deg:
+                    return rem(e, poly_expr, dummy, field=True)
+                return p.as_expr()
+            if isinstance(e, (Add, Mul, Pow, exp, log, sin, cos, sinh, cosh)):
+                new_args = tuple(_reduce_mod_poly(a) for a in e.args)
+                if new_args != e.args:
+                    return e.func(*new_args)
+            return e
+
+        expr_reduced = _reduce_mod_poly(expr_d)
+        if expr_reduced != expr_d:
+            if any(p.has(x) and p.base.is_positive is not True and
+                   powdenest(p, force=True) != p
+                   for p in expr_reduced.atoms(Pow)):
+                msg = (
+                    "Series expansion of RootSum with nested "
+                    "root-dependent power is not implemented."
+                )
+                if not expr_reduced.has(dummy):
+                    raise NotImplementedError(msg)
+                return self._rootsum_nseries_fallback(x, n, logx, cdir, msg)
+            msg = _check_expr(expr_reduced)
+            if msg is not None:
+                return self._rootsum_nseries_fallback(x, n, logx, cdir, msg)
+            expr_d = expr_reduced
+        if not expr_d.has(x):
+            return RootSum(self.poly, Lambda(dummy, expr_d), auto=self.auto)
+
+        s = expr_d._eval_nseries(x, n=n, logx=logx, cdir=cdir)
+        o = s.getO() or S.Zero
+        if (n > 4 and o is not S.Zero and
+                expr_d.has(exp, TrigonometricFunction, HyperbolicFunction) and
+                not s.removeO().has(x)):
+            expr_simp = expr_d.rewrite(exp).expand()
+            if expr_simp != expr_d and not expr_simp.has(x):
+                return RootSum(self.poly, Lambda(dummy, expr_simp), auto=self.auto)
+        if o is not S.Zero and o.has(dummy):
+            from sympy.series.order import Order
+            indep, dep = o.expr.as_independent(x, as_Add=False)
+            if dep.has(dummy):
+                indep, dep = factor_terms(dep).as_independent(x, as_Add=False)
+            if dep.has(dummy) or _has_root_term_singularity(indep, dummy, poly_expr):
+                return self._rootsum_nseries_fallback(
+                    x, n, logx, cdir,
+                    "Series expansion of RootSum has order term depending "
+                    "on the bound variable."
+                )
+            o = Order(dep, *o.args[1:])
+        base = s.removeO()
+        add_args = Add.make_args(base)
+        if any(_has_root_term_singularity(term, dummy, poly_expr) for term in add_args):
+            return self._rootsum_nseries_fallback(
+                x, n, logx, cdir,
+                "Series expansion of RootSum has coefficients vanishing "
+                "at roots of its polynomial."
+            )
+        terms = [
+            RootSum(self.poly, Lambda(dummy, term), auto=self.auto)
+            for term in add_args
+        ]
+        if any(term.has(S.NaN, S.ComplexInfinity) for term in terms):
+            return self._rootsum_nseries_fallback(
+                x, n, logx, cdir,
+                "Series expansion of RootSum has coefficients vanishing "
+                "at roots of its polynomial."
+            )
+        return Add(*terms) + o

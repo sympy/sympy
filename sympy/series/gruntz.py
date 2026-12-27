@@ -119,15 +119,17 @@ debug this function to figure out the exact problem.
 from __future__ import annotations
 from functools import reduce
 
-from sympy.core import Basic, S, Mul, PoleError
+from sympy.core import Basic, S, Add, Mul, Pow, PoleError
 from sympy.core.cache import cacheit
-from sympy.core.function import AppliedUndef
+from sympy.core.function import AppliedUndef, Lambda
 from sympy.core.intfunc import ilcm
 from sympy.core.numbers import I, oo
 from sympy.core.symbol import Dummy, Wild
 from sympy.core.traversal import bottom_up
 
 from sympy.functions import log, exp, sign as _sign
+from sympy.functions.elementary.hyperbolic import HyperbolicFunction
+from sympy.functions.elementary.trigonometric import TrigonometricFunction
 from sympy.series.order import Order
 from sympy.utilities.misc import debug_decorator as debug
 from sympy.utilities.timeutils import timethis
@@ -249,7 +251,7 @@ class SubsSet(dict):
 def mrv(e, x):
     """Returns a SubsSet of most rapidly varying (mrv) subexpressions of 'e',
        and e rewritten in terms of these"""
-    from sympy.simplify.powsimp import powsimp
+    from sympy.simplify.powsimp import powdenest, powsimp
     e = powsimp(e, deep=True, combine='exp')
     if not isinstance(e, Basic):
         raise TypeError("e should be an instance of Basic")
@@ -321,6 +323,29 @@ def mrv(e, x):
     elif e.is_Derivative:
         raise NotImplementedError("MRV set computation for derivatives"
                                   " not implemented yet.")
+    from sympy.polys.rootoftools import RootSum, _is_odd_rootsum
+    if isinstance(e, RootSum):
+        if x not in e.free_symbols:
+            return SubsSet(), e
+        if x in e.poly.free_symbols - {e.poly.gen}:
+            raise NotImplementedError(
+                "Don't know how to calculate the mrv of '%s'" % e)
+        var, expr = e.fun.variables[0], e.fun.expr
+        dummy = Dummy()
+        expr_d = expr.subs(var, dummy)
+        poly_expr = e.poly.replace(dummy).as_expr()
+        if _is_odd_rootsum(expr_d, dummy, poly_expr):
+            return SubsSet(), S.Zero
+        if any(p.has(x) and p.base.is_positive is not True and
+               powdenest(p, force=True) != p
+               for p in expr_d.atoms(Pow)):
+            raise NotImplementedError(
+                "Don't know how to calculate the mrv of '%s'" % e)
+        s, rewr = mrv(expr_d, x)
+        if any(k.has(dummy) for k in s) or any(v.has(dummy) for v in s.rewrites.values()):
+            raise NotImplementedError(
+                "Don't know how to calculate the mrv of '%s'" % e)
+        return s, e._new(e.poly, Lambda(dummy, rewr), e.auto)
     raise NotImplementedError(
         "Don't know how to calculate the mrv of '%s'" % e)
 
@@ -521,15 +546,121 @@ def mrv_leadterm(e, x):
     # see: https://github.com/sympy/sympy/issues/15323#issuecomment-478639399
     f = f.replace(lambda f: f.is_Pow and f.has(x), lambda f: exp(log(f.base)*f.exp))
 
+    from sympy.polys.rootoftools import RootSum
+    f_has_rs = f.has(RootSum)
+    if f_has_rs:
+        def _doit_small(expr):
+            return expr.replace(
+                lambda a: isinstance(a, RootSum) and (
+                    a.poly.degree() <= 2 or not (a.poly.free_symbols - {a.poly.gen})
+                ),
+                lambda a: a.doit(deep=False),
+            )
+        if f.is_Add:
+            keep, rest = [], []
+            for a in f.args:
+                if a.has(RootSum) and _doit_small(a) == a:
+                    keep.append(a)
+                else:
+                    rest.append(a)
+            if keep and rest:
+                rest_expr = Add(*rest)
+                rest_doit = _doit_small(rest_expr)
+                if (rest_doit != rest_expr and
+                        not rest_doit.has(S.ComplexInfinity, S.Infinity,
+                                          S.NegativeInfinity, S.NaN)):
+                    rest_simp = (
+                        rest_doit.rewrite(exp).expand()
+                        if rest_doit.has(exp, TrigonometricFunction, HyperbolicFunction)
+                        else rest_doit
+                    )
+                    if rest_doit.is_zero or rest_simp.is_zero:
+                        f = Add(*keep)
+        f_doit = _doit_small(f)
+        if (f_doit != f and
+                not f_doit.has(S.ComplexInfinity, S.Infinity,
+                               S.NegativeInfinity, S.NaN)):
+            if f_doit.is_zero:
+                return (S.Zero, S.Zero)
+            if f_doit.has(exp, TrigonometricFunction, HyperbolicFunction):
+                f_simp = f_doit.rewrite(exp).expand()
+                if f_simp.is_zero:
+                    return (S.Zero, S.Zero)
+                if f_simp is S.ComplexInfinity:
+                    return (S.ComplexInfinity, S.Zero)
+
     try:
         lt = f.leadterm(w, logx=logw)
     except (NotImplementedError, PoleError, ValueError):
         n0 = 1
         _series = Order(1)
         incr = S.One
+        has_rootsum = None
         while _series.is_Order:
             _series = f._eval_nseries(w, n=n0+incr, logx=logw, cdir=0)
             incr *= 2
+            if f_has_rs and _series.has(RootSum):
+                o_part = _series.getO() or S.Zero
+                s_body = _series.expand().removeO()
+                if s_body.is_Add:
+                    by_exp = {}
+                    for term in s_body.args:
+                        c, e_w = term.as_coeff_exponent(w)
+                        if not c.has(w):
+                            by_exp[e_w] = by_exp.get(e_w, S.Zero) + c
+                        else:
+                            by_exp = None
+                            break
+                    if by_exp is not None:
+                        cleaned = []
+                        changed = False
+                        for e_w, c in by_exp.items():
+                            if c.has(RootSum):
+                                c_doit = _doit_small(c)
+                                if (c_doit != c and
+                                        not c_doit.has(S.ComplexInfinity, S.Infinity,
+                                                       S.NegativeInfinity, S.NaN)):
+                                    c_simp = (
+                                        c_doit.rewrite(exp).expand()
+                                        if c_doit.has(exp, TrigonometricFunction, HyperbolicFunction)
+                                        else c_doit
+                                    )
+                                    if c_doit.is_zero or c_simp.is_zero:
+                                        changed = True
+                                        continue
+                            cleaned.append(c*w**e_w)
+                        if changed:
+                            if not cleaned and o_part is S.Zero:
+                                return (S.Zero, S.Zero)
+                            _series = Add(*cleaned) + o_part
+            if incr > 16 and _series.is_Order:
+                if has_rootsum is None:
+                    has_rootsum = f.has(RootSum)
+                if has_rootsum:
+                    f_doit = f.replace(
+                        lambda a: isinstance(a, RootSum),
+                        lambda a: a.doit(deep=False),
+                    )
+                    f_simp = (
+                        f_doit.rewrite(exp).expand()
+                        if f_doit.has(exp, TrigonometricFunction, HyperbolicFunction)
+                        else f_doit
+                    )
+                    if ((f_doit.is_zero or f_simp.is_zero) and
+                            not f_doit.has(S.ComplexInfinity, S.Infinity,
+                                           S.NegativeInfinity, S.NaN)):
+                        return (S.Zero, S.Zero)
+                    if not f_doit.has(RootSum):
+                        f = f_doit
+                        has_rootsum = False
+                        continue
+                    if f_simp != f and f_simp.count(RootSum) < f.count(RootSum):
+                        f = f_simp
+                        continue
+                    if incr > 64:
+                        raise NotImplementedError(
+                            "Cannot determine leading term of RootSum expression."
+                        )
         series = _series.expand().removeO()
         try:
             lt = series.leadterm(w, logx=logw)

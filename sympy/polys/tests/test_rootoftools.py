@@ -17,11 +17,15 @@ from sympy.core.numbers import (Float, I, Rational)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol
+from sympy.functions.elementary.complexes import im
 from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.miscellaneous import sqrt
-from sympy.functions.elementary.trigonometric import tan
+from sympy.functions.elementary.trigonometric import (asin, acos, cos, sin, tan)
+from sympy.functions.elementary.hyperbolic import atanh
+from sympy.functions.special.delta_functions import Heaviside
 from sympy.integrals.integrals import Integral
 from sympy.polys.orthopolys import legendre_poly
+from sympy.series.order import O
 from sympy.solvers.solvers import solve
 
 
@@ -730,3 +734,236 @@ def test_Poly_with_CRootOf():
     r = RootOf(x**3 + x + 1, 0)
     p = Poly(r, x)
     assert p.as_expr() == CRootOf(x**3 + x + 1, 0)
+
+
+def test_RootSum_nseries():
+    r = RootSum(x**2 + 1, Lambda(x, x*log(x + y)))
+    assert r.series(y, S.Infinity, 4) == 2/(3*y**3) - 2/y + O(y**(-4), (y, S.Infinity))
+    assert r.series(y, S.Infinity, 4) == r.doit().series(y, S.Infinity, 4)
+
+    r5 = RootSum(x**5 - x + 1, Lambda(x, x*log(x + y)))
+    assert r5.series(y, S.Infinity, 4) == 4/(3*y**3) + O(y**(-4), (y, S.Infinity))
+
+    r_exp = RootSum(x**2 + 1, Lambda(x, exp(x*y)))
+    assert r_exp.series(y, 0, 5) == 2 - y**2 + y**4/12 + O(y**5)
+
+    r_log = RootSum(x**2 + 1, Lambda(x, x*log(x*y + 1)))
+    assert r_log.series(y, 0, 6) == -2*y + 2*y**3/3 - 2*y**5/5 + O(y**6)
+
+    r_auto = RootSum(x**2 + 1, Lambda(x, 1/(x + y)), auto=False)
+    assert r_auto.series(y, 0, 3) == 2*y + O(y**3)
+
+    assert r.series(r.poly.gen, 0, 3) == r
+    assert r.series(Symbol('z'), 0, 3) == r
+
+    r_dep = RootSum(x**2 + y, Lambda(x, x*log(x)), x)
+    raises(NotImplementedError, lambda: r_dep.series(y, 0, 3))
+
+    r_vanish = RootSum(x**2 + 1, Lambda(x, log(x**2 + 1 + y)))
+    assert r_vanish.series(y, 0, 2) == 2*log(y)
+
+    r_vanish5 = RootSum(x**5 - x + 1, Lambda(x, log(x**5 - x + 1 + y)))
+    raises(NotImplementedError, lambda: r_vanish5.series(y, 0, 2))
+
+    r_vanish_auto = RootSum(x**2 + 1, Lambda(x, 1/(x**2 + 1 + y)), auto=False)
+    assert r_vanish_auto.series(y, 0, 2) == 2/y
+
+    r_vanish_auto5 = RootSum(x**5 - x + 1, Lambda(x, 1/(x**5 - x + 1 + y)), auto=False)
+    raises(NotImplementedError, lambda: r_vanish_auto5.nseries(y, n=2))
+    assert r_vanish_auto5.series(y, 0, 2) == 5/y
+
+    r_vanish_nonrat = RootSum(x**2 - 2, Lambda(x, sin(x + y)/(x**2 + y - 2)))
+    assert r_vanish_nonrat.series(y, 0, 2) == 2*cos(sqrt(2)) + O(y**2)
+
+    r_vanish_nonrat5 = RootSum(x**5 - x + 1, Lambda(x, sin(x + y)/(x**5 - x + 1)), auto=False)
+    raises(NotImplementedError, lambda: r_vanish_nonrat5.nseries(y, n=2))
+
+    r_vanish_sqrt = RootSum(x**2 - 2, Lambda(x, sqrt(x**2 + y - 2)))
+    assert r_vanish_sqrt.series(y, 0, 2) == 2*sqrt(y)
+
+    r_vanish_inv_sqrt = RootSum(x**2 - 2, Lambda(x, 1/sqrt(x**2 + y - 2)))
+    assert r_vanish_inv_sqrt.series(y, 0, 2) == 2/sqrt(y)
+
+    r_pow_complex = RootSum(x**2 - 2, Lambda(x, (x - I*y)**(1 + I)))
+    assert r_pow_complex.series(y, 0, 2) == r_pow_complex.doit().series(y, 0, 2)
+
+    r_exp_const = RootSum(x**5 - x + 1, Lambda(x, 2**(x*y)))
+    assert r_exp_const.series(y, 0, 5) == 5 + y**4*log(2)**4/6 + O(y**5)
+
+    r_branch = RootSum(x**2 - 2, Lambda(x, log(x - I*y)))
+    assert r_branch.series(y, 0, 2) == 2*log(sqrt(2)) - I*S.Pi + O(y**2)
+
+    r_branch5 = RootSum(x**5 - x + 1, Lambda(x, log(x - I*y)))
+    raises(NotImplementedError, lambda: r_branch5.series(y, 0, 2))
+
+    r_sqrt_branch = RootSum(x**2 - 2, Lambda(x, sqrt(x - I*y)))
+    assert r_sqrt_branch.series(y, 0, 2) == r_sqrt_branch.doit().series(y, 0, 2)
+
+    r_sqrt_branch5 = RootSum(x**5 - x + 1, Lambda(x, sqrt(x - I*y)))
+    raises(NotImplementedError, lambda: r_sqrt_branch5.series(y, 0, 2))
+
+    r_sqrt_neg = RootSum(x**2 + 1, Lambda(x, sqrt(-1 + x*y)))
+    assert r_sqrt_neg.series(y, 0, 2) == y + O(y**2)
+
+    r_sqrt_neg5 = RootSum(x**5 - x + 1, Lambda(x, sqrt(-1 + x*y)))
+    raises(NotImplementedError, lambda: r_sqrt_neg5.series(y, 0, 2))
+
+    r_pow_exp = RootSum(x**2 - 2, Lambda(x, (x - I*y)**(y + 1)))
+    assert r_pow_exp.series(y, 0, 2) == r_pow_exp.doit().series(y, 0, 2)
+
+    r_asin = RootSum(x**2 - 2, Lambda(x, asin(x + I*y)))
+    assert r_asin.series(y, 0, 2) == -2*asin(sqrt(2)) + S.Pi + O(y**2)
+
+    r_acos = RootSum(x**2 - 2, Lambda(x, acos(x + I*y)))
+    assert r_acos.series(y, 0, 2) == -acos(sqrt(2)) + acos(-sqrt(2)) + O(y**2)
+
+    r_atanh = RootSum(x**2 - 2, Lambda(x, atanh(x + I*y)))
+    assert r_atanh.series(y, 0, 2) == I*S.Pi - 2*I*y + O(y**2)
+
+    r_asin5 = RootSum(x**5 - x + 1, Lambda(x, asin(x + I*y)))
+    raises(NotImplementedError, lambda: r_asin5.series(y, 0, 2))
+
+    t_pos = Symbol('t', positive=True)
+    r_pos = RootSum._new(Poly(t_pos**2 - 2, t_pos), Lambda(t_pos, exp(-t_pos/y)))
+    assert r_pos.nseries(y, n=3) == RootSum(x**2 - 2, Lambda(x, exp(-x/y)))
+
+    r_cdir = RootSum(x**2 + 1, Lambda(x, x*log(x + y)))
+    assert r_cdir.nseries(y, n=3, cdir=1) == (
+        RootSum(x**2 + 1, Lambda(x, x*log(x))) + 2*y + O(y**3)
+    )
+
+    r_cdir_c = RootSum(x**2 - 2, Lambda(x, log(x + y)))
+    assert r_cdir_c.nseries(y, n=2, cdir=-I) == r_cdir_c.doit().nseries(y, n=2, cdir=-I)
+
+    r_cdir_neg = RootSum(x**2 - 2, Lambda(x, log(-1 + x*y)))
+    assert r_cdir_neg.nseries(y, n=2, cdir=-I) == r_cdir_neg.doit().nseries(y, n=2, cdir=-I)
+
+    r_log_sym = RootSum(x**5 - x + 1, Lambda(x, log(x + z*y)))
+    raises(NotImplementedError, lambda: r_log_sym.series(y, 0, 2))
+
+    r_log_sym_c = RootSum(x**5 - x + 1, Lambda(x, log(x + z)))
+    assert r_log_sym_c.series(y, 0, 2) == r_log_sym_c
+
+    d_real = Symbol('d', real=True)
+    r_dr_sqrt = RootSum(x**5 - x + 1, Lambda(x, sqrt(x + 1/y)))
+    raises(NotImplementedError, lambda: r_dr_sqrt.nseries(y, n=2, cdir=d_real))
+    r_dr_log = RootSum(x**5 - x + 1, Lambda(x, x*log(x + 1/y)))
+    raises(NotImplementedError, lambda: r_dr_log.nseries(y, n=2, cdir=d_real))
+    r_dr_log2 = RootSum(x**5 - x + 1, Lambda(x, x*log(x - 1/y)))
+    raises(NotImplementedError, lambda: r_dr_log2.nseries(y, n=2, cdir=d_real))
+    r_dr_pos = RootSum(x**5 - x + 1, Lambda(x, log(x + y)))
+    assert r_dr_pos.nseries(y, n=2, cdir=d_real) == (
+        RootSum(x**5 - x + 1, Lambda(x, log(x))) + y + O(y**2)
+    )
+
+    yn = Symbol('y', negative=True)
+    r_yn_sqrt = RootSum(x**5 - x + 1, Lambda(x, sqrt(x + 1/yn)))
+    raises(NotImplementedError, lambda: r_yn_sqrt.nseries(yn, n=2))
+    r_yn_log = RootSum(x**5 - x + 1, Lambda(x, x*log(x + 1/yn)))
+    raises(NotImplementedError, lambda: r_yn_log.nseries(yn, n=2))
+    assert r_yn_log.nseries(yn, n=2, cdir=-1) == (
+        -2*I*S.Pi*RootSum(x**5 - x + 1, Lambda(x, x*Heaviside(-im(x), 0))) +
+        O(yn**2)
+    )
+
+    yp = Symbol('y', positive=True)
+    r_yp_log = RootSum(x**5 - x + 1, Lambda(x, x*log(x + 1/yp)))
+    raises(NotImplementedError, lambda: r_yp_log.nseries(yp, n=2, cdir=-1))
+
+    r_const_pos = RootSum(x**5 - x + 1, Lambda(x, log(1 + x*y)))
+    assert r_const_pos.nseries(y, n=2, cdir=-I) == O(y**2)
+    assert r_const_pos.nseries(y, n=2, cdir=d_real) == O(y**2)
+
+    r_nested_pow = RootSum(x**2 + 1, Lambda(x, (x**2)**y))
+    assert r_nested_pow.series(y, 0, 2).doit() == 2 + 2*I*S.Pi*y + O(y**2)
+    r_nested_pow5 = RootSum(x**5 - x + 1, Lambda(x, (x**2)**y))
+    raises(NotImplementedError, lambda: r_nested_pow5.series(y, 0, 2))
+
+    r_nested_inv = RootSum(x**2 - 2, Lambda(x, (1/x)**y))
+    assert r_nested_inv.series(y, 0, 2).doit() == r_nested_inv.doit().series(y, 0, 2)
+    r_nested_inv5 = RootSum(x**5 - x + 1, Lambda(x, (1/x)**y))
+    raises(NotImplementedError, lambda: r_nested_inv5.series(y, 0, 2))
+
+    r_nested_half = RootSum(x**2 - 2, Lambda(x, (x**2)**(y + S.Half)))
+    assert r_nested_half.nseries(y, n=2).doit() == r_nested_half.doit().nseries(y, n=2)
+
+    r_nested_half_i = RootSum(x**2 + 1, Lambda(x, (x**2)**(S.Half + y)))
+    assert r_nested_half_i.nseries(y, n=2).doit() == r_nested_half_i.doit().nseries(y, n=2)
+
+    r_nested_neg2 = RootSum(x**2 + 1, Lambda(x, (x**(-2))**y))
+    assert r_nested_neg2.nseries(y, n=2).doit() == 2 + 2*I*S.Pi*y + O(y**2)
+
+    r_nested_tx = RootSum(x**2 + 1, Lambda(x, (x**2)**(x*y)))
+    assert r_nested_tx.nseries(y, n=2).doit() == 2 + O(y**2)
+
+    r_nested_log = RootSum(x**2 + 1, Lambda(x, log((x**2)**y)))
+    assert r_nested_log.nseries(y, n=2).doit() == 2*I*S.Pi*y + O(y**2)
+
+    r_nested_exp = RootSum(x**2 + 1, Lambda(x, x*exp(4*x)**y))
+    raises(NotImplementedError, lambda: r_nested_exp.nseries(y, n=2))
+    r_nested_exp5 = RootSum(x**5 - x + 1, Lambda(x, x*exp(4*x)**y))
+    raises(NotImplementedError, lambda: r_nested_exp5.nseries(y, n=2))
+
+    r_nested_neg_int = RootSum(x**2 - 2, Lambda(x, 1/(sqrt(x**2)*(1 + y))))
+    assert r_nested_neg_int.nseries(y, n=2).doit() == r_nested_neg_int.doit().nseries(y, n=2)
+
+    r_root_exp = RootSum(x**2 - 2, Lambda(x, y**x*(1 + x*y)))
+    assert r_root_exp.nseries(y, n=3) == r_root_exp.doit().nseries(y, n=3)
+    r_root_exp5 = RootSum(x**5 - x + 1, Lambda(x, y**x*(1 + x*y)))
+    raises(NotImplementedError, lambda: r_root_exp5.nseries(y, n=3))
+
+    r_root_exp_add = RootSum(x**2 - 2, Lambda(x, (y + y**2)**x*(1 + x*y)))
+    assert r_root_exp_add.nseries(y, n=2) == r_root_exp_add.doit().nseries(y, n=2)
+
+    r_safe_exp = RootSum(x**5 - x + 1, Lambda(x, (1 + y)**x*(1 + x*y)))
+    assert r_safe_exp.nseries(y, n=3) == 5 + O(y**3)
+
+    r_indep_denest = RootSum(x**2 + 1, Lambda(x, ((z*y - 1)**2)**x))
+    raises(NotImplementedError, lambda: r_indep_denest.series(y, 0, 1))
+    r_indep_denest5 = RootSum(x**5 - x + 1, Lambda(x, ((z*y - 1)**2)**x))
+    raises(NotImplementedError, lambda: r_indep_denest5.series(y, 0, 1))
+
+    r_root_sing = RootSum(x**2 + 1, Lambda(x, exp(yp*log(x**2 + 1))))
+    assert r_root_sing.series(yp, 0, 1) is r_root_sing.doit().series(yp, 0, 1)
+    r_root_sing5 = RootSum(x**5 - x + 1, Lambda(x, exp(yp*log(x**5 - x + 1))))
+    raises(NotImplementedError, lambda: r_root_sing5.series(yp, 0, 1))
+    r_root_sing_ok = RootSum(x**5 - x + 1, Lambda(x, exp(yp*log(x**2 + 1))))
+    assert r_root_sing_ok.series(yp, 0, 1) == 5 + O(yp)
+
+    r_root_zoo = RootSum(x**2 + 1, Lambda(x, exp(y/(x**2 + 1))), auto=False)
+    raises(NotImplementedError, lambda: r_root_zoo.nseries(y, n=1))
+
+    r_root_atanh = RootSum(x**2 + 1, Lambda(x, exp(y*atanh(x**2 + 2))))
+    raises(NotImplementedError, lambda: r_root_atanh.nseries(y, n=1))
+
+    r_pos_base_pow = RootSum(x**2 + 1, Lambda(x, ((x**2 - 2)**2)**y))
+    assert r_pos_base_pow.series(y, 0, 2) == r_pos_base_pow.doit().series(y, 0, 2)
+
+    assert RootSum(x**5 - x + 1, Lambda(x, log(x**5 - x + 2 + y))).nseries(y, n=3) == (
+        5*y - 5*y**2/2 + O(y**3)
+    )
+    assert RootSum(x**5 - x + 1, Lambda(x, 1/(x**5 - x + 2 + y)), auto=False).nseries(y, n=3) == (
+        5 - 5*y + 5*y**2 + O(y**3)
+    )
+    assert RootSum(x**5 - x + 1, Lambda(x, sin(x**5*y) - sin(y*(x - 1)))).nseries(y, n=2) == 0
+
+    r_red_pow = RootSum(x**3 + 2, Lambda(x, (x**3 + x**2 + 2)**y))
+    assert r_red_pow.nseries(y, n=2) == 3 + 2*y*log(2) + O(y**2)
+
+    r_fb_const = RootSum(x**2 + 1, Lambda(x, sqrt(z**2 + (x - I)*y)))
+    assert r_fb_const.nseries(y, n=1).subs(z, -1) == 2 + O(y)
+
+    r_int_pow_denest = RootSum(x**2 - 2, Lambda(x, (sqrt(x**2) + y)**2))
+    assert r_int_pow_denest.nseries(y, n=3) == 4 + 4*sqrt(2)*y + 2*y**2
+
+    r_neg_log_imag = RootSum(x**2 - 2, Lambda(x, log(-1 + x*y - I*y**2)))
+    assert r_neg_log_imag.nseries(y, n=2) == -2*I*S.Pi + O(y**2)
+    r_neg_log_imag5 = RootSum(x**5 - x + 1, Lambda(x, log(-1 + x*y - I*y**2)))
+    raises(NotImplementedError, lambda: r_neg_log_imag5.nseries(y, n=2))
+
+    r_red_drop_dummy = RootSum(x**2 + 1, Lambda(x, (x**2 + 1 + z**2)**y))
+    raises(NotImplementedError, lambda: r_red_drop_dummy.nseries(y, n=2))
+
+    r_zero_odd = RootSum(x**2 + 1, Lambda(x, sin(x*y)))
+    assert list(r_zero_odd.lseries(y)) == [0]
+    assert list(RootSum(x**4 + 1, Lambda(x, sin(x*y))).lseries(y)) == [0]

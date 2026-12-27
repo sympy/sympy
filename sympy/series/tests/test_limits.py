@@ -2,7 +2,7 @@ from __future__ import annotations
 from itertools import product
 
 from sympy.concrete.summations import Sum
-from sympy.core.function import (Function, diff)
+from sympy.core.function import (Function, Lambda, diff)
 from sympy.core import EulerGamma, GoldenRatio
 from sympy.core.mod import Mod
 from sympy.core.numbers import (E, I, Rational, oo, pi, zoo)
@@ -23,6 +23,7 @@ from sympy.functions.special.error_functions import (Ei, erf, erfc, erfi, fresne
 from sympy.functions.special.gamma_functions import (digamma, gamma, uppergamma)
 from sympy.functions.special.hyper import meijerg
 from sympy.integrals.integrals import (Integral, integrate)
+from sympy.polys.rootoftools import RootSum
 from sympy.series.limits import (Limit, limit)
 from sympy.simplify.simplify import (logcombine, simplify)
 from sympy.simplify.hyperexpand import hyperexpand
@@ -1510,3 +1511,71 @@ def test_issue_30568():
     assert limit(Max(x, sin(x)), x, 0) == 0
     assert limit(Min(exp(x), exp(2*x)), x, oo) == oo
     assert limit(Max(1/x, 1/x**2), x, oo) == 0
+
+
+def test_issue_23688():
+    t = Symbol('t')
+    r = RootSum(t**2 + 1, Lambda(t, t*log(t + x)))
+    assert limit(r, x, oo) == 0
+    assert limit(r, x, -oo).doit() == -2*pi
+    assert limit(r, x, 0).doit() == -pi
+    assert limit(x*r, x, oo) == -2
+    assert limit(x**3*(r + 2/x), x, oo) == S(2)/3
+    assert limit(sin(r), x, oo) == 0
+    assert limit(r.diff(x), x, oo) == 0
+    assert limit(x**2*r.diff(x), x, oo) == 2
+
+    r_sqrt = RootSum(t**2 + 1, Lambda(t, sqrt(t - x)))
+    assert limit(r_sqrt, x, oo) == 0
+    assert limit(RootSum(t**2 + 1, Lambda(t, sqrt(t + x))), x, -oo) == 0
+
+    r5 = RootSum(t**5 - t + 1, Lambda(t, t*log(t + x)))
+    assert limit(r5, x, oo) == 0
+
+    r_log = RootSum(t**2 + 1, Lambda(t, t*log(t*x + 1)))
+    assert limit(r_log/x**2, x, 0, '+') == -oo
+    assert limit(r_log/x**2, x, 0, '-') == oo
+
+    r_auto = RootSum(t**3 - t + 1, Lambda(t, 1/(t + x)), auto=False)
+    assert limit(r_auto, x, oo) == 0
+    assert limit(x*r_auto, x, oo) == 3
+
+    r_const = RootSum(t**2 + 1, Lambda(t, t*log(t)))
+    assert limit(r_const, x, oo) == r_const
+    assert limit(r, r.poly.gen, oo) == r
+
+    r_dep = RootSum(t**2 + x, Lambda(t, t*log(t)), t)
+    raises(NotImplementedError, lambda: limit(r_dep, x, oo))
+
+    r_leak = RootSum(t**2 + 1, Lambda(t, exp(x + t) - exp(x)))
+    raises(NotImplementedError, lambda: limit(r_leak, x, oo))
+
+    r_odd = RootSum(t**2 + 1, Lambda(t, sin(t*x)))
+    assert limit(r_odd, x, 0) == 0
+    assert limit(RootSum(t**2 + 1, Lambda(t, t*cos(t*x))), x, 0) == 0
+    assert limit(RootSum(t**4 + t**2 + 1, Lambda(t, sin(t*x))), x, 0) == 0
+    assert limit(RootSum(t**2 + 1, Lambda(t, sin(t**2*x) + sin(x))), x, 0) == 0
+    assert limit(RootSum(t**2 + 1, Lambda(t, sin(t*x) + x**100)), x, 0) == 0
+    assert limit(RootSum(t**2 + 1, Lambda(t, exp(x*t) + exp(-x*t) - 2*cos(x))), x, 0) == 0
+    assert limit(RootSum(t**2 + 1, Lambda(t, sin(t*x)**2 + cos(t*x)**2 - 1)), x, 0) == 0
+    r_zero2 = RootSum(t**2 + 1, Lambda(t, exp(x*t) + exp(-x*t) - 2*cos(x)))
+    assert limit(r_zero2/x**50, x, 0) == 0
+    assert limit((RootSum(t**2 + 1, Lambda(t, exp(t*x))) - 2*cos(x))/x**2, x, 0) == 0
+    assert limit((RootSum(t**2 + 1, Lambda(t, exp(t*x))) - 2*cos(x))/x**4, x, 0) == 0
+    assert limit(exp(r_zero2) - 1, x, 0) == 0
+    assert limit(sin(r_zero2)/x, x, 0) == 0
+    assert limit(1/r_zero2, x, 0) is S.ComplexInfinity
+    r_odd_sing = RootSum(t**2 + 1, Lambda(t, sin(t*x)*log(t**2 + 1)))
+    raises(NotImplementedError, lambda: limit(r_odd_sing, x, 0))
+    r_t5_zero = RootSum(t**5 - t + 1, Lambda(t, sin(t**5*x - t*x + x)))/x
+    assert limit(r_t5_zero, x, 0) == 0
+    assert limit(RootSum(t**5 - t + 1, Lambda(t, sin(t**5*x) - sin((t - 1)*x)))/x, x, 0) == 0
+    assert limit(RootSum(t**5 - t + 1, Lambda(t, exp(x*t**5) - exp(x*(t - 1))))/x, x, 0) == 0
+    assert limit(RootSum(t**5 - t + 1, Lambda(t, sin(t**5*x - t*x + x))) + r_zero2, x, 0) == 0
+
+    r_cancel_lead = RootSum(t**2 + 1, Lambda(t, exp(t)*(1 + t*x)))
+    assert (limit((r_cancel_lead - 2*cos(1))/x, x, 0).doit() - (-2*sin(1))).rewrite(exp).expand() == 0
+
+    r_nested_mrv = RootSum(t**2 - 2, Lambda(t, sqrt((t + x)**2)))
+    raises(NotImplementedError, lambda: limit(r_nested_mrv, x, 0))
+    raises(NotImplementedError, lambda: limit(RootSum(t**2 + 1, Lambda(t, ((Symbol('z')*x - 1)**2)**t)), x, 0))
