@@ -788,6 +788,11 @@ def _cramer_solve(M, rhs, det_method="laplace"):
     """
     from .dense import zeros
 
+    if not M.is_square:
+        raise NonSquareMatrixError("Matrix must be square.")
+    if M.rows != rhs.rows:
+        raise ShapeError("Matrices size mismatch.")
+
     def entry(i, j):
         return rhs[i, sol] if j == col else M[i, j]
 
@@ -802,6 +807,8 @@ def _cramer_solve(M, rhs, det_method="laplace"):
     else:
         det = det_method
     det_M = det(M)
+    if det_M == 0 or _iszero(det_M):
+        raise NonInvertibleMatrixError("Matrix det == 0; not invertible.")
     x = zeros(*rhs.shape)
     for sol in range(rhs.shape[1]):
         for col in range(rhs.shape[0]):

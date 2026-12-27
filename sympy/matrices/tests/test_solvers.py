@@ -12,7 +12,6 @@ from sympy.matrices import (
 from sympy.matrices.determinant import _det_laplace
 from sympy.testing.pytest import raises
 from sympy.matrices.exceptions import NonInvertibleMatrixError
-from sympy.polys.matrices.exceptions import DMShapeError
 from sympy.solvers.solveset import linsolve
 from sympy.abc import x, y
 
@@ -620,13 +619,27 @@ def test_cramer_solve(det_method, M, rhs):
                     ) == Matrix.zeros(M.rows, rhs.cols)
 
 
-@pytest.mark.parametrize("det_method, error", [
-    ("bird", DMShapeError), (_det_laplace, NonSquareMatrixError)])
-def test_cramer_solve_errors(det_method, error):
+@pytest.mark.parametrize("det_method", ["bird", "laplace", _det_laplace])
+def test_cramer_solve_errors(det_method):
     # Non-square matrix
     A = Matrix([[0, -1, 2], [5, 10, 7]])
     b = Matrix([-2, 15])
-    raises(error, lambda: A.cramer_solve(b, det_method=det_method))
+    raises(NonSquareMatrixError, lambda: A.cramer_solve(b, det_method=det_method))
+
+    # Row size mismatch
+    A = Matrix([[1, 2], [3, 4]])
+    b = Matrix([1, 2, 3])
+    raises(ShapeError, lambda: A.cramer_solve(b, det_method=det_method))
+
+    # Singular numeric matrix
+    A = Matrix([[1, 2], [2, 4]])
+    b = Matrix([3, 6])
+    raises(NonInvertibleMatrixError, lambda: A.cramer_solve(b, det_method=det_method))
+
+    # Singular symbolic matrix
+    A = Matrix([[x, 2*x], [1, 2]])
+    b = Matrix([1, 2])
+    raises(NonInvertibleMatrixError, lambda: A.cramer_solve(b, det_method=det_method))
 
 
 def test_solve():
