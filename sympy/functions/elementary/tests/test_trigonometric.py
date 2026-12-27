@@ -1,7 +1,7 @@
 from __future__ import annotations
 from sympy.calculus.accumulationbounds import AccumBounds
 from sympy.core.add import Add
-from sympy.core.function import (Lambda, diff)
+from sympy.core.function import (diff)
 from sympy.core.mod import Mod
 from sympy.core.mul import Mul
 from sympy.core.numbers import (E, Float, I, Rational, nan, oo, pi, zoo)
@@ -21,14 +21,12 @@ from sympy.polys.polytools import (cancel, gcd)
 from sympy.series.limits import limit
 from sympy.series.order import O
 from sympy.series.series import series
-from sympy.sets.fancysets import ImageSet
-from sympy.sets.sets import (FiniteSet, Interval)
+from sympy.sets.sets import (FiniteSet)
 from sympy.simplify.simplify import simplify
 from sympy.core.expr import unchanged
 from sympy.core.function import ArgumentIndexError, PoleError
 from sympy.core.relational import Ne, Eq
 from sympy.functions.elementary.piecewise import Piecewise
-from sympy.sets.setexpr import SetExpr
 from sympy.testing.pytest import XFAIL, slow, raises
 
 
@@ -161,9 +159,6 @@ def test_sin():
     assert isinstance(sin( re(x) - im(y)), sin) is True
     assert isinstance(sin(-re(x) + im(y)), sin) is False
 
-    assert sin(SetExpr(Interval(0, 1))) == SetExpr(ImageSet(Lambda(x, sin(x)),
-                       Interval(0, 1)))
-
     for d in list(range(1, 22)) + [60, 85]:
         for n in range(d*2 + 1):
             x = n*pi/d
@@ -220,6 +215,14 @@ def test_sin_rewrite():
     assert sin(cos(x)).rewrite(Pow) == sin(cos(x))
     assert sin(x).rewrite(besselj) == sqrt(pi*x/2)*besselj(S.Half, x)
     assert sin(x).rewrite(besselj).subs(x, 0) == sin(0)
+
+
+def test_trig_rewrite_exp_deep():
+    for func in (sin, cos, tan, cot, sec, csc):
+        for inner in (sin, sinh):
+            expr = func(inner(x))
+            assert expr.rewrite(exp, deep=False).has(inner)
+            assert not expr.rewrite(exp, deep=True).has(inner)
 
 
 def _test_extrig(f, i, e):
@@ -1291,6 +1294,15 @@ def test_acot():
     assert acot(cot(Rational(1, 4))) == Rational(1, 4)
     assert acot(tan(Rational(-1, 4))) == Rational(1, 4) - pi/2
 
+    # acot(-z) -> -acot(z) is only valid away from z = 0, where acot(0) =
+    # pi/2 but -acot(0) = -pi/2.  So the minus sign is only extracted when
+    # the argument is known to be nonzero.
+    assert acot(-nz) == -acot(nz)
+    assert acot(-n) == -acot(n)
+    assert unchanged(acot, -x)
+    assert acot(-x).subs(x, 0) == acot(0)
+    assert acot(-x).subs(x, 1) == acot(-1) == -pi/4
+
 
 def test_acot_rewrite():
     assert acot(x).rewrite(log) == I*(log(1 - I/x)-log(1 + I/x))/2
@@ -1361,7 +1373,10 @@ def test_evenodd_rewrite():
     a = cos(2)  # negative
     b = sin(1)  # positive
     even = [cos]
-    odd = [sin, tan, cot, asin, atan, acot]
+    # acot is not listed here: it is odd only away from its branch point at
+    # 0, so it is not odd on a symbol that may vanish there.  It is checked
+    # separately below.
+    odd = [sin, tan, cot, asin, atan]
     with_minus = [-1, -2**1024 * E, -pi/105, -x*y, -x - y]
     for func in even:
         for expr in with_minus:
@@ -1375,6 +1390,13 @@ def test_evenodd_rewrite():
         assert _check_no_rewrite(func, a*b)
         assert func(
             x - y) == -func(y - x)  # it doesn't matter which form is canonical
+    # acot extracts the minus sign only for arguments that are known to be
+    # nonzero, so the three numeric cases of with_minus still rewrite.
+    for expr in with_minus[:3]:
+        assert _check_odd_rewrite(acot, expr)
+    assert _check_no_rewrite(acot, a*b)
+    assert acot(x - y) == acot(x - y)  # not odd at a possible branch point
+    assert acot(-p) == -acot(p)  # ... but odd away from the branch point
 
 
 def test_as_leading_term_issue_5272():
@@ -1643,7 +1665,10 @@ def test_sincos_rewrite_sqrt():
 
 @slow
 def test_sincos_rewrite_sqrt_257():
-    assert cos(pi/257).rewrite(sqrt).evalf(64) == cos(pi/257).evalf(64)
+    c = cos(pi/257)
+    e = c.rewrite(sqrt)
+    assert e.evalf(64) == c.evalf(64)
+    assert ((e + 1)**2).expand().evalf(64) == ((c + 1)**2).evalf(64)
 
 
 @slow

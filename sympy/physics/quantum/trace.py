@@ -74,7 +74,7 @@ def _rearrange_args(l):
 
     x = list(l[-1:])
     x.extend(l[0:-1])
-    return Mul(*x).args
+    return Mul.make_args(Mul(*x))
 
 
 class Tr(Expr):
@@ -213,14 +213,11 @@ class Tr(Expr):
         Tr(C*D*A*B)
 
         """
-        if pos > 0:
-            pos = pos % len(self.args[0].args)
-        else:
-            pos = -(abs(pos) % len(self.args[0].args))
-
-        args = list(self.args[0].args[-pos:] + self.args[0].args[0:-pos])
-
-        return Tr(Mul(*(args)))
+        args = Mul.make_args(self.args[0])
+        if len(args) == 1:
+            return self
+        pos %= len(args)
+        return Tr(Mul(*(args[-pos:] + args[:-pos])))
 
     def _hashable_content(self):
         if isinstance(self.args[0], Mul):

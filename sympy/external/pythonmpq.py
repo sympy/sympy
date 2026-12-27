@@ -118,6 +118,12 @@ class PythonMPQ:
         """Convert to float (approximately)"""
         return self.numerator / self.denominator
 
+    def __floor__(self):
+        return self.numerator // self.denominator
+
+    def __ceil__(self):
+        return -((-self.numerator) // self.denominator)
+
     def __bool__(self):
         """True/False if nonzero/zero"""
         return bool(self.numerator)

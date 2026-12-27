@@ -4,10 +4,11 @@ import itertools
 from operator import add
 
 from sympy.codegen.matrix_nodes import MatrixSolve
+from sympy.concrete.summations import Sum
 from sympy.core.add import Add
 from sympy.core.containers import Tuple
 from sympy.core.expr import UnevaluatedExpr
-from sympy.core.function import Function
+from sympy.core.function import Derivative, Function, Subs
 from sympy.core.mul import Mul
 from sympy.core.power import Pow
 from sympy.core.relational import Eq
@@ -18,13 +19,15 @@ from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (cos, sin)
+from sympy.integrals.integrals import Integral
 from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions import Inverse, MatAdd, MatMul, Transpose
 from sympy.polys.rootoftools import CRootOf
 from sympy.series.order import O
-from sympy.simplify.cse_main import cse
+from sympy.simplify.cse_main import cse, cse_to_functions
 from sympy.simplify.simplify import signsimp
 from sympy.tensor.indexed import (Idx, IndexedBase)
+from sympy.tensor.array.expressions import ArraySymbol
 
 from sympy.core.function import count_ops
 from sympy.simplify.cse_opts import sub_pre, sub_post
@@ -256,7 +259,6 @@ def test_issue_25043():
 
 
 def test_dont_cse_tuples():
-    from sympy.core.function import Subs
     f = Function("f")
     g = Function("g")
 
@@ -275,6 +277,95 @@ def test_dont_cse_tuples():
     assert name_val == [(x0, x + y)]
     assert expr == Subs(f(x, y), (x, y), (0, x0)) + \
         Subs(g(x, y), (x, y), (0, x0))
+
+
+def test_cse_bound_variables():
+    i = Symbol('i', integer=True)
+    p = i + 1
+    e = p**2 + p**3
+    s = Sum(e, (i, 1, 2))
+    assert cse(s) == ([], [s])
+    assert cse([s, s**2, e]) == ([(x0, s), (x1, p)],
+        [x0, x0**2, x1**2 + x1**3])
+
+    s = Sum(e, (i, p, p))
+    assert cse([s, e]) == ([(x0, p)],
+        [Sum(e, (i, x0, x0)), x0**2 + x0**3])
+
+    a = x + y
+    s = Sum((i + a)**2 + (i + a + z)**2, (i, 1, 2))
+    assert cse([s, a**2]) == ([(x0, a)],
+        [Sum((i + x0)**2 + (i + x0 + z)**2, (i, 1, 2)), x0**2])
+
+    s = Sum(a**2 + a**3 + x0, (x0, 1, 2))
+    assert cse(s) == ([(x1, a)],
+        [Sum(x1**2 + x1**3 + x0, (x0, 1, 2))])
+
+    f = Function('f')
+    d = Derivative(f(x), i, evaluate=False)
+    s = Sum(d + d**2, (i, 1, 2))
+    assert cse(s) == ([(x0, f(x))], [Sum(
+        Derivative(x0, i) + Derivative(x0, i)**2, (i, 1, 2))])
+
+
+def test_cse_integrals():
+    p = x + 1
+    e = p**2 + p**3
+    s = Integral(e, x)
+    assert cse(s) == ([], [s])
+    assert cse([s, e]) == ([(x0, p)], [s, x0**2 + x0**3])
+
+    s = Integral(e, x, (y, 0, 1))
+    assert cse(s) == ([], [s])
+    s = Integral(e, x, (y, p, p))
+    assert cse([s, e]) == ([(x0, p)],
+        [Integral(e, x, (y, x0, x0)), x0**2 + x0**3])
+
+    q = y + z
+    f = q**2 + q**3
+    g = x0**2 + x0**3
+    # Preserve implicit limits and genuine evaluation points alike.
+    for limits in [(x,), ((x, x),), (x, w), (x, (w, w)), ((w, w), x)]:
+        assert cse(Integral(e + f, *limits)) == ([(x0, q)],
+            [Integral(e + g, *limits)])
+
+    # Repeated integration variables and nested scopes.
+    for limits in [(x, (x, 0, 1)), ((x, p), (x, 0, 1))]:
+        assert cse(Integral(e + f, *limits)) == ([(x0, q)],
+            [Integral(e + g, *limits)])
+    s = Integral(sin(Integral(e + f, x)), (x, 0, 1))
+    assert cse(s) == ([(x0, q)],
+        [Integral(sin(Integral(e + g, x)), (x, 0, 1))])
+
+    # An outer limit binds the inner evaluation point but not its own.
+    r = w + 1
+    s = Integral(e + f, (x, r), (w, r, r))
+    assert cse(s) == ([(x0, q), (x1, r)],
+        [Integral(e + g, (x, r), (w, x1, x1))])
+    s = Integral(e + f, (x, r), (w, 0, 1), (z, 0, 1))
+    assert cse(s) == ([], [s])
+
+    s = Integral(e + f, x)
+    assert cse([s, s**2]) == ([(x0, q), (x1, Integral(e + g, x))],
+        [x1, x1**2])
+    assert cse(Integral(f + x0, x0)) == ([(x1, q)],
+        [Integral(x1**2 + x1**3 + x0, x0)])
+
+
+def test_cse_Subs():
+    p = x + 1
+    e = p**2 + p**3
+    s = Subs(e, x, p)
+    assert cse([s, e]) == ([(x0, p)],
+        [Subs(e, x, x0), x0**2 + x0**3])
+
+    p = x**2 + 1
+    e = p**2 + p**3
+    s = Subs(e, x**2, 1)
+    assert cse([s, e]) == ([(x0, p)], [s, x0**2 + x0**3])
+
+    s = Subs(x**4, x**2, 3)
+    assert cse([s, x**4, x**4]) == ([(x0, x**4)], [s, x0, x0])
 
 
 def test_pow_invpow():
@@ -296,6 +387,87 @@ def test_pow_invpow():
         ([(x0, x**(-2))], [x0*(x0 + 1)])
     assert cse(x**(2*y) + x**(-2*y)) == \
         ([(x0, x**(2*y))], [x0 + 1/x0])
+
+
+def test_cse_to_functions():
+    from sympy import Derivative
+    from sympy.simplify.cse_main import cse_to_functions
+
+    f = Function('f')
+    F = Function('x0')
+    expr = f(x)**2 + Derivative(f(x), x)
+    assert cse(expr, postprocess=cse_to_functions) == (
+        [(F(x), f(x))], [F(x)**2 + Derivative(F(x), x)])
+
+    expr = Matrix([[f(x), Derivative(f(x), x)], [f(x)**2, f(x)]])
+    assert cse(expr, postprocess=cse_to_functions) == (
+        [(F(x), f(x))],
+        [Matrix([[F(x), Derivative(F(x), x)], [F(x)**2, F(x)]])])
+
+
+def test_cse_to_functions_dependencies_and_collision():
+    from sympy import Derivative
+    from sympy.simplify.cse_main import cse_to_functions
+
+    x0, x1 = symbols('x0 x1')
+    F0, F1 = Function('x0'), Function('x1')
+    assert cse_to_functions(
+        [(x0, x + y), (x1, x0**2)], [Derivative(x1, x)]) == (
+        [(F0(x), x + y), (F1(x), F0(x)**2)],
+        [Derivative(F1(x), x)])
+
+    existing = F0(x)
+    renamed = Function('x0_')(x)
+    assert cse_to_functions(
+        [(x0, sin(x))], [existing + Derivative(x0, x)]) == (
+        [(renamed, sin(x))],
+        [existing + Derivative(renamed, x)])
+
+
+def test_cse_symbol_like_not_eliminated():
+    # Symbol-like objects are not computations to be extracted by CSE.
+    from sympy import Indexed, MatrixSymbol
+
+    i = Symbol('i')
+    X = ArraySymbol('X', (3,))
+    M = MatrixSymbol('M', 3, 3)
+    for symbol_like in (Indexed('X', i), X[i], M[i, 0]):
+        assert symbol_like.is_symbol
+        assert cse([symbol_like, symbol_like]) == (
+            [], [symbol_like, symbol_like])
+
+
+def test_cse_to_functions_array_derivative():
+    i = Symbol('i')
+    X = ArraySymbol('X', (3,))
+    f = Function('f')
+    expr = f(X[i])**2 + Derivative(f(X[i]), X[i])
+    F = Function('x0')(X[i])
+    replacements, reduced = cse(expr, postprocess=cse_to_functions)
+    assert replacements == [(F, f(X[i]))]
+    assert reduced == [F**2 + Derivative(F, X[i])]
+    assert reduced[0].doit() == reduced[0]
+
+
+def test_cse_to_functions_derivative_argument_order():
+    derivative = Derivative(Function('f')(x, y), (y, 2), x)
+    F = Function('x0')(y, x)
+    assert cse_to_functions([(x0, derivative + z)], [x0]) == (
+        [(F, derivative + z)], [F])
+
+
+def test_cse_to_functions_parameters():
+    f = Function('f')
+    F0, F1 = Function('x0'), Function('x1')
+    assert cse_to_functions(
+        [(x0, y*f(x)), (x1, z + y)], [Derivative(x0 + x1, x)]) == (
+        [(F0(x), y*f(x)), (F1(), z + y)],
+        [Derivative(F0(x) + F1(), x)])
+
+    existing = F0(x)
+    renamed = Function('x0_')()
+    assert cse_to_functions([(x0, y + z)], [existing + x0]) == (
+        [(renamed, y + z)], [existing + renamed])
 
 
 def test_postprocess():
@@ -558,6 +730,9 @@ def test_cse_unevaluated():
         msg = f'Expected common subexpression {xp1} or {-xp1}, instead got {ue}'
         assert False, msg
 
+    p = Pow(x, 1, evaluate=False)
+    assert cse([p, p]) == ([(x0, p)], [x0, x0])
+
 
 def test_cse__performance():
     nexprs, nterms = 3, 20
@@ -594,6 +769,10 @@ def test_issue_18203():
 def test_unevaluated_mul():
     eq = Mul(x + y, x + y, evaluate=False)
     assert cse(eq) == ([(x0, x + y)], [x0**2])
+
+    eq = Mul(x, x, evaluate=False)
+    assert cse([eq, 2*x]) == ([], [eq, 2*x])
+    assert cse([eq, 2*x, 2*x]) == ([(x0, 2*x)], [eq, x0, x0])
 
 
 def test_cse_release_variables():

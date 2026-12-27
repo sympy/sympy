@@ -2,6 +2,7 @@ from __future__ import annotations
 from sympy.testing.pytest import raises
 
 from sympy.core.symbol import Symbol
+from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.polys.matrices.normalforms import (
     invariant_factors,
     smith_normal_form,
@@ -84,12 +85,26 @@ def test_smith_normal():
     assert smith_normal_decomp(m10) == (m10, i11, m00)
     assert smith_normal_decomp(i11) == (i11, i11, i11)
 
+    # https://github.com/sympy/sympy/pull/29859
+    K = QQ.algebraic_field(sqrt(2))
+    m11 = DomainMatrix.zeros((1, 1), K)
+    assert invariant_factors(m11) == (K.zero,)
+
     x = Symbol('x')
     m = DM([[x-1,  1, -1],
             [  0,  x, -1],
             [  0, -1,  x]], QQ[x])
     dx = m.domain.gens[0]
     assert invariant_factors(m) == (1, dx-1, dx**2-1)
+
+    K = QQ[x]
+    for m, snf in ((DM([[2*x, 0], [0, 4*x]], K), DM([[x, 0], [0, x]], K)),
+                   (DM([[2*x, 0], [0, 3]], K), DM([[1, 0], [0, x]], K))):
+        assert smith_normal_form(m).to_dense() == snf
+        a, s, t = smith_normal_decomp(m)
+        assert a == snf == s*m*t
+        assert K.is_unit(s.det())
+        assert K.is_unit(t.det())
 
     zr = DomainMatrix([], (0, 2), ZZ)
     zc = DomainMatrix([[], []], (2, 0), ZZ)

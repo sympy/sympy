@@ -2343,7 +2343,9 @@ def linear_congruence(a: MPZ, b: MPZ, m: MPZ) -> list[MPZ]:
     r, _, g = ZZ.gcdex(a, m)
     if b % g != 0:
         return []
-    return [(r * b // g + t * m // g) % m for t in range(g)]
+    step = m // g
+    start = r * (b // g) % step
+    return [start + t * step for t in range(g)]
 
 
 def _raise_mod_power(x: MPZ, s: int, p: MPZ, f: dup[MPZ]) -> dup[MPZ]:

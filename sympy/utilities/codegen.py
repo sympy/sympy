@@ -624,12 +624,15 @@ class CodeGen:
         else:
             expressions = Tuple(expr)
 
+        special_vars = expressions.atoms(Idx, Indexed, MatrixSymbol)
+        idx_vars = {i.label for i in special_vars if isinstance(i, Idx)}
         if self.cse:
-            if {i.label for i in expressions.atoms(Idx)} != set():
+            if idx_vars:
                 raise CodeGenError("CSE and Indexed expressions do not play well together yet")
+            special_vars.update(local_expressions.atoms(Indexed, MatrixSymbol))
         else:
             # local variables for indexed expressions
-            local_vars = {i.label for i in expressions.atoms(Idx)}
+            local_vars = idx_vars
             local_symbols = local_vars
 
         # global variables
@@ -696,11 +699,10 @@ class CodeGen:
         def dimensions(s):
             return [(S.Zero, dim - 1) for dim in s.shape]
 
-        array_symbols = {}
-        for array in expressions.atoms(Indexed) | local_expressions.atoms(Indexed):
-            array_symbols[array.base.label] = array
-        for array in expressions.atoms(MatrixSymbol) | local_expressions.atoms(MatrixSymbol):
-            array_symbols[array] = array
+        array_symbols = {a.base.label: a for a in special_vars
+                         if isinstance(a, Indexed)}
+        array_symbols.update((a, a) for a in special_vars
+                             if isinstance(a, MatrixSymbol))
 
         for symbol in sorted(symbols, key=str):
             if symbol in array_symbols:
@@ -1370,12 +1372,6 @@ class JuliaCodeGen(CodeGen):
         # setup input argument list
         output_args.sort(key=lambda x: str(x.name))
         arg_list = list(output_args)
-        array_symbols = {}
-        for array in expressions.atoms(Indexed):
-            array_symbols[array.base.label] = array
-        for array in expressions.atoms(MatrixSymbol):
-            array_symbols[array] = array
-
         for symbol in sorted(symbols, key=str):
             arg_list.append(InputArgument(symbol))
 
@@ -1578,12 +1574,6 @@ class OctaveCodeGen(CodeGen):
 
         # setup input argument list
         arg_list = []
-        array_symbols = {}
-        for array in expressions.atoms(Indexed):
-            array_symbols[array.base.label] = array
-        for array in expressions.atoms(MatrixSymbol):
-            array_symbols[array] = array
-
         for symbol in sorted(symbols, key=str):
             arg_list.append(InputArgument(symbol))
 
@@ -1772,13 +1762,15 @@ class RustCodeGen(CodeGen):
             expressions = Tuple(expr)
 
         # local variables
-        local_vars = {i.label for i in expressions.atoms(Idx)}
+        special_vars = expressions.atoms(Idx, Indexed)
+        local_vars = {i.label for i in special_vars if isinstance(i, Idx)}
+        indexed = {i for i in special_vars if isinstance(i, Indexed)}
 
         # global variables
         global_vars = set() if global_vars is None else set(global_vars)
 
         # symbols that should be arguments
-        symbols = expressions.free_symbols - local_vars - global_vars - expressions.atoms(Indexed)
+        symbols = expressions.free_symbols - local_vars - global_vars - indexed
 
         # Rust supports multiple return values
         return_vals = []
@@ -1809,12 +1801,6 @@ class RustCodeGen(CodeGen):
         # setup input argument list
         output_args.sort(key=lambda x: str(x.name))
         arg_list = list(output_args)
-        array_symbols = {}
-        for array in expressions.atoms(Indexed):
-            array_symbols[array.base.label] = array
-        for array in expressions.atoms(MatrixSymbol):
-            array_symbols[array] = array
-
         for symbol in sorted(symbols, key=str):
             arg_list.append(InputArgument(symbol))
 

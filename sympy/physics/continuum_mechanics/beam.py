@@ -3,7 +3,7 @@ This module can be used to solve 2D beam bending problems with
 singularity functions in mechanics.
 """
 from __future__ import annotations
-from sympy.core import S, Symbol, diff, symbols
+from sympy.core import S, Symbol, Dummy, diff, symbols
 from sympy.core.add import Add
 from sympy.core.expr import Expr
 from sympy.core.function import (Derivative, Function)
@@ -24,6 +24,9 @@ from sympy.sets.sets import Interval, FiniteSet
 from sympy.utilities.lambdify import lambdify
 from sympy.utilities.decorator import doctest_depends_on
 from sympy.utilities.iterables import iterable
+from sympy.polys.polytools import Poly
+from sympy.polys.polyerrors import PolynomialError
+from collections import defaultdict
 import warnings
 
 
@@ -40,6 +43,44 @@ __doctest_requires__ = {
 
 
 numpy = import_module('numpy', import_kwargs={'fromlist':['arange']})
+
+
+def _singularity_spans(expr, x, L, u):
+    """Yield ``(a, b, p)`` for each span ``[a, b]`` of ``[0, L]`` on which
+    ``expr`` is polynomial.
+
+    ``expr`` is a sum of singularity function terms in ``x``. ``p`` is a
+    :class:`~.Poly` in ``u``, where ``u = x - a`` measures the distance
+    from the start of the span. Terms of negative order are distributions;
+    they delimit spans but contribute no polynomial part.
+
+    Explanation
+    ===========
+    Advancing the polynomial from one span to the next accumulates the
+    coefficients of the terms starting at the intervening breakpoint and
+    re-expresses the result relative to the new span with
+    :meth:`~.Poly.shift`.
+    """
+    events = defaultdict(dict)
+    for term in Add.make_args(expr):
+        c, sf = term.as_independent(x, as_Add=False)
+        if not isinstance(sf, SingularityFunction):
+            raise NotImplementedError(term)
+        _, a, n = sf.args
+        if not n.is_Integer:
+            raise NotImplementedError(n)
+        e = events[a]
+        if n >= 0:
+            k = (int(n),)
+            e[k] = e.get(k, S.Zero) + c
+
+    xs = sorted(set(events) | {S.Zero, L})
+    p = Poly(0, u, domain='EX')
+    for a, b in zip(xs, xs[1:]):
+        p += Poly.from_dict(events[a], u, domain='EX')
+        if 0 <= a and b <= L:
+            yield a, b, p
+        p = p.shift(b - a)
 
 
 class Beam:
@@ -456,9 +497,7 @@ class Beam:
         >>> b.load
         80*SingularityFunction(x, 0, -2) - 20*SingularityFunction(x, 0, -1) + 20*SingularityFunction(x, 4, -1)
         >>> b.slope()
-        (-((-80*SingularityFunction(x, 0, 1) + 10*SingularityFunction(x, 0, 2) - 10*SingularityFunction(x, 4, 2))/I + 120/I)/E + 80.0/(E*I))*SingularityFunction(x, 2, 0)
-        - 0.666666666666667*(-80*SingularityFunction(x, 0, 1) + 10*SingularityFunction(x, 0, 2) - 10*SingularityFunction(x, 4, 2))*SingularityFunction(x, 0, 0)/(E*I)
-        + 0.666666666666667*(-80*SingularityFunction(x, 0, 1) + 10*SingularityFunction(x, 0, 2) - 10*SingularityFunction(x, 4, 2))*SingularityFunction(x, 2, 0)/(E*I)
+        (80.0/(E*I) - ((-80*SingularityFunction(x, 0, 1) + 10*SingularityFunction(x, 0, 2) - 10*SingularityFunction(x, 4, 2))/I + 120/I)/E)*SingularityFunction(x, 2, 0) - 0.666666666666667*(-80*SingularityFunction(x, 0, 1) + 10*SingularityFunction(x, 0, 2) - 10*SingularityFunction(x, 4, 2))*SingularityFunction(x, 0, 0)/(E*I) + 0.666666666666667*(-80*SingularityFunction(x, 0, 1) + 10*SingularityFunction(x, 0, 2) - 10*SingularityFunction(x, 4, 2))*SingularityFunction(x, 2, 0)/(E*I)
         """
         x = self.variable
         E = self.elastic_modulus
@@ -822,7 +861,7 @@ class Beam:
         -3*SingularityFunction(x, 0, -2) + 4*SingularityFunction(x, 2, -1) - 2*SingularityFunction(x, 2, 2) + 2*SingularityFunction(x, 3, 0) + 4*SingularityFunction(x, 3, 1) + 2*SingularityFunction(x, 3, 2)
         >>> b.remove_load(-2, 2, 2, end = 3)
         >>> b.load
-        -3*SingularityFunction(x, 0, -2) + 4*SingularityFunction(x, 2, -1)
+        4*SingularityFunction(x, 2, -1) - 3*SingularityFunction(x, 0, -2)
         """
         x = self.variable
         value = sympify(value)
@@ -898,7 +937,7 @@ class Beam:
         >>> b.apply_load(4, 2, -1)
         >>> b.apply_load(5, 2, -1)
         >>> b.load
-        -3*SingularityFunction(x, 0, -2) + 9*SingularityFunction(x, 2, -1)
+        9*SingularityFunction(x, 2, -1) - 3*SingularityFunction(x, 0, -2)
         >>> b.applied_loads
         [(-3, 0, -2, None), (4, 2, -1, None), (5, 2, -1, None)]
         """
@@ -1079,52 +1118,7 @@ class Beam:
     def max_shear_force(self):
         """Returns maximum Shear force and its coordinate
         in the Beam object."""
-        shear_curve = self.shear_force()
-        x = self.variable
-
-        terms = shear_curve.args
-        singularity = []        # Points at which shear function changes
-        for term in terms:
-            if isinstance(term, Mul):
-                term = term.args[-1]    # SingularityFunction in the term
-            singularity.append(term.args[1])
-        singularity = list(set(singularity))
-        singularity.sort()
-
-        intervals = []    # List of Intervals with discrete value of shear force
-        shear_values = []   # List of values of shear force in each interval
-        for i, s in enumerate(singularity):
-            if s == 0:
-                continue
-            try:
-                shear_slope = Piecewise((float("nan"), x<=singularity[i-1]),(self._load.rewrite(Piecewise), x<s), (float("nan"), True))
-                points = solve(shear_slope, x)
-                val = []
-                for point in points:
-                    val.append(abs(shear_curve.subs(x, point)))
-                points.extend([singularity[i-1], s])
-                val += [abs(limit(shear_curve, x, singularity[i-1], '+')), abs(limit(shear_curve, x, s, '-'))]
-                max_shear = max(val)
-                shear_values.append(max_shear)
-                intervals.append(points[val.index(max_shear)])
-            # If shear force in a particular Interval has zero or constant
-            # slope, then above block gives NotImplementedError as
-            # solve can't represent Interval solutions.
-            except NotImplementedError:
-                initial_shear = limit(shear_curve, x, singularity[i-1], '+')
-                final_shear = limit(shear_curve, x, s, '-')
-                # If shear_curve has a constant slope(it is a line).
-                if shear_curve.subs(x, (singularity[i-1] + s)/2) == (initial_shear + final_shear)/2 and initial_shear != final_shear:
-                    shear_values.extend([initial_shear, final_shear])
-                    intervals.extend([singularity[i-1], s])
-                else:    # shear_curve has same value in whole Interval
-                    shear_values.append(final_shear)
-                    intervals.append(Interval(singularity[i-1], s))
-
-        shear_values = list(map(abs, shear_values))
-        maximum_shear = max(shear_values)
-        point = intervals[shear_values.index(maximum_shear)]
-        return (point, maximum_shear)
+        return self._max_extrema(self.shear_force())
 
     def bending_moment(self):
         """
@@ -1162,7 +1156,7 @@ class Beam:
 
     def max_bmoment(self):
         """
-        Returns maximum Shear force and its coordinate
+        Returns maximum bending moment and its coordinate
         in the Beam object.
 
         Examples
@@ -1189,11 +1183,43 @@ class Beam:
         >>> b.max_bmoment()
         (0, 233125/2)
         """
-        bending_curve = self.bending_moment()
-        x = self.variable
+        return self._max_extrema(self.bending_moment())
 
-        terms = bending_curve.args
-        singularity = []        # Points at which bending moment changes
+    def _max_extrema(self, curve):
+        """Return the maximum absolute value of ``curve`` over the length
+        of the beam and the point (or interval) where it occurs.
+
+        The curve is swept span by span as a plain polynomial (see
+        :func:`_singularity_spans`), so extrema come from ordinary
+        polynomial root-finding instead of repeatedly restricted
+        ``Piecewise`` expressions and one-sided limits. When the curve
+        cannot be handled this way (non-orderable or non-integer-order
+        singularities, or an unsolvable stationarity condition), the
+        original ``Piecewise``/``limit`` based calculation is used.
+        """
+        x = self.variable
+        L = self.length
+        u = Dummy('u', real=True)
+        try:
+            candidates = []
+            for a, b, p in _singularity_spans(curve, x, L, u):
+                d = p.diff()
+                if d.is_zero:
+                    candidates.append((Interval(a, b), abs(p.eval(0))))
+                else:
+                    roots = solveset(d.as_expr(), u, Interval.open(0, b - a))
+                    if roots is not S.EmptySet and not isinstance(roots, FiniteSet):
+                        raise NotImplementedError(roots)
+                    for r in roots | FiniteSet(S.Zero, b - a):
+                        candidates.append((a + r, abs(p.eval(r))))
+            if candidates:
+                return max(candidates, key=lambda pair: pair[1])
+        except (NotImplementedError, TypeError, PolynomialError):
+            pass
+
+        slope = curve.diff(x)
+        terms = curve.args
+        singularity = []        # Points at which the curve changes
         for term in terms:
             if isinstance(term, Mul):
                 term = term.args[-1]    # SingularityFunction in the term
@@ -1201,44 +1227,43 @@ class Beam:
         singularity = list(set(singularity))
         singularity.sort()
 
-        intervals = []    # List of Intervals with discrete value of bending moment
-        moment_values = []   # List of values of bending moment in each interval
+        intervals = []    # List of Intervals with discrete curve values
+        values = []   # List of curve values in each interval
         for i, s in enumerate(singularity):
             if s == 0:
                 continue
             try:
-                moment_slope = Piecewise(
-                    (float("nan"), x <= singularity[i - 1]),
-                    (self.shear_force().rewrite(Piecewise), x < s),
+                curve_slope = Piecewise(
+                    (float("nan"), x <= singularity[i-1]),
+                    (slope.rewrite(Piecewise), x < s),
                     (float("nan"), True))
-                points = solve(moment_slope, x)
+                points = solve(curve_slope, x)
                 val = []
                 for point in points:
-                    val.append(abs(bending_curve.subs(x, point)))
+                    val.append(abs(curve.subs(x, point)))
                 points.extend([singularity[i-1], s])
-                val += [abs(limit(bending_curve, x, singularity[i-1], '+')), abs(limit(bending_curve, x, s, '-'))]
-                max_moment = max(val)
-                moment_values.append(max_moment)
-                intervals.append(points[val.index(max_moment)])
-
-            # If bending moment in a particular Interval has zero or constant
-            # slope, then above block gives NotImplementedError as solve
-            # can't represent Interval solutions.
+                val += [abs(limit(curve, x, singularity[i-1], '+')), abs(limit(curve, x, s, '-'))]
+                max_value = max(val)
+                values.append(max_value)
+                intervals.append(points[val.index(max_value)])
+            # If the curve in a particular Interval has zero or constant
+            # slope, then above block gives NotImplementedError as
+            # solve can't represent Interval solutions.
             except NotImplementedError:
-                initial_moment = limit(bending_curve, x, singularity[i-1], '+')
-                final_moment = limit(bending_curve, x, s, '-')
-                # If bending_curve has a constant slope(it is a line).
-                if bending_curve.subs(x, (singularity[i-1] + s)/2) == (initial_moment + final_moment)/2 and initial_moment != final_moment:
-                    moment_values.extend([initial_moment, final_moment])
+                initial_value = limit(curve, x, singularity[i-1], '+')
+                final_value = limit(curve, x, s, '-')
+                # If the curve has a constant slope(it is a line).
+                if curve.subs(x, (singularity[i-1] + s)/2) == (initial_value + final_value)/2 and initial_value != final_value:
+                    values.extend([initial_value, final_value])
                     intervals.extend([singularity[i-1], s])
-                else:    # bending_curve has same value in whole Interval
-                    moment_values.append(final_moment)
+                else:    # the curve has same value in whole Interval
+                    values.append(final_value)
                     intervals.append(Interval(singularity[i-1], s))
 
-        moment_values = list(map(abs, moment_values))
-        maximum_moment = max(moment_values)
-        point = intervals[moment_values.index(maximum_moment)]
-        return (point, maximum_moment)
+        values = list(map(abs, values))
+        maximum = max(values)
+        point = intervals[values.index(maximum)]
+        return (point, maximum)
 
     def point_cflexure(self):
         """
@@ -2760,13 +2785,12 @@ class Beam3D(Beam):
     >>> b.shear_force()
     [0, -q*x, 0]
     >>> b.bending_moment()
-    [0, 0, -m*x + q*x**2/2]
+    [0, 0, q*x**2/2 - m*x]
     >>> b.bc_slope = [(0, [0, 0, 0]), (l, [0, 0, 0])]
     >>> b.bc_deflection = [(0, [0, 0, 0]), (l, [0, 0, 0])]
     >>> b.solve_slope_deflection()
     >>> factor(b.slope())
-    [0, 0, x*(-l + x)*(-A*G*l**3*q + 2*A*G*l**2*q*x - 12*E*I*l*q
-        - 72*E*I*m + 24*E*I*q*x)/(12*E*I*(A*G*l**2 + 12*E*I))]
+    [0, 0, x*(x - l)*(-A*G*l**3*q + 2*A*G*l**2*q*x - 12*E*I*l*q - 72*E*I*m + 24*E*I*q*x)/(12*E*I*(A*G*l**2 + 12*E*I))]
     >>> dx, dy, dz = b.deflection()
     >>> dy = collect(simplify(dy), x)
     >>> dx == dz == 0
@@ -4039,7 +4063,7 @@ class Beam3D(Beam):
             >>> b.solve_for_reaction_loads(R1, R2, R3, R4)
             >>> b.solve_slope_deflection()
             >>> b.max_deflection()
-            [(0, 0), (10, 495/14), (-10 + 10*sqrt(10793)/43, (10 - 10*sqrt(10793)/43)**3/160 - 20/7 + (10 - 10*sqrt(10793)/43)**4/6400 + 20*sqrt(10793)/301 + 27*(10 - 10*sqrt(10793)/43)**2/560)]
+            [(0, 0), (10, 495/14), (10*sqrt(10793)/43 - 10, 20*sqrt(10793)/301 + (10*sqrt(10793)/43 - 10)**4/6400 - (10*sqrt(10793)/43 - 10)**3/160 + 27*(10*sqrt(10793)/43 - 10)**2/560 - 20/7)]
         """
 
         max_def = []

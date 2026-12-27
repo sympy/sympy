@@ -50,6 +50,10 @@ def test_Dummy():
 def test_Dummy_force_dummy_index():
     raises(AssertionError, lambda: Dummy(dummy_index=1))
     assert Dummy('d', dummy_index=2) == Dummy('d', dummy_index=2)
+    d_int = Dummy('d', dummy_index=2)
+    d_sympified = Dummy('d', dummy_index=sympify(2))
+    assert d_int == d_sympified
+    assert d_sympified == d_int
     assert Dummy('d1', dummy_index=2) != Dummy('d2', dummy_index=2)
     d1 = Dummy('d', dummy_index=3)
     d2 = Dummy('d')
@@ -358,6 +362,7 @@ def test_uniquely_named_symbol_and_Symbol():
     assert F('x') == x
     assert str(F('x', x)) == 'x0'
     assert str(F('x', (x + 1, 1/x))) == 'x0'
+    assert F('x', Function('x')(Symbol('x0'))).name == 'x1'
     _x = Symbol('x', real=True)
     assert F(('x', _x)) == _x
     assert F((x, _x)) == _x

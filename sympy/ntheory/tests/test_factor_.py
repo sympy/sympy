@@ -89,6 +89,9 @@ def test_multiplicity():
     assert multiplicity(Rational(2, 7), Rational(4, 7)) == 1
     assert multiplicity(Rational(1, 7), Rational(3, 49)) == 2
     assert multiplicity(Rational(2, 7), Rational(7, 2)) == -1
+    assert multiplicity(Rational(1, 7), 7) == -1
+    assert multiplicity(Rational(1, 7), 49) == -2
+    assert multiplicity(Rational(1, 7), Rational(49, 5)) == -2
     assert multiplicity(3, Rational(1, 9)) == -2
 
 
@@ -205,6 +208,10 @@ def test_perfect_power():
     assert perfect_power(S(2 ** 9) / 3 ** 12) == (S(8)/81, 3)
     assert perfect_power(Rational(1, 2)**3) == (S.Half, 3)
     assert perfect_power(Rational(-3, 2)**3) == (-3*S.Half, 3)
+    assert perfect_power(Rational(4, 9), [1]) is False
+    assert perfect_power(Rational(4, 9), [1, 2], big=False) == (Rational(2, 3), 2)
+    assert perfect_power(Rational(4, 9), [0, 2]) == (Rational(2, 3), 2)
+    assert perfect_power(Rational(4, 9), [-2]) is False
 
 
 @pytest.mark.thread_unsafe(reason="test relies on mutating a global cache")
@@ -247,6 +254,25 @@ def test_factor_cache():
     # Restore the initial state
     factor_cache.cache_clear()
     factor_cache.maxsize = 1000
+
+
+def test_primefactors():
+    assert primefactors(123456) == [2, 3, 643]
+    assert primefactors(0) == []
+    assert primefactors(1) == []
+    assert primefactors(-1) == []
+    assert primefactors(-6) == [2, 3]
+    assert primefactors(12, limit=1) == []
+    assert primefactors(12345, limit=3) == [3]
+
+    p1 = nextprime(10**12)
+    p2 = nextprime(3*10**12)
+    x = p1 * p2
+    y = nextprime(x)
+    factor_cache.cache_clear()
+    assert primefactors(x * y, limit=10**5) == [y]
+    factor_cache.cache_clear()
+    assert primefactors(2003*3511, use_trial=False, use_rho=False) == []
 
 
 @slow
@@ -380,6 +406,12 @@ def test_factorint():
     n = {4: 2, 12: 3}
     assert str(factorint(n)) == sans
     assert str(factorint(Dict(n))) == sans
+
+
+def test_pollard_pm1():
+    # 2 has multiplicative order 3**5 modulo 487.
+    assert pollard_pm1(487*503, B=242, a=2) is None
+    assert pollard_pm1(487*503, B=243, a=2) == 487
 
 
 def test_divisors_and_divisor_count():
@@ -615,6 +647,7 @@ def test_mersenne_prime_exponent():
     assert mersenne_prime_exponent(4) == 7
     assert mersenne_prime_exponent(10) == 89
     assert mersenne_prime_exponent(25) == 21701
+    assert mersenne_prime_exponent(51) == 82589933
     raises(ValueError, lambda: mersenne_prime_exponent(52))
     raises(ValueError, lambda: mersenne_prime_exponent(0))
 

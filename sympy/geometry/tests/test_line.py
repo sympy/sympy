@@ -3,7 +3,8 @@ from sympy.core.numbers import (Float, Rational, oo, pi)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
-from sympy.functions.elementary.miscellaneous import sqrt
+from sympy.functions.elementary.miscellaneous import Max, Min, sqrt
+from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (acos, cos, sin)
 from sympy.sets import EmptySet
 from sympy.simplify.simplify import simplify
@@ -371,6 +372,61 @@ def test_distance_2d():
     assert r.distance(Point(-1, 1)) == sqrt(2)
     assert Ray((1, 1), (2, 2)).distance(Point(1.5, 3)) == 3 * sqrt(2) / 4
     assert r.distance((1, 1)) == 0
+
+
+def test_ray_segment_distance_symbolic():
+    p = Point(x, 1)
+    r = Ray((0, 0), (1, 0))
+    s = Segment((0, 0), (1, 0))
+
+    dr = r.distance(p)
+    ds = s.distance(p)
+
+    assert dr.subs(x, -2) == ds.subs(x, -2) == sqrt(5)
+    assert dr.subs(x, S.Half) == ds.subs(x, S.Half) == 1
+    assert dr.subs(x, 2) == 1
+    assert ds.subs(x, 2) == sqrt(2)
+
+    p = Point3D(1, 1, x)
+    r = Ray3D((0, 0, 0), (0, 0, 1))
+    s = Segment3D((0, 0, 0), (0, 0, 1))
+    assert r.distance(p) == sqrt((x - Max(0, x))**2 + 2)
+    assert s.distance(p) == sqrt((x - Min(1, Max(0, x)))**2 + 2)
+
+
+def test_line_distance_symbolic():
+    line = Line((0, 5), slope=m)
+    expected = abs(2*m + 2)/sqrt(m**2 + 1)
+    assert line.distance((2, 3)) == expected
+    assert Line(line.p2, line.p1).distance((2, 3)) == expected
+    assert line.distance(line.p1) == 0
+    line = Line3D((0, 0, 0), (1, m, 2))
+    p = Point3D(0, 1, 1)
+    expected = sqrt(((m - 2)**2 + 2)/(m**2 + 5))
+    assert line.distance(p) == expected
+    assert p.distance(line) == expected
+    assert line.distance(line.p1) == 0
+
+
+def test_line_line_distance_2d():
+    l1 = Line((0, 0), (1, 0))
+    l2 = Line((0, 1), (1, 1 + t))
+    assert l1.distance(l2) == Piecewise((1, Eq(t, 0)), (0, True))
+    for d in (l1.distance(l2), l2.distance(l1)):
+        assert d.subs(t, 0) == 1
+        assert d.subs(t, 1) == 0
+        assert d.subs(t, -1) == 0
+    assert l1.distance(l1) == 0
+
+
+def test_line_distance_symbolic_parallel():
+    l1 = Line3D((0, 0, 0), (0, 0, 1))
+    l2 = Line3D((1, 1, 0), (1 + t, 1, 1))
+
+    for d in (l1.distance(l2), l2.distance(l1)):
+        assert d.subs(t, 0) == sqrt(2)
+        assert d.subs(t, 1) == 1
+        assert d.subs(t, -1) == 1
 
 
 def test_dimension_normalization():
