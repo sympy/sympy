@@ -121,6 +121,22 @@ def test_Function_callbacks():
     assert eval(srepr(g(x)), ENV) == expected(x)
 
 
+def test_Function_inferred_nargs():
+    for callback in (lambda cls, t: None,
+                     lambda cls, t, u=None: None,
+                     lambda cls, t, *args: None):
+        f = Function('f', eval=classmethod(callback))
+        assert eval(srepr(f), ENV).nargs == f.nargs
+        assert eval(srepr(f(x)), ENV).func.nargs == f.nargs
+
+
+def test_Function_nested_callbacks():
+    f = Function('f', nargs=1, hooks=(lambda t: t,), tag=(sin, 'a'))
+    expected = Function('f', nargs=1, tag=(sin, 'a'))
+    assert eval(srepr(f), ENV) == expected
+    assert eval(srepr(f(x)), ENV) == expected(x)
+
+
 def test_Heaviside():
     sT(Heaviside(x), "Heaviside(Symbol('x'))")
     sT(Heaviside(x, 1), "Heaviside(Symbol('x'), Integer(1))")

@@ -350,7 +350,10 @@ class Application(Basic, metaclass=FunctionClass):
         # make nargs uniform here
         sentinel = object()
         objnargs = getattr(obj, "nargs", sentinel)
-        if objnargs is not sentinel:
+        from sympy.sets.fancysets import Range, Naturals
+        if isinstance(objnargs, (Range, Naturals)):
+            nargs = objnargs
+        elif objnargs is not sentinel:
             # things passing through here:
             #  - functions subclassed from Function (e.g. myfunc(1).nargs)
             #  - functions like cos(1).nargs
@@ -368,7 +371,6 @@ class Application(Basic, metaclass=FunctionClass):
             #  - AppliedUndef with no nargs like Function('f')(1).nargs
             nargs = obj._nargs  # note the underscore here
         # convert to a Set
-        from sympy.sets.fancysets import Range, Naturals
         if isinstance(nargs, (Range, Naturals)):
             obj.nargs = nargs
         else:

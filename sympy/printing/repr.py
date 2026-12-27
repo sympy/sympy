@@ -17,6 +17,17 @@ from sympy.external.mpmath import repr_dps, to_str as mlib_to_str
 from .printer import Printer, print_function
 
 
+def _printable_function_arg(value):
+    # A callback buried in a tuple makes the entire keyword unprintable.
+    if isinstance(value, (tuple, list, set, frozenset)):
+        return all(_printable_function_arg(item) for item in value)
+    if isinstance(value, dict):
+        return all(_printable_function_arg(item)
+                   for pair in value.items() for item in pair)
+    return value is None or isinstance(value, (
+        Basic, FunctionClass, str, bytes, int, float, complex, range))
+
+
 class ReprPrinter(Printer):
     printmethod = "_sympyrepr"
 
@@ -113,14 +124,11 @@ class ReprPrinter(Printer):
     def _print_FunctionClass(self, expr):
         if issubclass(expr, AppliedUndef):
             name = repr(expr.__name__)
-            # Python callbacks cannot be reconstructed, but symbolic callables can.
-            kwargs = {}
-            for key, value in sorted(getattr(expr, '_kwargs', {}).items()):
-                if key == '_imp_' or isinstance(value, (classmethod, staticmethod)):
-                    continue
-                if callable(value) and not isinstance(value, (Basic, FunctionClass)):
-                    continue
-                kwargs[key] = value
+            kwargs = {key: value for key, value in sorted(expr._kwargs.items())
+                      if key != '_imp_' and _printable_function_arg(value)}
+            # The omitted eval callback may have supplied the signature.
+            if 'nargs' not in kwargs and expr._nargs is not None:
+                kwargs['nargs'] = expr._nargs
             # A Symbol name merges extra assumptions without inferring more.
             # Passing them to a string name would infer additional assumptions.
             if 'commutative' in kwargs:
