@@ -2104,7 +2104,7 @@ class sinc(DefinedFunction):
             if pi_coeff.is_integer:
                 if fuzzy_not(arg.is_zero):
                     return S.Zero
-            elif (2*pi_coeff).is_integer:
+            elif pi_coeff.is_integer is False and (2*pi_coeff).is_integer:
                 return S.NegativeOne**(pi_coeff - S.Half)/arg
 
     def _eval_nseries(self, x, n, logx, cdir=0):

@@ -877,6 +877,13 @@ def test_sinc():
     assert sinc(pi*Rational(5, 2)) == 2 / (5*pi)
     assert sinc(pi*Rational(7, 2)) == -2 / (7*pi)
 
+    m = Symbol('m', integer=True)
+    assert sinc(m*pi/2).subs(m, 0) == 1
+    assert sinc(m*pi/2).subs(m, 2) == 0
+    assert sinc(m*pi/2).subs(m, 3) == -2/(3*pi)
+    k = Symbol('k', odd=True)
+    assert sinc(k*pi/2) == 2*(-1)**(k/2 - S.Half)/(pi*k)
+
     assert sinc(-x) == sinc(x)
 
     assert sinc(x).diff(x) == cos(x)/x - sin(x)/x**2
