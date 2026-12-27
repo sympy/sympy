@@ -410,6 +410,36 @@ def test_transform():
     assert RegularPolygon((0, 0), 1, 4).scale(2, 2) == \
         RegularPolygon(Point2D(0, 0), 2, 4, 0)
 
+
+def test_regular_polygon_uniform_scale():
+    p = RegularPolygon((1, 2), 1, 4)
+    assert p.scale(2, 2) == RegularPolygon((2, 4), 2, 4)
+    assert p.scale(2, 2, (1, 1)) == RegularPolygon((1, 3), 2, 4)
+    assert p.scale(-2, -2) == RegularPolygon((-2, -4), 2, 4)
+
+
+def test_regular_polygon_negative_scale():
+    p = RegularPolygon((0, 0), 1, 3)
+    q = p.scale(-1, -1)
+    assert q.area == p.area
+    assert q.encloses_point(Point(Rational(3, 4), 0)) is False
+
+    p = RegularPolygon((1, 2), -1, 3, pi/6)
+    q = p.scale(-2, -2, (1, 1))
+    assert q.area == 4*p.area
+    assert set(q.vertices) == {v.scale(-2, -2, (1, 1)) for v in p.vertices}
+
+
+def test_regular_polygon_symbolic_scale():
+    k = Symbol('k', real=True)
+    p = RegularPolygon((1, 2), 1, 3)
+    q = p.scale(k, k)
+    for factor in (2, -2, 0):
+        scaled = q.subs(k, factor)
+        assert scaled == p.scale(factor, factor)
+        assert set(scaled.vertices) == {v.scale(factor, factor) for v in p.vertices}
+
+
 def test_reflect():
     x = Symbol('x', real=True)
     y = Symbol('y', real=True)
