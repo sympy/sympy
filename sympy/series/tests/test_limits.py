@@ -1510,3 +1510,26 @@ def test_issue_30568():
     assert limit(Max(x, sin(x)), x, 0) == 0
     assert limit(Min(exp(x), exp(2*x)), x, oo) == oo
     assert limit(Max(1/x, 1/x**2), x, oo) == 0
+
+
+def test_issue_32027():
+    # https://github.com/sympy/sympy/issues/32027
+    p = Symbol('p', positive=True)
+    m = Symbol('m', negative=True)
+    q = Symbol('q', nonnegative=True)
+    r = Symbol('r', nonpositive=True)
+    k = Symbol('k', positive=True)
+
+    assert limit(1/sqrt(1 - p), p, 1, '-') == oo
+    assert limit(1/sqrt(1 - p), p, 1, '+') == -I*oo
+    assert limit(sqrt(p**2 - 2*p + 1)/(p - 1), p, 1, '-') == -1
+    assert limit(sqrt(p**2 - 2*p + 1)/(p - 1), p, 1, '+') == 1
+    assert limit(sqrt(m**2 + 2*m + 1)/(m + 1), m, -1, '+') == 1
+    assert limit(sqrt(m**2 + 2*m + 1)/(m + 1), m, -1, '-') == -1
+    assert limit(1/sqrt(1 - q), q, 1, '-') == oo
+    assert limit(sqrt(r**2 - 2*r + 1)/(r - 1), r, 1, '+') == 1
+
+    result = limit((p - 1)**(-k), p, 1, '-')
+    assert result.subs(k, 1) == -oo
+    assert result.subs(k, 2) == oo
+    assert result.subs(k, S.Half) == -I*oo
