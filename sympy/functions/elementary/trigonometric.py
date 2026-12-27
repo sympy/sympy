@@ -1753,7 +1753,8 @@ class ReciprocalTrigonometricFunction(TrigonometricFunction):
         return self._calculate_reciprocal("_eval_expand_trig", **hints)
 
     def _eval_is_extended_real(self):
-        return self._reciprocal_of(self.args[0]).is_extended_real
+        r = self._reciprocal_of(self.args[0])
+        return r.is_zero is not True and r.is_extended_real
 
     def _eval_as_leading_term(self, x, logx, cdir):
         return (1/self._reciprocal_of(self.args[0]))._eval_as_leading_term(x, logx=logx, cdir=cdir)
