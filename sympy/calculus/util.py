@@ -76,6 +76,10 @@ def continuous_domain(f, symbol, domain):
         has not yet been developed.
 
     """
+    return _continuous_domain(f, symbol, domain)[0]
+
+
+def _continuous_domain(f, symbol, domain):
     from sympy.solvers.inequalities import solve_univariate_inequality
 
     if not domain.is_subset(S.Reals):
@@ -110,7 +114,8 @@ def continuous_domain(f, symbol, domain):
         acoth: (x < -1, x > 1)
     }
 
-    cont_domain = domain
+    defined_domain = domain
+    discontinuities = S.EmptySet
     for atom in atoms:
         if not isinstance(atom, Pow):
             continue
@@ -120,7 +125,7 @@ def continuous_domain(f, symbol, domain):
         else:
             constraint = solve_univariate_inequality(atom.base >= 0,
                                                         symbol).as_set()
-            cont_domain = Intersection(constraint, cont_domain)
+            defined_domain = Intersection(constraint, defined_domain)
 
     for atom in functions:
         if atom.func in constraints:
@@ -128,14 +133,14 @@ def continuous_domain(f, symbol, domain):
                 constraint_relational = c.subs(x, atom.args[0])
                 constraint_set = solve_univariate_inequality(
                     constraint_relational, symbol).as_set()
-                cont_domain = Intersection(constraint_set, cont_domain)
+                defined_domain = Intersection(constraint_set, defined_domain)
         elif atom.func in constraints_union:
             constraint_set = S.EmptySet
             for c in constraints_union[atom.func]:
                 constraint_relational = c.subs(x, atom.args[0])
                 constraint_set += solve_univariate_inequality(
                     constraint_relational, symbol).as_set()
-            cont_domain = Intersection(constraint_set, cont_domain)
+            defined_domain = Intersection(constraint_set, defined_domain)
         # XXX: the discontinuities below could be factored out in
         # a new "discontinuities()".
         elif atom.func == acot:
@@ -144,7 +149,7 @@ def continuous_domain(f, symbol, domain):
             # neither an essential singularity nor a pole, singularities()
             # will not report it. But it's still relevant for determining
             # the continuity of the function f.
-            cont_domain -= solveset_real(atom.args[0], symbol)
+            discontinuities += solveset_real(atom.args[0], symbol)
             # Note that the above may introduce spurious discontinuities, e.g.
             # for abs(acot(x)) at 0.
         elif atom.func == frac:
@@ -152,15 +157,16 @@ def continuous_domain(f, symbol, domain):
             r = function_range(atom.args[0], symbol, domain)
             r = Intersection(r, S.Integers)
             if r.is_finite_set:
-                discont = S.EmptySet
                 for n in r:
-                    discont += solveset_real(atom.args[0]-n, symbol)
+                    discontinuities += solveset_real(atom.args[0] - n, symbol)
             else:
-                discont = ConditionSet(
-                    symbol, S.Integers.contains(atom.args[0]), cont_domain)
-            cont_domain -= discont
+                discontinuities += ConditionSet(
+                    symbol, S.Integers.contains(atom.args[0]), defined_domain)
 
-    return cont_domain - singularities(f, symbol, domain)
+    defined_domain -= singularities(f, symbol, domain)
+    return defined_domain - discontinuities, Intersection(defined_domain, discontinuities)
+
+
 
 
 def function_range(f, symbol, domain):
@@ -248,7 +254,7 @@ def function_range(f, symbol, domain):
                 ((sub_dom.inf - sub_dom.sup).is_infinite):
                     domain = Interval(0, period)
 
-    intervals = continuous_domain(f, symbol, domain)
+    intervals, defined_discontinuities = _continuous_domain(f, symbol, domain)
     range_int = S.EmptySet
     if isinstance(intervals,(Interval, FiniteSet)):
         interval_iter = (intervals,)
@@ -304,9 +310,8 @@ def function_range(f, symbol, domain):
         else:
             raise NotImplementedError("Unable to find range for the given domain.")
 
-    excluded = domain - intervals
-    if isinstance(excluded, FiniteSet):
-        for pt in excluded:
+    if isinstance(defined_discontinuities, FiniteSet):
+        for pt in defined_discontinuities:
             try:
                 val = f.subs(symbol, pt)
                 if val.is_real:
