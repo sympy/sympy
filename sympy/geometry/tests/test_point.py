@@ -226,6 +226,13 @@ def test_affine_rank_mixed_float_rational():
         assert not Point.is_collinear(*ordering)
 
 
+def test_affine_rank_retained_float():
+    a, c = Point(0, 0), Point(1, 3)
+    assert Point.affine_rank(a, Point(0.1, 0.3), c) == 1
+    assert Point.affine_rank(
+        a, Point(0.1, 0.3, evaluate=False), c) == 2
+
+
 def test_point3D():
     x = Symbol('x', real=True)
     y = Symbol('y', real=True)

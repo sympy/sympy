@@ -325,8 +325,9 @@ class Point(GeometryEntity):
             return -1
         points = Point._normalize_dimension(*[Point(i) for i in args])
         # Use the stored binary values exactly to avoid roundoff in translation.
-        replacements = {f: Rational(f) for p in points for f in p.atoms(Float)}
-        if replacements:
+        floats = {f for p in points for f in p.atoms(Float)}
+        if floats:
+            replacements = {f: Rational(f) for f in floats}
             points = [p.xreplace(replacements) for p in points]
         origin = points[0]
         m = Matrix([[x - y for x, y in zip(p, origin)]
