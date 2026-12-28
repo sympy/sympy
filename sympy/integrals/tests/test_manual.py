@@ -1549,6 +1549,9 @@ def test_issue_30599_extraction_robustness():
         exp(x)*(sqrt(a) + a**Rational(200000001, 2)*exp(x)), x, u)
     assert matches
 
+    matches = find_substitutions(exp(x)*(sin(a) + sin(a)**100000000*exp(x)), x, u)
+    assert matches
+
     Q = Operator('Q')
     matches = find_substitutions(exp(x)*(Q*exp(x) + Q), x, u)
     assert matches

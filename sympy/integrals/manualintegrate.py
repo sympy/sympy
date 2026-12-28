@@ -40,7 +40,7 @@ from sympy.core.add import Add
 from sympy.core.basic import Basic
 from sympy.core.cache import cacheit
 from sympy.core.containers import Dict
-from sympy.core.function import Derivative, expand, expand_mul, expand_trig
+from sympy.core.function import Derivative, Function, expand, expand_mul, expand_trig
 from sympy.core.logic import fuzzy_not
 from sympy.core.mul import Mul
 from sympy.core.numbers import Integer, Number, E, Rational
@@ -1249,7 +1249,8 @@ def _content(coeffs):
         prims.append(prim)
     if any(prim.is_Number for prim in prims):
         common = S.One
-    elif all(prim.is_Mul or prim.is_Symbol or prim.is_Pow for prim in prims):
+    elif all(prim.is_Mul or prim.is_Symbol or prim.is_Pow
+             or isinstance(prim, Function) for prim in prims):
         prims = [-prim if prim.could_extract_minus_sign() else prim
                  for prim in prims]
         powers = [prim.as_powers_dict() for prim in prims]
