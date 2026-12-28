@@ -174,8 +174,8 @@ class KroneckerProduct(MatrixExpr):
         if not all(a.is_square for a in self.args):
             return Determinant(self)
 
-        m = self.rows
-        return Mul(*[det(a)**(m/a.rows) for a in self.args])
+        return Mul(*(det(a)**Mul(*(b.rows for j, b in enumerate(self.args) if i != j))
+                     for i, a in enumerate(self.args)))
 
     def _eval_inverse(self):
         try:

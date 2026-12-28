@@ -220,6 +220,19 @@ def test_eigenvals():
     # CRootOf may not be unique.
     assert m.eigenvals()
 
+    x = Symbol('x')
+    M_trig = Matrix([[sin(x)**2, 0], [0, 1 - cos(x)**2]])
+    assert M_trig.eigenvals(simplify=True) == {sin(x)**2: 2}
+    assert M_trig.eigenvals(simplify=True, multiple=True) == [sin(x)**2, sin(x)**2]
+    assert M_trig.eigenvals(simplify=simplify) == {sin(x)**2: 2}
+
+    M_trig3 = Matrix([
+        [sin(x)**2, 0, 0],
+        [0, 1 - cos(x)**2, 0],
+        [0, 0, 1 - cos(x)**2]])
+    assert M_trig3.eigenvals(simplify=True) == {sin(x)**2: 3}
+    assert M_trig3.eigenvals(simplify=True, multiple=True) == [sin(x)**2]*3
+
 
 @slow
 def test_eigenvals_7x7():

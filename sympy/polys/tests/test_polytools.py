@@ -2682,6 +2682,8 @@ def test_sqf():
 
     assert sqf(1) == 1
     assert sqf_list(1) == (1, [])
+    assert sqf_list(2*x**2 - 10, modulus=2) == (0, [])
+    assert Poly(0, x, modulus=2).sqf_list() == (0, [])
 
     assert sqf((2*x**2 + 2)**7) == 128*(x**2 + 1)**7
 

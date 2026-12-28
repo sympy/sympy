@@ -6844,6 +6844,8 @@ def _generic_factor_list(expr, gens, args, method):
             numer, denom = expr, 1
         else:
             numer, denom = together(expr).as_numer_denom()
+            if opt.domain is not None and opt.domain.is_FiniteField:
+                numer, denom = numer.ex, denom.ex
 
         cp, fp = _symbolic_factor_list(numer, opt, method)
         cq, fq = _symbolic_factor_list(denom, opt, method)

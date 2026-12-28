@@ -457,10 +457,7 @@ class sin(TrigonometricFunction):
         return super()._eval_nseries(x, n=n, logx=logx, cdir=cdir)
 
     def _eval_rewrite_as_exp(self, arg, **kwargs):
-        from sympy.functions.elementary.hyperbolic import HyperbolicFunction
         I = S.ImaginaryUnit
-        if isinstance(arg, (TrigonometricFunction, HyperbolicFunction)):
-            arg = arg.func(arg.args[0]).rewrite(exp)
         return (exp(arg*I) - exp(-arg*I))/(2*I)
 
     def _eval_rewrite_as_Pow(self, arg, **kwargs):
@@ -813,9 +810,6 @@ class cos(TrigonometricFunction):
 
     def _eval_rewrite_as_exp(self, arg, **kwargs):
         I = S.ImaginaryUnit
-        from sympy.functions.elementary.hyperbolic import HyperbolicFunction
-        if isinstance(arg, (TrigonometricFunction, HyperbolicFunction)):
-            arg = arg.func(arg.args[0]).rewrite(exp, **kwargs)
         return (exp(arg*I) + exp(-arg*I))/2
 
     def _eval_rewrite_as_Pow(self, arg, **kwargs):
@@ -1234,9 +1228,6 @@ class tan(TrigonometricFunction):
 
     def _eval_rewrite_as_exp(self, arg, **kwargs):
         I = S.ImaginaryUnit
-        from sympy.functions.elementary.hyperbolic import HyperbolicFunction
-        if isinstance(arg, (TrigonometricFunction, HyperbolicFunction)):
-            arg = arg.func(arg.args[0]).rewrite(exp)
         neg_exp, pos_exp = exp(-arg*I), exp(arg*I)
         return I*(neg_exp - pos_exp)/(neg_exp + pos_exp)
 
@@ -1525,10 +1516,7 @@ class cot(TrigonometricFunction):
             return (self.func(re), S.Zero)
 
     def _eval_rewrite_as_exp(self, arg, **kwargs):
-        from sympy.functions.elementary.hyperbolic import HyperbolicFunction
         I = S.ImaginaryUnit
-        if isinstance(arg, (TrigonometricFunction, HyperbolicFunction)):
-            arg = arg.func(arg.args[0]).rewrite(exp, **kwargs)
         neg_exp, pos_exp = exp(-arg*I), exp(arg*I)
         return I*(pos_exp + neg_exp)/(pos_exp - neg_exp)
 

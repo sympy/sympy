@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import pytest
 from sympy.core.numbers import Float, pi
 from sympy.core.function import (Derivative, Function)
@@ -9,6 +10,7 @@ from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.geometry import Point, Point2D, Line, Polygon, Segment, convex_hull,\
     intersection, centroid, Point3D, Line3D, Ray, Ellipse, Circle
 from sympy.geometry.util import idiff, closest_points, farthest_points, _ordered_points, are_coplanar
+from sympy.printing.str import StrPrinter
 from sympy.solvers.solvers import solve
 from sympy.testing.pytest import raises
 
@@ -185,6 +187,182 @@ def test_farthest_points_closest_points():
     assert farthest_points((1, 1), (0, 0)) == {
         (Point2D(0, 0), Point2D(1, 1))}
     raises(ValueError, lambda: farthest_points((1, 1)))
+
+
+def test_closest_points_rational_spacing():
+    step = S.One/3
+    for dx, dy in [(step, 0), (0, step)]:
+        a, b, c = Point(0, 0), Point(dx, dy), Point(2*dx, 2*dy)
+        assert closest_points(a, b, c) == {(a, b), (b, c)}
+
+
+def test_closest_points_symbolic_spacing():
+    x = Symbol('x', positive=True)
+    a, b, c = Point(0, 0), Point(x + 1, 0), Point(2*x + 2, 0)
+    assert closest_points(a, b, c) == {(a, b), (b, c)}
+
+
+def test_closest_points_symbolic_ordering():
+    x = Symbol('x', positive=True)
+    a = Point(0, 0)
+    for b, c in [(Point(x, 0), Point(2*x + 1, 0)),
+                 (Point(0, x), Point(0, 2*x + 1)),
+                 (Point(x, x), Point(2*x + 1, 2*x + 1))]:
+        assert closest_points(a, b, c) == {(a, b)}
+
+
+def test_algebraic_equilateral_triangle():
+    s = 1 + sqrt(2)
+    a, b, c = Point(0, 0), Point(s, sqrt(3)*s), Point(2*s, 0)
+    pairs = {(a, b), (a, c), (b, c)}
+    assert closest_points(a, b, c) == pairs
+    assert farthest_points(a, b, c) == pairs
+
+
+def test_symbolic_triangle_distances():
+    x = Symbol('x', positive=True)
+    s = x + 1
+    a, b, c = Point(0, 0), Point(s, sqrt(3)*s), Point(2*s, 0)
+    pairs = {(a, b), (a, c), (b, c)}
+    assert closest_points(a, b, c) == pairs
+    assert farthest_points(a, b, c) == pairs
+
+    for height in (sqrt(3)*s + 1, sqrt(x + 3)*s):
+        b = Point(s, height)
+        assert closest_points(a, b, c) == {(a, c)}
+        assert farthest_points(a, b, c) == {(a, b), (b, c)}
+
+
+def test_closest_points_swapped_components():
+    x = Symbol('x', positive=True)
+    a, b, c = Point(0, 0), Point(x, 1), Point(x + 1, x + 1)
+    assert closest_points(a, b, c) == {(a, b), (b, c)}
+
+
+def test_farthest_points_symbolic_ordering():
+    x = Symbol('x', positive=True)
+    a, b, c = Point(0, 0), Point(0, 1), Point(1, x + 1)
+    assert farthest_points(a, b, c) == {(a, c)}
+
+
+def test_farthest_points_symbolic_gap():
+    x = Symbol('x', real=True)
+    y = Symbol('y', real=True)
+    a, b = Point(0, 0), Point(1, x - y)
+    assert farthest_points(a, b) == {(a, b)}
+
+
+def test_closest_points_nonnegative_subexpression():
+    x = Symbol('x', real=True)
+    y = Symbol('y', real=True)
+    s = (x - y)**2 + 1
+    for step in (s, sqrt(s)):
+        a, b = Point(0, 0), Point(0, step)
+        assert closest_points(a, b, (0, 2*step + 1)) == {(a, b)}
+        assert closest_points(a, b, (1, 2*step + 1)) == {(a, b)}
+        c = Point(0, 2*step)
+        assert closest_points(a, b, c) == {(a, b), (b, c)}
+    x = Symbol('x', positive=True)
+    y = Symbol('y', positive=True)
+    s = x + 2*y
+    a, b, c = Point(0, 0), Point(0, s), Point(s, -sqrt((x - y)**2 + 1))
+    assert closest_points(a, b, c) == {(a, b)}
+
+
+def test_farthest_points_nonnegative_subexpression():
+    x = Symbol('x', real=True)
+    y = Symbol('y', real=True)
+    s = (x - y)**2 + 1
+    for step in (s, sqrt(s)):
+        a, b, c = Point(0, 0), Point(0, step), Point(1, 2*step + 1)
+        assert farthest_points(a, b, c) == {(a, c)}
+
+
+def test_closest_points_unevaluated():
+    a, b, c = [Point(x, 0.2, evaluate=False) for x in (0.1, 0.2, 0.3)]
+    expected = {(a, b), (b, c)}
+    assert closest_points(a, b, c) == expected
+    for d in (Point(S.Half, 10), Point(Float('0.5', 40), 10, evaluate=False),
+              Point(0.10000000000000002, 10, evaluate=False)):
+        assert closest_points(a, b, c, d) == expected
+        assert closest_points(d, c, b, a, a) == expected
+
+
+def test_farthest_points_unevaluated():
+    a = Point(0.1, 0.1, evaluate=False)
+    b = Point(0.2, 0.3, evaluate=False)
+    c = Point(0.3, 0.1, evaluate=False)
+    expected = {(a, b), (b, c)}
+    assert farthest_points(a, b, c) == expected
+    for d in (Point(S.One/5, S.One/5), Point(Float('0.2', 40), 0.2, evaluate=False),
+              Point(0.20000000000000004, 0.2, evaluate=False)):
+        assert farthest_points(a, b, c, d) == expected
+        assert farthest_points(d, c, b, a, a) == expected
+
+
+@pytest.mark.thread_unsafe(reason="changes global string printer settings")
+def test_point_distances_independent_of_print_precision():
+    a, b, c = [Point(x, 0.1, evaluate=False) for x in (0.1, 0.2, 0.3)]
+    d = Point(0.2, 0.3, evaluate=False)
+    old_dps = StrPrinter._global_settings.get('dps')
+    try:
+        StrPrinter.set_global_settings(dps=30)
+        assert closest_points(a, b, c) == {(a, b), (b, c)}
+        assert farthest_points(a, c, d) == {(a, d), (d, c)}
+    finally:
+        if old_dps is None:
+            del StrPrinter._global_settings['dps']
+        else:
+            StrPrinter.set_global_settings(dps=old_dps)
+
+
+def test_distinct_unevaluated_points():
+    a = Point(S.One/3, 0)
+    b = Point(0.333333333333333, 0, evaluate=False)
+    c = Point(1, 0)
+    assert closest_points(a, b) == {(b, a)}
+    assert farthest_points(a, b) == {(b, a)}
+    assert closest_points(a, b, c) == {(b, a)}
+    assert farthest_points(a, b, c) == {(b, c)}
+
+    p = Point(0.1, 0, evaluate=False)
+    q = Point(0.10000000000000002, 0, evaluate=False)
+    assert closest_points(p, q, c) == {(p, q)}
+    assert farthest_points(p, q, c) == {(p, c)}
+
+    r = Point(S.One/10, 0)
+    assert closest_points(p, r, p) == {(r, p)}
+    assert farthest_points(p, r, p) == {(r, p)}
+
+
+def test_coincident_unevaluated_points():
+    a = Point(S.One/10, 0)
+    b = Point(0.1, 0, evaluate=False)
+    c = Point(S.Half, 0)
+    d = Point(0.5, 0, evaluate=False)
+    for points in [(a, b, c, d), (d, c, b, a, b)]:
+        assert closest_points(*points) == {(a, b), (c, d)}
+        assert farthest_points(*points) == {(a, c), (a, d), (b, c), (b, d)}
+
+    p = Point(0.5, 0, 1, evaluate=False)
+    q = Point(S.Half, 0, 1)
+    raises(ValueError, lambda: farthest_points(p, q))
+
+
+def test_unevaluated_points_extreme_scales():
+    a = Point(0, 0)
+    for step in (Float('1e-5000', 30), Float('1e5000', 30)):
+        b = Point(step, 0, evaluate=False)
+        c = Point(2*step, 0, evaluate=False)
+        assert closest_points(a, b, c) == {(a, b), (b, c)}
+        assert farthest_points(a, b, c) == {(a, c)}
+
+
+def test_closest_and_farthest_points_nearly_equilateral():
+    a, b, c = Point(0, 0), Point(109552575, 189750626), Point(219105150, 0)
+    assert a.distance(b)**2 == b.distance(c)**2 == a.distance(c)**2 + 1
+    assert closest_points(a, b, c) == {(a, c)}
+    assert farthest_points(a, b, c) == {(a, b), (b, c)}
 
 
 def test_are_coplanar():

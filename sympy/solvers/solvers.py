@@ -355,18 +355,20 @@ def checksol(f, symbol, sol=None, **flags):
             val_n = val.n(18).n(12, chop=True)
             if val_n is S.NaN:
                 return False
-            if (abs(val_n) < 1e-9) is not S.true:
+            is_zero = abs(val_n) < 1e-9
+            if is_zero is S.false:
                 return False
-            if not val.has(Float, LambertW):
-                # The solver may have a simpler exact representation of
-                # the candidate available for this check.
-                check_zero = flags.get('_check_zero')
-                zero = check_zero(sol) if check_zero is not None else None
-                if zero is None:
-                    zero = val.is_zero
-                if zero is False:
-                    return False
-            return True
+            if is_zero is S.true:
+                if not val.has(Float, LambertW):
+                    # The solver may have a simpler exact representation of
+                    # the candidate available for this check.
+                    check_zero = flags.get('_check_zero')
+                    zero = check_zero(sol) if check_zero is not None else None
+                    if zero is None:
+                        zero = val.is_zero
+                    if zero is False:
+                        return False
+                return True
 
     if flags.get('warn', False):
         warnings.warn("\n\tWarning: could not verify solution %s." % sol)
@@ -1281,6 +1283,9 @@ def solve(f, *symbols, **flags):
         got_None = []  # solutions for which one or more symbols gave None
         no_False = []  # solutions for which no symbols gave False
         for sol in solution:
+            if any(isinstance(k, (re, im)) and val.is_extended_real is False
+                  for k, val in sol.items()):
+               continue
             v = fuzzy_and(check_assumptions(val, **symb.assumptions0)
                           for symb, val in sol.items())
             if v is False:
