@@ -75,8 +75,7 @@ if TYPE_CHECKING:
         """Iterable dmp to iterable dup."""
         ...
 
-    # XXX: mypy does not understand this for some reason (likely a bug)
-    def _dmp_ground(p: dmp[_T], /) -> _T: # type: ignore
+    def _dmp_ground(p: dmp[_T], /) -> _T:
         """Convert level -1 dmp to ground type."""
         ...
 
