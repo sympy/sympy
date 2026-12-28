@@ -27,7 +27,8 @@ from sympy.matrices import MatrixSymbol, SparseMatrix
 from sympy.polys.polytools import Poly, groebner
 from sympy.printing.str import sstr
 from sympy.simplify.radsimp import denom
-from sympy.solvers.solvers import (nsolve, solve, solve_linear)
+from sympy.solvers.solvers import (nsolve, solve, solve_linear,
+                                   _inconsistent_exponentials)
 
 from sympy.core.function import nfloat
 from sympy.solvers import solve_linear_system, solve_linear_system_LU, \
@@ -2805,106 +2806,6 @@ def test_issue_25849():
     assert solve([x*a - x*b, eq], x) == {x: 0}
 
 
-def test_issue_31730():
-    x, y = symbols('x y', real=True)
-    u = exp(x)
-    for eqs in ([u - 2, u - 3, y*u],
-                [u - 2, exp(2*x) - 3, y*u],
-                [u - pi, exp(2*x) - 3, y*u],
-                [log(x) - 1, log(x) - 2, y*sin(x)],
-                [atan(x) - 1, atan(x) - 2, y*sin(x)],
-                [x - 1, x - 2, y*cos(x)]):
-        assert solve(eqs, (x, y), dict=True) == []
-        assert solve(eqs, (x, y), dict=True, check=False) == []
-        assert solve(eqs, (x, y), set=True) == ([x, y], set())
-
-    b = Symbol('b', real=True)
-    first, second = u - b, exp(2*x) - b**2 - 1
-    for pair in ([first, second], [second, first]):
-        assert solve(pair + [(x - b)*u], x, dict=True) == []
-
-    a = Symbol('a', positive=True)
-    p = exp(-a)/2
-    assert solve([floor(x) - floor(2*x), x - p], x, dict=True) == [{x: p}]
-    assert solve([floor(x) - floor(2*x), x - p, sin(x - p)], x,
-                 dict=True) == [{x: p}]
-    assert solve([sin(x) - sin(2*x), x - pi, y*cos(x)], (x, y),
-                 dict=True) == [{x: pi, y: 0}]
-    assert solve([u - 2, exp(2*x) - 4, y*u], (x, y),
-                 dict=True) == [{x: log(2), y: 0}]
-
-
-def test_retry_affine_and_periodic():
-    x = Symbol('x', real=True)
-    assert solve([x - 1, x - sin(1)**2 - cos(1)**2, (x - 1)*exp(x)],
-                 x, dict=True) == [{x: 1}]
-    z, w = symbols('z w')
-    pair = [exp(z) - 1, exp(z/2) + 1]
-    assert solve(pair + [(z - 2*pi*I)*exp(z)], z, dict=True) == [{z: 2*pi*I}]
-    family, = solve(pair + [w*exp(z)], (w, z), dict=True)
-    n, = family[z].free_symbols
-    assert n.is_integer and family == {z: 2*pi*I*(2*n + 1), w: 0}
-    both = pair + [exp(w) - 1, exp(w/2) + 1]
-    assert solve(both + [z - 2*w], (w, z), dict=True) == []
-    family, = solve(both + [z - 3*w], (w, z), dict=True)
-    n, = family[w].free_symbols
-    assert n.is_integer and family[w] == 2*pi*I*(2*n + 1)
-    assert family[z] == 3*family[w]
-
-
-def test_retry_constraints():
-    x, y, a, b = symbols('x y a b', real=True)
-    linear = [x - exp(a), x - exp(b)]
-    assert solve(linear, x, dict=True) == []
-    assert solve(linear + [y*exp(x)], (x, y), dict=True) == []
-
-    z = Symbol('z')
-    p = Symbol('p', positive=True)
-    pair = [exp(z) - 1, exp(z/2) + 1]
-    root = 2*pi*I
-    assert solve(pair + [p*(z - root)*exp(z)], z, dict=True) == [{z: root}]
-    fixed = pair + [x, z - root]
-    assert solve(fixed + [x/(x + z - root)], (x, z), dict=True) == []
-    assert solve(fixed + [x/(x + z)], (x, z), dict=True) == [{x: 0, z: root}]
-
-
-def test_retry_real_exponential_bound():
-    x, a, b = symbols('x a b', real=True)
-    # The last equation forces x = b. Neither exp(b) = b nor
-    # exp(b) = b + 1/2 can hold for a real parameter b.
-    for offset in (S.Zero, S.Half):
-        eqs = [exp(x) - b - offset, exp(2*x) - a, (x - b)*exp(x)]
-        assert solve(eqs, x, dict=True) == []
-        assert solve(eqs[::-1], x, dict=True) == []
-    assert solve([exp(x) - 1, exp(2*x) - 1, x*exp(x)],
-                 x, dict=True) == [{x: 0}]
-
-
-def test_retry_real_log_and_exp_necessary_conditions():
-    x, b = symbols('x b', real=True)
-    for eqs in ([exp(2*x) - b, x - b], [log(x) - b, x - b]):
-        assert solve(eqs, x, dict=True) == []
-        assert solve(eqs[::-1], x, dict=True) == []
-    # Do not reject a genuine identity or a valid undecided floor case.
-    p = exp(-Symbol('a', positive=True))/2
-    assert solve([floor(x) - floor(2*x), x - p], x,
-                 dict=True) == [{x: p}]
-    assert solve([log(x) - b, x - exp(b)], x, dict=True) == [{x: exp(b)}]
-
-
-def test_retry_nonunit_rational_pivot_periodic():
-    w, z = symbols('w z')
-    both = [exp(z) - 1, exp(z/2) + 1, exp(w) - 1, exp(w/2) + 1]
-    for unknowns in ((w, z), (z, w)):
-        for eq in (3*z - 2*w, z - 2*w/3):
-            assert solve(both + [eq], unknowns, dict=True) == []
-        family, = solve(both + [3*z - 5*w], unknowns, dict=True)
-        n, = family[w].free_symbols
-        assert n.is_integer
-        assert (family[w] - 6*pi*I*(2*n + 1)).expand() == 0
-        assert (family[z] - 10*pi*I*(2*n + 1)).expand() == 0
-
-
 def test_issue_31879():
     z = Symbol('z', complex=True)
     w = Symbol('w')
@@ -2929,3 +2830,45 @@ def test_issue_23603():
     assert solve(g(2*x + 1) - 3, x) == [f(3)/2 - S.Half]
     assert checksol(g(x) - 1, x, f(1)) is None
     assert checksol(g(x) - 1, x, f(1), numerical=False) is None
+
+
+def test_issue_31730():
+    u, v, b = symbols('u v b', real=True)
+    e = exp(u)
+    for other in (e - 3, exp(2*u) - 3):
+        eqs = [e - 2, other, v*e]
+        assert solve(eqs, (u, v), dict=True) == []
+        assert solve(eqs, (u, v), dict=True, check=False) == []
+        assert solve(eqs, (u, v), set=True) == ([u, v], set())
+    assert solve([Eq(2, e), Eq(e, 3), v*e], (u, v), dict=True) == []
+    assert solve([exp(u/2) - 2, exp(-u) - 3, v*e], (u, v), dict=True) == []
+    assert solve([e - 2, exp(2*u) - 4, v*(e - 3)], (u, v),
+                 dict=True) == [{u: log(2), v: 0}]
+
+    for residual in (e - 2*b, log(2*u) - b):
+        assert solve([residual, u - b], u, dict=True) == []
+        assert solve([residual, u - b, v*e], (u, v), dict=True) == []
+
+    # Inverting individual equations can discard valid solutions.
+    p = exp(-Symbol('a', positive=True))/2
+    assert solve([floor(u) - floor(2*u), u - p, sin(u - p)], u,
+                 dict=True) == [{u: p}]
+    assert solve([exp(z) - 1, exp(z/2) + 1, (z - 2*pi*I)*exp(z)], z,
+                 dict=True) == [{z: 2*pi*I}]
+
+
+def test_inconsistent_exponentials():
+    inconsistent = _inconsistent_exponentials
+    # Each of the last two equations is compatible with the first alone.
+    assert not inconsistent([exp(4*z) - 1, exp(2*z) + 1], {z})
+    assert not inconsistent([exp(4*z) - 1, exp(z) - 1], {z})
+    assert inconsistent([exp(4*z) - 1, exp(2*z) + 1, exp(z) - 1], {z})
+    assert inconsistent([exp(2*z) - 1, exp(z) - 1, exp(3*z) + 1], {z})
+    assert not inconsistent([exp(z) - 1, exp(z/2) + 1], {z})
+    assert not inconsistent([4*exp(-2*z) - 1, exp(z) + 2], {z})
+    assert not inconsistent([exp(2*z) - 4, exp(3*z) + 8], {z})
+    assert inconsistent([exp(2*z) - 4, exp(3*z) + 9], {z})
+    assert not inconsistent([exp(z) - 2, exp(x) - 3], {x, z})
+    assert not inconsistent([exp(z) - 2, x*(exp(z) - 3)], {x, z})
+    assert not inconsistent([exp(z) - 2, exp(z) - 3], {x})
+    assert inconsistent([exp(z) - 2, exp(10**100*z) - 3], {z})

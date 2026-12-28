@@ -23,7 +23,7 @@ from sympy.core.function import (expand_mul, expand_log, Derivative,
 from sympy.core.logic import fuzzy_not, fuzzy_and
 from sympy.core.evalf import pure_complex
 from sympy.core.numbers import Float, Rational, _illegal
-from sympy.core.intfunc import integer_log, ilcm
+from sympy.core.intfunc import integer_log, ilcm, integer_nthroot
 from sympy.core.power import Pow
 from sympy.core.relational import Eq, Ne
 from sympy.core.sorting import ordered, default_sort_key
@@ -57,7 +57,6 @@ from sympy.utilities.iterables import (connected_components,
     generate_bell, uniq, iterable, is_sequence, subsets, flatten, sift)
 from sympy.external.mpmath import conserve_mpmath_dps, findroot
 
-from sympy.sets.fancysets import ImageSet
 from sympy.solvers.polysys import solve_poly_system
 
 from types import GeneratorType
@@ -1796,144 +1795,48 @@ def _remove_duplicate_solutions(solutions: list[dict[Expr, Expr]]
     return solutions_new
 
 
-def _zero_product_core(expr, symbols):
-    """Drop factors with a positive constant base and finite polynomial exponent."""
-    if not expr.is_Mul:
-        return expr
-    keep = []
-    for term in expr.args:
-        base, power = term.as_base_exp()
-        if (base.is_number and base.is_positive and base.is_finite
-                and power.has(*symbols)):
-            poly = power.as_poly(*symbols)
-            if poly is not None and (poly.domain.is_ZZ or poly.domain.is_QQ):
-                continue
-        keep.append(term)
-    return Mul(*keep)
-
-
-def _retry_system(exprs, symbols, dens, **flags):
-    """Rebuild a failed subsystem without inverting the input equations."""
-    from sympy.solvers.solveset import solveset
-    from sympy.solvers.inequalities import reduce_inequalities
-
-    pending = [_zero_product_core(e, symbols) for e in exprs]
-    free = list(symbols)
-    known = {}
-
-    def assign(s, value):
-        free.remove(s)
-        for k in known:
-            known[k] = known[k].subs(s, value)
-        known[s] = value
-        pending[:] = [e.subs(s, value) for e in pending]
-
-    # Prefer an explicit affine constraint over a possibly many-valued
-    # inverse. Substitution preserves the other constraints in the component.
-    while free:
-        for e in pending:
-            poly = e.as_poly(*free)
-            if poly is None or not poly.is_linear:
-                continue
-            pivot = next((s for s in reversed(free)
-                          if poly.coeff_monomial(s) in (S.One, S.NegativeOne)), None)
-            if pivot is None:
-                # A nonzero rational pivot also preserves the solution set.
-                pivot = next((s for s in reversed(free)
-                              if poly.coeff_monomial(s).is_Rational
-                              and poly.coeff_monomial(s) != 0), None)
-            if pivot is not None:
-                assign(pivot, -e.subs(pivot, 0)/poly.coeff_monomial(pivot))
-                break
-        else:
-            break
-
-    remaining = []
-    for original, e in zip(exprs, pending):
-        if not e.has(*free):
-            e = simplify(e)
-            if e.is_zero is False:
-                return False, []
-            if e.is_zero is True:
-                continue
-            # A residual parameter constraint from an original polynomial
-            # cannot be treated as an unconditional solution.
-            if e.free_symbols and original.is_polynomial(*symbols):
-                return False, []
-        remaining.append(e)
-    pending[:] = remaining
-
-    # Intersect complete one-variable solution sets before selecting a
-    # branch. An unresolved intersection does not prove inconsistency.
-    for s in list(free):
-        group = [e for e in pending if e.free_symbols.intersection(free) == {s}]
-        if len(group) < 2:
+def _exp_inconsistent(rows):
+    """Test exp(r*x) = a over C for nonzero rational pairs (r, a)."""
+    # For s/r = m/n in lowest terms, a**m = b**n is necessary.
+    # A negative reference forces n to be odd, fixing the sign of b.
+    # Otherwise all targets are positive and their signs are known.
+    r, a = next((row for row in rows if row[1].p < 0), rows[0])
+    for s, b in rows:
+        if (s, b) == (r, a):
             continue
-        domain = S.Reals if s.is_real else S.Complexes
-        common = S.UniversalSet
-        for e in group:
-            common = common.intersect(solveset(e, s, domain))
-            if common is S.EmptySet:
-                return False, []
-        if isinstance(common, ImageSet) and common.base_set == S.Integers:
-            n = Dummy('n', integer=True)
-            value = common.lamda(n).factor()
-            if all(e.subs(s, value).is_zero for e in group):
-                assign(s, value)
-        elif common.is_FiniteSet and len(common) == 1:
-            assign(s, next(iter(common)))
+        ratio = s/r
+        m, n = ratio.p, ratio.q
+        if m < 0:
+            m, b = -m, 1/b
+        # a**m == b**n, with coprime m, n. Compare signs and exact
+        # roots of reduced numerators and denominators, not large powers.
+        if (a.p < 0 and m % 2 == 1) != (b.p < 0 and n % 2 == 1):
+            return True
+        for u, v in ((abs(a.p), abs(b.p)), (a.q, b.q)):
+            root, exact = integer_nthroot(u, n)
+            if not exact or integer_nthroot(v, m) != (root, True):
+                return True
+    return False
 
-    # Check parameter constraints in both directions. Substituting a
-    # function value can resolve a power even when the reverse fails.
-    rest = []
-    residues = []
-    for e in pending:
-        if e.has(*free):
-            rest.append(e)
-        elif e.is_zero is False:
-            return False, []
-        elif e.is_zero is None:
-            residues.append(e)
-    for e in residues:
-        for term in Add.make_args(e):
-            c, f = term.as_coeff_Mul()
-            if f.is_Function and not (e - term).has(f):
-                value = (term - e)/c
-                # exp(t) = v and log(v) = t, for real t and v, both
-                # imply v > 0 and v >= 1 + t. Only inconsistency of these
-                # necessary conditions is grounds for rejection.
-                if f.func in (exp, log):
-                    t, v = ((f.args[0], value) if f.func is exp
-                            else (value, f.args[0]))
-                    if t.is_real and v.is_real:
-                        if v.is_nonpositive or (1 + t - v).is_positive:
-                            return False, []
-                        params = t.free_symbols | v.free_symbols
-                        if len(params) == 1:
-                            param = next(iter(params))
-                            if param.is_real:
-                                pt, pv = t.as_poly(param), v.as_poly(param)
-                                if (pt is not None and pv is not None
-                                        and pt.is_linear and pv.is_linear
-                                        and (pt.domain.is_QQ or pt.domain.is_ZZ)
-                                        and (pv.domain.is_QQ or pv.domain.is_ZZ)):
-                                    if reduce_inequalities(
-                                            [v > 0, v >= 1 + t], param) is S.false:
-                                        return False, []
-                if any(q.subs(f, value).is_zero is False
-                       for q in residues if q != e):
-                    return False, []
-    if rest:
-        _, rows = _solve_system(rest, free, _split=False, _retry=False, **flags)
-    else:
-        rows = [{}] if known else []
-    answers = [row | {s: v.subs(row) for s, v in known.items()} for row in rows]
-    if flags.get('check', True):
-        answers = [r for r in answers if not any(
-            checksol(eq, r, **flags) is False for eq in exprs)]
-        answers = [r for r in answers if not any(
-            _reject_by_denominator(d, r, **flags) for d in dens)]
-    return False, answers
+
+def _inconsistent_exponentials(exprs, symbols):
+    """Look only for whole equations c*exp(r*x) + b = 0 before inversion."""
+    groups = defaultdict(list)
+    for eq in exprs:
+        if not eq.is_Add or len(eq.args) != 2:
+            continue
+        b, term = eq.args
+        if term.is_Rational:
+            b, term = term, b
+        if not (b.is_Rational and b):
+            continue
+        c, f = term.as_coeff_Mul()
+        if f.func != exp or not (c.is_Rational and c):
+            continue
+        r, x = f.args[0].as_coeff_Mul()
+        if r.is_Rational and r and x.is_Symbol and x.is_commutative and x in symbols:
+            groups[x].append((r, -b/c))
+    return any(_exp_inconsistent(rows) for rows in groups.values() if len(rows) > 1)
 
 
 def _solve_system(exprs, symbols, **flags):
@@ -1951,9 +1854,12 @@ def _solve_system(exprs, symbols, **flags):
         return True, []
 
     if flags.pop('_split', True):
+        symsset = set(symbols)
+        if len(exprs) > 1 and _inconsistent_exponentials(exprs, symsset):
+            return False, []
+
         # Split the system into connected components
         V = exprs
-        symsset = set(symbols)
         exprsyms = {e: e.free_symbols & symsset for e in exprs}
         E = []
         sym_indices = {sym: i for i, sym in enumerate(symbols)}
@@ -1995,10 +1901,9 @@ def _solve_system(exprs, symbols, **flags):
     manual = flags.get('manual', False)
     checkdens = check = flags.get('check', True)
 
-    retry = flags.pop('_retry', True)
     for j, g in enumerate(exprs):
         dens.update(_simple_dens(g, symbols))
-        i, d = _invert(g, *symbols) if retry else (S.Zero, g)
+        i, d = _invert(g, *symbols)
         if d in symbols:
             if linear:
                 linear = solve_linear(g, 0, [d])[0] == d
@@ -2033,10 +1938,6 @@ def _solve_system(exprs, symbols, **flags):
                 result = minsolve_linear_system(matrix, *symbols, **flags)
             else:
                 result = solve_linear_system(matrix, *symbols, **flags)
-            if result is None:
-                if retry and any(not e.is_polynomial(*symbols) for e in exprs):
-                    return _retry_system(exprs, symbols, dens, **flags)
-                return False, []
             result = [result] if result else []
             if failed:
                 if result:
@@ -2077,10 +1978,6 @@ def _solve_system(exprs, symbols, **flags):
             else:
                 try:
                     result = solve_poly_system(polys, *symbols)
-                    if result is None:
-                        if retry:
-                            return _retry_system(exprs, symbols, dens, **flags)
-                        return False, []
                     if result:
                         solved_syms = symbols
                         result = [dict(list(zip(solved_syms, r))) for r in set(result)]
