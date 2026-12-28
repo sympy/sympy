@@ -2,12 +2,15 @@ from __future__ import annotations
 from sympy.core.numbers import (I, Rational, pi, oo)
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol, Dummy
+from sympy.core.mul import Mul
+from sympy.core.power import Pow
 from sympy.core.function import Lambda
 from sympy.functions.elementary.exponential import (exp, log)
-from sympy.functions.elementary.trigonometric import sec, csc, tan, sin
+from sympy.functions.elementary.trigonometric import sec, csc, tan, sin, cos
 from sympy.functions.elementary.hyperbolic import (coth, sech,
                                                    atanh, asech, acoth, acsch)
 from sympy.functions.elementary.miscellaneous import sqrt
+from sympy.functions.elementary.piecewise import Piecewise
 from sympy.calculus.singularities import (
     singularities,
     is_increasing,
@@ -52,6 +55,10 @@ def test_singularities():
         pi/2, 3*pi/2, 5*pi/2)
     assert singularities(csc(x), x, Interval(0, 3*pi)) == FiniteSet(
         0, pi, 2*pi, 3*pi)
+    assert singularities(cos(x)*tan(x), x, Interval(0, 2*pi)) == FiniteSet(
+        pi/2, 3*pi/2)
+    f = Mul(sin(x), Pow(1/x, -1, evaluate=False), evaluate=False)
+    assert singularities(f, x) == FiniteSet(0)
     assert singularities(0**x, x) == Interval.open(-oo, 0)
     assert singularities(0**(x-1), x) == Interval.open(-oo, 1)
     assert singularities(0**(x - 1), x, Interval(2, 5)) == S.EmptySet
@@ -63,6 +70,31 @@ def test_singularities():
     assert singularities((x - 2)**(1 - x), x) == FiniteSet(2)
     assert singularities((x - 2)**(x - 2), x) == S.EmptySet
     assert 0 in singularities(sin(x)**(x - 1), x, S.Reals)
+
+
+def test_singularities_piecewise():
+    x = Symbol('x', real=True)
+    f = Piecewise((0, x >= 0), (1/x, True))
+    assert singularities(f, x) is S.EmptySet
+    f = Piecewise((1/x, x >= 0), (0, True))
+    assert singularities(f, x) == FiniteSet(0)
+    f = Piecewise((1/(x + 1), x < 0), (1/(x - 1), True))
+    assert singularities(f, x) == FiniteSet(-1, 1)
+    f = Piecewise((1/(x - 1), x < 0), (1/(x + 1), True))
+    assert singularities(f, x) is S.EmptySet
+
+    # A condition itself can be singular, unless an earlier case applies.
+    f = Piecewise((1, 1/x > 0), (0, True))
+    assert singularities(f, x) == FiniteSet(0)
+    f = Piecewise((0, x <= 0), (1, 1/x > 0), (0, True))
+    assert singularities(f, x) is S.EmptySet
+
+    # Restrict infinitely many poles without enumerating them.
+    f = Piecewise((1/sin(x), x > 0), (0, True))
+    sings = singularities(f, x)
+    assert sings.contains(pi) is S.true
+    assert sings.contains(-pi) is S.false
+    assert sings.contains(0) is S.false
 
 
 def test_is_increasing():

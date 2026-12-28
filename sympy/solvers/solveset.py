@@ -65,6 +65,7 @@ from sympy.solvers.polysys import solve_poly_system
 from sympy.utilities import filldedent
 from sympy.utilities.iterables import (numbered_symbols, has_dups,
                                        is_sequence)
+from sympy.calculus.singularities import _lost_singularities
 from sympy.calculus.util import periodicity, continuous_domain, function_range
 
 
@@ -796,18 +797,7 @@ def _solve_as_rational(f, symbol, domain):
         invalid_solns = _solveset(h, symbol, domain)
         result = valid_solns - invalid_solns
 
-    # Normalization can cancel denominators from the original expression.
-    # Their zeros remain excluded even when the solutions are not finite.
-    if (f != original_f and result is not S.EmptySet
-            and not isinstance(result, ConditionSet)):
-        dens = denoms(f, symbol)
-        lost = denoms(original_f, symbol) - dens
-        if lost:
-            # A denominator can itself be a fraction. Its numerator
-            # may already be a denominator of the normalized expression.
-            lost = {d.as_numer_denom()[0] for d in lost} - dens
-            result -= Union(*[_solveset(d, symbol, domain) for d in lost])
-    return result
+    return _exclude_lost_singularities(original_f, f, symbol, domain, result)
 
 
 class _SolveTrig1Error(Exception):
@@ -2413,66 +2403,15 @@ def _transolve(f, symbol, domain):
     return result
 
 
-def _domain_denominators(f, symbol):
-    """Return denominators and the conditions under which they are used."""
-    dens = set()
-
-    def collect(expr, active):
-        if active is S.false or symbol not in expr.free_symbols:
-            return
-        # Do not look for singularities in expressions with bound variables.
-        if getattr(expr, 'bound_symbols', ()):
-            return
-        if isinstance(expr, Piecewise):
-            for e, c in expr.args:
-                collect(e, And(active, c))
-                active = And(active, ~c)
-                if active is S.false:
-                    break
-            return
-        if isinstance(expr, Expr):
-            for d in Mul.make_args(fraction(expr)[1]):
-                if symbol in d.free_symbols:
-                    # Zeros of the numerator are the possible zeros of
-                    # a denominator that is itself a fraction.
-                    n = d.as_numer_denom()[0]
-                    if symbol in n.free_symbols:
-                        dens.add((n, active))
-        for arg in expr.args:
-            collect(arg, active)
-
-    collect(f, S.true)
-    return dens
-
-
-def _exclude_lost_denominators(original, f, symbol, domain, result,
+def _exclude_lost_singularities(original, f, symbol, domain, result,
         oldsymbol=None):
-    """Exclude denominator zeros lost during solveset preprocessing."""
-    if result is S.EmptySet or isinstance(result, ConditionSet):
+    """Exclude singularities lost during solveset preprocessing."""
+    if (result is S.EmptySet or isinstance(result, ConditionSet)
+            or (oldsymbol is None and f == original)):
         return result
-    if oldsymbol is None:
-        if f == original:
-            return result
-        oldsymbol = symbol
-    dens = _domain_denominators(original, oldsymbol)
-    if not dens:
+    excluded = _lost_singularities(original, f, symbol, domain, oldsymbol)
+    if excluded is S.EmptySet:
         return result
-    if oldsymbol != symbol:
-        # Only replace the symbol after extracting the denominators:
-        # replacing it in the original expression can cancel factors.
-        rep = {oldsymbol: symbol}
-        dens = {(d.xreplace(rep), c.xreplace(rep)) for d, c in dens}
-    lost = dens - _domain_denominators(f, symbol)
-    if not lost:
-        return result
-
-    excluded = []
-    for d, active in ordered(lost):
-        zeros = solveset(d, symbol, domain)
-        if active is not S.true:
-            zeros = ConditionSet(symbol, active, zeros)
-        excluded.append(zeros)
-    excluded = Union(*excluded)
     if isinstance(excluded, FiniteSet) and all(
             result.contains(p) is S.false for p in excluded):
         return result
@@ -2638,7 +2577,7 @@ def solveset(f, symbol=None, domain=S.Complexes):
     if newsym is not None:
         new_f = f.xreplace({symbol: newsym})
         rv = solveset(new_f, newsym, domain)
-        rv = _exclude_lost_denominators(original_f, new_f, newsym, domain,
+        rv = _exclude_lost_singularities(original_f, new_f, newsym, domain,
                                         rv, oldsymbol=symbol)
         # try to use the original symbol if possible
         try:
@@ -2664,7 +2603,7 @@ def solveset(f, symbol=None, domain=S.Complexes):
     f = piecewise_fold(f)
 
     result = _solveset(f, symbol, domain, _check=True)
-    return _exclude_lost_denominators(original_f, f, symbol, domain, result)
+    return _exclude_lost_singularities(original_f, f, symbol, domain, result)
 
 
 def solveset_real(f, symbol):

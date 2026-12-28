@@ -19,14 +19,21 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from sympy.core.mul import Mul
 from sympy.core.power import Pow
+from sympy.core.relational import Lt
 from sympy.core.singleton import S
+from sympy.core.sorting import ordered
 from sympy.core.symbol import Symbol
 from sympy.core.sympify import sympify
 from sympy.functions.elementary.exponential import log
-from sympy.functions.elementary.trigonometric import sec, csc, cot, tan, cos
 from sympy.functions.elementary.hyperbolic import (
-    sech, csch, coth, tanh, cosh, asech, acsch, atanh, acoth)
+    sech, csch, coth, tanh, cosh, sinh, asech, acsch, atanh, acoth)
+from sympy.functions.elementary.piecewise import Piecewise
+from sympy.functions.elementary.trigonometric import sec, csc, cot, tan, cos, sin
+from sympy.logic.boolalg import And
+from sympy.sets.conditionset import ConditionSet
+from sympy.sets.sets import Union
 from sympy.utilities.misc import filldedent
 
 
@@ -36,6 +43,109 @@ if TYPE_CHECKING:
     from sympy.sets.sets import Set
     from sympy.core.basic import Basic
     from sympy.logic.boolalg import Boolean
+
+
+def _singularity_candidates(expression, symbol, *, strict=True):
+    """Collect equations for singularities with their restrictions.
+
+    Each triple is a zero expression, an exponent restriction, and a
+    condition specifying where the expression is used. With strict=False,
+    collect known singularities even when another subexpression is unsupported.
+    """
+    candidates = set()
+
+    def collect(expr, active):
+        if active is S.false:
+            return
+        if getattr(expr, 'bound_symbols', ()):
+            if strict and symbol in expr.free_symbols:
+                raise NotImplementedError
+            return
+        if isinstance(expr, Piecewise):
+            for e, c in expr.args:
+                # A condition is tested only if earlier conditions failed.
+                collect(c, active)
+                collect(e, And(active, c))
+                active = And(active, ~c)
+                if active is S.false:
+                    break
+            return
+        if isinstance(expr, Pow):
+            if expr.base == S.Zero:
+                candidates.add((S.Zero, Lt(expr.exp, 0, evaluate=False), active))
+            elif expr.exp.is_infinite:
+                if strict:
+                    raise NotImplementedError
+            elif expr.exp.is_negative:
+                # Zeros of a rational base come from its numerator.
+                # Singularities of its denominator are collected recursively.
+                for base in Mul.make_args(expr.base.as_numer_denom()[0]):
+                    candidates.add((base, S.true, active))
+            elif symbol in expr.exp.free_symbols:
+                candidates.add((expr.base, Lt(expr.exp, 0, evaluate=False), active))
+        elif isinstance(expr, (sec, tan)):
+            candidates.add((cos(expr.args[0]), S.true, active))
+        elif isinstance(expr, (csc, cot)):
+            candidates.add((sin(expr.args[0]), S.true, active))
+        elif isinstance(expr, (sech, tanh)):
+            candidates.add((cosh(expr.args[0]), S.true, active))
+        elif isinstance(expr, (csch, coth)):
+            candidates.add((sinh(expr.args[0]), S.true, active))
+        elif isinstance(expr, (log, asech, acsch)):
+            candidates.add((expr.args[0], S.true, active))
+        elif isinstance(expr, (atanh, acoth)):
+            candidates.add((expr.args[0] - 1, S.true, active))
+            candidates.add((expr.args[0] + 1, S.true, active))
+        for arg in expr.args:
+            collect(arg, active)
+
+    collect(expression, S.true)
+    return candidates
+
+
+def _solve_singularity_candidates(candidates, symbol, domain, *, strict=True):
+    """Find the singularities described by the candidates."""
+    from sympy.solvers.solveset import solveset
+
+    singular = []
+    for expr, restriction, active in ordered(candidates):
+        try:
+            zeros = solveset(expr, symbol, domain)
+            if zeros is S.EmptySet:
+                continue
+            if restriction is not S.true:
+                zeros = zeros.intersect(solveset(restriction, symbol, domain))
+            if active is not S.true:
+                zeros = ConditionSet(symbol, active, zeros)
+            singular.append(zeros)
+        except NotImplementedError:
+            if strict:
+                raise
+    return Union(*singular)
+
+
+def _lost_singularities(original, f, symbol, domain, oldsymbol=None):
+    """Find known singularities removed by transforming an expression.
+
+    Compare candidates before solving them to avoid resolving singularities
+    that are still present in the transformed expression.
+    """
+    if oldsymbol is None:
+        oldsymbol = symbol
+    candidates = _singularity_candidates(original, oldsymbol, strict=False)
+    # Solvers treat symbol-independent factors as parameters.
+    candidates = {c for c in candidates
+                  if oldsymbol in c[0].free_symbols
+                  or oldsymbol in c[1].free_symbols}
+    if not candidates:
+        return S.EmptySet
+    if oldsymbol != symbol:
+        # Extract the candidates before replacing the symbol, which
+        # may itself evaluate and cancel parts of the original expression.
+        rep = {oldsymbol: symbol}
+        candidates = {tuple(a.xreplace(rep) for a in c) for c in candidates}
+    lost = candidates - _singularity_candidates(f, symbol, strict=False)
+    return _solve_singularity_candidates(lost, symbol, domain, strict=False)
 
 
 def singularities(
@@ -105,34 +215,12 @@ def singularities(
     Interval.open(-oo, 0)
 
     """
-    from sympy.solvers.solveset import solveset
-
     expression = sympify(expression)
-
     if domain is None:
         domain = S.Reals if symbol.is_real else S.Complexes
     try:
-        sings = S.EmptySet
-        e = expression.rewrite([sec, csc, cot, tan], cos)
-        e = e.rewrite([sech, csch, coth, tanh], cosh)
-        for i in e.atoms(Pow):
-            if i.base == S.Zero:
-                sings += solveset(i.exp < 0, symbol, domain)
-                continue
-            if i.exp.is_infinite:
-                raise NotImplementedError
-            if i.exp.is_negative:
-                sings += solveset(i.base, symbol, domain)
-            elif symbol in i.exp.free_symbols:
-                roots = solveset(i.base, symbol, domain)
-                negative = solveset(i.exp < 0, symbol, domain)
-                sings += roots.intersect(negative)
-        for i in expression.atoms(log, asech, acsch):
-            sings += solveset(i.args[0], symbol, domain)
-        for i in expression.atoms(atanh, acoth):
-            sings += solveset(i.args[0] - 1, symbol, domain)
-            sings += solveset(i.args[0] + 1, symbol, domain)
-        return sings
+        candidates = _singularity_candidates(expression, symbol)
+        return _solve_singularity_candidates(candidates, symbol, domain)
     except NotImplementedError:
         raise NotImplementedError(filldedent('''
             Methods for determining the singularities
