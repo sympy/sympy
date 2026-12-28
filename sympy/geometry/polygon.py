@@ -2022,6 +2022,7 @@ class RegularPolygon(Polygon):
         """
         if x != y:
             return Polygon(*self.vertices).scale(x, y, pt)
+        x = sympify(x, strict=True)
         c, r, n, rot = self.args
         rot += Piecewise((pi, x < 0), (0, True))
         return self.func(c.scale(x, y, pt), r*abs(x), n, rot)

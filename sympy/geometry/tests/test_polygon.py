@@ -418,6 +418,12 @@ def test_regular_polygon_uniform_scale():
     assert p.scale(-2, -2) == RegularPolygon((-2, -4), 2, 4)
 
 
+def test_regular_polygon_real_valued_complex_scale():
+    p = RegularPolygon((1, 2), 1, 3)
+    for k in (2 + 0j, -2 + 0j):
+        assert p.scale(k, k) == p.scale(k.real, k.real)
+
+
 def test_regular_polygon_negative_scale():
     p = RegularPolygon((0, 0), 1, 3)
     q = p.scale(-1, -1)
