@@ -9,7 +9,6 @@ from math import factorial
 
 from .add import Add
 from .singleton import S
-from sympy.functions.elementary.exponential import exp
 
 
 class _TaylorNotSupported(Exception):
