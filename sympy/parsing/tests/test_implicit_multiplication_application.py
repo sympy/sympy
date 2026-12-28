@@ -181,6 +181,9 @@ def test_all_implicit_steps():
         'cos^(-2x)(x)': 'cos(x)**(-2*x)',
         'cos^(2x + 1)(x)': 'cos(x)**(2*x + 1)',
         'cos^(2*(x+1)) x': 'cos(x)**(2*(x + 1))',
+        'sin**(2)**2(x)': 'sin(x)**4',
+        'cos^(2x)^2(x)': 'cos(x)**((2*x)**2)',
+        'sin**(2)**(2x)(x)': 'sin(x)**(2**(2*x))',
         'pi sin x': 'pi*sin(x)',
     }
     transformations = standard_transformations + (convert_xor,)

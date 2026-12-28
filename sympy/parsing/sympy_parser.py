@@ -293,13 +293,13 @@ def _implicit_application(tokens: list[TOKEN | AppliedFunction], local_dict: DIC
             # multiplication)
             if exponentParenDepth == 0 and (isinstance(tok, AppliedFunction)
                 or (tok[0] == OP and tok[1] in ('*', ')'))):
-                # don't add anything if the next token is a multiplication
-                # or if there's already a parenthesis (if parenthesis, still
-                # stop skipping tokens)
-                if not (nextTok[0] == OP and nextTok[1] == '*'):
-                    if not (nextTok[0] == OP and nextTok[1] == '('):
-                        result.append((OP, '('))
-                        appendParen += 1
+                # Stop skipping on '(' and only insert '(' when the next token
+                # is not an operator or end-of-line.
+                if nextTok[0] == OP and nextTok[1] == '(':
+                    exponentSkip = False
+                elif nextTok[0] not in (OP, ENDMARKER, NEWLINE):
+                    result.append((OP, '('))
+                    appendParen += 1
                     exponentSkip = False
         elif appendParen:
             if nextTok[0] == OP and nextTok[1] in ('^', '**', '*'):
