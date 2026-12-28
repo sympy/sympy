@@ -5,7 +5,7 @@ from sympy import Add, Mul
 from sympy.external.gmpy import GROUND_TYPES
 from sympy.testing.pytest import raises, warns_deprecated_sympy
 from sympy.assumptions.ask import Q
-from sympy.core.function import (Function, WildFunction)
+from sympy.core.function import AppliedUndef, Function, WildFunction
 from sympy.core.numbers import (AlgebraicNumber, Float, Integer, Rational)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, Wild, symbols)
@@ -82,6 +82,8 @@ def test_Function():
 
     sT(sin(x), "sin(Symbol('x'))")
     sT(sin, "sin")
+    assert srepr(AppliedUndef) == "Function('AppliedUndef')"
+    assert eval(srepr(AppliedUndef(x)), ENV) == Function('AppliedUndef')(x)
 
 
 def test_Function_assumptions():
@@ -96,6 +98,7 @@ def test_Function_assumptions():
 def test_Function_keywords():
     sT(Function('f', tag=42, nargs=1), "Function('f', **{'nargs': 1, 'tag': 42})")
     for f in (Function('f', nargs=1), Function('g', real=True, nargs=(1, 2)),
+              Function('f', tag=frozenset({x, y})), Function('g', tag=frozenset()),
               Function("f'z", **{'custom-key': 'value'})):
         assert eval(srepr(f), ENV) == f
 

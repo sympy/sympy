@@ -124,10 +124,11 @@ class ReprPrinter(Printer):
     def _print_FunctionClass(self, expr):
         if issubclass(expr, AppliedUndef):
             name = repr(expr.__name__)
-            kwargs = {key: value for key, value in sorted(expr._kwargs.items())
+            metadata = getattr(expr, '_kwargs', {})
+            kwargs = {key: value for key, value in sorted(metadata.items())
                       if key != '_imp_' and _printable_function_arg(value)}
             # The omitted eval callback may have supplied the signature.
-            if 'nargs' not in kwargs and expr._nargs is not None:
+            if 'eval' in metadata and 'nargs' not in kwargs and expr._nargs is not None:
                 kwargs['nargs'] = expr._nargs
             # A Symbol name merges extra assumptions without inferring more.
             # Passing them to a string name would infer additional assumptions.
@@ -193,6 +194,11 @@ class ReprPrinter(Printer):
         if not expr:
             return "set()"
         return "{%s}" % self.reprify(expr, ", ")
+
+    def _print_frozenset(self, expr):
+        if not expr:
+            return "frozenset()"
+        return "frozenset({%s})" % ", ".join(sorted(map(self.doprint, expr)))
 
     def _print_MatrixBase(self, expr):
         # special case for some empty matrices

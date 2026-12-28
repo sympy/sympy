@@ -183,6 +183,13 @@ def test_nargs():
     assert Function('f', nargs=None).nargs == S.Naturals0
     raises(ValueError, lambda: Function('f', nargs=()))
 
+
+def test_explicit_nargs_sets():
+    assert Function('f', nargs=Range(1, 4))(x).nargs == FiniteSet(1, 2, 3)
+    assert Function('f', nargs=S.Naturals)(x).nargs == S.Naturals
+    assert Function('f', nargs=Range(2, oo))(x, y).nargs == Range(2, oo)
+
+
 def test_nargs_inheritance():
     class f1(Function):
         nargs = 2
