@@ -157,7 +157,8 @@ def dmp_gcdex(
 
     """
     if not u:
-        return dup_gcdex(f, g, K)
+        s, t, h = dup_gcdex(_dup(f), _dup(g), K)
+        return _dmp(s), _dmp(t), _dmp(h)
     else:
         raise MultivariatePolynomialError(f, g)
 
@@ -205,7 +206,7 @@ def dmp_invert(f: dmp[Ef], g: dmp[Ef], u: int, K: Field[Ef]) -> dmp[Ef]:
 
     """
     if not u:
-        return dup_invert(f, g, K)
+        return _dmp(dup_invert(_dup(f), _dup(g), K))
     else:
         raise MultivariatePolynomialError(f, g)
 
@@ -262,7 +263,7 @@ def dmp_euclidean_prs(f: dmp[Ef], g: dmp[Ef], u: int, K: Domain[Ef]) -> list[dmp
 
     """
     if not u:
-        return dup_euclidean_prs(f, g, K)
+        return [_dmp(h) for h in dup_euclidean_prs(_dup(f), _dup(g), K)]
     else:
         raise MultivariatePolynomialError(f, g)
 
@@ -977,7 +978,7 @@ def dmp_discriminant(f: dmp[Er], u: int, K: Domain[Er]) -> dmp[Er] | Er:
         if dmp_zero_p(fp, u):
             return dmp_zero(v, K)
 
-        r = dmp_resultant(f, fp, u, K)
+        r: dmp[Er] = dmp_resultant(f, fp, u, K) # type: ignore
         drop = d - 1 - dmp_degree(fp, u)
         if drop:
             r = dmp_mul(r, dmp_pow(c, drop, v, K), v, K)
