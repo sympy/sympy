@@ -211,7 +211,6 @@ class TestSystem(TestSystemBase):
         (u[:3], {'independent': False}, [], u[:3], u[:3]),
         (u[:3], {'independent': [True, False, True]}, [u[0], u[2]], [u[1]],
          [u[0], u[2], u[1]]),
-         
     ])
     def test_speeds(self, _empty_system_setup, args, kwargs, exp_u_ind,
                     exp_u_dep, exp_u):

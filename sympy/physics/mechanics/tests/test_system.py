@@ -1,7 +1,7 @@
 from __future__ import annotations
 from sympy import symbols, Matrix, atan, zeros
 from sympy.simplify.simplify import simplify
-from sympy.physics.mechanics import (dynamicsymbols, System, Particle, Point,
+from sympy.physics.mechanics import (dynamicsymbols, Particle, Point,
                                      ReferenceFrame, SymbolicSystem)
 from sympy.testing.pytest import raises
 
