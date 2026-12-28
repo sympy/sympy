@@ -1536,7 +1536,7 @@ def test_DomainMatrix_nullspace_EXRAW_issue_28212():
     from sympy.matrices.dense import Matrix, eye
 
     M = Matrix([[sqrt(2), pi], [sqrt(3), E]])
-    val = sorted(M.eigenvals().keys(), key=default_sort_key)[0]
+    val = min(M.eigenvals().keys(), key=default_sort_key)
     dm = (M - val*eye(M.rows)).to_DM(extension=True)
     assert dm.domain == EXRAW
     ns = dm.nullspace()
