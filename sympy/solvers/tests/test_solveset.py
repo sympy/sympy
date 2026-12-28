@@ -695,12 +695,12 @@ def test_solve_rational():
 
 
 def test_solveset_lost_singularities():
-    for x in (Symbol('x'), Symbol('x', real=True)):
-        eq = Eq(log(x), log(x), evaluate=False)
-        assert solveset_real(eq, x) == S.Reals - FiniteSet(0)
-        eq = Eq(tan(x), tan(x), evaluate=False)
+    for v in (Symbol('v'), Symbol('v', real=True)):
+        eq = Eq(log(v), log(v), evaluate=False)
+        assert solveset_real(eq, v) == S.Reals - FiniteSet(0)
+        eq = Eq(tan(v), tan(v), evaluate=False)
         domain = Interval(0, pi)
-        assert solveset(eq, x, domain) == domain - FiniteSet(pi/2)
+        assert solveset(eq, v, domain) == domain - FiniteSet(pi/2)
 
 
 def test_issue_23254():
