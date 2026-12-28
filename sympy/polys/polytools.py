@@ -4926,13 +4926,22 @@ def parallel_poly_from_expr(exprs, *gens, **args):
 def _parallel_poly_from_expr(exprs, opt):
     """Construct polynomials from expressions. """
     if (exprs and all(isinstance(f, Poly) for f in exprs) and
-            (not opt.gens or all(f.gens == opt.gens for f in exprs))):
+            (not opt.gens or all(set(f.gens) == set(opt.gens) for f in exprs))):
         polys = [f.__class__._from_poly(f, opt) for f in exprs]
 
-        for i in range(1, len(polys)):
-            polys[0], polys[i] = polys[0].unify(polys[i])
-        for i in range(1, len(polys) - 1):
-            polys[i], _ = polys[i].unify(polys[0])
+        if len(polys) > 1:
+            dom = polys[0].domain
+            gens = polys[0].gens
+            for p in polys[1:]:
+                dom = dom.unify(p.domain)
+                if gens != p.gens:
+                    gens = unify_gens(gens, p.gens)
+            for i, p in enumerate(polys):
+                if p.gens != gens:
+                    p = p.reorder(*gens) if set(p.gens) == set(gens) else p.set_gens(*gens)
+                if p.domain != dom:
+                    p = p.set_domain(dom)
+                polys[i] = p
 
         opt.gens = polys[0].gens
         opt.domain = polys[0].domain
@@ -5007,12 +5016,11 @@ def _parallel_poly_from_expr(exprs, opt):
                 coeffs_list = list(map(poly_dom.from_sympy, coeffs_list))
                 opt.domain = poly_dom
             except CoercionFailed:
-                try:
-                    expr_dom, _ = construct_domain(coeffs_list, opt=opt)
-                    opt.domain = poly_dom.unify(expr_dom)
-                    coeffs_list = list(map(opt.domain.from_sympy, coeffs_list))
-                except (CoercionFailed, UnificationFailed, GeneratorsError):
-                    opt.domain, coeffs_list = construct_domain(coeffs_list, opt=opt)
+                if poly_dom.characteristic():
+                    raise
+                expr_dom, _ = construct_domain(coeffs_list, opt=opt)
+                opt.domain = poly_dom.unify(expr_dom)
+                coeffs_list = list(map(opt.domain.from_sympy, coeffs_list))
         else:
             opt.domain, coeffs_list = construct_domain(coeffs_list, opt=opt)
     else:
