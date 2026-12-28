@@ -63,7 +63,7 @@ def find_simple_recurrence_vector(l):
     ...    order = len(coeffs)
     ...    offset = next(i for i, value in enumerate(values) if value)
     ...    initial = values[offset:offset + order]
-    ...    return linrec(coeffs, initial, n - offset)
+    ...    return values[n] if n < len(values) else linrec(coeffs, initial, n - offset)
     ...
     >>> print(guess_nth([0,1,1,2,3,5,8],10))
     55
