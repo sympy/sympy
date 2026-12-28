@@ -909,3 +909,14 @@ def test_issue_31034():
     z = sqrt(3 + 2*sqrt(2)) - 1 - sqrt(2)
     assert exp(I*z).evalf() == 1.0
     assert (2**(I*z)).evalf() == 1.0
+
+
+def test_issue_31017_c12():
+    from sympy import ceiling, exp_polar, floor, hyper, integrate
+    expr = S.Half - 3*exp_polar(I*pi)/2
+    assert NS(floor(expr), 15) == '2.00000000000000'
+    assert NS(ceiling(expr), 15) == '2.00000000000000'
+    assert floor(expr + I*expr).evalf() == Float(2) + Float(2)*I
+    x = Symbol('x')
+    res = integrate(-sqrt(-x)*sqrt(-x**3 - 2)/x, (x, -3, -1))
+    assert res.has(hyper)
