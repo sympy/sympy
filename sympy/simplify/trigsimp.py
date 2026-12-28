@@ -1257,7 +1257,7 @@ def _futrig(e):
     """Helper for futrig."""
     from sympy.simplify.fu import (
         TR1, TR2, TR3, TR2i, TR10, L, TR10i,
-        TR8, TR6, TR15, TR16, TR111, TR5, TRmorrie, TR11, _TR11, TR14, TR22,
+        TR8, TR6, TR15, TR16, TR111, TR5, TRmorrie, TR11, _TR11, _TR11i, TR14, TR22,
         TR12)
 
     if not e.has(TrigonometricFunction):
@@ -1293,6 +1293,7 @@ def _futrig(e):
         [identity, lambda x: _eapply(_mexpand, x, trigs)],
         TR10i,  # sin-cos products > sin-cos of sums
         TRmorrie,
+        _TR11i,
         [identity, TR8],  # sin-cos products -> sin-cos of sums
         [identity, lambda x: TR2i(TR2(x))],  # tan -> sin-cos -> tan
         [

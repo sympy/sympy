@@ -578,3 +578,26 @@ def test_trigsimp_inverse():
             assert angle_inverted != angle  # assures simplification happened
             assert sin(angle_inverted) == trigsimp(sin(angle))
             assert cos(angle_inverted) == trigsimp(cos(angle))
+
+
+def test_issue_26835():
+    a, b, c, d = symbols('a b c d', real=True)
+    k = Symbol('k', integer=True)
+    p = Symbol('p')
+    A, B = symbols('A B', commutative=False)
+
+    assert simplify(2*sin(a/2)*cos(a/2)*cos(b)*cos(c)) == sin(a)*cos(b)*cos(c)
+    assert trigsimp(2*sin(a/2)*cos(a/2)*cos(b)*cos(c)) == sin(a)*cos(b)*cos(c)
+    assert trigsimp(2*sin(a/2)*cos(a/2)*cos(b)*cos(c), method='fu') == sin(a)*cos(b)*cos(c)
+    assert trigsimp(2*sin(a/2)*cos(a/2)*cos(b)) == sin(a)*cos(b)
+    assert simplify(2*sin(a/2)*cos(a/2)*cos(b)) == sin(a)*cos(b)
+    assert trigsimp(2*sin(a/2)*cos(a/2)*cos(b)*cos(c)*cos(d)) == sin(a)*cos(b)*cos(c)*cos(d)
+    assert trigsimp(4*sin(a/2)*cos(a/2)*sin(b/2)*cos(b/2)*cos(c)) == sin(a)*sin(b)*cos(c)
+    assert trigsimp(4*sin(a/2)**2*cos(a/2)**2*cos(b)*cos(c)) == sin(a)**2*cos(b)*cos(c)
+    assert trigsimp(1/(2*sin(a/2)*cos(a/2)*cos(b)*cos(c))) == 1/(sin(a)*cos(b)*cos(c))
+    assert trigsimp(2*sinh(a/2)*cosh(a/2)*cosh(b)*cosh(c)) == sinh(a)*cosh(b)*cosh(c)
+    assert trigsimp(2*sin(a/2 + b)*cos(a/2 + b)*cos(c)*cos(d)) == sin(a + 2*b)*cos(c)*cos(d)
+    assert trigsimp(2*sin(a/2)*cos(a/2)*cos(b)*cos(c)*A*B) == sin(a)*cos(b)*cos(c)*A*B
+    assert trigsimp(sin(a/2)**k*cos(a/2)**k*cos(b)*cos(c)) == (sin(a)/2)**k*cos(b)*cos(c)
+    assert trigsimp(sin(a/2)**p*cos(a/2)**p*cos(b)*cos(c)) == sin(a/2)**p*cos(a/2)**p*cos(b)*cos(c)
+    assert trigsimp(sin(a/2)**3*cos(a/2)*cos(b)*cos(c)) == sin(a/2)**3*cos(a/2)*cos(b)*cos(c)
