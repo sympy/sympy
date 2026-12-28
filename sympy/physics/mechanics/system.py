@@ -557,8 +557,8 @@ class System(MethodBase):
             independent = [independent] * len(new_coords)
         elif len(independent) != len(new_coords):
             raise ValueError(
-                "The number of independence flags must match "
-                "the number of coordinates."
+                f"The number of independent flags must match "
+                f"the number of {coord_type}."
             )
         for coord, indep in zip(new_coords, independent):
             if indep:
