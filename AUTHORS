@@ -4,7 +4,7 @@ those who explicitly didn't want to be mentioned. People with a * next
 to their names are not found in the metadata of the git history. This
 file is generated automatically by running `./bin/authors_update.py`.
 
-There are a total of 1585 authors.
+There are a total of 1586 authors.
 
 Ondřej Čertík <ondrej@certik.cz>
 Fabian Pedregosa <fabian@fseoane.net>
@@ -1592,3 +1592,4 @@ Hardik Kaurani <hardikkaurani1@gmail.com>
 Cypher-Monarch <monarchcypher@gmail.com>
 Tushar Verma <thetusharverma2505@gmail.com>
 Jaya Prajapati <jayaprajapati8755@gmail.com>
+vaishnavi-sampeta <vaishnavisampeta789@gmail.com>

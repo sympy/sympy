@@ -135,6 +135,15 @@ its documentation below includes examples for direct calls, integration
 callbacks, and expressions returned by
 :py:func:`sympy.simplify.cse_main.cse`.
 
+Usage::
+
+    >>> from sympy.printing.llvmjitcode import llvm_callable
+    >>> from sympy.abc import x
+    >>> expr = x**2 + x + 1
+    >>> f = llvm_callable([x], expr) # doctest: +SKIP
+    >>> f(2.0) # doctest: +SKIP
+    7.0
+
 .. automodule:: sympy.printing.llvmjitcode
    :members:
 
