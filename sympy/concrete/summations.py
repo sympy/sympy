@@ -1419,7 +1419,8 @@ def eval_sum_hyper(f, i_a_b):
 
     if b != S.Infinity:
         if a is S.NegativeInfinity:
-            return _eval_sum_hyper_inf(f.subs(i, -i), i, -b, old_sum)
+            j = Dummy(i.name, integer=i.is_integer, real=i.is_real)
+            return _eval_sum_hyper_inf(f.subs(i, -j), j, -b, old_sum)
         else:
             n_illegal = lambda x: sum(x.count(_) for _ in _illegal)
             had = n_illegal(f)
