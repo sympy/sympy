@@ -132,7 +132,7 @@ def test_beam_transformation_precision():
 
     p = BeamParameter(1, 1, z_r=2, n=2)
     assert FreeSpace(0)*p == p
-    assert (ThinLens(2)*p).q == (-6 + 8*I)/5
+    assert (ThinLens(2)*p).q == -Rational(6, 5) + 8*I/5
     assert isinstance(ThinLens(2).apply_beam(p, ndig=15).z, Float)
     assert ThinLens(2).apply_beam(p, ndig=None).n == 2
     m = RayTransferMatrix(1, I, 1, 2)
@@ -173,7 +173,7 @@ def test_beam_refraction():
     m1 = RayTransferMatrix(1, 0, 0, -2)
     m2 = RayTransferMatrix(1, 0, 0, -3)
     assert (m2*(m1*p)).n == ((m2*m1)*p).n == Rational(1, 3)
-    assert (RayTransferMatrix(1, I, 1, 2)*p).n == (4 + 2*I)/5
+    assert (RayTransferMatrix(1, I, 1, 2)*p).n == Rational(4, 5) + 2*I/5
     assert (RayTransferMatrix(1, 0, 0, 0)*p).n == zoo
 
     assert (ThinLens(2.0)*p).n == 2

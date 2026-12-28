@@ -69,7 +69,7 @@ def test_curve_normalized():
     assert n(2) == c(8)  # normalization does not restrict evaluation to [0,1]
 
     c = Curve((s, 2*s), (s, -3, -1))
-    assert c.normalized == Curve((2*s - 3, 4*s - 6), (s, 0, 1))
+    assert c.normalized == Curve((2*s - 3, 2*(2*s - 3)), (s, 0, 1))
 
     c = Curve((s, s**2), (s, Rational(1, 3), Rational(1, 2)))
     assert c.normalized(S.Half) == Point(Rational(5, 12), Rational(25, 144))
