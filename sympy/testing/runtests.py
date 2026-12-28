@@ -239,7 +239,7 @@ def run_in_subprocess_with_hash_randomization(
 
     hash_seed = os.getenv("PYTHONHASHSEED")
     if not hash_seed:
-        os.environ["PYTHONHASHSEED"] = str(random.randrange(2**32))
+        os.environ["PYTHONHASHSEED"] = str(random.randrange(1, 2**32))
     else:
         if not force:
             return False
@@ -2217,9 +2217,14 @@ class PyTestReporter(Reporter):
             self.write("random seed:        %d\n" % seed)
         from sympy.utilities.misc import HASH_RANDOMIZATION
         self.write("hash randomization: ")
-        hash_seed = os.getenv("PYTHONHASHSEED") or '0'
-        if HASH_RANDOMIZATION and (hash_seed == "random" or int(hash_seed)):
-            self.write("on (PYTHONHASHSEED=%s)\n" % hash_seed)
+        hash_seed = os.getenv("PYTHONHASHSEED")
+        if HASH_RANDOMIZATION:
+            if hash_seed == "random" or (
+                hash_seed and hash_seed.isdigit() and int(hash_seed)
+            ):
+                self.write("on (PYTHONHASHSEED=%s)\n" % hash_seed)
+            else:
+                self.write("on (unknown seed)\n")
         else:
             self.write("off\n")
         if self._split:

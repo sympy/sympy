@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+from contextlib import redirect_stdout
+from io import StringIO
 import os
 from doctest import ELLIPSIS, NORMALIZE_WHITESPACE
+from unittest.mock import patch
 
-from sympy.testing.runtests import SymPyOutputChecker, convert_to_native_paths
+import sympy.utilities.misc as misc
+from sympy.testing.runtests import (
+    PyTestReporter,
+    SymPyOutputChecker,
+    convert_to_native_paths,
+)
 
 
 def test_convert_to_native_paths():
@@ -56,3 +64,42 @@ def test_sympy_output_checker_ellipsis():
     # With an ellipsis, visible floats must match exactly.
     assert not checker.check_output(
         'f(1.0, ..., 2.0)', 'f(1.000001, x, 2.0)', ELLIPSIS)
+
+
+class _EncodedStringIO(StringIO):
+    encoding = "utf-8"
+
+
+def _get_hash_randomization_line(hash_randomization, env_seed):
+    reporter = PyTestReporter(colors=False)
+    buf = _EncodedStringIO()
+    env = {} if env_seed is None else {"PYTHONHASHSEED": env_seed}
+    with patch.object(misc, "HASH_RANDOMIZATION", hash_randomization):
+        with patch.dict(os.environ, env, clear=True):
+            with redirect_stdout(buf):
+                reporter.start()
+    for line in buf.getvalue().splitlines():
+        if line.startswith("hash randomization:"):
+            return line
+    raise AssertionError("hash randomization line not found")
+
+
+def test_hash_randomization_reporting():
+    assert (
+        _get_hash_randomization_line(True, None)
+        == "hash randomization: on (unknown seed)"
+    )
+    assert (
+        _get_hash_randomization_line(True, "0")
+        == "hash randomization: on (unknown seed)"
+    )
+    assert (
+        _get_hash_randomization_line(True, "42")
+        == "hash randomization: on (PYTHONHASHSEED=42)"
+    )
+    assert (
+        _get_hash_randomization_line(True, "random")
+        == "hash randomization: on (PYTHONHASHSEED=random)"
+    )
+    assert _get_hash_randomization_line(False, "0") == "hash randomization: off"
+    assert _get_hash_randomization_line(False, None) == "hash randomization: off"
