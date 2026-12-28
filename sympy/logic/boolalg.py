@@ -80,8 +80,9 @@ class Boolean(Basic):
 
     if TYPE_CHECKING:
         from sympy.sets.sets import Set
+        from typing import Self
 
-        def __new__(cls, *args: Basic | complex) -> Boolean:
+        def __new__(cls, *args: Basic | complex) -> Self:
             ...
 
         def __bool__(self) -> bool:
