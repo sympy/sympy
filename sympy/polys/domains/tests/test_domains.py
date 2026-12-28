@@ -980,6 +980,13 @@ def test_PolynomialRing_from_FractionField():
     assert R.to_domain().from_FractionField(h, F.to_domain()) == X**2 + Y**2
 
 
+def test_PolynomialRing_from_ground_FractionField():
+    K = QQ.frac_field(z)
+    R = K.poly_ring(x, y)
+    a = K.from_sympy(1/z)
+    assert R.convert(a, K) == R({(0, 0): a})
+
+
 def test_FractionField_from_PolynomialRing():
     R, x,y = ring("x,y", QQ)
     F, X,Y = field("x,y", ZZ)

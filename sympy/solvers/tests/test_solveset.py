@@ -1541,6 +1541,9 @@ def test_conditionset():
     assert solveset(x + sin(x) > 1, x, domain=S.Reals
         ).dummy_eq(ConditionSet(x, x + sin(x) > 1, S.Reals))
 
+    assert solveset(cos(x) >= 0, x, domain=S.Reals
+        ).dummy_eq(ConditionSet(x, cos(x) >= 0, S.Reals))
+
     assert solveset(Eq(sin(Abs(x)), x), x, domain=S.Reals
         ).dummy_eq(ConditionSet(x, Eq(-x + sin(Abs(x)), 0), S.Reals))
 

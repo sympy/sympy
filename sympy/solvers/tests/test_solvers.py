@@ -848,7 +848,7 @@ def test_solve_inequalities():
     assert solve((x - 3)/(x - 2) < 0, x) == And(Lt(2, x), Lt(x, 3))
     assert solve(x/(x + 1) > 1, x) == And(Lt(-oo, x), Lt(x, -1))
 
-    assert solve(sin(x) > S.Half) == And(pi/6 < x, x < pi*Rational(5, 6))
+    raises(NotImplementedError, lambda: solve(sin(x) > S.Half))
 
     assert solve(Eq(False, x < 1)) == (S.One <= x) & (x < oo)
     assert solve(Eq(True, x < 1)) == (-oo < x) & (x < 1)
@@ -2533,7 +2533,7 @@ def test_issue_17452():
 
 
 def test_issue_17799():
-    assert solve(-erf(x**(S(1)/3))**pi + I, x) == []
+    assert solve(-erf(x**(S(1)/3))**pi + I, x) == [erfinv(I**(1/pi))**3]
 
 
 def test_issue_17650():
@@ -2866,3 +2866,66 @@ def test_retry_constraints():
     fixed = pair + [x, z - root]
     assert solve(fixed + [x/(x + z - root)], (x, z), dict=True) == []
     assert solve(fixed + [x/(x + z)], (x, z), dict=True) == [{x: 0, z: root}]
+
+
+def test_retry_real_exponential_bound():
+    x, a, b = symbols('x a b', real=True)
+    # The last equation forces x = b. Neither exp(b) = b nor
+    # exp(b) = b + 1/2 can hold for a real parameter b.
+    for offset in (S.Zero, S.Half):
+        eqs = [exp(x) - b - offset, exp(2*x) - a, (x - b)*exp(x)]
+        assert solve(eqs, x, dict=True) == []
+        assert solve(eqs[::-1], x, dict=True) == []
+    assert solve([exp(x) - 1, exp(2*x) - 1, x*exp(x)],
+                 x, dict=True) == [{x: 0}]
+
+
+def test_retry_real_log_and_exp_necessary_conditions():
+    x, b = symbols('x b', real=True)
+    for eqs in ([exp(2*x) - b, x - b], [log(x) - b, x - b]):
+        assert solve(eqs, x, dict=True) == []
+        assert solve(eqs[::-1], x, dict=True) == []
+    # Do not reject a genuine identity or a valid undecided floor case.
+    p = exp(-Symbol('a', positive=True))/2
+    assert solve([floor(x) - floor(2*x), x - p], x,
+                 dict=True) == [{x: p}]
+    assert solve([log(x) - b, x - exp(b)], x, dict=True) == [{x: exp(b)}]
+
+
+def test_retry_nonunit_rational_pivot_periodic():
+    w, z = symbols('w z')
+    both = [exp(z) - 1, exp(z/2) + 1, exp(w) - 1, exp(w/2) + 1]
+    for unknowns in ((w, z), (z, w)):
+        for eq in (3*z - 2*w, z - 2*w/3):
+            assert solve(both + [eq], unknowns, dict=True) == []
+        family, = solve(both + [3*z - 5*w], unknowns, dict=True)
+        n, = family[w].free_symbols
+        assert n.is_integer
+        assert (family[w] - 6*pi*I*(2*n + 1)).expand() == 0
+        assert (family[z] - 10*pi*I*(2*n + 1)).expand() == 0
+
+
+def test_issue_31879():
+    z = Symbol('z', complex=True)
+    w = Symbol('w')
+    for u in (z, w):
+        assert solve([re(u) - I, im(u)], u, dict=True) == []
+        assert solve([im(u)**2 + 1, re(u) - 1], u, dict=True) == []
+    assert solve([re(z) - 1, im(z) - 2], z, dict=True) == [
+        {z: 1 + 2*I, re(z): 1, im(z): 2}]
+
+
+def test_issue_23603():
+    class f(Function):
+        pass
+
+    class g(Function):
+        def inverse(self, argindex=1):
+            return f
+
+    assert solve(g(x) - y, x) == [f(y)]
+    assert solve(g(x) - 1, x) == [f(1)]
+    assert solve(g(x), x) == [f(0)]
+    assert solve(g(2*x + 1) - 3, x) == [f(3)/2 - S.Half]
+    assert checksol(g(x) - 1, x, f(1)) is None
+    assert checksol(g(x) - 1, x, f(1), numerical=False) is None

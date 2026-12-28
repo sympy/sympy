@@ -775,10 +775,16 @@ def is_convex(f, *syms, domain=S.Reals):
     var = syms[0]
     if any(s in domain for s in singularities(f, var)):
         return False
-    condition = f.diff(var, 2) < 0
-    if solve_univariate_inequality(condition, var, False, domain):
-        return False
-    return True
+    second_derivative = f.diff(var, 2)
+    try:
+        return not solve_univariate_inequality(
+            second_derivative < 0, var, False, domain)
+    except NotImplementedError:
+        curvature_range = function_range(second_derivative, var, domain)
+        if (curvature_range is not S.EmptySet
+                and curvature_range.inf.is_extended_negative is True):
+            return False
+        raise
 
 
 def stationary_points(f, symbol, domain=S.Reals):

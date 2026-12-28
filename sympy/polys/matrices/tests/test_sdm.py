@@ -457,3 +457,10 @@ def test_SDM_is_lower():
             ).transpose()
     assert A.is_lower() is True
     assert B.is_lower() is False
+
+def test_SDM_vstack_does_not_change_inputs():
+    A = SDM({0: {0: ZZ(1)}}, (1, 1), ZZ)
+    B = SDM({0: {0: ZZ(2)}}, (1, 1), ZZ)
+    C = A.vstack(B)
+    C[1][0] = ZZ(99)
+    assert B == SDM({0: {0: ZZ(2)}}, (1, 1), ZZ)

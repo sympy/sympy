@@ -356,7 +356,11 @@ def checksol(f, symbol, sol=None, **flags):
             val_n = val.n(18).n(12, chop=True)
             if val_n is S.NaN:
                 return False
-            return (abs(val_n) < 1e-9) is S.true
+            is_zero = abs(val_n) < 1e-9
+            if is_zero is S.true:
+                return True
+            if is_zero is S.false:
+                return False
 
     if flags.get('warn', False):
         warnings.warn("\n\tWarning: could not verify solution %s." % sol)
@@ -1269,6 +1273,9 @@ def solve(f, *symbols, **flags):
         got_None = []  # solutions for which one or more symbols gave None
         no_False = []  # solutions for which no symbols gave False
         for sol in solution:
+            if any(isinstance(k, (re, im)) and val.is_extended_real is False
+                  for k, val in sol.items()):
+               continue
             v = fuzzy_and(check_assumptions(val, **symb.assumptions0)
                           for symb, val in sol.items())
             if v is False:
@@ -1808,6 +1815,7 @@ def _zero_product_core(expr, symbols):
 def _retry_system(exprs, symbols, dens, **flags):
     """Rebuild a failed subsystem without inverting the input equations."""
     from sympy.solvers.solveset import solveset
+    from sympy.solvers.inequalities import reduce_inequalities
 
     pending = [_zero_product_core(e, symbols) for e in exprs]
     free = list(symbols)
@@ -1829,6 +1837,11 @@ def _retry_system(exprs, symbols, dens, **flags):
                 continue
             pivot = next((s for s in reversed(free)
                           if poly.coeff_monomial(s) in (S.One, S.NegativeOne)), None)
+            if pivot is None:
+                # A nonzero rational pivot also preserves the solution set.
+                pivot = next((s for s in reversed(free)
+                              if poly.coeff_monomial(s).is_Rational
+                              and poly.coeff_monomial(s) != 0), None)
             if pivot is not None:
                 assign(pivot, -e.subs(pivot, 0)/poly.coeff_monomial(pivot))
                 break
@@ -1886,6 +1899,27 @@ def _retry_system(exprs, symbols, dens, **flags):
             c, f = term.as_coeff_Mul()
             if f.is_Function and not (e - term).has(f):
                 value = (term - e)/c
+                # exp(t) = v and log(v) = t, for real t and v, both
+                # imply v > 0 and v >= 1 + t. Only inconsistency of these
+                # necessary conditions is grounds for rejection.
+                if f.func in (exp, log):
+                    t, v = ((f.args[0], value) if f.func is exp
+                            else (value, f.args[0]))
+                    if t.is_real and v.is_real:
+                        if v.is_nonpositive or (1 + t - v).is_positive:
+                            return False, []
+                        params = t.free_symbols | v.free_symbols
+                        if len(params) == 1:
+                            param = next(iter(params))
+                            if param.is_real:
+                                pt, pv = t.as_poly(param), v.as_poly(param)
+                                if (pt is not None and pv is not None
+                                        and pt.is_linear and pv.is_linear
+                                        and (pt.domain.is_QQ or pt.domain.is_ZZ)
+                                        and (pv.domain.is_QQ or pv.domain.is_ZZ)):
+                                    if reduce_inequalities(
+                                            [v > 0, v >= 1 + t], param) is S.false:
+                                        return False, []
                 if any(q.subs(f, value).is_zero is False
                        for q in residues if q != e):
                     return False, []
