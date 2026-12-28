@@ -1521,3 +1521,16 @@ def test_issue_30599():
         matches = find_substitutions(scaled, x, u)
         assert matches
         assert any(coeff.has(n) for _, coeff, _ in matches)
+
+
+def test_issue_30599_extraction_robustness():
+    # Content extraction must not abort substitution discovery on
+    # coefficients that are not valid polynomial generators, and must stay
+    # sparse for high-degree numerators instead of densifying them.
+    u = Dummy('u')
+    p = Piecewise((a, a > 0), (1, True))
+    matches = find_substitutions(exp(x)/(1 + p*exp(x)), x, u)
+    assert matches
+
+    matches = find_substitutions(exp(x)*(1 + a*exp(100000*x)), x, u)
+    assert matches
