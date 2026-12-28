@@ -40,7 +40,7 @@ from sympy.core.add import Add
 from sympy.core.basic import Basic
 from sympy.core.cache import cacheit
 from sympy.core.containers import Dict
-from sympy.core.function import Derivative, expand, expand_mul, expand_trig
+from sympy.core.function import AppliedUndef, Derivative, expand, expand_mul, expand_trig
 from sympy.core.logic import fuzzy_not
 from sympy.core.mul import Mul
 from sympy.core.numbers import Integer, Number, E, Rational
@@ -1304,8 +1304,8 @@ def find_substitutions(integrand, symbol, u_var):
         # the cot substitution keep their current form. The content is
         # collected sparsely from the expanded terms, since a dense
         # coefficient list grows with the degree. Coefficients that are not
-        # valid polynomial generators (Piecewise, noncommutative symbols) are
-        # skipped instead of failing inside gcd_list.
+        # valid polynomial generators (Piecewise, noncommutative symbols or
+        # applied functions) are skipped instead of failing inside gcd_list.
         coeff, rest = substituted.as_independent(u_var, as_Add=False)
         if rest.free_symbols - {u_var} and rest.is_rational_function(u_var):
             num, den = rest.as_numer_denom()
@@ -1313,9 +1313,9 @@ def find_substitutions(integrand, symbol, u_var):
                           for term in Add.make_args(num.expand())]
             den_coeffs = [term.as_independent(u_var)[0]
                           for term in Add.make_args(den.expand())]
-            if all(s.is_commutative and not c.has(Piecewise)
+            if all(a.is_commutative is not False and not c.has(Piecewise)
                    for c in num_coeffs + den_coeffs
-                   for s in c.free_symbols):
+                   for a in c.atoms(Symbol, AppliedUndef)):
                 num_content = _content(num_coeffs)
                 den_content = _content(den_coeffs)
                 extra = (num_content / den_content).cancel()

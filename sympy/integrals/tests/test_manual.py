@@ -1543,3 +1543,10 @@ def test_issue_30599_extraction_robustness():
     assert matches
     matches = find_substitutions(exp(x)*(a**100000000*exp(x) + 1), x, u)
     assert matches
+
+    # A noncommutative applied function is not visible through free_symbols
+    G = Function('G', commutative=False)
+    matches = find_substitutions(exp(x)*(G(a)*exp(x) + G(a)), x, u)
+    assert matches
+    F = manualintegrate(exp(x)*(G(a)*exp(x) + G(a)), x)
+    assert F == (exp(x)*G(a) + G(a))**2*G(a)**(-1)/2
