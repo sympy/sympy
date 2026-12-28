@@ -52,9 +52,9 @@ def solve_poly_system(seq, *gens, strict=False, **args):
         generators of the equations in seq for which we want the
         solutions
     strict: a boolean (default is False)
-        if strict is True, NotImplementedError will be raised if
-        the solution is known to be incomplete (which can occur if
-        not all solutions are expressible in radicals)
+        If True, raise UnsolvableFactorError if the solution is known
+        to be incomplete (for example, if some roots cannot be
+        expressed in radicals).
     args: Keyword arguments
         Special options for solving the equations.
 
@@ -93,14 +93,14 @@ def solve_poly_system(seq, *gens, strict=False, **args):
 
         if all(i <= 2 for i in f.degree_list() + g.degree_list()):
             try:
-                return solve_biquadratic(f, g, opt)
+                return solve_biquadratic(f, g, opt, strict=strict)
             except SolveFailed:
                 pass
 
     return solve_generic(polys, opt, strict=strict)
 
 
-def solve_biquadratic(f, g, opt):
+def solve_biquadratic(f, g, opt, *, strict=False):
     """Solve a system of two bivariate quadratic polynomial equations.
 
     Parameters
@@ -112,6 +112,8 @@ def solve_biquadratic(f, g, opt):
         Second Equation
     opt: an Options object
         For specifying keyword arguments and generators
+    strict: bool, optional
+        Raise UnsolvableFactorError if roots cannot be found completely.
 
     Returns
     =======
@@ -155,10 +157,10 @@ def solve_biquadratic(f, g, opt):
         raise SolveFailed
 
     p = Poly(p, x, expand=False)
-    p_roots = [rcollect(expr, y) for expr in roots(p).keys()]
+    p_roots = [rcollect(expr, y) for expr in roots(p, strict=strict).keys()]
 
     q = q.ltrim(-1)
-    q_roots = list(roots(q).keys())
+    q_roots = list(roots(q, strict=strict).keys())
 
     solutions = [(p_root.subs(y, q_root), q_root) for q_root, p_root in
                  itertools.product(q_roots, p_roots)]
@@ -201,8 +203,8 @@ def solve_generic(polys, opt, strict=False):
     opt: an Options object
         For specifying keyword arguments and generators
     strict: a boolean
-        If strict is True, NotImplementedError will be raised if the solution
-        is known to be incomplete
+        If True, raise UnsolvableFactorError if the solution is known
+        to be incomplete.
 
     Returns
     =======
