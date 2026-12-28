@@ -250,7 +250,12 @@ def test_add_coordinates_independent_length():
     q1, q2, q3 = dynamicsymbols("q1 q2 q3")
     system = System()
 
+    # Mismatched lengths should raise ValueError
     raises(
         ValueError,
         lambda: system.add_coordinates(q1, q2, q3, independent=[True, False]),
     )
+
+    # Iterator-based independence flags should still work
+    system = System()
+    system.add_coordinates(q1, q2, independent=iter([True, False]))

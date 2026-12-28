@@ -555,11 +555,12 @@ class System(MethodBase):
         coords_ind, coords_dep = old_coords_ind[:], old_coords_dep[:]
         if not iterable(independent):
             independent = [independent] * len(new_coords)
-        elif len(independent) != len(new_coords):
-            raise ValueError(
-                f"The number of independent flags must match "
-                f"the number of {coord_type}."
-            )
+        else:
+            if len(list(independent)) != len(new_coords):
+                raise ValueError(
+                    f"The number of independent flags must match "
+                    f"the number of {coord_type}."
+                )
         for coord, indep in zip(new_coords, independent):
             if indep:
                 coords_ind.append(coord)
