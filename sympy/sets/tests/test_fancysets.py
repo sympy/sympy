@@ -1012,6 +1012,8 @@ def test_Range_symbolic_step_canonicalization():
 
     n, m = symbols('n m', integer=True)
     assert Range(n, m + n - 3, -3).subs(m, 1) == Range(n, n - 3, -3)
+    assert Range(x, x + 2*m, 2).subs(m, 3) == Range(x, x + 6, 2)
+    assert Range(x, x + 2*m + 1, 2).subs(m, -1) == Range(0, 0, 1)
 
 
 def test_issue_18400():
