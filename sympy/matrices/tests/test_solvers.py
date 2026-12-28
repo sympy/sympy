@@ -1,7 +1,10 @@
 from __future__ import annotations
+
+from decimal import Decimal
+
 import pytest
 from sympy.core.function import expand_mul
-from sympy.core.numbers import (I, Rational)
+from sympy.core.numbers import (Float, I, Rational)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.core.sympify import sympify
@@ -642,10 +645,8 @@ def test_cramer_solve_errors(det_method):
     raises(NonInvertibleMatrixError, lambda: A.cramer_solve(b, det_method=det_method))
 
     # Callable det_method returning Decimal
-    from decimal import Decimal
     A_dec = Matrix([[2]])
     b_dec = Matrix([4])
-    from sympy.core.numbers import Float
     sol_dec = A_dec.cramer_solve(b_dec, det_method=lambda m: Decimal(int(m.det())))
     assert sol_dec == Matrix([Float(2.0)])
     A_dec_zero = Matrix([[0]])
