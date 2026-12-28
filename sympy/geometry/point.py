@@ -324,21 +324,13 @@ class Point(GeometryEntity):
 
         if len(args) == 0:
             return -1
-        # make sure we're genuinely points
+        # make sure we're genuinely working with uniform Points
         # and translate every point to the origin
         points = Point._normalize_dimension(*[Point(i) for i in args])
         origin = points[0]
-        points = [i - origin for i in points[1:]]
-
-        def is_zero(x):
-            if x.is_Rational or not x.is_number:
-                return x.is_zero
-            if not x.has(Float, Function) and x.is_algebraic is True:
-                return x.is_zero
-            return abs(x.n(2)) < 1e-12
-
-        m = Matrix([i.args for i in points])
-        return m.rank(iszerofunc=is_zero)
+        m = Matrix([[x - y for x, y in zip(p, origin)]
+                    for p in points[1:]])
+        return m.rank()
 
     @property
     def ambient_dimension(self):
