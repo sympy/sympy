@@ -6,6 +6,7 @@ relation eval(srepr(expr))=expr holds in an appropriate environment.
 """
 
 from __future__ import annotations
+from cmath import isfinite
 from typing import Any
 
 from sympy.core.basic import Basic
@@ -24,8 +25,10 @@ def _printable_function_arg(value):
     if isinstance(value, dict):
         return all(_printable_function_arg(item)
                    for pair in value.items() for item in pair)
+    if isinstance(value, (float, complex)):
+        return isfinite(value)
     return value is None or isinstance(value, (
-        Basic, FunctionClass, str, bytes, int, float, complex, range))
+        Basic, FunctionClass, str, bytes, int, range))
 
 
 class ReprPrinter(Printer):

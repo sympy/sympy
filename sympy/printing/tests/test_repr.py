@@ -103,6 +103,21 @@ def test_Function_keywords():
         assert eval(srepr(f), ENV) == f
 
 
+def test_Function_numeric_keywords():
+    for tag in (float('inf'), float('-inf'), float('nan'),
+                complex(1, float('inf')), complex(float('nan'), 2),
+                (1, frozenset({float('inf')}))):
+        f = Function('f', tag=tag, nargs=1)
+        expected = Function('f', nargs=1)
+        assert eval(srepr(f), ENV) == expected
+        assert eval(srepr(f(x)), ENV) == expected(x)
+
+    for tag in (1.5, 1 + 2j):
+        f = Function('f', tag=tag)
+        assert eval(srepr(f), ENV) == f
+        assert eval(srepr(f(x)), ENV) == f(x)
+
+
 def test_implemented_function():
     f = implemented_function('f', lambda t: t + 1)
     assert srepr(f) == "Function('f')"
