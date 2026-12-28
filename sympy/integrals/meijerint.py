@@ -39,7 +39,7 @@ from sympy.core.function import (expand, expand_mul, expand_power_base,
                                  expand_trig, DefinedFunction, Function)
 from sympy.core.mul import Mul
 from sympy.core.intfunc import ilcm
-from sympy.core.numbers import Rational, pi
+from sympy.core.numbers import Float, Rational, pi
 from sympy.core.relational import Eq, Ne, _canonical_coeff
 from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.symbol import Dummy, symbols, Wild, Symbol
@@ -1649,7 +1649,6 @@ def _rewrite2(f, x):
             if cond != False:
                 return fac, po, g1[0], g2[0], cond
 
-
 def _integrate_affine_power(f, x):
     """Integrate a polynomial times a rational affine power."""
     if not f.is_Mul:
@@ -1660,7 +1659,7 @@ def _integrate_affine_power(f, x):
     for i, power in enumerate(factors):
         base, r = power.as_base_exp()
 
-        if not r.is_Rational or r.is_Integer or r.is_negative is not True:
+        if not r.is_Rational or r.is_Integer:
             continue
 
         linear = base.as_poly(x)
@@ -1673,6 +1672,9 @@ def _integrate_affine_power(f, x):
         if not (a.is_Rational and b.is_Rational):
             continue
 
+        if r > 0 and not a and b > 0:
+            continue
+
         if b == 0:
             continue
 
@@ -1683,10 +1685,17 @@ def _integrate_affine_power(f, x):
 
         u = Dummy('u')
 
-        q = p.subs(x, (u - a)/b).as_poly(u)
+        q = p.subs(x, (u - a)/b).as_poly(u, domain='EX')
 
         if q is None:
             continue
+
+        if r > 0 and not p.has(Float):
+            coeff = Add(*(
+                c * base**(k + 1) / (b * (r + k + 1))
+                for (k,), c in q.terms()
+            ))
+            return power * coeff.expand()
 
         return Add(*(
             c * base**(r + k + 1) / (b * (r + k + 1))
@@ -1694,7 +1703,6 @@ def _integrate_affine_power(f, x):
         ))
 
     return None
-
 
 def meijerint_indefinite(f, x):
     """

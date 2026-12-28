@@ -2510,3 +2510,23 @@ def test_integrate_affine_fractional_power():
     assert simplify(re(result)) == 0
     assert simplify(im(result)) == oo
     assert simplify(result) == I*oo
+
+
+def test_affine_power_mixed_coefficients():
+    f = (10**20*(x + 1)*(7*x**2 - 11*x - 6) + 1.0)/sqrt(x + 1)
+
+    for opts in ({}, {'meijerg': True}):
+        assert integrate(f, (x, 0, 3), **opts) == 2.0
+
+
+def test_affine_power_positive_mixed_coefficients():
+    g = (10**20*(x + 1)*(9*x**2 - 17*x - 6) + 1.5)*sqrt(x + 1)
+
+    for opts in ({}, {'meijerg': True}):
+        assert integrate(g, (x, 0, 3), **opts) == 7.0
+
+
+def test_affine_power_positive_fractional_exponent():
+    for opts in ({}, {'meijerg': True}):
+        assert integrate(x*sqrt(1 - x), (x, -3, -2),
+                         **opts) == (24*sqrt(3) - 112)/15
