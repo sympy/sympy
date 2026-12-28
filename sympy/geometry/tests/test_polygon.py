@@ -421,6 +421,7 @@ def test_regular_polygon_uniform_scale():
 def test_regular_polygon_negative_scale():
     p = RegularPolygon((0, 0), 1, 3)
     q = p.scale(-1, -1)
+    assert q.rotation == pi/3
     assert q.area == p.area
     assert q.encloses_point(Point(Rational(3, 4), 0)) is False
 
@@ -428,6 +429,15 @@ def test_regular_polygon_negative_scale():
     q = p.scale(-2, -2, (1, 1))
     assert q.area == 4*p.area
     assert set(q.vertices) == {v.scale(-2, -2, (1, 1)) for v in p.vertices}
+
+
+def test_regular_polygon_negative_scale_symbolic_rotation():
+    theta = Symbol('theta', real=True)
+    p = RegularPolygon((0, 0), 1, 4, theta)
+    q = p.scale(-2, -2)
+    assert q.rotation == theta + pi
+    assert q.vertices == [v.scale(-2, -2) for v in p.vertices]
+    assert q.subs(theta, pi/6).rotation == pi/6
 
 
 def test_regular_polygon_symbolic_scale():

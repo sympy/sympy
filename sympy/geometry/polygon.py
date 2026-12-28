@@ -2002,7 +2002,8 @@ class RegularPolygon(Polygon):
 
         Nonzero uniform scaling preserves the vertex traversal direction.
         A negative uniform factor adds a half-turn about the scaled center.
-        For an even number of sides, this rotation just permutes the vertices.
+        Numerical rotations are reduced modulo ``2*pi/n``, so the starting
+        vertex may change.
 
         Examples
         ========
@@ -2022,8 +2023,7 @@ class RegularPolygon(Polygon):
         if x != y:
             return Polygon(*self.vertices).scale(x, y, pt)
         c, r, n, rot = self.args
-        if not n.is_even:
-            rot += Piecewise((pi, x < 0), (0, True))
+        rot += Piecewise((pi, x < 0), (0, True))
         return self.func(c.scale(x, y, pt), r*abs(x), n, rot)
 
     def reflect(self, line):
