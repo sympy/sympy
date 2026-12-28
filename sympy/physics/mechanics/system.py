@@ -555,12 +555,16 @@ class System(MethodBase):
         coords_ind, coords_dep = old_coords_ind[:], old_coords_dep[:]
         if not iterable(independent):
             independent = [independent] * len(new_coords)
-
-        if len(independent) != len(new_coords):
+        elif len(independent) != len(new_coords):
             raise ValueError(
-                "The number of independent flags must match "
+                "The number of independence flags must match "
                 "the number of coordinates."
             )
+        for coord, indep in zip(new_coords, independent):
+            if indep:
+                coords_ind.append(coord)
+            else:
+                coords_dep.append(coord)
         # Check types and duplicates
         current = {'coordinates': self.q_ind[:] + self.q_dep[:],
                    'speeds': self.u_ind[:] + self.u_dep[:],
