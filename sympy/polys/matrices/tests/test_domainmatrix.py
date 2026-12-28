@@ -1525,3 +1525,24 @@ def test_DomainMatrix_fflu():
     assert U == DM([[1, 2], [0, -2]], ZZ)
     di, d = D.inv_den()
     assert P.matmul(A).rmul(d) == L.matmul(di).matmul(U)
+
+
+
+
+def test_DomainMatrix_nullspace_EXRAW_issue_28212():
+    from sympy.core.numbers import E, pi
+    from sympy.core.sorting import default_sort_key
+    from sympy.functions.elementary.miscellaneous import sqrt
+    from sympy.matrices.dense import Matrix, eye
+
+    M = Matrix([[sqrt(2), pi], [sqrt(3), E]])
+    val = sorted(M.eigenvals().keys(), key=default_sort_key)[0]
+    dm = (M - val*eye(M.rows)).to_DM(extension=True)
+    assert dm.domain == EXRAW
+    ns = dm.nullspace()
+    assert ns.domain == EXRAW
+
+    dm_singular = DomainMatrix([[sqrt(2) + pi, E], [0, 0]], (2, 2), EXRAW)
+    ns_singular = dm_singular.nullspace()
+    assert ns_singular.domain == EXRAW
+    assert ns_singular.shape == (1, 2)

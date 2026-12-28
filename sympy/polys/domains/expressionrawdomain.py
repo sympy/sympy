@@ -52,6 +52,22 @@ class ExpressionRawDomain(Field, CharacteristicZero, SimpleDomain, ConjugateDoma
         """Returns a field associated with ``self``. """
         return self
 
+    def is_positive(self, a):
+        """Returns True if a is positive. """
+        return bool(a.is_positive)
+
+    def is_negative(self, a):
+        """Returns True if a is negative. """
+        return a.could_extract_minus_sign()
+
+    def is_nonpositive(self, a):
+        """Returns True if a is non-positive. """
+        return bool(a.is_nonpositive)
+
+    def is_nonnegative(self, a):
+        """Returns True if a is non-negative. """
+        return bool(a.is_nonnegative)
+
     def sum(self, items):
         return Add(*items)
 
