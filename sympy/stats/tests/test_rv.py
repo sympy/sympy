@@ -21,7 +21,7 @@ from sympy.stats import (Die, Normal, Exponential, FiniteRV, P, E, H, variance,
         random_symbols, sample, Geometric, factorial_moment, Binomial, Hypergeometric,
         DiscreteUniform, Poisson, characteristic_function, moment_generating_function,
         BernoulliProcess, Variance, Expectation, Probability, Covariance, covariance, cmoment,
-        moment, median)
+        moment, median, cdf, quantile)
 from sympy.stats.rv import (IndependentProductPSpace, rs_swap, Density, NamedArgsMixin,
         RandomSymbol, sample_iter, PSpace, is_random, RandomIndexedSymbol, RandomMatrixSymbol)
 from sympy.testing.pytest import raises, skip, warns_deprecated_sympy
@@ -30,6 +30,15 @@ from sympy.core.numbers import comp
 from sympy.stats.frv_types import BernoulliDistribution
 from sympy.core.symbol import Dummy
 from sympy.functions.elementary.piecewise import Piecewise
+
+def test_normal_evaluation_hints():
+    mu = Symbol('mu', real=True)
+    sigma = Symbol('sigma', positive=True)
+    Y = sigma*Normal('X', 0, 1) + mu
+
+    assert cdf(Y, meijerg=False)(mu) == S.Half
+    assert mu in quantile(Y, meijerg=False)(S.Half)
+
 
 def test_where():
     X, Y = Die('X'), Die('Y')
