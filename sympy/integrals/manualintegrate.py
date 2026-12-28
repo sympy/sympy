@@ -73,7 +73,6 @@ from .integrals import Integral
 from .rationaltools import ratint
 from sympy.logic.boolalg import And, Boolean
 from sympy.ntheory.factor_ import primefactors
-from sympy.polys.polyerrors import PolynomialError
 from sympy.polys.polytools import degree, factor_list, lcm_list, gcd_list, Poly
 from sympy.simplify.simplify import simplify
 from sympy.simplify.fu import sincos_to_sum
@@ -1271,26 +1270,24 @@ def find_substitutions(integrand, symbol, u_var):
         # numerator and denominator, and only when that content still
         # contains free symbols, so purely numeric factorizations such as
         # the cot substitution keep their current form. The content is
-        # collected sparsely from the expanded terms because Poly(...,
-        # u_var) would densify a numerator like 1 + a*u**1000000. Some
-        # coefficients (e.g. Piecewise) are not valid polynomial generators;
-        # skip the extraction rather than aborting substitution discovery.
+        # collected sparsely from the expanded terms, since a dense
+        # coefficient list grows with the degree. Piecewise coefficients are
+        # not valid polynomial generators, so the extraction is skipped for
+        # them instead of failing inside gcd_list.
         coeff, rest = substituted.as_independent(u_var, as_Add=False)
         if rest.free_symbols - {u_var} and rest.is_rational_function(u_var):
             num, den = rest.as_numer_denom()
-            try:
-                num_content = gcd_list([
-                    term.as_independent(u_var)[0]
-                    for term in Add.make_args(num.expand())])
-                den_content = gcd_list([
-                    term.as_independent(u_var)[0]
-                    for term in Add.make_args(den.expand())])
-            except PolynomialError:
-                return coeff, rest
-            extra = (num_content / den_content).cancel()
-            if extra.free_symbols:
-                coeff = (coeff * extra).cancel()
-                rest = (num / num_content).cancel() / (den / den_content).cancel()
+            num_coeffs = [term.as_independent(u_var)[0]
+                          for term in Add.make_args(num.expand())]
+            den_coeffs = [term.as_independent(u_var)[0]
+                          for term in Add.make_args(den.expand())]
+            if not any(c.has(Piecewise) for c in num_coeffs + den_coeffs):
+                num_content = gcd_list(num_coeffs)
+                den_content = gcd_list(den_coeffs)
+                extra = (num_content / den_content).cancel()
+                if extra.free_symbols:
+                    coeff = (coeff * extra).cancel()
+                    rest = (num / num_content).cancel() / (den / den_content).cancel()
         return coeff, rest
 
     def exp_subterms(term: Expr):
