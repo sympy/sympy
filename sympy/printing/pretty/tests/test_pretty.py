@@ -5305,6 +5305,16 @@ def test_pretty_prec():
     ]
 
 
+def test_pretty_float_exponent_bounds():
+    assert xpretty(1e10) == "10000000000.0"
+    assert xpretty(1e10, max=2) == "1.0e+10"
+    assert xpretty(-0.0, min=-2) == "-0.0"
+    assert xpretty(1.2345678901234567, max=2) == "1.2345678901234567"
+    assert xpretty(S("0.001"), min=-2, full_prec=False) == "1.0e-3"
+    assert xpretty(S("10.0"), min=-2, max=2, full_prec=False) == "10.0"
+    assert xpretty(S("100.0"), max=2, full_prec=True) == "1.00000000000000e+2"
+
+
 def test_pprint():
     import sys
     from io import StringIO
