@@ -2696,8 +2696,8 @@ def solvify(f, symbol, domain):
     elif isinstance(solution_set, ConditionSet):
         raise NotImplementedError('solveset is unable to solve this equation.')
 
-    elif isinstance(solution_set, FiniteSet):
-        result = list(solution_set)
+    elif solution_set.is_finite_iterable:
+        result = list(FiniteSet(*solution_set))
 
     else:
         period = periodicity(f, symbol)
@@ -2713,22 +2713,16 @@ def solvify(f, symbol, domain):
             for solution in iter_solutions:
                 solutions += solution.intersect(Interval(0, period, False, True))
 
-            if isinstance(solutions, FiniteSet):
-                result = list(solutions)
-
+            if solutions.is_finite_iterable:
+                result = list(FiniteSet(*solutions))
         else:
             solution = solution_set.intersect(domain)
-            if isinstance(solution, Union):
-                # concerned about only FiniteSet with Union but not about ImageSet
-                # if required could be extend
-                if any(isinstance(i, FiniteSet) for i in solution.args):
-                    result = [sol for soln in solution.args \
-                     for sol in soln.args if isinstance(soln,FiniteSet)]
-                else:
-                    return None
-
-            elif isinstance(solution, FiniteSet):
-                result += solution
+            if solution.is_finite_iterable:
+                result = list(solution)
+            elif isinstance(solution, Union):
+                result = [sol for soln in solution.args
+                          if soln.is_finite_iterable for sol in soln
+                          ] or None
 
     return result
 
