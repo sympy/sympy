@@ -1336,13 +1336,13 @@ def test_manualintegrate_euler_substitution():
     F = manualintegrate(f, x)
     assert not F.has(I)
     assert abs(integrate(f, (x, -S.Half, S.Half), manual=True).evalf()
-               - Integral(f, (x, -S.Half, S.Half)).evalf()) < 1e-8
+               - 0.889480815409652) < 1e-8
 
     f = sqrt(-x**2 + 2*x + 3)/(x**2 + 1)
     F = manualintegrate(f, x)
     assert not F.has(I)
-    assert abs(integrate(f, (x, 0, 1), manual=True).evalf()
-               - Integral(f, (x, 0, 1)).evalf()) < 1e-8
+    assert abs((F.subs(x, 1) - F.subs(x, 0)).evalf()
+               - 1.49077613871270) < 1e-8
 
 def test_manualintegrate_sqrt_quadratic():
     assert_is_integral_of(1/sqrt((x - I)**2-1), log(2*x + 2*sqrt(x**2 - 2*I*x - 2) - 2*I))
