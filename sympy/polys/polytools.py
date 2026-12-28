@@ -4925,16 +4925,9 @@ def parallel_poly_from_expr(exprs, *gens, **args):
 
 def _parallel_poly_from_expr(exprs, opt):
     """Construct polynomials from expressions. """
-    if exprs and all(isinstance(f, Poly) for f in exprs):
-        if opt.domain is None:
-            dom = exprs[0].domain
-            for f in exprs[1:]:
-                dom = dom.unify(f.domain)
-            poly_opt = opt.clone({'domain': dom})
-        else:
-            poly_opt = opt
-
-        polys = [f.__class__._from_poly(f, poly_opt) for f in exprs]
+    if (exprs and all(isinstance(f, Poly) for f in exprs) and
+            (not opt.gens or all(f.gens == opt.gens for f in exprs))):
+        polys = [f.__class__._from_poly(f, opt) for f in exprs]
 
         for i in range(1, len(polys)):
             polys[0], polys[i] = polys[0].unify(polys[i])
@@ -4976,9 +4969,11 @@ def _parallel_poly_from_expr(exprs, opt):
     poly_dom = None
     if _polys:
         if opt.domain is None:
-            poly_dom = exprs[_polys[0]].domain
+            dom = exprs[_polys[0]].domain
             for i in _polys[1:]:
-                poly_dom = poly_dom.unify(exprs[i].domain)
+                dom = dom.unify(exprs[i].domain)
+            if not (dom.is_ZZ or dom.is_QQ or dom.is_Composite):
+                poly_dom = dom
         for i in _polys:
             exprs[i] = exprs[i].as_expr()
 
@@ -5012,9 +5007,12 @@ def _parallel_poly_from_expr(exprs, opt):
                 coeffs_list = list(map(poly_dom.from_sympy, coeffs_list))
                 opt.domain = poly_dom
             except CoercionFailed:
-                expr_dom, _ = construct_domain(coeffs_list, opt=opt)
-                opt.domain = poly_dom.unify(expr_dom)
-                coeffs_list = list(map(opt.domain.from_sympy, coeffs_list))
+                try:
+                    expr_dom, _ = construct_domain(coeffs_list, opt=opt)
+                    opt.domain = poly_dom.unify(expr_dom)
+                    coeffs_list = list(map(opt.domain.from_sympy, coeffs_list))
+                except (CoercionFailed, UnificationFailed, GeneratorsError):
+                    opt.domain, coeffs_list = construct_domain(coeffs_list, opt=opt)
         else:
             opt.domain, coeffs_list = construct_domain(coeffs_list, opt=opt)
     else:
