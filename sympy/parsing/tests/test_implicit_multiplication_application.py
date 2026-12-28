@@ -174,6 +174,13 @@ def test_all_implicit_steps():
         'sin^2(3*E^(x))': 'sin(3*E**(x))**2',
         'sin**2(E^(3x))': 'sin(E**(3*x))**2',
         'sin^2 (3x*E^(x))': 'sin(3*x*E^x)**2',
+        'cos^(2x)(x)': 'cos(x)**(2*x)',
+        'cos^((2x))(x)': 'cos(x)**(2*x)',
+        'cos^(2*(x+1))(x)': 'cos(x)**(2*(x + 1))',
+        'cos^(2x) x': 'cos(x)**(2*x)',
+        'cos^(-2x)(x)': 'cos(x)**(-2*x)',
+        'cos^(2x + 1)(x)': 'cos(x)**(2*x + 1)',
+        'cos^(2*(x+1)) x': 'cos(x)**(2*(x + 1))',
         'pi sin x': 'pi*sin(x)',
     }
     transformations = standard_transformations + (convert_xor,)
