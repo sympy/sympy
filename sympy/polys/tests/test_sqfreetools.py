@@ -1,8 +1,10 @@
 """Tests for square-free decomposition algorithms and related tools. """
 from __future__ import annotations
 
+from sympy.core.symbol import symbols
+from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.polys.rings import ring
-from sympy.polys.domains import FF, ZZ, QQ
+from sympy.polys.domains import FF, GF, ZZ, QQ, ZZ_I, QQ_I, RR
 from sympy.polys.specialpolys import f_polys
 
 from sympy.testing.pytest import raises
@@ -171,3 +173,131 @@ def test_issue_26178():
     assert (x**2 - 2*y**2 + 1).sqf_list() == (MPQ(1,1), [(x**2 - 2*y**2 + 1, 1)])
     assert (x**2 - 2*z**2 + 1).sqf_list() == (MPQ(1,1), [(x**2 - 2*z**2 + 1, 1)])
     assert (y**2 - 2*z**2 + 1).sqf_list() == (MPQ(1,1), [(y**2 - 2*z**2 + 1, 1)])
+
+
+def test_sqf_list_ring_units():
+    # https://github.com/sympy/sympy/issues/32061 (FZ1)
+    # https://github.com/sympy/sympy/issues/31289 (T3, E4)
+    y, z, w = symbols('y z w')
+
+    def assert_sqf_reconstructs(R, f, exact=True):
+        for all_flag in (False, True):
+            c, fs = R.dmp_sqf_list(f, all=all_flag)
+            prod = R(c)
+            for fac, k in fs:
+                prod *= fac**k
+            if exact:
+                assert prod == f
+            else:
+                assert max((abs(v) for v in (prod - f).values()), default=0) < 1e-10
+
+            fs_inc = R.dmp_sqf_list_include(f, all=all_flag)
+            prod_inc = R.one
+            for fac, k in fs_inc:
+                prod_inc *= fac**k
+            if exact:
+                assert prod_inc == f
+            else:
+                assert max((abs(v) for v in (prod_inc - f).values()), default=0) < 1e-10
+
+    # Univariate over QQ[y]
+    K = QQ[y]
+    Y = K.gens[0]
+    R, X = ring('x', K)
+
+    f1 = (X + 1)*(X - Y)**2
+    assert R.dup_sqf_list(f1) == (K.one, [(X + 1, 1), (X - Y, 2)])
+    assert R.dup_sqf_list_include(f1) == [(X + 1, 1), (X - Y, 2)]
+
+    f2 = (X + 1)*(X - 2)**3*(X - Y)**2
+    assert R.dup_sqf_list(f2) == (K.one, [(X + 1, 1), (X - Y, 2), (X - 2, 3)])
+
+    # Non-monic factors over QQ[y] normalize to ground-monic over QQ
+    f3 = (2*X + 3*Y)*(X - Y)**2*(5*X - Y**2 + 1)**3
+    assert R.dup_sqf_list(f3) == (
+        K(250),
+        [(X + QQ(3, 2)*Y, 1), (X - Y, 2), (X - QQ(1, 5)*Y**2 + QQ(1, 5), 3)],
+    )
+    assert_sqf_reconstructs(R, f3)
+
+    # Content carrying a unit factor of QQ[y]
+    f4 = (3 - 3*Y)*(X + Y)**2
+    assert R.dup_sqf_list(f4) == (3 - 3*Y, [(X + Y, 2)])
+    assert R.dup_sqf_list(f4, all=True) == (3 - 3*Y, [(R.one, 1), (X + Y, 2)])
+    assert R.dup_sqf_list_include(f4) == [(R(3 - 3*Y), 1), (X + Y, 2)]
+
+    # Non-constant leading coefficients in y
+    f5 = (3*Y - 6)*((2*Y + 1)*X + 3)**2*((5*Y**2 + 1)*X - Y)
+    assert_sqf_reconstructs(R, f5)
+
+    # Multivariate over QQ[z] (including content/primitive combination and deg_x=0)
+    Kz = QQ[z]
+    Z = Kz.gens[0]
+    Rm, Xm, Ym = ring('x,y', Kz)
+    fm1 = QQ(1, 3)*(Xm + Ym)*(Xm - Ym*Z)**2
+    assert Rm.dmp_sqf_list(fm1) == (Kz(QQ(1, 3)), [(Xm + Ym, 1), (Xm - Z*Ym, 2)])
+    assert Rm.dmp_sqf_list_include(fm1) == [(QQ(1, 3)*Xm + QQ(1, 3)*Ym, 1), (Xm - Z*Ym, 2)]
+    assert_sqf_reconstructs(Rm, fm1)
+    assert_sqf_reconstructs(Rm, (2*Z - 6)*(3*Ym + Z)**2*(5*Xm + Ym + Z)**3)
+    assert_sqf_reconstructs(Rm, (Z**2 - 1)*(2*Ym + Z)**2*(3*Xm + Ym)**2)
+    assert_sqf_reconstructs(Rm, (3 - 3*Z)*(Ym + Z)**2)
+
+    # 3 variables over QQ[w]
+    Kw = QQ[w]
+    W = Kw.gens[0]
+    Rm3, X3, Y3, Z3 = ring('x,y,z', Kw)
+    assert_sqf_reconstructs(
+        Rm3, (2*W - 4)*(3*Z3 + W)**2*(5*Y3 - Z3 + W)**2*(7*X3 + Y3 - 2*Z3 + W)**3
+    )
+
+    # Other coefficient polynomial rings K[y] over a field K
+    for K_dom, exact in [
+        (QQ_I[y], True),
+        (QQ.algebraic_field(sqrt(2))[y], True),
+        (QQ.frac_field(z)[y], True),
+        (GF(7)[y], True),
+        (GF(5)[y], True),
+        (GF(3, symmetric=False)[y], True),
+        (QQ[z][y], True),
+        (RR[y], False),
+    ]:
+        Rd, Xd = ring('x', K_dom)
+        Yd = K_dom.gens[0]
+        assert_sqf_reconstructs(Rd, (Xd + Yd)**2*(Xd + 1), exact=exact)
+        assert_sqf_reconstructs(Rd, Rd(2 - 2*Yd)*(Xd + Yd)**2, exact=exact)
+        assert_sqf_reconstructs(Rd, Rd.zero, exact=exact)
+
+    # Old GlobalPolynomialRing domain
+    K_old = QQ.old_poly_ring(y)
+    Ro, Xo = ring('x', K_old)
+    assert_sqf_reconstructs(Ro, (Xo + 1)*(Xo - K_old.from_sympy(y))**2)
+
+    # ZZ[y] preserves integer primitive factors (units are only +-1)
+    Kzz = ZZ[y]
+    Yzz = Kzz.gens[0]
+    Rzz, Xzz = ring('x', Kzz)
+    f_zz = (2*Xzz + 3*Yzz)*(Xzz - Yzz)**2
+    assert Rzz.dup_sqf_list(f_zz) == (Kzz.one, [(2*Xzz + 3*Yzz, 1), (Xzz - Yzz, 2)])
+    assert Rzz.dup_sqf_list(-f_zz) == (-Kzz.one, [(2*Xzz + 3*Yzz, 1), (Xzz - Yzz, 2)])
+
+    # Gaussian integer rings ZZ_I and ZZ_I[y] (units {1, -1, I, -I})
+    Rzi, Xzi = ring('x', ZZ_I)
+    zi = ZZ_I(0, 1)
+    assert Rzi.dup_sqf_list(Rzi(zi)) == (zi, [])
+    assert Rzi.dup_sqf_list(Rzi(-2*zi)) == (-2*zi, [])
+    assert Rzi.dup_sqf_list(zi*(Xzi + 1)**2) == (zi, [(Xzi + 1, 2)])
+    assert Rzi.dup_sqf_list((zi*Xzi + 1)*(Xzi + 2)**2) == (
+        zi, [(Xzi - zi, 1), (Xzi + 2, 2)]
+    )
+    assert_sqf_reconstructs(Rzi, (ZZ_I(2, 3))*(Xzi + zi)**2*(zi*Xzi + 1))
+    assert_sqf_reconstructs(Rzi, (ZZ_I(1, 2)*Xzi + 3)**2*(ZZ_I(2, 1)*Xzi + 1))
+
+    Rzim, Xzim, Yzim = ring('x,y', ZZ_I)
+    assert Rzim.dmp_sqf_list(Rzim(zi)) == (zi, [])
+    assert_sqf_reconstructs(Rzim, zi*(Xzim + 1)**2*(Yzim + zi)**2)
+
+    Kziy = ZZ_I[y]
+    Yzi = Kziy.gens[0]
+    Rziy, Xziy = ring('x', Kziy)
+    zi_y = Kziy.convert(zi, ZZ_I)
+    assert_sqf_reconstructs(Rziy, (zi_y*Xziy + Yzi)**2*(Xziy + 1))

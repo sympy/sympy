@@ -2732,6 +2732,32 @@ def test_sqf():
         (Poly(x**2*y - 2*x**2 + x*y**2 - 4*x*y + 4*x - 2*y**2 + 4*y), 2)
     ])
 
+    # https://github.com/sympy/sympy/issues/32061 (FZ1)
+    e = expand((x + 1)*(x - y)**2)
+    assert Poly(e, x, domain='QQ[y]').sqf_list() == (
+        1, [(Poly(x + 1, x, domain='QQ[y]'), 1), (Poly(x - y, x, domain='QQ[y]'), 2)]
+    )
+    assert Poly(e/2, x).sqf_list() == (
+        Rational(1, 2),
+        [(Poly(x + 1, x, domain='QQ[y]'), 1), (Poly(x - y, x, domain='QQ[y]'), 2)],
+    )
+    assert sqf(e, x, domain='QQ[y]') == (x + 1)*(x - y)**2
+    assert Poly((3 - 3*y)*(x + y)**2, x, domain='QQ[y]').sqf_list() == (
+        3 - 3*y, [(Poly(x + y, x, domain='QQ[y]'), 2)]
+    )
+    assert Poly(expand((x + y)*(x - y*z)**2)/3, x, y).sqf_list_include() == [
+        (Poly(x/3 + y/3, x, y, domain='QQ[z]'), 1),
+        (Poly(x - y*z, x, y, domain='QQ[z]'), 2),
+    ]
+    assert Poly((x + y)**2*(x + 1), x, domain=FF(7)[y]).sqf_list() == (
+        1,
+        [(Poly(x + 1, x, domain=FF(7)[y]), 1), (Poly(x + y, x, domain=FF(7)[y]), 2)],
+    )
+    assert Poly(I*(x + 1)**2, x, domain=ZZ_I).sqf_list() == (
+        I, [(Poly(x + 1, x, domain=ZZ_I), 2)]
+    )
+    assert Poly(I, x, domain=ZZ_I).sqf_list() == (I, [])
+
 
 def test_factor():
     # issue 31410

@@ -526,6 +526,77 @@ def dmp_gf_sqf_list(f, u, K, all=False):
     raise NotImplementedError('multivariate polynomials over finite fields')
 
 
+def _base_domain_lc(a, K):
+    """Unwrap polynomial ring domains to get the innermost base LC and domain."""
+    rings = []
+    while K.is_Poly:
+        rings.append(K)
+        a = a.LC if hasattr(K, 'ring') else a.LC()
+        K = K.dom
+    return a, K, rings
+
+
+def _lift_base_unit(u, rings):
+    """Lift a unit from the innermost base domain back through ``rings``."""
+    for dom in reversed(rings):
+        if hasattr(dom, 'ring'):
+            u = dom.ring.ground_new(u)
+        else:
+            u = dom._ground_new(u)
+    return u
+
+
+def _sqf_canonical_unit(a, K):
+    """Return a unit ``u`` in ``K`` such that ``u * a`` is canonical."""
+    if not a:
+        return K.one
+
+    lc, D, rings = _base_domain_lc(a, K)
+    if D.is_Field:
+        if D.is_one(lc):
+            return K.one
+        u = D.exquo(D.one, lc)
+    else:
+        u = D.canonical_unit(lc)
+        if D.is_one(u):
+            return K.one
+
+    return _lift_base_unit(u, rings)
+
+
+def _sqf_normalize_factors(f_orig_lc, coeff, result, get_lc, mul_ground, K):
+    """Normalize square-free factors over a non-field ring ``K`` and recover
+    the exact leading coefficient ``coeff`` (accounting for all units of ``K``)."""
+    normalized = []
+    for fac, k in result:
+        unit = _sqf_canonical_unit(get_lc(fac), K)
+        if not K.is_one(unit):
+            fac = mul_ground(fac, unit)
+        normalized.append((fac, k))
+
+    orig_base_lc, D, rings = _base_domain_lc(f_orig_lc, K)
+    coeff_base_lc, _, _ = _base_domain_lc(coeff, K)
+
+    if D.is_Field:
+        unit_D = D.exquo(orig_base_lc, coeff_base_lc)
+    elif D.is_ZZ:
+        if D.is_negative(orig_base_lc) != D.is_negative(coeff_base_lc):
+            unit_D = -D.one
+        else:
+            unit_D = D.one
+    else:
+        denom = coeff_base_lc
+        for fac, k in normalized:
+            fac_base_lc, _, _ = _base_domain_lc(get_lc(fac), K)
+            denom = D.mul(denom, D.pow(fac_base_lc, k))
+        unit_D = D.exquo(orig_base_lc, denom)
+
+    if not D.is_one(unit_D):
+        coeff = K.mul(coeff, _lift_base_unit(unit_D, rings))
+
+    return coeff, normalized
+
+
 def dup_sqf_list(f, K, all=False):
     """
     Return square-free decomposition of a polynomial in ``K[x]``.
@@ -563,6 +634,9 @@ def dup_sqf_list(f, K, all=False):
     if K.is_FiniteField:
         return dup_gf_sqf_list(f, K, all=all)
 
+    if dup_degree(f) <= 0:
+        return dup_LC(f, K), []
+
     f_orig = f
 
     if K.is_Field:
@@ -574,9 +648,6 @@ def dup_sqf_list(f, K, all=False):
         if K.is_negative(dup_LC(f, K)):
             f = dup_neg(f, K)
             coeff = -coeff
-
-    if dup_degree(f) <= 0:
-        return coeff, []
 
     result, i = [], 1
 
@@ -597,6 +668,14 @@ def dup_sqf_list(f, K, all=False):
             result.append((g, i))
 
         i += 1
+
+    if not K.is_Field:
+        coeff, result = _sqf_normalize_factors(
+            dup_LC(f_orig, K), coeff, result,
+            lambda fac: dup_LC(fac, K),
+            lambda fac, u: dup_mul_ground(fac, u, K),
+            K,
+        )
 
     _dup_check_degrees(f_orig, result)
 
@@ -675,6 +754,9 @@ def dmp_sqf_list(f, u, K, all=False):
     if K.is_FiniteField:
         return dmp_gf_sqf_list(f, u, K, all=all)
 
+    if dmp_ground_p(f, None, u):
+        return dmp_ground_LC(f, u, K), []
+
     f_orig = f
 
     if K.is_Field:
@@ -688,8 +770,6 @@ def dmp_sqf_list(f, u, K, all=False):
             coeff = -coeff
 
     deg = dmp_degree(f, u)
-    if deg < 0:
-        return coeff, []
 
     # Yun's algorithm requires the polynomial to be primitive as a univariate
     # polynomial in its main variable.
@@ -721,7 +801,8 @@ def dmp_sqf_list(f, u, K, all=False):
 
     coeff_content, result_content = dmp_sqf_list(content, u-1, K, all=all)
 
-    coeff *= coeff_content
+    if K.is_Field:
+        coeff *= coeff_content
 
     # Combine factors of the content and primitive part that have the same
     # multiplicity to produce a list in ascending order of multiplicity.
@@ -733,6 +814,14 @@ def dmp_sqf_list(f, u, K, all=False):
             result[i] = fac
 
     result = [(result[i], i) for i in sorted(result)]
+
+    if not K.is_Field:
+        coeff, result = _sqf_normalize_factors(
+            dmp_ground_LC(f_orig, u, K), coeff, result,
+            lambda fac: dmp_ground_LC(fac, u, K),
+            lambda fac, unit: dmp_mul_ground(fac, unit, u, K),
+            K,
+        )
 
     _dmp_check_degrees(f_orig, u, result)
 
