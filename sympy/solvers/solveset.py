@@ -782,7 +782,7 @@ def _solve_as_rational(f, symbol, domain):
         return domain - excluded
     if not h.has(symbol):
         try:
-            return _solve_as_poly(g, symbol, domain)
+            result = _solve_as_poly(g, symbol, domain)
         except NotImplementedError:
             # The polynomial formed from g could end up having
             # coefficients in a ring over which finding roots
@@ -794,7 +794,20 @@ def _solve_as_rational(f, symbol, domain):
     else:
         valid_solns = _solveset(g, symbol, domain)
         invalid_solns = _solveset(h, symbol, domain)
-        return valid_solns - invalid_solns
+        result = valid_solns - invalid_solns
+
+    # Normalization can cancel denominators from the original expression.
+    # Their zeros remain excluded even when the solutions are not finite.
+    if (f != original_f and result is not S.EmptySet
+            and not isinstance(result, ConditionSet)):
+        dens = denoms(f, symbol)
+        lost = denoms(original_f, symbol) - dens
+        if lost:
+            # A denominator can itself be a fraction. Its numerator
+            # may already be a denominator of the normalized expression.
+            lost = {d.as_numer_denom()[0] for d in lost} - dens
+            result -= Union(*[_solveset(d, symbol, domain) for d in lost])
+    return result
 
 
 class _SolveTrig1Error(Exception):

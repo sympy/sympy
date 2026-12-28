@@ -5,7 +5,9 @@ from sympy.calculus.util import stationary_points
 from sympy.core.containers import Tuple
 from sympy.core.function import (Function, Lambda, nfloat, diff)
 from sympy.core.mod import Mod
+from sympy.core.mul import Mul
 from sympy.core.numbers import (E, I, Rational, oo, pi, Integer, all_close)
+from sympy.core.power import Pow
 from sympy.core.relational import (Eq, Gt, Ne, Ge)
 from sympy.core.singleton import S
 from sympy.core.sorting import ordered
@@ -671,6 +673,21 @@ def test_solve_rational():
     assert solveset_real(2*x/(x + 2) - 1, x) == FiniteSet(2)
     assert solveset_real((x**2/(7 - x)).diff(x), x) == \
         FiniteSet(S.Zero, S(14))
+
+    # Normalization can cancel denominators whose zeros must
+    # still be excluded from the solution set.
+    eq = Mul(sin(x), Pow(1/x, -1, evaluate=False),
+        evaluate=False)
+    assert 0 not in solveset_real(eq, x)
+    assert dumeq(solveset_real(sin(x)/(1/x), x),
+        solveset_real(sin(x), x))
+    ans = solveset_real(sin(x), x) - FiniteSet(-1, 0)
+    assert dumeq(solveset_real(sin(x)/(1 + 1/x), x), ans)
+    assert dumeq(solveset_real(sin(x)/(x + 1) + sin(x)/(1 + 1/x), x), ans)
+    assert solveset(sin(x)/(1 + 1/x), x, Interval(0, 6*pi)).doit() == \
+        FiniteSet(*(i*pi for i in range(1, 7)))
+    eq = z - log(x) + log(y/(x*(y**2/x**2 - 1)))
+    assert solveset_real(eq, x).subs({y: 1, z: 0}) is S.EmptySet
 
 
 def test_issue_23254():
@@ -3243,7 +3260,7 @@ def test_logarithmic():
     assert solveset_real(eq, x) == \
         Intersection(S.Reals, FiniteSet(-sqrt(y**2 - y*exp(z)),
             sqrt(y**2 - y*exp(z)))) - \
-        Intersection(S.Reals, FiniteSet(-sqrt(y**2), sqrt(y**2)))
+        Intersection(S.Reals, FiniteSet(-sqrt(y**2), sqrt(y**2))) - FiniteSet(0)
     assert solveset_real(
         log(3*x) - log(-x + 1) - log(4*x + 1), x) == FiniteSet(Rational(-1, 2), S.Half)
     assert solveset(log(x**y) - y*log(x), x, S.Reals) == S.Reals
