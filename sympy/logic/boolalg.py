@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
     from sympy.core.basic import _SupportsItems, Tbasic
     from sympy.core.expr import Expr, Texpr
+    from typing_extensions import Self
 
 
 def as_Boolean(e):
@@ -80,7 +81,6 @@ class Boolean(Basic):
 
     if TYPE_CHECKING:
         from sympy.sets.sets import Set
-        from typing_extensions import Self
 
         def __new__(cls, *args: Basic | complex) -> Self:
             ...
