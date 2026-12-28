@@ -1,7 +1,7 @@
 from __future__ import annotations
 from sympy import symbols, Matrix, atan, zeros
 from sympy.simplify.simplify import simplify
-from sympy.physics.mechanics import (dynamicsymbols, Particle, Point,
+from sympy.physics.mechanics import (dynamicsymbols, System, Particle, Point,
                                      ReferenceFrame, SymbolicSystem)
 from sympy.testing.pytest import raises
 
@@ -244,3 +244,13 @@ def test_not_specified_errors():
     # calculated
     with raises(AttributeError):
         symsystem2.comb_explicit_rhs
+
+
+def test_add_coordinates_independent_length():
+    q1, q2, q3 = dynamicsymbols("q1 q2 q3")
+    system = System()
+
+    raises(
+        ValueError,
+        lambda: system.add_coordinates(q1, q2, q3, independent=[True, False]),
+    )
