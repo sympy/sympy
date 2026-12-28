@@ -476,3 +476,10 @@ def test_complex_literal_precedence():
     assert parse_expr(
         '1/2.5j', transformations=standard_transformations + (rationalize,)
     ) == Rational(-2, 5)*I
+    assert parse_expr('sin 2j*x', transformations='implicit') == sin(2*I*x)
+    assert parse_expr('sin 2j x', transformations='implicit') == sin(2*I*x)
+    assert parse_expr('sin(2j)*x', transformations='implicit') == sin(2*I)*x
+    assert parse_expr('sin 2j**2', transformations='implicit') == sin(-Integer(4))
+    assert parse_expr('sin 2j!', transformations='implicit') == sin(factorial(2*I))
+    assert parse_expr('2j sin x', transformations='implicit') == 2*I*sin(x)
+    assert parse_expr('sin^2 2j', transformations='all') == sin(2*I)**2
