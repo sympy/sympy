@@ -1264,7 +1264,17 @@ def find_substitutions(integrand, symbol, u_var):
             deg_after = max(degree(t, u_var) for t in substituted.as_numer_denom())
             if deg_after > deg_before:
                 return False
-        return substituted.as_independent(u_var, as_Add=False)
+        # cancel() expands denominators such as n*u*(u + 1) into n*u**2 + n*u,
+        # which hides a symbolic coefficient such as 1/n from as_independent.
+        # Factor only when that recovers a parameter, so existing substitutions
+        # that already expose a numeric constant keep their current form.
+        coeff, rest = substituted.as_independent(u_var, as_Add=False)
+        if coeff == 1 and substituted.is_rational_function(u_var):
+            factored_coeff, factored_rest = substituted.factor().as_independent(
+                u_var, as_Add=False)
+            if factored_coeff != 1 and factored_coeff.free_symbols:
+                return factored_coeff, factored_rest
+        return coeff, rest
 
     def exp_subterms(term: Expr):
         linear_coeffs = []

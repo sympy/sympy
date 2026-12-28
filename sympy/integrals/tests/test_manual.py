@@ -1471,3 +1471,20 @@ def test_manualintegrate_trig_log_hang():
     expr = log((cos(x)/2 + 1) / (1 - cos(x)/2)) / cos(x)
     res = manualintegrate(expr, x)
     assert res is not None
+
+
+def test_issue_30599():
+    # 1/(1 + exp(n*x)) has derivative n*exp(n*x). The constant n must be
+    # pulled out of the substituted integrand so that n = 0 can specialize
+    # to the constant integrand 1/2 instead of dividing by n.
+    integrand = 1/(1 + exp(n*x))
+    F = manualintegrate(integrand, x)
+    assert F.subs(n, 0) == x/2
+    assert not F.has(S.ComplexInfinity, S.NaN)
+    assert (F.diff(x).subs(n, 2) - integrand.subs(n, 2)).simplify() == 0
+    assert F.subs(n, 2).equals(manualintegrate(integrand.subs(n, 2), x))
+
+    nr = symbols('n', real=True)
+    Fr = manualintegrate(1/(1 + exp(nr*x)), x)
+    assert Fr.subs(nr, 0) == x/2
+    assert (Fr.diff(x).subs(nr, 2) - 1/(1 + exp(2*x))).simplify() == 0
