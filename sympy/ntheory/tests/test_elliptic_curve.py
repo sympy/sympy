@@ -59,3 +59,67 @@ def test_torsion_points_general_weierstrass():
                          (Rational(5, 4), Rational(-3, 4), 1),
                          (4, Rational(15, 2), 1), (4, Rational(-61, 8), 1),
                          (0, 1, 0)}
+
+
+def test_discriminant():
+    e = EllipticCurve(-Rational(1, 16), 0)
+    assert e.discriminant == Rational(1, 64)
+    assert not e.is_singular
+
+    e = EllipticCurve(Rational(1, 16), 0)
+    assert e.discriminant == Rational(-1, 64)
+    assert not e.is_singular
+
+    e = EllipticCurve(Rational(1, 3), 0)
+    assert e.discriminant == Rational(-64, 27)
+    assert not e.is_singular
+
+    e = EllipticCurve(Rational(-5, 8), Rational(-5, 16),
+                      a2=Rational(-1, 4), a3=Rational(1, 8))
+    assert e.discriminant == Rational(-161051, 4096)
+    assert not e.is_singular
+
+    e = EllipticCurve(Rational(1, 4), 0)
+    assert e.discriminant == -1
+    assert isinstance(e.discriminant, int)
+    assert not e.is_singular
+
+    e = EllipticCurve(-Rational(3, 4), Rational(1, 4))
+    assert e.discriminant == 0
+    assert isinstance(e.discriminant, int)
+    assert e.is_singular
+
+    e = EllipticCurve(0, 17)
+    assert e.discriminant == -124848
+    assert isinstance(e.discriminant, int)
+    assert not e.is_singular
+
+    e = EllipticCurve(0, 0)
+    assert e.discriminant == 0
+    assert isinstance(e.discriminant, int)
+    assert e.is_singular
+
+    e = EllipticCurve(1, 0, modulus=5)
+    assert e.discriminant == 1
+    assert isinstance(e.discriminant, int)
+    assert not e.is_singular
+
+    e = EllipticCurve(1, 1, modulus=5)
+    assert e.discriminant == 4
+    assert isinstance(e.discriminant, int)
+    assert not e.is_singular
+
+    e = EllipticCurve(1, 0, modulus=19)
+    assert e.discriminant == 12
+    assert isinstance(e.discriminant, int)
+    assert not e.is_singular
+
+    e = EllipticCurve(2, 2, modulus=5)
+    assert e.discriminant == 0
+    assert isinstance(e.discriminant, int)
+    assert e.is_singular
+
+    e = EllipticCurve(1, 0, a3=1, modulus=2)
+    assert e.discriminant == 1
+    assert isinstance(e.discriminant, int)
+    assert not e.is_singular
