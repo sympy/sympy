@@ -1329,6 +1329,21 @@ def test_manualintegrate_euler_substitution():
     assert (F1.diff(x) - f).cancel() == 0
     assert (F2.diff(x) - f.subs(c, 0)).cancel() == 0
 
+    # Negative leading coefficient with positive constant term uses real
+    # Euler's second substitution (avoids introducing I and branch cuts)
+    # https://github.com/sympy/sympy/issues/30447
+    f = sqrt(1 - x**2)/(x**2 + 1)
+    F = manualintegrate(f, x)
+    assert not F.has(I)
+    assert abs(integrate(f, (x, -S.Half, S.Half), manual=True).evalf()
+               - Integral(f, (x, -S.Half, S.Half)).evalf()) < 1e-8
+
+    f = sqrt(-x**2 + 2*x + 3)/(x**2 + 1)
+    F = manualintegrate(f, x)
+    assert not F.has(I)
+    assert abs(integrate(f, (x, 0, 1), manual=True).evalf()
+               - Integral(f, (x, 0, 1)).evalf()) < 1e-8
+
 def test_manualintegrate_sqrt_quadratic():
     assert_is_integral_of(1/sqrt((x - I)**2-1), log(2*x + 2*sqrt(x**2 - 2*I*x - 2) - 2*I))
     assert_is_integral_of(1/sqrt(3*x**2+4*x+5), sqrt(3)*asinh(3*sqrt(11)*(x + S(2)/3)/11)/3)
