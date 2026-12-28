@@ -17,6 +17,7 @@ from sympy.functions.special.gamma_functions import uppergamma
 from sympy.functions.special.polynomials import (assoc_laguerre, chebyshevt, chebyshevu, gegenbauer, hermite, jacobi, laguerre, legendre)
 from sympy.functions.special.zeta_functions import polylog
 from sympy.integrals.integrals import (Integral, integrate)
+from sympy.physics.quantum import Operator
 from sympy.logic.boolalg import And
 from sympy.integrals.manualintegrate import (manualintegrate, find_substitutions,
     _parts_rule, bioche_substitution, integral_steps, manual_subs, IntegrationSolver)
@@ -1542,6 +1543,14 @@ def test_issue_30599_extraction_robustness():
     matches = find_substitutions(exp(x)*(1 + a**100000000*exp(x)), x, u)
     assert matches
     matches = find_substitutions(exp(x)*(a**100000000*exp(x) + 1), x, u)
+    assert matches
+
+    matches = find_substitutions(
+        exp(x)*(sqrt(a) + a**Rational(200000001, 2)*exp(x)), x, u)
+    assert matches
+
+    Q = Operator('Q')
+    matches = find_substitutions(exp(x)*(Q*exp(x) + Q), x, u)
     assert matches
 
     # A noncommutative applied function is not visible through free_symbols
