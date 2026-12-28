@@ -20,7 +20,7 @@ from sympy.calculus.singularities import (
     is_monotonic
 )
 from sympy.sets import Interval, FiniteSet, Union, ImageSet
-from sympy.testing.pytest import raises, XFAIL
+from sympy.testing.pytest import raises
 from sympy.abc import x, y
 
 
@@ -182,6 +182,6 @@ def test_monotonicity_with_interior_singularities():
     assert not is_decreasing(1/x, Interval(-1, 1), x)
     assert not is_increasing(1/x, Interval(-1, 1), x)
 
-@XFAIL
+
 def test_singularities_periodic_exponent():
     assert singularities(sin(x)**(sin(x) - S.Half), x, S.Reals).contains(2*pi) is S.true
