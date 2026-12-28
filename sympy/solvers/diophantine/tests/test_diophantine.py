@@ -349,6 +349,17 @@ def test_find_DN():
     assert find_DN(-13*x**2 - 7*x*y + y**2 + 2*x - 2*y -14) == (101, -7825480)
 
 
+def test_find_DN_simultaneous_substitution():
+    equations = [
+        X**2 - 2*X*Y + 2*Y**2 - 2*X - 2*Y,
+        -3*X**2 + 2*X*Y - Y**2 + 2*X + 2*Y + 1,
+        3*X**2 - 2*X*Y + Y**2 - 3*X - Y - 3,
+    ]
+    assert find_DN(equations[0]) == (-1, 5)
+    for eq in equations:
+        assert diophantine(eq) == diophantine(eq.xreplace({X: x, Y: y}))
+
+
 def test_ldescent():
     # Equations which have solutions
     u = ([(13, 23), (3, -11), (41, -113), (4, -7), (-7, 4), (91, -3), (1, 1), (1, -1),
