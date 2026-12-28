@@ -556,7 +556,8 @@ class System(MethodBase):
         if not iterable(independent):
             independent = [independent] * len(new_coords)
         else:
-            if len(list(independent)) != len(new_coords):
+            independent = list(independent)
+            if len(independent) != len(new_coords):
                 raise ValueError(
                     f"The number of independent flags must match "
                     f"the number of {coord_type}."
