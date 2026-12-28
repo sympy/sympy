@@ -293,7 +293,7 @@ def monotonicity_helper(
                 return False
 
     derivative = expression.diff(variable)
-    predicate_interval = solveset(predicate(derivative), variable, S.Reals)
+    predicate_interval = solveset(predicate(derivative), variable, interval)
     return interval.is_subset(predicate_interval)
 
 
