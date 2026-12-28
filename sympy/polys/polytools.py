@@ -4931,14 +4931,12 @@ def _parallel_poly_from_expr(exprs, opt):
 
         if len(polys) > 1:
             dom = polys[0].domain
-            gens = polys[0].gens
+            gens = opt.gens or polys[0].gens
             for p in polys[1:]:
                 dom = dom.unify(p.domain)
-                if gens != p.gens:
-                    gens = unify_gens(gens, p.gens)
             for i, p in enumerate(polys):
                 if p.gens != gens:
-                    p = p.reorder(*gens) if set(p.gens) == set(gens) else p.set_gens(*gens)
+                    p = p.reorder(*gens)
                 if p.domain != dom:
                     p = p.set_domain(dom)
                 polys[i] = p
