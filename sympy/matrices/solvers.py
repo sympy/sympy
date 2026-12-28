@@ -8,6 +8,7 @@ from sympy.utilities.iterables import numbered_symbols
 
 from .exceptions import ShapeError, NonSquareMatrixError, NonInvertibleMatrixError
 from .eigen import _fuzzy_positive_definite
+from sympy.core.sympify import _sympify
 from .utilities import _get_intermediate_simp, _iszero
 
 
@@ -806,7 +807,7 @@ def _cramer_solve(M, rhs, det_method="laplace"):
         det = lambda matrix: matrix.det(method=det_method)
     else:
         det = det_method
-    det_M = det(M)
+    det_M = _sympify(det(M))
     if det_M == 0 or _iszero(det_M):
         raise NonInvertibleMatrixError("Matrix det == 0; not invertible.")
     x = zeros(*rhs.shape)
