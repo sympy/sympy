@@ -1,5 +1,6 @@
 """Tests for classes defining properties of ground domains, e.g. ZZ, QQ, ZZ[x] ... """
 from __future__ import annotations
+from sympy.core.symbol import symbols
 
 from sympy.external.gmpy import GROUND_TYPES
 
@@ -1607,9 +1608,6 @@ def test_Domain_conjugate():
 
 
 def test_EXRAW_sign_predicates():
-    from sympy.core.numbers import E, pi
-    from sympy.core.symbol import symbols
-    from sympy.functions.elementary.miscellaneous import sqrt
 
     z = symbols('z')
     expr = sqrt(2) - sqrt(3)*pi + E

@@ -1,7 +1,8 @@
 from __future__ import annotations
 from sympy.external.gmpy import GROUND_TYPES
 
-from sympy import Integer, Rational, S, sqrt, Matrix, symbols
+from sympy import E, Integer, Matrix, Rational, S, eye, pi, sqrt, symbols
+from sympy.core.sorting import default_sort_key
 from sympy import FF, ZZ, QQ, QQ_I, EX, EXRAW
 
 from sympy.polys.matrices.domainmatrix import DomainMatrix, DomainScalar, DM
@@ -1530,11 +1531,6 @@ def test_DomainMatrix_fflu():
 
 
 def test_DomainMatrix_nullspace_EXRAW_issue_28212():
-    from sympy.core.numbers import E, pi
-    from sympy.core.sorting import default_sort_key
-    from sympy.functions.elementary.miscellaneous import sqrt
-    from sympy.matrices.dense import Matrix, eye
-
     M = Matrix([[sqrt(2), pi], [sqrt(3), E]])
     val = min(M.eigenvals().keys(), key=default_sort_key)
     dm = (M - val*eye(M.rows)).to_DM(extension=True)
