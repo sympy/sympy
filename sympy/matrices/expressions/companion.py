@@ -1,9 +1,12 @@
 from __future__ import annotations
 from sympy.core.singleton import S
+from sympy.core.sorting import default_sort_key
+from sympy.core.symbol import Dummy
 from sympy.core.sympify import _sympify
+from sympy.polys.polyerrors import CoercionFailed, DomainError, GeneratorsError
 from sympy.polys.polytools import Poly
 
-from .matexpr import MatrixExpr
+from .matexpr import MatrixElement, MatrixExpr
 
 
 class CompanionMatrix(MatrixExpr):
@@ -44,12 +47,54 @@ class CompanionMatrix(MatrixExpr):
         return size, size
 
 
-    def _entry(self, i, j):
-        if j == self.cols - 1:
-            return -self.args[0].all_coeffs()[-1 - i]
-        elif i == j + 1:
-            return S.One
-        return S.Zero
+    def _entry(self, i, j, **kwargs):
+        i, j = _sympify(i), _sympify(j)
+        if i.is_Integer and j.is_Integer:
+            if j == self.cols - 1:
+                return -self.args[0].all_coeffs()[-1 - int(i)]
+            elif i == j + 1:
+                return S.One
+            return S.Zero
+        return MatrixElement(self, i, j)
+
+    def _eval_subs(self, old, new):
+        poly = self.args[0]
+        if old == poly:
+            return self.func(new)
+        if old == poly.gen:
+            return self
+        if old.is_Symbol and old not in poly.free_symbols:
+            return self
+        coeffs = poly.all_coeffs()
+        new_coeffs = [coeffs[0]] + [c.subs(old, new) for c in coeffs[1:]]
+        if new_coeffs == coeffs:
+            return self
+        gen = Dummy() if any(poly.gen in c.free_symbols for c in new_coeffs[1:]) else poly.gen
+        try:
+            new_poly = poly.__class__(new_coeffs, gen, domain=poly.domain)
+        except (CoercionFailed, DomainError, GeneratorsError):
+            new_poly = None
+            ground = poly.domain.domain if poly.domain.is_Composite else poly.domain
+            if ground.is_FiniteField:
+                syms = sorted(
+                    {s for c in new_coeffs[1:] for s in getattr(c, 'free_symbols', ())},
+                    key=default_sort_key,
+                )
+                if not syms:
+                    candidates = (ground,)
+                elif poly.domain.is_Frac:
+                    candidates = (ground.frac_field(*syms),)
+                else:
+                    candidates = (ground.poly_ring(*syms), ground.frac_field(*syms))
+                for domain in candidates:
+                    try:
+                        new_poly = poly.__class__(new_coeffs, gen, domain=domain)
+                        break
+                    except (CoercionFailed, DomainError, GeneratorsError):
+                        pass
+            if new_poly is None:
+                new_poly = poly.__class__(new_coeffs, gen)
+        return self.func(new_poly)
 
 
     def as_explicit(self):
