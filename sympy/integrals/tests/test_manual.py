@@ -1534,3 +1534,12 @@ def test_issue_30599_extraction_robustness():
 
     matches = find_substitutions(exp(x)*(1 + a*exp(100000*x)), x, u)
     assert matches
+
+    A = symbols('A', commutative=False)
+    matches = find_substitutions(exp(x)*(1 + A*exp(x)), x, u)
+    assert matches
+
+    matches = find_substitutions(exp(x)*(1 + a**100000000*exp(x)), x, u)
+    assert matches
+    matches = find_substitutions(exp(x)*(a**100000000*exp(x) + 1), x, u)
+    assert matches

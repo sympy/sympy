@@ -1231,6 +1231,38 @@ def manual_subs(expr, *args):
 inverse_trig_functions = (atan, asin, acos, acot, acsc, asec)
 
 
+def _content(coeffs):
+    """Content of a list of expressions, keeping huge powers sparse.
+
+    gcd_list densifies its arguments, so a coefficient like a**100000000
+    would be converted to a degree-sized dense polynomial. Split each
+    coefficient into a numeric and a primitive part with as_content_primitive
+    instead. A numeric primitive part pins the symbolic content to one, and
+    monomial primitive parts combine through the overlap of their power
+    dictionaries; anything else falls back to gcd_list.
+    """
+    nums = []
+    prims = []
+    for c in coeffs:
+        num, prim = c.as_content_primitive()
+        nums.append(num)
+        prims.append(prim)
+    if any(prim.is_Number for prim in prims):
+        common = S.One
+    elif all(prim.is_Mul or prim.is_Symbol or prim.is_Pow for prim in prims):
+        prims = [-prim if prim.could_extract_minus_sign() else prim
+                 for prim in prims]
+        powers = [prim.as_powers_dict() for prim in prims]
+        if all(all(e.is_Integer for e in pd.values()) for pd in powers):
+            bases = set.intersection(*(set(pd) for pd in powers))
+            common = Mul(*(b**min(pd[b] for pd in powers) for b in bases))
+        else:
+            common = gcd_list(prims)
+    else:
+        common = gcd_list(prims)
+    return gcd_list(nums) * common
+
+
 def find_substitutions(integrand, symbol, u_var):
     results = []
 
@@ -1271,9 +1303,9 @@ def find_substitutions(integrand, symbol, u_var):
         # contains free symbols, so purely numeric factorizations such as
         # the cot substitution keep their current form. The content is
         # collected sparsely from the expanded terms, since a dense
-        # coefficient list grows with the degree. Piecewise coefficients are
-        # not valid polynomial generators, so the extraction is skipped for
-        # them instead of failing inside gcd_list.
+        # coefficient list grows with the degree. Coefficients that are not
+        # valid polynomial generators (Piecewise, noncommutative symbols) are
+        # skipped instead of failing inside gcd_list.
         coeff, rest = substituted.as_independent(u_var, as_Add=False)
         if rest.free_symbols - {u_var} and rest.is_rational_function(u_var):
             num, den = rest.as_numer_denom()
@@ -1281,9 +1313,11 @@ def find_substitutions(integrand, symbol, u_var):
                           for term in Add.make_args(num.expand())]
             den_coeffs = [term.as_independent(u_var)[0]
                           for term in Add.make_args(den.expand())]
-            if not any(c.has(Piecewise) for c in num_coeffs + den_coeffs):
-                num_content = gcd_list(num_coeffs)
-                den_content = gcd_list(den_coeffs)
+            if all(s.is_commutative and not c.has(Piecewise)
+                   for c in num_coeffs + den_coeffs
+                   for s in c.free_symbols):
+                num_content = _content(num_coeffs)
+                den_content = _content(den_coeffs)
                 extra = (num_content / den_content).cancel()
                 if extra.free_symbols:
                     coeff = (coeff * extra).cancel()
