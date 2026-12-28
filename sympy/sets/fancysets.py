@@ -641,12 +641,10 @@ class Range(Set):
             n = dif/step
             if n.is_Rational:
                 n = ceiling(n)
-                if n.is_nonpositive:
+                if n <= 0:
                     null = True
-                elif n.is_positive:
-                    end = start + n*step
                 else:
-                    end = stop  # other methods like sup and reversed must fail
+                    end = start + n*step
             elif n.is_extended_negative:
                 null = True
             else:
