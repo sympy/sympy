@@ -1474,11 +1474,14 @@ def test_manualintegrate_trig_log_hang():
 
 
 def test_issue_30599():
-    # 1/(1 + exp(n*x)) has derivative n*exp(n*x). The constant n must be
-    # pulled out of the substituted integrand so that n = 0 can specialize
-    # to the constant integrand 1/2 instead of dividing by n.
+    # The substitution u = exp(n*x) has derivative n*exp(n*x). The constant
+    # n must be pulled out of the substituted integrand so that n = 0 can
+    # specialize to the constant integrand 1/2 instead of dividing by n.
     integrand = 1/(1 + exp(n*x))
     F = manualintegrate(integrand, x)
+    assert F == Piecewise(
+        ((log(exp(n*x)) - log(exp(n*x) + 1))/n, Ne(n, 0)),
+        (x/2, True))
     assert F.subs(n, 0) == x/2
     assert not F.has(S.ComplexInfinity, S.NaN)
     assert (F.diff(x).subs(n, 2) - integrand.subs(n, 2)).simplify() == 0
@@ -1488,3 +1491,33 @@ def test_issue_30599():
     Fr = manualintegrate(1/(1 + exp(nr*x)), x)
     assert Fr.subs(nr, 0) == x/2
     assert (Fr.diff(x).subs(nr, 2) - 1/(1 + exp(2*x))).simplify() == 0
+
+    # already-visible numeric/symbolic factors must not hide the same 1/n
+    Fhalf = manualintegrate(1/(1 + exp(n*x/2)), x)
+    assert Fhalf.subs(n, 0) == x/2
+    assert (Fhalf.diff(x).subs(n, 2) - 1/(1 + exp(x))).simplify() == 0
+
+    Fab = manualintegrate(1/(1 + exp(a*x/b)), x)
+    assert Fab.subs(a, 0) == x/2
+    assert (Fab.diff(x).subs({a: 2, b: 1}) - 1/(1 + exp(2*x))).simplify() == 0
+
+    for integrand_scaled in (
+        2/(1 + exp(n*x)),
+        -1/(1 + exp(n*x)),
+        a/(1 + exp(n*x)),
+    ):
+        Fs = manualintegrate(integrand_scaled, x)
+        assert Fs.subs(n, 0) == integrand_scaled.subs(n, 0)*x
+        assert not Fs.has(S.ComplexInfinity, S.NaN)
+
+    for assumed in (symbols('n', nonzero=True), symbols('n', positive=True)):
+        Fa = manualintegrate(1/(1 + exp(assumed*x)), x)
+        assert not Fa.has(Piecewise)
+        assert (Fa.diff(x) - 1/(1 + exp(assumed*x))).simplify() == 0
+        assert Fa.subs(assumed, 2).equals(manualintegrate(1/(1 + exp(2*x)), x))
+
+    u = Dummy('u')
+    for scaled in (2/(1 + exp(n*x)), -1/(1 + exp(n*x)), a/(1 + exp(n*x))):
+        matches = find_substitutions(scaled, x, u)
+        assert matches
+        assert any(coeff.has(n) for _, coeff, _ in matches)
