@@ -211,6 +211,21 @@ def test_affine_rank_symbolic():
     assert Point.affine_rank((0, 0), (1, x), (2, 2*x + 1)) == 2
 
 
+def test_affine_rank_float_roundoff():
+    points = [Point(x, 3*x, evaluate=False) for x in (2.0**-54, 0.25, 0.5)]
+    for ordering in permutations(points):
+        assert Point.affine_rank(*ordering) == 1
+        assert Point.is_collinear(*ordering)
+
+
+def test_affine_rank_mixed_float_rational():
+    h = Rational(1, 10**20)
+    points = (Point(0, 0), Point(0.5, 0.5, evaluate=False), Point(1, 1 + h))
+    for ordering in permutations(points):
+        assert Point.affine_rank(*ordering) == 2
+        assert not Point.is_collinear(*ordering)
+
+
 def test_point3D():
     x = Symbol('x', real=True)
     y = Symbol('y', real=True)

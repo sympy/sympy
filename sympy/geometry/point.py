@@ -23,7 +23,7 @@ import warnings
 from sympy.core import S, sympify, Expr
 from sympy.core.add import Add
 from sympy.core.containers import Tuple
-from sympy.core.numbers import Float
+from sympy.core.numbers import Float, Rational
 from sympy.core.parameters import global_parameters
 from sympy.external.mpmath import prec_to_dps
 from sympy.simplify.simplify import nsimplify, simplify
@@ -323,9 +323,11 @@ class Point(GeometryEntity):
 
         if len(args) == 0:
             return -1
-        # make sure we're genuinely working with uniform Points
-        # and translate every point to the origin
         points = Point._normalize_dimension(*[Point(i) for i in args])
+        # Use the stored binary values exactly to avoid roundoff in translation.
+        replacements = {f: Rational(f) for p in points for f in p.atoms(Float)}
+        if replacements:
+            points = [p.xreplace(replacements) for p in points]
         origin = points[0]
         m = Matrix([[x - y for x, y in zip(p, origin)]
                     for p in points[1:]])
