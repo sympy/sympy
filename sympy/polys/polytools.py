@@ -4925,22 +4925,29 @@ def parallel_poly_from_expr(exprs, *gens, **args):
 
 def _parallel_poly_from_expr(exprs, opt):
     """Construct polynomials from expressions. """
-    if len(exprs) == 2:
-        f, g = exprs
+    if exprs and all(isinstance(f, Poly) for f in exprs):
+        if opt.domain is None:
+            dom = exprs[0].domain
+            for f in exprs[1:]:
+                dom = dom.unify(f.domain)
+            poly_opt = opt.clone({'domain': dom})
+        else:
+            poly_opt = opt
 
-        if isinstance(f, Poly) and isinstance(g, Poly):
-            f = f.__class__._from_poly(f, opt)
-            g = g.__class__._from_poly(g, opt)
+        polys = [f.__class__._from_poly(f, poly_opt) for f in exprs]
 
-            f, g = f.unify(g)
+        for i in range(1, len(polys)):
+            polys[0], polys[i] = polys[0].unify(polys[i])
+        for i in range(1, len(polys) - 1):
+            polys[i], _ = polys[i].unify(polys[0])
 
-            opt.gens = f.gens
-            opt.domain = f.domain
+        opt.gens = polys[0].gens
+        opt.domain = polys[0].domain
 
-            if opt.polys is None:
-                opt.polys = True
+        if opt.polys is None:
+            opt.polys = True
 
-            return [f, g], opt
+        return polys, opt
 
     origs, exprs = list(exprs), []
     _exprs, _polys = [], []
@@ -4966,8 +4973,12 @@ def _parallel_poly_from_expr(exprs, opt):
     if failed:
         raise PolificationFailed(opt, origs, exprs, True)
 
+    poly_dom = None
     if _polys:
-        # XXX: this is a temporary solution
+        if opt.domain is None:
+            poly_dom = exprs[_polys[0]].domain
+            for i in _polys[1:]:
+                poly_dom = poly_dom.unify(exprs[i].domain)
         for i in _polys:
             exprs[i] = exprs[i].as_expr()
 
@@ -4996,7 +5007,16 @@ def _parallel_poly_from_expr(exprs, opt):
     domain = opt.domain
 
     if domain is None:
-        opt.domain, coeffs_list = construct_domain(coeffs_list, opt=opt)
+        if poly_dom is not None:
+            try:
+                coeffs_list = list(map(poly_dom.from_sympy, coeffs_list))
+                opt.domain = poly_dom
+            except CoercionFailed:
+                expr_dom, _ = construct_domain(coeffs_list, opt=opt)
+                opt.domain = poly_dom.unify(expr_dom)
+                coeffs_list = list(map(opt.domain.from_sympy, coeffs_list))
+        else:
+            opt.domain, coeffs_list = construct_domain(coeffs_list, opt=opt)
     else:
         coeffs_list = list(map(domain.from_sympy, coeffs_list))
 

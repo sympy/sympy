@@ -1813,6 +1813,25 @@ def test_parallel_poly_from_expr():
     assert parallel_poly_from_expr([Poly(x, x, y), Poly(y, x, y)], x, y, order='lex')[0] == \
         [Poly(x, x, y, domain='ZZ'), Poly(y, x, y, domain='ZZ')]
 
+    p1 = Poly(x**2 + 1, x, modulus=2)
+    p2 = Poly(x + 1, x, modulus=2)
+    p3 = Poly(x**2 + x, x, modulus=2)
+    assert parallel_poly_from_expr([p1])[0] == [p1]
+    assert parallel_poly_from_expr([p1, p2, p3])[0] == [p1, p2, p3]
+    assert parallel_poly_from_expr([p1, x + 1])[0] == [p1, p2]
+    gb = groebner([p1, p2, p3])
+    assert list(gb) == [x + 1] and gb.domain == p1.domain
+    assert reduced(p1, [p2, p3]) == ([p2, Poly(0, x, modulus=2)], Poly(0, x, modulus=2))
+    assert div(p1, x + 1) == (p2, Poly(0, x, modulus=2))
+    assert resultant(p1, x + 1) == 0
+    assert gcd(p1, x + 1) == p2
+    assert cancel((p1, p2)) == (1, p1, p2)
+
+    pe = Poly(x**2 - 2, x, extension=sqrt(2))
+    assert gcd(pe, x - sqrt(2), x) == Poly(x - sqrt(2), x, extension=sqrt(2))
+    assert parallel_poly_from_expr([Poly(x - 1, x), x/2 - S.Half])[0] == [
+        Poly(x - 1, x, domain='QQ'), Poly(x/2 - S.Half, x, domain='QQ')]
+
     raises(PolificationFailed, lambda: parallel_poly_from_expr([0, 1]))
 
 
