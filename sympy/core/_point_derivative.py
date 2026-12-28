@@ -9,6 +9,7 @@ from math import factorial
 
 from .add import Add
 from .singleton import S
+from sympy.functions.elementary.exponential import exp
 
 
 class _TaylorNotSupported(Exception):
@@ -122,7 +123,7 @@ def _derivative_at_point(expr, x, x0, n):
                 result *= eval_node(arg)
         elif e.is_Pow and e.exp.is_number:
             result = eval_node(e.base)**e.exp
-        elif e.func is exp:
+        elif isinstance(e, exp):
             result = eval_node(e.args[0]).exp()
         else:
             raise _TaylorNotSupported('unsupported expression node')
