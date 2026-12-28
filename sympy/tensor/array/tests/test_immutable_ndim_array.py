@@ -463,3 +463,5 @@ def test_tolist_zero_dimensional_array():
     assert ImmutableDenseNDimArray(5).tolist() == 5
     assert ImmutableDenseNDimArray(-3).tolist() == -3
     assert ImmutableDenseNDimArray(x).tolist() == x
+    assert ImmutableSparseNDimArray(0).tolist() == 0
+    assert ImmutableSparseNDimArray(x).tolist() == x
