@@ -143,7 +143,9 @@ def linrec_coeffs(c, n):
         return []
 
     if n < k:
-        return [S.Zero]*n + [S.One] + [S.Zero]*(k - n - 1)
+        result = [S.Zero]*k
+        result[n] = S.One
+        return result
 
     c = [sympify(ci) for ci in c]
 
