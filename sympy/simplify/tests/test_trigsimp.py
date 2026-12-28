@@ -591,6 +591,7 @@ def test_issue_26835():
     assert trigsimp(2*sin(a/2)*cos(a/2)*cos(b)*cos(c), method='fu') == sin(a)*cos(b)*cos(c)
     assert trigsimp(2*sin(a/2)*cos(a/2)*cos(b)) == sin(a)*cos(b)
     assert simplify(2*sin(a/2)*cos(a/2)*cos(b)) == sin(a)*cos(b)
+    assert trigsimp(2*sin(a/2)*cos(a/2)*cos(b)*cos(c) + cos(d)) == sin(a)*cos(b)*cos(c) + cos(d)
     assert trigsimp(2*sin(a/2)*cos(a/2)*cos(b)*cos(c)*cos(d)) == sin(a)*cos(b)*cos(c)*cos(d)
     assert trigsimp(4*sin(a/2)*cos(a/2)*sin(b/2)*cos(b/2)*cos(c)) == sin(a)*sin(b)*cos(c)
     assert trigsimp(4*sin(a/2)**2*cos(a/2)**2*cos(b)*cos(c)) == sin(a)**2*cos(b)*cos(c)
