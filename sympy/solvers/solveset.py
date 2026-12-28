@@ -1214,7 +1214,9 @@ def solve_decomposition(f, symbol, domain):
         frange = function_range(g, symbol, domain)
         y_s = Intersection(frange, y_s)
         result = S.EmptySet
-        if isinstance(y_s, FiniteSet):
+        if y_s is S.EmptySet:
+            return S.EmptySet
+        if y_s.is_finite_iterable:
             for y in y_s:
                 solutions = solveset(Eq(g, y), symbol, domain)
                 if not isinstance(solutions, ConditionSet):
@@ -1226,11 +1228,6 @@ def solve_decomposition(f, symbol, domain):
 
             elif isinstance(y_s, Union):
                 iter_iset = y_s.args
-
-            elif y_s is S.EmptySet:
-                # y_s is not in the range of g in g_s, so no solution exists
-                #in the given domain
-                return S.EmptySet
 
             for iset in iter_iset:
                 new_solutions = solveset(Eq(iset.lamda.expr, g), symbol, domain)
@@ -2713,7 +2710,7 @@ def solvify(f, symbol, domain):
             for solution in iter_solutions:
                 solutions += solution.intersect(Interval(0, period, False, True))
 
-            if solutions.is_finite_iterable:
+            if iter_solutions and solutions.is_finite_iterable:
                 result = list(FiniteSet(*solutions))
         else:
             solution = solution_set.intersect(domain)

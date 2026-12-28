@@ -1609,6 +1609,8 @@ def test_solvify():
     f = t**2 - 2*t + 1
     assert solvify(f, x, Interval(0, 8)) == [0, 8]
 
+    assert solvify(sin(x), x, S.Integers) is None
+
 
 def test_solvify_piecewise():
     p1 = Piecewise((0, x < -1), (x**2, x <= 1), (log(x), True))
@@ -1868,6 +1870,10 @@ def test_solve_decomposition():
     assert solve_decomposition(f6, x, S.Reals) == S.EmptySet
     assert solve_decomposition(f7, x, S.Reals) == S.EmptySet
     assert solve_decomposition(x, x, Interval(1, 2)) == S.EmptySet
+
+    assert solve_decomposition(
+        sin(x + 1), x, Interval(-1, 4*pi)) == FiniteSet(
+        *(i*pi - 1 for i in range(5)))
 
 
 # nonlinsolve testcases
