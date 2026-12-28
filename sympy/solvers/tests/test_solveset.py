@@ -17,7 +17,7 @@ from sympy.functions.elementary.complexes import (Abs, arg, im, re, sign, conjug
 from sympy.functions.elementary.exponential import (LambertW, exp, log)
 from sympy.functions.elementary.hyperbolic import (HyperbolicFunction,
     sinh, cosh, tanh, coth, sech, csch, asinh, acosh, atanh, acoth, asech, acsch)
-from sympy.functions.elementary.miscellaneous import sqrt, Min, Max
+from sympy.functions.elementary.miscellaneous import sqrt, Min, Max, real_root
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (
     TrigonometricFunction, acos, acot, acsc, asec, asin, atan, atan2,
@@ -679,6 +679,10 @@ def test_solve_rational():
     eq = Mul(sin(x), Pow(1/x, -1, evaluate=False),
         evaluate=False)
     assert 0 not in solveset_real(eq, x)
+    assert 0 not in solveset(eq, x, S.Complexes)
+    xr = Symbol('x', real=True)
+    eq = Mul(sin(xr), Pow(1/xr, -1, evaluate=False), evaluate=False)
+    assert 0 not in solveset_real(eq, xr)
     assert dumeq(solveset_real(sin(x)/(1/x), x),
         solveset_real(sin(x), x))
     ans = solveset_real(sin(x), x) - FiniteSet(-1, 0)
@@ -865,6 +869,22 @@ def test_piecewise_solveset():
     g = Piecewise((0, Eq(x, pi)), ((x - pi)/sin(x), True))
     assert solveset(f, x, domain=S.Reals) == FiniteSet(0)
     assert solveset(g) == FiniteSet(pi)
+
+    # issue 25711: rewriting as Piecewise can lose denominator zeros.
+    xr = Symbol('x', real=True)
+    e = -2*xr/(3*real_root(xr**2 - 1, 3)**2) + (
+        2*real_root(xr, 3)**2)/(3*xr)
+    assert solveset(e, xr, S.Reals) == FiniteSet(-sqrt(2)/2, sqrt(2)/2)
+    assert solveset(real_root(x, 3)**2/(3*x) - x/3, x, S.Reals) == \
+        FiniteSet(-1, 1)
+    assert solveset(sign(x)/x, x, S.Reals) is S.EmptySet
+    assert solveset((x**2 - 1)*sign(x)/x, x, S.Reals) == FiniteSet(-1, 1)
+    assert solveset(sign(x)/x <= 0, x, S.Reals) is S.EmptySet
+    # Only exclude denominator zeros in the active branch.
+    assert solveset(Piecewise((0, x >= 0), (sign(x)/x, True)),
+                    x, S.Reals) == Interval(0, oo)
+    assert solveset(Piecewise((sign(x)/x, x >= 0), (0, True)),
+                    x, S.Reals) == Interval.open(-oo, 0)
 
 
 def test_solveset_complex_polynomial():

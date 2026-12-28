@@ -2413,6 +2413,72 @@ def _transolve(f, symbol, domain):
     return result
 
 
+def _domain_denominators(f, symbol):
+    """Return denominators and the conditions under which they are used."""
+    dens = set()
+
+    def collect(expr, active):
+        if active is S.false or symbol not in expr.free_symbols:
+            return
+        # Do not look for singularities in expressions with bound variables.
+        if getattr(expr, 'bound_symbols', ()):
+            return
+        if isinstance(expr, Piecewise):
+            for e, c in expr.args:
+                collect(e, And(active, c))
+                active = And(active, ~c)
+                if active is S.false:
+                    break
+            return
+        if isinstance(expr, Expr):
+            for d in Mul.make_args(fraction(expr)[1]):
+                if symbol in d.free_symbols:
+                    # Zeros of the numerator are the possible zeros of
+                    # a denominator that is itself a fraction.
+                    n = d.as_numer_denom()[0]
+                    if symbol in n.free_symbols:
+                        dens.add((n, active))
+        for arg in expr.args:
+            collect(arg, active)
+
+    collect(f, S.true)
+    return dens
+
+
+def _exclude_lost_denominators(original, f, symbol, domain, result,
+        oldsymbol=None):
+    """Exclude denominator zeros lost during solveset preprocessing."""
+    if result is S.EmptySet or isinstance(result, ConditionSet):
+        return result
+    if oldsymbol is None:
+        if f == original:
+            return result
+        oldsymbol = symbol
+    dens = _domain_denominators(original, oldsymbol)
+    if not dens:
+        return result
+    if oldsymbol != symbol:
+        # Only replace the symbol after extracting the denominators:
+        # replacing it in the original expression can cancel factors.
+        rep = {oldsymbol: symbol}
+        dens = {(d.xreplace(rep), c.xreplace(rep)) for d, c in dens}
+    lost = dens - _domain_denominators(f, symbol)
+    if not lost:
+        return result
+
+    excluded = []
+    for d, active in ordered(lost):
+        zeros = solveset(d, symbol, domain)
+        if active is not S.true:
+            zeros = ConditionSet(symbol, active, zeros)
+        excluded.append(zeros)
+    excluded = Union(*excluded)
+    if isinstance(excluded, FiniteSet) and all(
+            result.contains(p) is S.false for p in excluded):
+        return result
+    return result - excluded
+
+
 def solveset(f, symbol=None, domain=S.Complexes):
     r"""Solves a given inequality or equation with set as output
 
@@ -2532,6 +2598,7 @@ def solveset(f, symbol=None, domain=S.Complexes):
     if not isinstance(domain, Set):
         raise ValueError("%s is not a valid domain" %(domain))
 
+    original_f = f
     free_symbols = f.free_symbols
 
     if f.has(Piecewise):
@@ -2569,7 +2636,10 @@ def solveset(f, symbol=None, domain=S.Complexes):
             newsym = Dummy('C', complex=True)
 
     if newsym is not None:
-        rv = solveset(f.xreplace({symbol: newsym}), newsym, domain)
+        new_f = f.xreplace({symbol: newsym})
+        rv = solveset(new_f, newsym, domain)
+        rv = _exclude_lost_denominators(original_f, new_f, newsym, domain,
+                                        rv, oldsymbol=symbol)
         # try to use the original symbol if possible
         try:
             _rv = rv.xreplace({newsym: symbol})
@@ -2593,7 +2663,8 @@ def solveset(f, symbol=None, domain=S.Complexes):
         f = f.xreplace({d: e})
     f = piecewise_fold(f)
 
-    return _solveset(f, symbol, domain, _check=True)
+    result = _solveset(f, symbol, domain, _check=True)
+    return _exclude_lost_denominators(original_f, f, symbol, domain, result)
 
 
 def solveset_real(f, symbol):
