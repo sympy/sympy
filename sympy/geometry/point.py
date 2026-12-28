@@ -23,7 +23,6 @@ import warnings
 from sympy.core import S, sympify, Expr
 from sympy.core.add import Add
 from sympy.core.containers import Tuple
-from sympy.core.function import Function
 from sympy.core.numbers import Float
 from sympy.core.parameters import global_parameters
 from sympy.external.mpmath import prec_to_dps
