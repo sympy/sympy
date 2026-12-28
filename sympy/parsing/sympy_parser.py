@@ -782,7 +782,10 @@ def auto_number(tokens: list[TOKEN], local_dict: DICT, global_dict: DICT):
                 seq = [(NAME, 'Integer'), (OP, '('), (
                     NUMBER, number), (OP, ')')]
 
-            result.extend(seq + postfix)
+            if postfix:
+                result.extend([(OP, '('), *seq, *postfix, (OP, ')')])
+            else:
+                result.extend(seq)
         else:
             result.append((toknum, tokval))
 
