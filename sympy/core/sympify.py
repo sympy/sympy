@@ -104,6 +104,9 @@ def _convert_numpy_types(a, **sympify_args):
             return Float('inf')
         elif np.isneginf(a):
             return Float('-inf')
+        elif np.isnan(a):
+            from .singleton import S
+            return S.NaN
         else:
             p, q = a.as_integer_ratio()
             a = from_rational(p, q, prec)

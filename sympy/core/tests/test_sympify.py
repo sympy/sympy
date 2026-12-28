@@ -649,6 +649,9 @@ def test_sympify_numpy():
     assert equal(sympify(np.float32(1.123456)), Float(1.123456, precision=24))
     assert equal(sympify(np.float64(1.1234567891234)),
                 Float(1.1234567891234, precision=53))
+    for dtype in (np.float16, np.float32, np.float64, np.longdouble):
+        assert sympify(dtype('nan')) is S.NaN
+    assert Symbol('x') + np.float32('nan') is S.NaN
 
     # The exact precision of np.longdouble, npfloat128 and other extended
     # precision dtypes is platform dependent.
