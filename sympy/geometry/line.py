@@ -1265,7 +1265,10 @@ class Line(LinearEntity):
 
         """
         if not isinstance(other, GeometryEntity):
-            other = Point(other, dim=self.ambient_dimension)
+            try:
+                other = Point(other, dim=self.ambient_dimension)
+            except TypeError:
+                return False
         if isinstance(other, Point):
             return Point.is_collinear(other, self.p1, self.p2)
         if isinstance(other, LinearEntity):
@@ -1486,7 +1489,10 @@ class Ray(LinearEntity):
         False
         """
         if not isinstance(other, GeometryEntity):
-            other = Point(other, dim=self.ambient_dimension)
+            try:
+                other = Point(other, dim=self.ambient_dimension)
+            except TypeError:
+                return False
         if isinstance(other, Point):
             if Point.is_collinear(self.p1, self.p2, other):
                 # if we're in the direction of the ray, our
@@ -1701,7 +1707,10 @@ class Segment(LinearEntity):
         True
         """
         if not isinstance(other, GeometryEntity):
-            other = Point(other, dim=self.ambient_dimension)
+            try:
+                other = Point(other, dim=self.ambient_dimension)
+            except TypeError:
+                return False
         if isinstance(other, Point):
             if Point.is_collinear(other, self.p1, self.p2):
                 if isinstance(self, Segment2D):

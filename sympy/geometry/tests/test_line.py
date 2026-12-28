@@ -934,3 +934,9 @@ def test_issue_12598():
     assert str(l1.intersection(l2)[0]) == 'Point2D(-0.33, -0.33)'
     l2 = Segment((-1, 1), (-1/2, 1/2)).n(2)
     assert not l1.intersection(l2)
+
+
+def test_issue_32043():
+    assert 5 not in Line((0, 0), (1, 1))
+    assert 5 not in Ray((0, 0), (1, 1))
+    assert 5 not in Segment((0, 0), (1, 1))
