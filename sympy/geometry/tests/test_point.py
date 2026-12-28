@@ -421,6 +421,25 @@ def test_transform():
         Point(5, 6)
 
 
+def test_concyclic_float_roundoff():
+    n = 10**6
+    square = [(0, 0), (n, 1), (n - 1, n + 1), (-1, n)]
+    for points in permutations([Point(p).evalf() for p in square]):
+        assert Point.is_concyclic(*points)
+
+    n = 10**8
+    outside = [(n, 0), (-n, 0), (0, -n), (1, n)]
+    for points in permutations([Point(p).evalf() for p in outside]):
+        assert not Point.is_concyclic(*points)
+
+
+def test_concyclic_mixed_float_rational():
+    h = Rational(1, 10**20)
+    points = (Point(1, 0).evalf(), Point(0, 1), Point(-1, 0), Point(0, -1 - h))
+    for ordering in permutations(points):
+        assert not Point.is_concyclic(*ordering)
+
+
 def test_concyclic_doctest_bug():
     p1, p2 = Point(-1, 0), Point(1, 0)
     p3, p4 = Point(0, 1), Point(-1, 2)
