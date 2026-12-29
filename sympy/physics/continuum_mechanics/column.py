@@ -861,4 +861,3 @@ class Column:
             annotations=annotations, markers=markers,
             rectangles=rectangles, line_color='brown',
             axis=False, show=False)
-
