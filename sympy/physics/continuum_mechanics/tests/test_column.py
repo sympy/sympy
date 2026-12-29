@@ -1,8 +1,14 @@
 from __future__ import annotations
+import warnings
+from sympy.external import import_module
 from sympy.physics.continuum_mechanics.column import Column
 from sympy.functions import SingularityFunction
 from sympy.core.numbers import Rational
 from sympy.core.symbol import (Symbol, symbols)
+from sympy.plotting.plot import Plot
+from sympy.testing.pytest import raises, skip
+
+numpy = import_module('numpy')
 
 
 x = Symbol('x')
@@ -608,9 +614,8 @@ def test_equations():
     assert p == q
 
 def test_column_draw():
-    from sympy.testing.pytest import raises
-    from sympy.plotting.plot import Plot
-    import warnings
+    if not numpy:
+        skip("NumPy is required for this test")
 
     c = Column(10, 20000, 0.5)
     c.apply_support(0)
