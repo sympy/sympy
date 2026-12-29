@@ -144,7 +144,7 @@ class Polyhedron(Basic):
 
         Here, 3 permutations are used:
 
-        >>> tetra.pgroup.make_perm(3) # doctest: +SKIP
+        >>> tetra.pgroup.make_perm(3)
         Permutation([0, 3, 1, 2])
 
         To select the permutations that should be used, supply a list
