@@ -8,6 +8,7 @@ from sympy.core.sympify import sympify
 from sympy.functions.elementary.integers import ceiling
 from sympy.functions.elementary.miscellaneous import Max, Min
 from sympy.functions.elementary.complexes import sign
+from sympy.assumptions.ask import ask, Q
 
 if TYPE_CHECKING:
     from sympy.core.expr import Expr
@@ -154,3 +155,14 @@ class MatrixSlice(MatrixExpr):
     @property
     def on_diag(self):
         return self.rowslice == self.colslice
+
+    def _eval_transpose(self):
+        is_sym = getattr(self.parent, 'is_symmetric', None)
+        is_symmetric = is_sym() if callable(is_sym) else is_sym
+        if is_symmetric or (
+            is_symmetric is None and ask(Q.symmetric(self.parent))
+        ):
+            parent = self.parent
+        else:
+            parent = self.parent.T
+        return MatrixSlice(parent, self.colslice, self.rowslice)
