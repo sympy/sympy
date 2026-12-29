@@ -149,7 +149,13 @@ def test_AlgebraicNumber():
     assert b.args == (sqrt(2), Tuple(1, 0), Symbol('alpha'))
 
     a = AlgebraicNumber(sqrt(2), [1, 2, 3])
-    assert a.args == (sqrt(2), Tuple(1, 2, 3))
+    assert a.args == (sqrt(2), Tuple(2, 5))
+
+    # Issue 5649: coeffs are stored reduced mod the minpoly, so equal
+    # elements of the same field compare equal however they were built
+    assert AlgebraicNumber(1) == to_number_field(1, AlgebraicNumber(1))
+    assert AlgebraicNumber(sqrt(2), [3, -5]) == \
+        AlgebraicNumber(sqrt(2), [0, 3, -5])
 
     a = AlgebraicNumber(sqrt(2), [1, 2], "alpha")
     b = AlgebraicNumber(a)
