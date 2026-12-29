@@ -14,6 +14,7 @@ from sympy.functions.elementary.trigonometric import (cos, sin)
 from sympy.simplify.trigsimp import trigsimp
 from sympy.integrals.integrals import integrate
 from sympy.matrices.dense import MutableDenseMatrix as Matrix
+from sympy.core.basic import Basic, _aresame
 from sympy.core.expr import Expr
 from sympy.core.sympify import sympify, _sympify
 from sympy.core.logic import fuzzy_and, fuzzy_not, fuzzy_or
@@ -1096,6 +1097,19 @@ class Quaternion(Expr):
 
         return Quaternion(a, b, c, d, real_field=q.real_field)
 
+    def doit(self, **hints):
+        if hints.get('deep', True):
+            terms = [term.doit(**hints) if isinstance(term, Basic) else term
+                     for term in self.args]
+            norm = self._norm.doit(**hints) if self._norm is not None else None
+            return self.func(*terms, real_field=self.real_field, norm=norm)
+        return self
+
+    def _subs(self, old, new, **hints):
+        if _aresame(self, old):
+            return new
+        return self._eval_subs(old, new)
+
     def _eval_subs(self, old: Expr, new: Expr) -> Quaternion: # type: ignore
         e1, e2, e3, e4 = [i.subs(old, new) for i in self.args]
         norm = self._norm
@@ -1501,7 +1515,15 @@ class Quaternion(Expr):
 
         if self._norm is not None and self._norm.is_zero is False:
             return False
-        return fuzzy_and(i.is_zero for i in self.args)
+        res = fuzzy_and(i.is_zero for i in self.args)
+        if res is not None:
+            return res
+        norm_is_zero = self.norm().is_zero
+        if norm_is_zero is False:
+            return False
+        if norm_is_zero is True and all(i.is_real is True for i in self.args):
+            return True
+        return None
 
     def angle(self) -> Expr:
         r"""

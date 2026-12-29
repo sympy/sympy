@@ -1,5 +1,6 @@
 from __future__ import annotations
 from sympy.testing.pytest import slow
+from sympy.core.cache import clear_cache
 from sympy.core.function import diff
 from sympy.core.function import expand
 from sympy.core.numbers import (E, I, Rational, pi)
@@ -678,3 +679,46 @@ def test_quaternion_is_zero_complex_null():
     assert Quaternion(0, 0, 0, 0, real_field=False).is_zero_quaternion() is True
     assert Quaternion(1, w, x, y).is_zero_quaternion() is False
     assert Quaternion(w, x, y, z, norm=1).is_zero_quaternion() is False
+
+    t = Symbol('t', real=True)
+    assert Quaternion(cos(t), sin(t), 0, 0).is_zero_quaternion() is False
+    assert Quaternion(0, cos(t), sin(t), 0).parallel(k) is False
+    assert Quaternion(cos(t)**2 + sin(t)**2 - 1, 0, 0, 0).is_zero_quaternion() is True
+    assert Quaternion(x, I*x, 0, 0).is_zero_quaternion() is None
+
+
+def test_quaternion_real_field_cache_isolation():
+    clear_cache()
+    assert Quaternion(1, real_field=False).conjugate().real_field is False
+    assert Quaternion(1).conjugate().real_field is True
+    assert Quaternion(1).conjugate() * I == Quaternion(0, 1, 0, 0)
+
+    clear_cache()
+    assert conjugate(Quaternion(1, real_field=False)).real_field is False
+    assert conjugate(Quaternion(1)).real_field is True
+    assert conjugate(Quaternion(1)) * I == Quaternion(0, 1, 0, 0)
+
+    clear_cache()
+    assert Quaternion(1).conjugate().real_field is True
+    assert Quaternion(1, real_field=False).conjugate().real_field is False
+    assert Quaternion(1, real_field=False).conjugate() * I == Quaternion(I, 0, 0, 0, real_field=False)
+
+    clear_cache()
+    c_c = conjugate(Quaternion(1, real_field=False), evaluate=False)
+    c_r = conjugate(Quaternion(1), evaluate=False)
+    assert c_c.doit().real_field is False
+    assert c_r.doit().real_field is True
+
+    clear_cache()
+    assert Quaternion(1, real_field=False).subs(x, 2).real_field is False
+    assert Quaternion(1).subs(x, 2).real_field is True
+    assert Quaternion(1).subs(x, 2) * I == Quaternion(0, 1, 0, 0)
+
+    clear_cache()
+    assert Quaternion(1).subs(x, 2).real_field is True
+    assert Quaternion(1, real_field=False).subs(x, 2).real_field is False
+    assert Quaternion(1, real_field=False).subs(x, 2) * I == Quaternion(I, 0, 0, 0, real_field=False)
+
+    clear_cache()
+    assert Quaternion(x, 1, 0, 0, real_field=False).evalf(subs={x: 2}).real_field is False
+    assert Quaternion(x, 1, 0, 0).evalf(subs={x: 2}).real_field is True

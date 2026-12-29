@@ -9,6 +9,7 @@ from sympy.core.function import (DefinedFunction, Derivative, ArgumentIndexError
     AppliedUndef, expand_mul, PoleError)
 from sympy.core.logic import fuzzy_not, fuzzy_or
 from sympy.core.numbers import pi, I, oo
+from sympy.core.parameters import global_parameters
 from sympy.core.power import Pow
 from sympy.core.relational import Eq
 from sympy.functions.elementary.miscellaneous import sqrt
@@ -883,11 +884,24 @@ class conjugate(DefinedFunction):
     if TYPE_CHECKING:
 
         @overload
-        def __new__(cls, arg: Quaternion) -> Quaternion: ... # type: ignore
+        def __new__(cls, arg: Quaternion, evaluate: bool | None = None) -> Quaternion: ... # type: ignore
         @overload
-        def __new__(cls, arg: Expr) -> Expr: ... # type: ignore
+        def __new__(cls, arg: Expr, evaluate: bool | None = None) -> Expr: ... # type: ignore
 
-        def __new__(cls, arg: Basic) -> Basic: ... # type: ignore
+        def __new__(cls, arg: Basic, evaluate: bool | None = None) -> Basic: ... # type: ignore
+    else:
+        def __new__(cls, *args, **options):
+            if (len(args) == 1
+                    and getattr(args[0], '_real_field', None) is not None
+                    and (not options or (len(options) == 1 and 'evaluate' in options))):
+                if options.get('evaluate', global_parameters.evaluate):
+                    obj = args[0]._eval_conjugate()
+                    if obj is not None:
+                        return obj
+                obj = Basic.__new__(cls, args[0])
+                obj.nargs = cls.nargs
+                return obj
+            return super().__new__(cls, *args, **options)
 
     @classmethod
     def eval(cls, arg):
