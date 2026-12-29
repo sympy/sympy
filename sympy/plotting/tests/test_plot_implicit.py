@@ -12,6 +12,7 @@ from tempfile import NamedTemporaryFile, mkdtemp
 from sympy.testing.pytest import skip, warns, XFAIL
 from sympy.external import import_module
 from sympy.testing.tmpfiles import TmpFileManager
+from sympy.functions.elementary.miscellaneous import Max
 
 import os
 
@@ -145,3 +146,32 @@ def test_region_and():
         compare_images(cmp_filename, test_filename, 0.005)
     finally:
         TmpFileManager.cleanup()
+
+
+def test_uniform_mesh_contour_levels():
+    if not import_module('matplotlib'):
+        skip("Matplotlib not the default backend")
+    x, y = symbols('x y')
+
+    for expr, levels in [(y > x**2, [0, float('inf')]),
+                         (Eq(x**2 + y**2, 5), [0])]:
+        p = plot_implicit(expr, adaptive=False, show=False)
+        p.process_series()
+        assert list(p.ax.collections[0].levels) == levels
+        p.close()
+
+
+def test_uniform_mesh_edge_values():
+    np = import_module('numpy')
+    if not np:
+        skip("NumPy not available")
+    x, y = symbols('x y')
+
+    def values(expr):
+        s = plot_implicit(expr, (x, -5, 5), (y, -5, 5), adaptive=False,
+            n=11, show=False)[0]
+        return s.get_data()[2]
+
+    # both sides are equal for x <= 0
+    assert np.all(values(Max(x, 0) > 0)[:, :6] < 0)
+    assert np.all(values(Max(x, 0) <= 0)[:, :6] > 0)

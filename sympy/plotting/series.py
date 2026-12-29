@@ -11,7 +11,7 @@ from sympy.core.sorting import default_sort_key
 from sympy.core.symbol import Symbol
 from sympy.functions import atan2, zeta, frac, ceiling, floor, im
 from sympy.core.relational import (Equality, GreaterThan,
-    LessThan, Relational, Ne)
+    LessThan, Relational, Ne, StrictGreaterThan, StrictLessThan)
 from sympy.core.sympify import sympify
 from sympy.external import import_module
 from sympy.logic.boolalg import BooleanFunction
@@ -2135,6 +2135,8 @@ class ImplicitSeries(BaseSeries):
         self.has_equality = has_equality
         self._label = str(expr)
         self._latex_label = latex(expr)
+        self._is_strict = isinstance(expr,
+            (StrictGreaterThan, StrictLessThan))
 
         if isinstance(expr, (BooleanFunction, Ne)) and (not self.adaptive):
             self.adaptive = True
@@ -2376,6 +2378,9 @@ class ImplicitSeries(BaseSeries):
         _re[np.invert(np.isclose(_im, np.zeros_like(_im)))] = np.nan
         if self._is_equality:
             return xarray, yarray, _re, 'contour'
+        # move exact zeros off the level, according to strictness
+        tiny = np.finfo(float).tiny
+        _re[_re == 0] = -tiny if self._is_strict else tiny
         return xarray, yarray, _re, 'contourf'
 
     @staticmethod
