@@ -4925,6 +4925,9 @@ def parallel_poly_from_expr(exprs, *gens, **args):
 
 def _parallel_poly_from_expr(exprs, opt):
     """Construct polynomials from expressions. """
+    if hasattr(exprs, "__len__"):
+        exprs = list(exprs)
+
     if (exprs and all(isinstance(f, Poly) for f in exprs) and
             (not opt.gens or all(set(f.gens) == set(opt.gens) for f in exprs))):
         polys = [f.__class__._from_poly(f, opt) for f in exprs]
@@ -4933,10 +4936,17 @@ def _parallel_poly_from_expr(exprs, opt):
             base = polys[0]
             for p in polys[1:]:
                 base, _ = base.unify(p)
-            polys = [p.unify(base)[0] for p in polys]
-
-        if opt.gens:
-            polys = [p.reorder(*opt.gens) if p.gens != opt.gens else p for p in polys]
+            gens = opt.gens or base.gens
+            polys = [
+                p.unify(base)[0].reorder(*gens)
+                if p.gens != gens else p.unify(base)[0]
+                for p in polys
+            ]
+        elif opt.gens:
+            polys = [
+                p.reorder(*opt.gens) if p.gens != opt.gens else p
+                for p in polys
+            ]
 
         opt.gens = polys[0].gens
         opt.domain = polys[0].domain

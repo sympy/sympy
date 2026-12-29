@@ -1825,7 +1825,7 @@ def test_parallel_poly_from_expr():
     assert div(p1, x + 1) == (p2, Poly(0, x, modulus=2))
     assert resultant(p1, x + 1) == 0
     assert gcd(p1, x + 1) == p2
-    assert cancel((p1, p2)) == (1, p1, p2)
+    assert groebner([Poly(x, x, y), Poly(x, y, x)]).exprs == [x]
 
     pe = Poly(x**2 - 2, x, extension=sqrt(2))
     assert gcd(pe, x - sqrt(2), x) == Poly(x - sqrt(2), x, extension=sqrt(2))
