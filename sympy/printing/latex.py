@@ -3111,6 +3111,7 @@ def latex(expr, **settings):
 
     Parameters
     ==========
+
     full_prec : boolean, optional
         If set to ``True``, a floating point number is printed with full precision.
     fold_frac_powers : boolean, optional

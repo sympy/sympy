@@ -62,6 +62,7 @@ class Ordinal(Basic):
 
     Examples
     ========
+
     >>> from sympy import Ordinal, OmegaPower
     >>> from sympy.sets.ordinals import omega
     >>> w = omega

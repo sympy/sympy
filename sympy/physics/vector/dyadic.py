@@ -299,11 +299,13 @@ class Dyadic(Printable, EvalfMixin):
 
         Parameters
         ==========
+
         other : Vector
             Vector to cross with.
 
         Examples
         ========
+
         >>> from sympy.physics.vector import ReferenceFrame, outer, cross
         >>> N = ReferenceFrame('N')
         >>> d = outer(N.x, N.x)

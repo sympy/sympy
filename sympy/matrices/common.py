@@ -1018,6 +1018,7 @@ class MatrixSpecial(MatrixRequired):
 
         See Also
         ========
+
         eye
         diagonal
         .dense.diag
@@ -1086,6 +1087,7 @@ class MatrixSpecial(MatrixRequired):
 
         kwargs
         ======
+
         cls : class of the returned matrix
         """
         if cols is None:
@@ -1208,6 +1210,7 @@ class MatrixSpecial(MatrixRequired):
 
         kwargs
         ======
+
         cls : class of the returned matrix
         """
         if cols is None:
@@ -1229,6 +1232,7 @@ class MatrixSpecial(MatrixRequired):
 
         kwargs
         ======
+
         cls : class of the returned matrix
         """
         if cols is None:

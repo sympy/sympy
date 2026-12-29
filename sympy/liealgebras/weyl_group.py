@@ -167,6 +167,7 @@ class WeylGroup(Atom):
 
         Examples
         ========
+
         >>> from sympy.liealgebras.weyl_group import WeylGroup
         >>> g = WeylGroup("A3")
         >>> g.delete_doubles(["r1", "r2", "r2", "r3"])

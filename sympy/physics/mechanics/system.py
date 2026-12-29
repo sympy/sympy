@@ -512,6 +512,7 @@ class System(MethodBase):
 
         Explanation
         ===========
+
         This method checks that the objects that are being added to the system
         are of the correct type and have not already been added. If any of the
         objects are not of the correct type or have already been added, then
@@ -519,6 +520,7 @@ class System(MethodBase):
 
         Parameters
         ==========
+
         objects : iterable
             The objects that would be added to the system.
         obj_lst : list

@@ -77,6 +77,7 @@ class Point:
 
         Parameters
         ==========
+
         other : Point
             A point that may be related to this point by position, velocity, or
             acceleration.
@@ -86,6 +87,7 @@ class Point:
 
         Returns
         =======
+
         list of Points
             A sequence of points from self to other.
 
@@ -597,6 +599,7 @@ class Point:
 
         Parameters
         ==========
+
         frame : ReferenceFrame
             The frame with which the velocity is defined in.
         gen_speeds : functions of time
@@ -604,6 +607,7 @@ class Point:
 
         Returns
         =======
+
         partial_velocities : tuple of Vector
             The partial velocity vectors corresponding to the provided
             generalized speeds.

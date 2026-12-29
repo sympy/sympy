@@ -149,6 +149,7 @@ class MediumN(Medium):
 
     Examples
     ========
+
     >>> from sympy.physics.optics import Medium
     >>> m = Medium('m', n=2)
     >>> m
@@ -176,6 +177,7 @@ class MediumPP(Medium):
 
     Examples
     ========
+
     >>> from sympy.physics.optics import Medium
     >>> from sympy.abc import epsilon, mu
     >>> m1 = Medium('m1', permittivity=epsilon, permeability=mu)

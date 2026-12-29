@@ -904,6 +904,7 @@ def dup_series_mul(f: dup[Er], g: dup[Er], n: int, K: Domain[Er]) -> dup[Er]:
 
     Examples
     ========
+
     >>> from sympy import ZZ
     >>> from sympy.polys.densearith import dup_series_mul
     >>> from sympy.polys.densebasic import dup_from_list, dup_print
@@ -1029,6 +1030,7 @@ def dup_series_sqr(f: dup[Er], n: int, K: Domain[Er]) -> dup[Er]:
 
     Examples
     ========
+
     >>> from sympy import ZZ
     >>> from sympy.polys.densearith import dup_series_sqr
     >>> from sympy.polys.densebasic import dup_from_list, dup_print
@@ -1170,6 +1172,7 @@ def dup_series_pow(f: dup[Er], n: int, prec: int, K: Domain[Er]) -> dup[Er]:
 
     Examples
     ========
+
     >>> from sympy import ZZ
     >>> from sympy.polys.densearith import dup_series_pow
     >>> from sympy.polys.densebasic import dup_from_list, dup_print

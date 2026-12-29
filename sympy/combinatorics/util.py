@@ -135,6 +135,7 @@ def _distribute_gens_by_base(base, gens):
 
     Returns
     =======
+
     list
         List of length `k`, where `k` is the length of *base*. The `i`-th entry
         contains those elements in *gens* which fix the first `i` elements of

@@ -226,6 +226,7 @@ class MatrixBase(Printable):
 
         See Also
         ========
+
         sympy.core.expr.Expr.equals
         """
         if self.shape != getattr(other, 'shape', None):
@@ -1135,6 +1136,7 @@ class MatrixBase(Printable):
 
         See Also
         ========
+
         eye
         diagonal
         .dense.diag
@@ -1222,6 +1224,7 @@ class MatrixBase(Printable):
 
         kwargs
         ======
+
         cls : class of the returned matrix
         """
         if cols is None:
@@ -1380,6 +1383,7 @@ class MatrixBase(Printable):
 
         kwargs
         ======
+
         cls : class of the returned matrix
         """
         if cols is None:
@@ -1414,6 +1418,7 @@ class MatrixBase(Printable):
 
         kwargs
         ======
+
         cls : class of the returned matrix
         """
         if cols is None:
@@ -4248,6 +4253,7 @@ class MatrixBase(Printable):
 
         See Also
         ========
+
         irregular - filling a matrix with irregular blocks
         """
         from sympy.matrices import SparseMatrix
@@ -4489,6 +4495,7 @@ class MatrixBase(Printable):
 
         Parameters
         ==========
+
             b : 3x1 or 1x3 Matrix
 
         See Also

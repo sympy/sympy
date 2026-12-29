@@ -100,6 +100,7 @@ class SparseRepMatrix(RepMatrix):
 
     See Also
     ========
+
     DenseMatrix
     MutableSparseMatrix
     ImmutableSparseMatrix

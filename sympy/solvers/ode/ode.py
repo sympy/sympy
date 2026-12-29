@@ -744,6 +744,7 @@ def solve_ics(sols, funcs, constants, ics):
 
     Example
     =======
+
     >>> # From dsolve(f(x).diff(x) - f(x), f(x))
     >>> from sympy import symbols, Eq, exp, Function
     >>> from sympy.solvers.ode.ode import solve_ics
@@ -1255,6 +1256,7 @@ def classify_sysode(eq, funcs=None, **kwargs):
 
     References
     ==========
+
     -https://eqworld.ipmnet.ru/en/solutions/sysode/sode-toc1.htm
     -A. D. Polyanin and A. V. Manzhirov, Handbook of Mathematics for Engineers and Scientists
 
@@ -2416,6 +2418,7 @@ def ode_2nd_power_series_ordinary(eq, func, order, match):
 
     References
     ==========
+
     - https://tutorial.math.lamar.edu/Classes/DE/SeriesSolutions.aspx
     - George E. Simmons, "Differential Equations with Applications and
       Historical Notes", p.p 176 - 184
@@ -2580,6 +2583,7 @@ def ode_2nd_power_series_regular(eq, func, order, match):
 
     References
     ==========
+
     - George E. Simmons, "Differential Equations with Applications and
       Historical Notes", p.p 176 - 184
 
@@ -3412,6 +3416,7 @@ def _nonlinear_3eq_order1_type1(x, y, z, t, eq):
 
     References
     ==========
+
     -https://eqworld.ipmnet.ru/en/solutions/sysode/sode0401.pdf
 
     """
@@ -3466,6 +3471,7 @@ def _nonlinear_3eq_order1_type2(x, y, z, t, eq):
 
     References
     ==========
+
     -https://eqworld.ipmnet.ru/en/solutions/sysode/sode0402.pdf
 
     """
@@ -3523,6 +3529,7 @@ def _nonlinear_3eq_order1_type3(x, y, z, t, eq):
 
     References
     ==========
+
     -https://eqworld.ipmnet.ru/en/solutions/sysode/sode0404.pdf
 
     """
@@ -3583,6 +3590,7 @@ def _nonlinear_3eq_order1_type4(x, y, z, t, eq):
 
     References
     ==========
+
     -https://eqworld.ipmnet.ru/en/solutions/sysode/sode0405.pdf
 
     """
@@ -3633,6 +3641,7 @@ def _nonlinear_3eq_order1_type5(x, y, z, t, eq):
 
     References
     ==========
+
     -https://eqworld.ipmnet.ru/en/solutions/sysode/sode0406.pdf
 
     """

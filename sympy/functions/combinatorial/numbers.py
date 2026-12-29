@@ -2514,6 +2514,7 @@ def nP(n, k=None, replacement=False):
 
     See Also
     ========
+
     sympy.utilities.iterables.multiset_permutations
 
     References
@@ -2879,6 +2880,7 @@ def stirling(n, k, d=None, kind=2, signed=False):
 
     See Also
     ========
+
     sympy.utilities.iterables.multiset_partitions
 
 
@@ -3019,6 +3021,7 @@ def nT(n, k=None):
 
     See Also
     ========
+
     sympy.utilities.iterables.partitions
     sympy.utilities.iterables.multiset_partitions
     sympy.functions.combinatorial.numbers.partition

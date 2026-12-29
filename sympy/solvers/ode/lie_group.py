@@ -429,6 +429,7 @@ def lie_heuristic_abaco1_product(match, comp=False):
 
     References
     ==========
+
     - E.S. Cheb-Terrab, A.D. Roche, Symmetries and First Order
       ODE Patterns, pp. 7 - pp. 8
 
@@ -490,6 +491,7 @@ def lie_heuristic_bivariate(match, comp=False):
 
     References
     ==========
+
     - Lie Groups and Differential Equations
       pp. 327 - pp. 329
 
@@ -567,6 +569,7 @@ def lie_heuristic_chi(match, comp=False):
 
     References
     ==========
+
     - E.S Cheb-Terrab, L.G.S Duarte and L.A,C.P da Mota, Computer Algebra
       Solving of First Order ODEs Using Symmetry Methods, pp. 8
 
@@ -652,6 +655,7 @@ def lie_heuristic_function_sum(match, comp=False):
 
     References
     ==========
+
     - E.S. Cheb-Terrab, A.D. Roche, Symmetries and First Order
       ODE Patterns, pp. 7 - pp. 8
 
@@ -742,6 +746,7 @@ def lie_heuristic_abaco2_similar(match, comp=False):
 
     References
     ==========
+
     - E.S. Cheb-Terrab, A.D. Roche, Symmetries and First Order
       ODE Patterns, pp. 10 - pp. 12
 
@@ -846,6 +851,7 @@ def lie_heuristic_abaco2_unique_unknown(match, comp=False):
 
     References
     ==========
+
     - E.S. Cheb-Terrab, A.D. Roche, Symmetries and First Order
       ODE Patterns, pp. 10 - pp. 12
 
@@ -907,6 +913,7 @@ def lie_heuristic_abaco2_unique_general(match, comp=False):
 
     References
     ==========
+
     - E.S. Cheb-Terrab, A.D. Roche, Symmetries and First Order
       ODE Patterns, pp. 10 - pp. 12
 
@@ -993,6 +1000,7 @@ def lie_heuristic_linear(match, comp=False):
 
     References
     ==========
+
     - E.S. Cheb-Terrab, A.D. Roche, Symmetries and First Order
       ODE Patterns, pp. 10 - pp. 12
 

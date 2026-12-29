@@ -58,6 +58,7 @@ class Optimization:
 
     Parameters
     ==========
+
     cost_function : callable returning number
     priority : number
 

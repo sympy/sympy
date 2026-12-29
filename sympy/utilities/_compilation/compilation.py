@@ -55,6 +55,7 @@ def compile_sources(files, Runner=None, destdir=None, cwd=None, keep_dir_struct=
 
     Returns
     =======
+
     List of strings (paths of object files).
     """
     _per_file_kwargs = {}

@@ -257,6 +257,7 @@ def _simplex(A, B, C, D=None, dual=False):
 
     See Also
     ========
+
     _lp - poses min/max problem in form compatible with _simplex
     lpmin - minimization which calls _lp
     lpmax - maximimzation which calls _lp
@@ -806,6 +807,7 @@ def lpmin(f, constr):
 
     See Also
     ========
+
     linprog, lpmax
     """
     return _lp(min, f, constr)
@@ -842,6 +844,7 @@ def lpmax(f, constr):
 
     See Also
     ========
+
     linprog, lpmin
     """
     return _lp(max, f, constr)
@@ -940,6 +943,7 @@ def linprog(c, A=None, b=None, A_eq=None, b_eq=None, bounds=None):
 
     See Also
     ========
+
     lpmin, lpmax
     """
 

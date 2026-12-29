@@ -478,6 +478,7 @@ class LagrangesMethod(MethodBase):
 
         Returns
         =======
+
         Linearizer
             An instantiated
             :class:`sympy.physics.mechanics.linearize.Linearizer`.
@@ -540,6 +541,7 @@ class LagrangesMethod(MethodBase):
 
         Parameters
         ==========
+
         linear_solver : str, callable
             Method used to solve the several symbolic linear systems of the
             form ``A*x=b`` in the linearization process. If a string is

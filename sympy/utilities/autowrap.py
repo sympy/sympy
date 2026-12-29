@@ -279,6 +279,7 @@ setup(ext_modules=cythonize(ext_mods, **cy_opts))
 
         Parameters
         ==========
+
         include_dirs : [list of strings]
             A list of directories to search for C/C++ header files (in Unix
             form for portability).

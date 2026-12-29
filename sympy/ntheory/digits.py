@@ -50,6 +50,7 @@ def digits(n: SupportsIndex, b: SupportsIndex = 10, digits: int | None = None) -
 
     See Also
     ========
+
     sympy.core.intfunc.num_digits, count_digits
     """
 
@@ -111,6 +112,7 @@ def count_digits(n: SupportsIndex, b: SupportsIndex = 10) -> defaultdict[int, in
 
     See Also
     ========
+
     sympy.core.intfunc.num_digits, digits
     """
     n = as_int(n)

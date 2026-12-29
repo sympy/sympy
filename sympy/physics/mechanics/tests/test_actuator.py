@@ -862,6 +862,7 @@ class TestCoulombKineticFriction:
 
         Notes
         =====
+
         This test validates the correctness of the CoulombKineticFriction by simulating
         a block sliding on a surface with the Coulomb kinetic friction force.
         The test covers scenarios with both positive and negative velocities.

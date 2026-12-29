@@ -1534,6 +1534,7 @@ def _too_large_for_docstring(expr, limit):
 
     Parameters
     ==========
+
     expr : ``Expr``, (nested) ``list`` of ``Expr``, or ``Matrix``
         The same objects that can be passed to the ``expr`` argument of
         ``lambdify``.
@@ -1543,6 +1544,7 @@ def _too_large_for_docstring(expr, limit):
 
     Returns
     =======
+
     bool
         ``True`` if the number of nodes in the expression exceeds the limit,
         ``False`` otherwise.

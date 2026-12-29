@@ -1286,6 +1286,7 @@ class Rational(Number):
 
     See Also
     ========
+
     sympy.core.sympify.sympify, sympy.simplify.simplify.nsimplify
     """
     is_real = True
@@ -3241,6 +3242,7 @@ class Infinity(Number, metaclass=Singleton):
 
         See Also
         ========
+
         Pow
         NaN
         NegativeInfinity

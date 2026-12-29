@@ -855,6 +855,7 @@ def real_gaunt(l_1, l_2, l_3, mu_1, mu_2, mu_3, prec=None):
 
     Examples
     ========
+
     >>> from sympy.physics.wigner import real_gaunt
     >>> real_gaunt(1,1,2,-1,1,-2)
     sqrt(15)/(10*sqrt(pi))

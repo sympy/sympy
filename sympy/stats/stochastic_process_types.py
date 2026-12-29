@@ -545,6 +545,7 @@ class MarkovProcess(StochasticProcess):
 
         Returns
         =======
+
         Probability
             If the information is not sufficient.
         Expr
@@ -552,6 +553,7 @@ class MarkovProcess(StochasticProcess):
 
         Note
         ====
+
         Any information passed at the time of query overrides
         any information passed at the time of object creation like
         transition probabilities, state space.

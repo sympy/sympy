@@ -86,6 +86,7 @@ class CharacterTable(DefaultPrinting):
 
     References
     ==========
+
     .. [1] Holt, D., Eick, B., O'Brien, E.
            "Handbook of Computational Group Theory"
 
@@ -155,11 +156,13 @@ class CharacterTable(DefaultPrinting):
 
         Parameters
         ==========
+
         G : PermutationGroup
             The permutation group for which to create the character table.
 
         Returns
         ========
+
         CharacterTable
             The character table of the permutation group.
 
@@ -458,6 +461,7 @@ def dixon_character_table(conjugacy_classes: Sequence[set[Permutation]]) -> Char
 
     Parameters
     ==========
+
     conjugacy_classes : Sequence[set[Permutation]]
         The conjugacy classes of the group.
 
@@ -476,6 +480,7 @@ def dixon_character_table(conjugacy_classes: Sequence[set[Permutation]]) -> Char
 
     References
     ==========
+
     .. [1] Dixon, J.
              "High Speed Computation of Group Characters"
 
@@ -538,11 +543,13 @@ def character_table_sn(n: int) -> CharacterTable:
 
     Parameters
     ==========
+
     n : int
         The degree of the symmetric group.
 
     Returns
     =======
+
     CharacterTable
         The character table of ``S_n``.
 
@@ -562,6 +569,7 @@ def character_table_sn(n: int) -> CharacterTable:
 
     Reference
     =========
+
     .. [1] https://en.wikipedia.org/wiki/Murnaghan-Nakayama_rule
     """
     if n <= 0:

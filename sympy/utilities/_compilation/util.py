@@ -71,6 +71,7 @@ def missing_or_other_newer(path, other_path, cwd=None):
 
     Parameters
     ==========
+
     path: string
         path to path which might be missing or too old
     other_path: string
@@ -80,6 +81,7 @@ def missing_or_other_newer(path, other_path, cwd=None):
 
     Returns
     =======
+
     True if path is older or missing.
     """
     cwd = cwd or '.'

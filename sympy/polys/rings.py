@@ -1367,6 +1367,7 @@ class PolyElement(
 
         Examples
         ========
+
         >>> from sympy.polys.domains import ZZ
         >>> from sympy.polys.rings import ring
 
@@ -2010,6 +2011,7 @@ class PolyElement(
 
         Examples
         ========
+
         >>> from sympy.polys import ring, ZZ
         >>> R, x,y = ring("x,y", ZZ)
 
@@ -2042,6 +2044,7 @@ class PolyElement(
 
         Examples
         ========
+
         >>> from sympy.polys import ring, ZZ
         >>> R, x,y = ring("x,y", ZZ)
 
@@ -2179,6 +2182,7 @@ class PolyElement(
 
         Examples
         ========
+
         >>> from sympy.polys.domains import ZZ
         >>> from sympy.polys.rings import ring
 

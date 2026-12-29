@@ -656,6 +656,7 @@ class AlmostLinear(SinglePatternODESolver):
 
     See Also
     ========
+
     :obj:`sympy.solvers.ode.single.FirstLinear`
 
     Examples
@@ -1317,6 +1318,7 @@ class SeparableReduced(Separable):
 
     See Also
     ========
+
     :obj:`sympy.solvers.ode.single.Separable`
 
     Examples
@@ -1764,6 +1766,7 @@ class LinearCoefficients(HomogeneousCoeffBest):
 
     See Also
     ========
+
     :obj:`sympy.solvers.ode.single.HomogeneousCoeffBest`
     :obj:`sympy.solvers.ode.single.HomogeneousCoeffSubsIndepDivDep`
     :obj:`sympy.solvers.ode.single.HomogeneousCoeffSubsDepDivIndep`
@@ -2800,6 +2803,7 @@ class SecondLinearBesselTransform(SingleODESolver):
 
     References
     ==========
+
     - Abramowitz & Stegun, Handbook of Mathematical Functions, 9.1.52
     - https://eqworld.ipmnet.ru/en/solutions/ode/ode0201.pdf
     """

@@ -763,6 +763,7 @@ class PermutationGroup(Basic):
 
         Examples
         ========
+
         >>> from sympy.combinatorics.named_groups import SymmetricGroup
         >>> from sympy.combinatorics.named_groups import CyclicGroup
         >>> S = SymmetricGroup(12)
@@ -2200,6 +2201,7 @@ class PermutationGroup(Basic):
 
         Examples
         ========
+
         >>> from sympy.combinatorics import Permutation, PermutationGroup
         >>> from sympy.combinatorics.named_groups import DihedralGroup
         >>> DihedralGroup(6).minimal_blocks()
@@ -4514,6 +4516,7 @@ class PermutationGroup(Basic):
 
         Examples
         ========
+
         >>> from sympy.combinatorics.named_groups import DihedralGroup
         >>> from sympy.combinatorics.named_groups import SymmetricGroup
         >>> from sympy.combinatorics.named_groups import AlternatingGroup
@@ -5152,6 +5155,7 @@ class PermutationGroup(Basic):
 
         Examples
         ========
+
         >>> from sympy.combinatorics import AlternatingGroup
 
         >>> M = AlternatingGroup(4).character_table()

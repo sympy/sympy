@@ -509,3 +509,62 @@ def test_test_unicode_encoding():
     test_file = ['abc']
     _test_this_file_encoding(
         fname, test_file, unicode_whitelist, unicode_strict_whitelist)
+
+
+@slow
+def test_docstring_section_blank_lines():
+    """Check that section headings in Python docstrings have a blank line after them."""
+    def check_docstring(docstring):
+        lines = docstring.splitlines()
+        violations = []
+        for i in range(len(lines) - 2):
+            title = lines[i].strip()
+            underline = lines[i + 1].strip()
+            # A section heading is a title line with no column gap,
+            # underlined by a row of '=' of the same width. This ignores
+            # table rules and decorative separators.
+            if (len(underline) >= 3 and not underline.strip('=')
+                    and len(underline) == len(title)
+                    == len(' '.join(title.split()))
+                    and lines[i + 2].strip()):
+                violations.append(i + 1)
+        return violations
+
+    assert check_docstring("Examples\n========\n\n>>> x") == []
+    assert check_docstring("Examples\n========\n>>> x") == [1]
+    assert check_docstring("See Also\n========\nfoo") == [1]
+    assert check_docstring(
+        "step   result         args\n========================\n#0     []") == []
+    assert check_docstring(
+        "Close Window: ESCAPE\n\n====================\n") == []
+
+    section_underline = re.compile(r'(?m)^[ \t]*={3,}[ \t]*$')
+    for directory, _, filenames in walk(SYMPY_PATH):
+        for filename in filenames:
+            if not filename.endswith('.py'):
+                continue
+            path = join(directory, filename)
+            with open(path, encoding='utf-8') as f:
+                source = f.read()
+            # Most Python files cannot contain a section heading. Avoid the
+            # relatively expensive AST parse when no underline is present.
+            if not section_underline.search(source):
+                continue
+            try:
+                tree = ast.parse(source)
+            except SyntaxError:
+                continue
+            for node in ast.walk(tree):
+                if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                                         ast.AsyncFunctionDef)):
+                    continue
+                docstring = ast.get_docstring(node, clean=False)
+                if docstring is not None:
+                    violations = check_docstring(docstring)
+                    if violations:
+                        # The docstring starts on the same line as the
+                        # string literal; report the heading line itself.
+                        line = node.body[0].lineno + violations[0] - 1
+                        assert False, (
+                            "Docstring section heading is not followed by a "
+                            f"blank line: {path}:{line}")

@@ -1205,6 +1205,7 @@ class TransferFunctionBase(SISOLinearTimeInvariant, ABC):
 
         Examples
         ========
+
         >>> from sympy import symbols
         >>> from sympy.physics.control.lti import TransferFunction, Feedback
         >>> s,k = symbols('s k')
@@ -6157,6 +6158,7 @@ class StateSpaceBase(LinearTimeInvariant, ABC):
 
         References
         ==========
+
         .. [1] https://in.mathworks.com/help/control/ref/statespacemodel.obsv.html
 
         """
@@ -6177,6 +6179,7 @@ class StateSpaceBase(LinearTimeInvariant, ABC):
 
         Raises
         ======
+
         NotImplementedError
             If the state space model has symbolic entries, the unobservable
             subspace cannot be determined in general.
@@ -6217,6 +6220,7 @@ class StateSpaceBase(LinearTimeInvariant, ABC):
 
         Raises
         ======
+
         NotImplementedError
             If the state space model has symbolic entries, the observable
             subspace cannot be determined in general.
@@ -6290,6 +6294,7 @@ class StateSpaceBase(LinearTimeInvariant, ABC):
 
         References
         ==========
+
         .. [1] https://in.mathworks.com/help/control/ref/statespacemodel.ctrb.html
 
         """
@@ -6310,6 +6315,7 @@ class StateSpaceBase(LinearTimeInvariant, ABC):
 
         Raises
         ======
+
         NotImplementedError
             If the state space model has symbolic entries, the uncontrollable
             subspace cannot be determined in general.
@@ -6415,6 +6421,7 @@ class StateSpaceBase(LinearTimeInvariant, ABC):
 
         Notes
         =====
+
         - In the discrete case, using ``fast = True`` may lead to significant
           precision issues.
 
@@ -6553,6 +6560,7 @@ class StateSpace(StateSpaceBase):
 
         References
         ==========
+
         .. [1] https://web.mit.edu/2.14/www/Handouts/StateSpaceResponse.pdf
         .. [2] https://docs.sympy.org/latest/modules/solvers/ode.html#sympy.solvers.ode.systems.linodesolve
 
