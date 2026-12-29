@@ -1597,7 +1597,8 @@ class DMP_Python(DMP[Er]):
 
     def total_degree(f) -> int:
         """Returns the total degree of ``f``. """
-        # XXX: This would return zero for the zero polynomial ...
+        if f.is_zero:
+            return -1
         return max(sum(m) for m in f.monoms())
 
     def LC(f) -> Er:
