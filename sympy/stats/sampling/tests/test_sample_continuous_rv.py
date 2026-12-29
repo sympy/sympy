@@ -25,7 +25,7 @@ def test_sample_numpy():
         Laplace("L", 1, 2),
         Logistic("LO", 1, 2),
         Rayleigh("R", 1),
-        Triangular("T", 1, 2, 2),
+        Triangular("T", 1, 4, 2),
     ]
     size = 3
     numpy = import_module('numpy')
@@ -40,6 +40,22 @@ def test_sample_numpy():
                lambda: sample(Chi("C", 1), library='numpy'))
     raises(NotImplementedError,
            lambda: Chi("C", 1).pspace.distribution.sample(library='tensorflow'))
+
+
+def test_sample_numpy_seeded():
+    numpy = import_module('numpy')
+    if not numpy:
+        skip('NumPy is required for seeded sampling.')
+
+    size = (2, 3)
+    pareto = Pareto("P", 2, 3)
+    expected = 2*(1 + numpy.random.default_rng(1).pareto(3, size=size))
+    assert numpy.array_equal(sample(pareto, size=size, library='numpy', seed=1), expected)
+
+    minimum = Gumbel("G", 2, 3, minimum=True)
+    reflected = Gumbel("R", 2, -3)
+    assert numpy.array_equal(sample(minimum, size=size, library='numpy', seed=1),
+                             -sample(reflected, size=size, library='numpy', seed=1))
 
 
 def test_sample_scipy():
