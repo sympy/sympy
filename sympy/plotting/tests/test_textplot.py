@@ -202,3 +202,8 @@ def test_imaginary():
         '         -1                         0                          1'
     ]
     assert list(textplot_str(S.ImaginaryUnit, -1, 1)) == lines
+
+    import mpmath
+    from sympy.plotting.textplot import is_valid
+    assert is_valid(mpmath.mpc(0, 1)) is False
+    assert is_valid(mpmath.mpf('1.0')) is True

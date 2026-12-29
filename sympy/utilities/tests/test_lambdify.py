@@ -2464,6 +2464,9 @@ def test_mpmath_and_cmath_fixes():
         assert lambdify((x, k), RisingFactorial(x, k), 'mpmath')(-3, 5) == 0
         assert lambdify((x, k), FallingFactorial(x, k), 'mpmath')(3, 5) == 0
         assert abs(lambdify(x, x*I**I, 'mpmath')(mpmath.mpf(1)) - mpmath.j**mpmath.j) < mpmath.mpf('1e-25')
+        assert lambdify(n, n + I, 'mpmath')(2) == 2 + mpmath.j
+        j_sym = symbols('j')
+        assert lambdify(j_sym, j_sym + I, 'mpmath')(2) == 2 + mpmath.j
         assert abs(
             lambdify(x, x*TribonacciConstant, 'mpmath')(mpmath.mpf(1))
             - mpmath.mpf(str(TribonacciConstant.evalf(30)))
@@ -2472,6 +2475,7 @@ def test_mpmath_and_cmath_fixes():
         mpmath.mp.dps = prev_dps
 
     if scipy:
+        where = symbols('where')
         for mods in (None, 'scipy', ['numpy', 'scipy']):
             fn = lambdify((n, k), binomial(n, k), mods)
             assert fn(-3, 2) == 6.0
@@ -2479,4 +2483,5 @@ def test_mpmath_and_cmath_fixes():
             assert fn(-3, -1) == 0.0
             assert fn(5, 7) == 0.0
             assert numpy.allclose(fn(numpy.array([-3, 5, -3]), numpy.array([2, 7, -1])), [6.0, 0.0, 0.0])
-
+            fn_shadow = lambdify((n, k, where), binomial(n, k) + where, mods)
+            assert fn_shadow(-3, 2, 10.0) == 16.0

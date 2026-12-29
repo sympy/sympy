@@ -537,25 +537,20 @@ class SciPyPrinter(NumPyPrinter):
         n, k = expr.args
         sn = self._print(n)
         sk = self._print(k)
-        binom = self._module_format('scipy.special.binom')
+        uf = self._settings.get('user_functions') or {}
 
-        def np_fn(name):
-            uf = self._settings.get('user_functions') or {}
-            if (
-                not self._settings.get('fully_qualified_modules', True)
-                and name not in uf
-                and self._module in uf
-            ):
-                self.module_imports[self._module].add(name)
-                return f'{self._module}.{name}'
-            return self._module_format(f'{self._module}.{name}')
+        def _qual(mod_name, obj_fqn):
+            if not self._settings.get('fully_qualified_modules', True) and mod_name in uf:
+                return obj_fqn
+            return self._module_format(obj_fqn)
 
-        where = np_fn('where')
-        logical_and = np_fn('logical_and')
-        less = np_fn('less')
-        ge = np_fn('greater_equal')
-        eq = np_fn('equal')
-        mod = np_fn('mod')
+        binom = _qual('scipy', 'scipy.special.binom')
+        where = _qual(self._module, f'{self._module}.where')
+        logical_and = _qual(self._module, f'{self._module}.logical_and')
+        less = _qual(self._module, f'{self._module}.less')
+        ge = _qual(self._module, f'{self._module}.greater_equal')
+        eq = _qual(self._module, f'{self._module}.equal')
+        mod = _qual(self._module, f'{self._module}.mod')
         k_is_int = f"{eq}({mod}({sk}, 1), 0)"
         n_is_int = f"{eq}({mod}({sn}, 1), 0)"
         neg_int_k = f"{logical_and}({less}({sk}, 0), {k_is_int})"

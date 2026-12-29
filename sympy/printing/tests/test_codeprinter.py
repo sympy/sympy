@@ -87,4 +87,3 @@ def test_non_changing_rewrite_no_recursion():
         pycode(SingularityFunction(x, a, n))
     with raises(PrintMethodNotImplementedError):
         pycode(fibonacci(n, x))
-

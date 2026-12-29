@@ -8,11 +8,12 @@ import math
 
 def is_valid(x):
     """Check if a floating point number is valid"""
-    if x is None:
+    if x is None or isinstance(x, complex) or getattr(x, '_mpc_', None) is not None:
         return False
-    if isinstance(x, complex):
+    try:
+        return not math.isinf(x) and not math.isnan(x)
+    except TypeError:
         return False
-    return not math.isinf(x) and not math.isnan(x)
 
 
 def rescale(y, W, H, mi, ma):

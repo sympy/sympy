@@ -640,7 +640,7 @@ def test_printers_32034_fixes():
     assert mp_p.doprint(Derivative(zeta(x, y), a, evaluate=False)) == '0'
     assert mp_p.doprint(Derivative(zeta(x), x, y, evaluate=False)) == '0'
     raises(PrintMethodNotImplementedError, lambda: mp_p.doprint(Derivative(zeta(x, y), y)))
-    assert mp_p.doprint(S.ImaginaryUnit) == 'mpmath.j'
+    assert mp_p.doprint(S.ImaginaryUnit) == 'mpmath.mpc(0, 1)'
 
     # ArrayPrinter diagonal axis ordering and nested ArrayDiagonal
     T = ArraySymbol('T', (2, 3, 4))
@@ -692,5 +692,12 @@ def test_printers_32034_fixes():
         assert float(_fn(5, 2)) == 10.0
         assert float(_fn(-2.5, 2)) == 4.375
         assert _np.allclose(_fn(_np.array([-3, -3, 5, -3]), _np.array([2, 3, 7, -1])), [6.0, -10.0, 0.0, 0.0])
+        shadow_p = SciPyPrinter({
+            'fully_qualified_modules': False,
+            'user_functions': {'numpy': 'numpy', 'scipy': 'scipy', 'where': 'where', 'binom': 'binom'},
+        })
+        shadow_code = shadow_p.doprint(binomial(n, k))
+        assert 'numpy.where(' in shadow_code and 'scipy.special.binom(' in shadow_code
+        _fn_shadow = eval(f'lambda n, k, where=99, binom=88: ({shadow_code}) + where + binom', _ns)
+        assert float(_fn_shadow(-3, 2, 10, 5)) == 21.0
     raises(PrintMethodNotImplementedError, lambda: sp_p.doprint(euler(n)))
-
