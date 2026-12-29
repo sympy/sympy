@@ -3,6 +3,8 @@ from __future__ import annotations
 from sympy.core.function import Derivative
 from sympy.core.numbers import Integer
 from sympy.matrices.matrixbase import MatrixBase
+from .dense_ndim_array import ImmutableDenseNDimArray
+from .expressions.array_expressions import ZeroArray
 from .ndim_array import NDimArray
 from .arrayop import derive_by_array
 from sympy.matrices.expressions.matexpr import MatrixExpr
@@ -39,13 +41,26 @@ class ArrayDerivative(Derivative):
         return self._shape
 
     @classmethod
-    def _get_zero_with_shape_like(cls, expr):
-        if isinstance(expr, (MatrixBase, NDimArray)):
-            return expr.zeros(*expr.shape)
-        elif isinstance(expr, MatrixExpr):
-            return ZeroMatrix(*expr.shape)
-        else:
-            raise RuntimeError("Unable to determine shape of array-derivative.")
+    def _get_zero_with_shape_like(cls, expr, variable_count):
+        shape = expr.shape if not expr.is_scalar else ()
+        array = expr
+        for v, count in cls._sort_variable_count(variable_count):
+            if isinstance(v, (MatrixBase, MatrixExpr, NDimArray)):
+                shape = tuple(v.shape) * count + tuple(shape)
+                array = v
+
+        if isinstance(array, (MatrixBase, MatrixExpr)) and len(shape) == 2:
+            if isinstance(array, MatrixBase):
+                return array.zeros(*shape)
+            return ZeroMatrix(*shape)
+        if isinstance(array, MatrixExpr) and not isinstance(array, MatrixBase) or any(
+                not isinstance(dim, (int, Integer)) for dim in shape):
+            return ZeroArray(*shape)
+        if isinstance(array, NDimArray):
+            return array.zeros(*shape)
+        if shape:
+            return ImmutableDenseNDimArray.zeros(*shape)
+        return super()._get_zero_with_shape_like(expr, variable_count)
 
     @staticmethod
     def _call_derive_scalar_by_matrix(expr: Expr, v: MatrixBase) -> Expr:
