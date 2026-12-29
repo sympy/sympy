@@ -1099,9 +1099,12 @@ def solve(f, *symbols, **flags):
                         continue
                     return []
                 ok = True
-            else:
-                if fi.is_constant():
-                    ok = True
+            elif fi.is_zero is False:
+                if as_set:
+                    return [swap_sym.get(s, s) for s in symbols], set()
+                return []
+            elif fi.is_constant():
+                ok = True
         if ok:
             newf.append(fi)
     if not newf:
