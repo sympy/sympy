@@ -294,7 +294,8 @@ class Product(ExprWithIntLimits):
             return powsimp(f)
 
     def _eval_conjugate(self):
-        return self.func(self.function.conjugate(), *self.limits)
+        if self.function.is_commutative:
+            return self.func(self.function.conjugate(), *self.limits)
 
     def _eval_product(self, term, limits):
 

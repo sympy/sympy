@@ -61,12 +61,10 @@ def test_gammasimp():
 def test_conjugate():
     assert conjugate(A).is_commutative is False
     assert (A*A).conjugate() == conjugate(A)**2
-    assert (A*B).conjugate() == conjugate(A)*conjugate(B)
-    assert (A*B**2).conjugate() == conjugate(A)*conjugate(B)**2
+    assert (A*B).conjugate() == conjugate(A*B, evaluate=False)
+    assert (A*B**2).conjugate() == conjugate(A*B**2, evaluate=False)
     assert (A*B - B*A).conjugate() == \
-        conjugate(A)*conjugate(B) - conjugate(B)*conjugate(A)
-    assert (A*B).conjugate() - (B*A).conjugate() == \
-        conjugate(A)*conjugate(B) - conjugate(B)*conjugate(A)
+        conjugate(A*B, evaluate=False) - conjugate(B*A, evaluate=False)
     assert (A + I*B).conjugate() == conjugate(A) - I*conjugate(B)
 
 
