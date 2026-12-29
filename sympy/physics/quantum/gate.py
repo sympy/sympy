@@ -18,7 +18,8 @@ from itertools import chain
 import random
 
 from sympy.core.add import Add
-from sympy.core.containers import Tuple
+from sympy.core.containers import Dict, Tuple
+from sympy.core.expr import Expr
 from sympy.core.mul import Mul
 from sympy.core.numbers import (I, Integer)
 from sympy.core.power import Pow
@@ -35,7 +36,7 @@ from sympy.physics.quantum.qexpr import QuantumError
 from sympy.physics.quantum.hilbert import ComplexSpace
 from sympy.physics.quantum.operator import (UnitaryOperator, Operator,
                                             HermitianOperator)
-from sympy.physics.quantum.matrixutils import matrix_tensor_product, matrix_eye
+from sympy.physics.quantum.matrixutils import matrix_tensor_product, matrix_eye, matrix_zeros
 from sympy.physics.quantum.matrixcache import matrix_cache
 
 from sympy.matrices.matrixbase import MatrixBase
@@ -46,6 +47,7 @@ __all__ = [
     'Gate',
     'CGate',
     'UGate',
+    'BasisPermutationGate',
     'OneQubitGate',
     'TwoQubitGate',
     'IdentityGate',
@@ -578,6 +580,92 @@ class UGate(Gate):
             self.gate_name_plot,
             gate_idx, int(self.targets[0])
         )
+
+
+class BasisPermutationGate(Gate):
+    """Permute computational basis states, optionally multiplying by phases.
+
+    The first target is the least significant bit of a basis index. Map
+    each source index to a destination index or a (destination, phase)
+    pair. Unspecified indices are fixed. The specified indices must form
+    a permutation and every phase must have provable unit modulus.
+
+    Examples
+    ========
+
+    >>> from sympy import I
+    >>> from sympy.physics.quantum import qapply
+    >>> from sympy.physics.quantum.gate import BasisPermutationGate
+    >>> from sympy.physics.quantum.qubit import Qubit
+    >>> gate = BasisPermutationGate((0, 1), {0: (2, I), 2: 0})
+    >>> qapply(gate*Qubit('00'))
+    I*|10>
+    """
+
+    gate_name = gate_name_latex = 'P'
+
+    @classmethod
+    def _eval_args(cls, args):
+        targets, mapping = args
+        targets = Tuple(*(targets if is_sequence(targets) else (targets,)))
+        if not targets or any(not t.is_Integer or t < 0 for t in targets):
+            raise ValueError("Expected nonnegative integer targets")
+        _validate_targets_controls(targets)
+        dim = 1 << len(targets)
+        entries = {}
+        for source, value in _sympify(mapping).items():
+            dest, phase = value if isinstance(value, Tuple) else (value, _S.One)
+            if not all(i.is_Integer and 0 <= i < dim for i in (source, dest)):
+                raise ValueError("Basis index outside the target space")
+            if not isinstance(phase, Expr) or not phase.is_commutative or abs(phase) != 1:
+                raise ValueError("Expected a phase of unit modulus")
+            entries[source] = Tuple(dest, phase)
+        if set(entries) != {dest for dest, phase in entries.values()}:
+            raise ValueError("Mapping must permute the specified indices")
+        return targets, Dict(entries)
+
+    @classmethod
+    def _eval_hilbert_space(cls, args):
+        return ComplexSpace(2)**(max(args[0]) + 1)
+
+    @property
+    def targets(self):
+        return self.label[0]
+
+    def _eval_inverse(self):
+        inverse = {dest: (src, phase.conjugate())
+                   for src, (dest, phase) in self.label[1].items()}
+        return self.func(self.targets, inverse)
+
+    def _apply_operator_Qubit(self, qubits, **options):
+        if qubits.nqubits < self.min_qubits:
+            raise QuantumError("Too few qubits for the gate targets")
+        source = sum(int(qubits[t]) << i for i, t in enumerate(self.targets))
+        dest, phase = self.label[1].get(source, (source, 1))
+        changed = source ^ int(dest)
+        return phase*qubits.flip(*(t for i, t in enumerate(self.targets)
+                                   if changed & (1 << i)))
+
+    def _basis_matrix(self, targets, nqubits, format):
+        dim = 1 << nqubits
+        matrix = matrix_zeros(dim, dim, format=format, dtype='complex', spmatrix='lil')
+        for column in range(dim):
+            source = sum(((column >> t) & 1) << i for i, t in enumerate(targets))
+            dest, phase = self.label[1].get(source, (source, 1))
+            changed = source ^ int(dest)
+            row = column ^ sum(1 << t for i, t in enumerate(targets) if changed & (1 << i))
+            matrix[row, column] = phase
+        return matrix
+
+    def get_target_matrix(self, format='sympy'):
+        return self._basis_matrix(range(self.nqubits), self.nqubits, format)
+
+    def _represent_ZGate(self, basis, **options):
+        nqubits = options.get('nqubits', 0)
+        if nqubits < self.min_qubits:
+            raise QuantumError("Too few qubits for the gate targets")
+        return self._basis_matrix(tuple(map(int, self.targets)), int(nqubits),
+                                  options.get('format', 'sympy'))
 
 
 class OneQubitGate(Gate):
