@@ -1890,6 +1890,8 @@ def parts_rule(integral):
             debug("Cyclic integration {} with v: {}, du: {}, integrand: {}".format(_, v, du, integrand))
             coefficient = ((v * du) / integrand).cancel()
             if coefficient == 1:
+                if len(steps) > 1:
+                    steps.pop()
                 break
             if symbol not in coefficient.free_symbols:
                 rule = CyclicPartsRule(integrand, symbol,
