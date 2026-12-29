@@ -254,6 +254,9 @@ def find_unit(quantity, unit_system="SI"):
             rv.extend(find_unit(dim, unit_system))
     else:
         dim_sys = unit_system.get_dimension_system()
+        expr_dim = None
+        if not isinstance(quantity, (Quantity, Dimension)):
+            expr_dim = Dimension(unit_system.get_dimensional_expr(quantity))
         for i in sorted(dir(u)):
             other = getattr(u, i)
             if not isinstance(other, Quantity):
@@ -264,9 +267,10 @@ def find_unit(quantity, unit_system="SI"):
             elif isinstance(quantity, Dimension):
                 if other.dimension == quantity:
                     rv.append(str(i))
-            elif dim_sys.equivalent_dims(
-                other.dimension, Dimension(unit_system.get_dimensional_expr(quantity))
-            ):
+            elif dim_sys is not None:
+                if dim_sys.equivalent_dims(other.dimension, expr_dim):
+                    rv.append(str(i))
+            elif other.dimension == expr_dim:
                 rv.append(str(i))
     return sorted(set(rv), key=lambda x: (len(x), x))
 

@@ -295,6 +295,7 @@ def test_find_unit():
     assert find_unit('char') == ['planck_charge', 'elementary_charge']
     assert find_unit(meter / second) == find_unit(velocity)
     assert find_unit(newton * meter) == find_unit(joule)
+    assert find_unit(meter / meter, 'Natural system') == find_unit(Dimension(1), 'Natural system')
     assert find_unit(grams) == ['g', 't', 'Da', 'kg', 'me', 'mg', 'ug', 'amu', 'mmu', 'amus',
                                 'gram', 'mmus', 'grams', 'pound', 'tonne', 'dalton', 'pounds',
                                 'kilogram', 'kilograms', 'microgram', 'milligram', 'metric_ton',
