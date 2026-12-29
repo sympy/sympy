@@ -679,7 +679,7 @@ def idiff(eq, y, x, n=1):
     elif isinstance(y, Symbol):
         dep = {y}
     elif isinstance(y, Function):
-        pass
+        dep = set()
     else:
         raise ValueError("expecting x-dependent symbol(s) or function(s) but got: %s" % y)
 
