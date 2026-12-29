@@ -10,7 +10,7 @@ from itertools import (
 
 # For backwards compatibility
 from itertools import product as cartes # noqa: F401
-from operator import gt
+from operator import gt, index
 
 # this is the logical location of these functions
 from sympy.utilities.enumerative import (
@@ -732,11 +732,17 @@ def sift(seq, keyfunc, binary=False):
         for i in seq:
             m[keyfunc(i)].append(i)
         return m
-    sift = F, T = [], []
+    F, T = [], []
     for i in seq:
         try:
-            sift[keyfunc(i)].append(i)
-        except (IndexError, TypeError):
+            k = index(keyfunc(i))
+        except TypeError:
+            raise ValueError('keyfunc gave non-binary output')
+        if k == 0:
+            F.append(i)
+        elif k == 1:
+            T.append(i)
+        else:
             raise ValueError('keyfunc gave non-binary output')
     return T, F
 
