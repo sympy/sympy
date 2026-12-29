@@ -3091,6 +3091,16 @@ def test_latex_printer_tensor():
     expr = TensorElement(K(i, j, -k, -l), {i: 3})
     assert latex(expr) == r'K{}^{i=3,j}{}_{kl}'
 
+    rho, sigma, r = tensor_indices("rho sigma r", L)
+    expr = H(rho, r)
+    assert latex(expr) == r"H{}^{\rho r}"
+
+    expr = H(-rho, -r)
+    assert latex(expr) == r"H{}_{\rho r}"
+
+    expr = H(rho, sigma)
+    assert latex(expr) == r"H{}^{\rho\sigma}"
+
     expr = PartialDerivative(A(i), A(i))
     assert latex(expr) == r"\frac{\partial}{\partial {A{}^{L_{0}}}}{A{}^{L_{0}}}"
 

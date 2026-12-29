@@ -2021,10 +2021,12 @@ class LatexPrinter(Printer):
         out_str = self._print(name)
         last_valence = None
         prev_map = None
+        prev_index_str = ""
         for index in indices:
             new_valence = index.is_up
-            if ((index in index_map) or prev_map) and \
-                    last_valence == new_valence:
+            comma = ((index in index_map) or prev_map) and \
+                    last_valence == new_valence
+            if comma:
                 out_str += ","
             if last_valence != new_valence:
                 if last_valence is not None:
@@ -2033,7 +2035,15 @@ class LatexPrinter(Printer):
                     out_str += "{}^{"
                 else:
                     out_str += "{}_{"
-            out_str += self._print(index.args[0])
+            index_str = self._print(index.args[0])
+            # A space is needed after a TeX command (e.g. \rho) before a
+            # letter, otherwise TeX merges them into a single command name.
+            if not comma and last_valence == new_valence and \
+                    re.search(r"\\[a-zA-Z]+$", prev_index_str) and \
+                    index_str[:1].isalpha():
+                out_str += " "
+            out_str += index_str
+            prev_index_str = index_str
             if index in index_map:
                 out_str += "="
                 out_str += self._print(index_map[index])
