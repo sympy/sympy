@@ -40,6 +40,7 @@ from sympy.sets.sets import Intersection
 from sympy.simplify.simplify import simplify
 from sympy.solvers.solvers import solve
 from sympy.solvers.solveset import linear_coeffs
+from sympy.utilities.iterables import is_sequence
 from sympy.utilities.misc import Undecidable, filldedent
 
 
@@ -1265,10 +1266,9 @@ class Line(LinearEntity):
 
         """
         if not isinstance(other, GeometryEntity):
-            try:
-                other = Point(other, dim=self.ambient_dimension)
-            except TypeError:
+            if not is_sequence(other):
                 return False
+            other = Point(other, dim=self.ambient_dimension)
         if isinstance(other, Point):
             return Point.is_collinear(other, self.p1, self.p2)
         if isinstance(other, LinearEntity):
@@ -1489,10 +1489,9 @@ class Ray(LinearEntity):
         False
         """
         if not isinstance(other, GeometryEntity):
-            try:
-                other = Point(other, dim=self.ambient_dimension)
-            except TypeError:
+            if not is_sequence(other):
                 return False
+            other = Point(other, dim=self.ambient_dimension)
         if isinstance(other, Point):
             if Point.is_collinear(self.p1, self.p2, other):
                 # if we're in the direction of the ray, our
@@ -1707,10 +1706,9 @@ class Segment(LinearEntity):
         True
         """
         if not isinstance(other, GeometryEntity):
-            try:
-                other = Point(other, dim=self.ambient_dimension)
-            except TypeError:
+            if not is_sequence(other):
                 return False
+            other = Point(other, dim=self.ambient_dimension)
         if isinstance(other, Point):
             if Point.is_collinear(other, self.p1, self.p2):
                 if isinstance(self, Segment2D):
