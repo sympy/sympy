@@ -34,7 +34,7 @@ from sympy.utilities.iterables import (iproduct, sift, roundrobin, iterable,
 from sympy.utilities.misc import func_name, filldedent
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Iterable
+    from collections.abc import Iterator, Mapping, Iterable
     from sympy.core.basic import Tbasic
     from sympy.core.expr import Texpr
 
@@ -1010,13 +1010,13 @@ ProductSet(iterable) is deprecated. Use ProductSet(*iterable) instead.
         """
         return all(set.is_iterable for set in self.sets)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Tuple]:
         """
         A method which implements is_iterable property method.
         If self.is_iterable returns True (both constituent sets are iterable),
         then return the Cartesian Product. Otherwise, raise TypeError.
         """
-        return iproduct(*self.sets)
+        return (Tuple(*item) for item in iproduct(*self.sets))
 
     @property
     def is_empty(self):
@@ -2410,14 +2410,14 @@ class DisjointUnion(Set):
         else:
             return SetKind(UndefinedKind)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Tuple]:
         if self.is_iterable:
 
             iters = []
             for i, s in enumerate(self.sets):
                 iters.append(iproduct(s, {Integer(i)}))
 
-            return iter(roundrobin(*iters))
+            return (Tuple(*item) for item in roundrobin(*iters))
         else:
             raise ValueError("'%s' is not iterable." % self)
 
