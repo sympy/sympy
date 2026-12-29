@@ -4054,6 +4054,11 @@ class Poly(Basic):
             raise MultivariatePolynomialError(
                 "Must be a univariate polynomial")
 
+        a, b = sympify(a), sympify(b)
+
+        if f.domain.is_Exact:
+            f = f.sqf_part()
+
         dom_delta_sq = f.rep.mignotte_sep_bound_squared()
         delta_sq = f.domain.get_field().to_sympy(dom_delta_sq)
         # We have delta_sq = delta**2, where delta is a lower bound on the
