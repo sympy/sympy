@@ -788,6 +788,7 @@ def test_gamma_inverse():
 
 
 def test_gompertz():
+    x = Symbol("x", positive=True)
     b = Symbol("b", positive=True)
     eta = Symbol("eta", positive=True)
 
@@ -795,6 +796,8 @@ def test_gompertz():
 
     assert density(X)(x) == b*eta*exp(eta)*exp(b*x)*exp(-eta*exp(b*x))
     assert cdf(X)(x) == 1 - exp(eta)*exp(-eta*exp(b*x))
+    assert cdf(X)(0) == 0
+    assert cdf(X)(-1) == 0
     assert diff(cdf(X)(x), x) == density(X)(x)
 
 
@@ -963,6 +966,7 @@ def test_Lomax():
 
 
 def test_maxwell():
+    x = Symbol("x", positive=True)
     a = Symbol("a", positive=True)
 
     X = Maxwell('x', a)
@@ -972,6 +976,8 @@ def test_maxwell():
     assert E(X) == 2*sqrt(2)*a/sqrt(pi)
     assert variance(X) == -8*a**2/pi + 3*a**2
     assert cdf(X)(x) == erf(sqrt(2)*x/(2*a)) - sqrt(2)*x*exp(-x**2/(2*a**2))/(sqrt(pi)*a)
+    assert cdf(X)(0) == 0
+    assert cdf(X)(-1) == 0
     assert diff(cdf(X)(x), x) == density(X)(x)
 
 
@@ -1117,6 +1123,7 @@ def test_raised_cosine():
 
 
 def test_rayleigh():
+    x = Symbol("x", positive=True)
     sigma = Symbol("sigma", positive=True)
 
     X = Rayleigh('x', sigma)
@@ -1128,6 +1135,8 @@ def test_rayleigh():
     assert E(X) == sqrt(2)*sqrt(pi)*sigma/2
     assert variance(X) == -pi*sigma**2/2 + 2*sigma**2
     assert cdf(X)(x) == 1 - exp(-x**2/(2*sigma**2))
+    assert cdf(X)(0) == 0
+    assert cdf(X)(-1) == 0
     assert diff(cdf(X)(x), x) == density(X)(x)
 
 def test_reciprocal():
