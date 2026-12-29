@@ -82,7 +82,7 @@ class Boolean(Basic):
     if TYPE_CHECKING:
         from sympy.sets.sets import Set
 
-        def __new__(cls, *args: Basic | complex) -> Self:
+        def __new__(cls, *args: Basic | complex) -> Boolean:
             ...
 
         def __bool__(self) -> bool:
@@ -256,6 +256,10 @@ class BooleanAtom(Boolean):
     is_Boolean = True
     is_Atom = True
     _op_priority = 11  # higher than Expr
+
+    if TYPE_CHECKING:
+        def __new__(cls, *args: Basic | complex) -> Self:
+            ...
 
     def simplify(self, *a, **kw):
         return self
