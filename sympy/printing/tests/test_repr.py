@@ -1,4 +1,5 @@
 from __future__ import annotations
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -466,6 +467,9 @@ def test_Decimal():
     sT(frozenset({Decimal('0.10'), x}),
        "frozenset({Decimal('0.10'), Symbol('x')})",
        import_stmt="from decimal import Decimal")
+    sT(frozenset({date(2024, 10, 10), x}),
+       "frozenset({Symbol('x'), datetime.date(2024, 10, 10)})",
+       import_stmt="import datetime")
 
 
 def test_Predicate():

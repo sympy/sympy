@@ -201,7 +201,13 @@ class ReprPrinter(Printer):
     def _print_frozenset(self, expr):
         if not expr:
             return "frozenset()"
-        return "frozenset({%s})" % ", ".join(sorted(map(self.doprint, expr)))
+        def print_member(member):
+            if isinstance(member, (Basic, FunctionClass)):
+                return self.doprint(member)
+            if isinstance(member, frozenset):
+                return self._print_frozenset(member)
+            return repr(member)
+        return "frozenset({%s})" % ", ".join(sorted(map(print_member, expr)))
 
     def _print_MatrixBase(self, expr):
         # special case for some empty matrices
