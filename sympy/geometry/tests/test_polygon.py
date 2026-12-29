@@ -455,12 +455,15 @@ def test_regular_polygon_negative_scale_symbolic_rotation():
 
 def test_regular_polygon_symbolic_scale():
     k = Symbol('k', real=True)
-    p = RegularPolygon((1, 2), 1, 3)
-    q = p.scale(k, k)
-    for factor in (2, -2, 0):
-        scaled = q.subs(k, factor)
-        assert scaled == p.scale(factor, factor)
-        assert set(scaled.vertices) == {v.scale(factor, factor) for v in p.vertices}
+    for r in (1, -1):
+        p = RegularPolygon((1, 2), r, 3, pi/6)
+        q = p.scale(k, k)
+        for factor in (2, -2, 0):
+            scaled = q.subs(k, factor)
+            assert scaled == p.scale(factor, factor)
+            assert scaled.area == factor**2*p.area
+            assert set(scaled.vertices) == {
+                v.scale(factor, factor) for v in p.vertices}
 
 
 def test_reflect():
