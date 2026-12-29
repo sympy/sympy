@@ -19,11 +19,12 @@ from sympy.core.sympify import sympify
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.functions.combinatorial.numbers import fibonacci
 from sympy.functions.elementary.complexes import (Abs, re, im)
-from sympy.functions.elementary.exponential import (exp, log)
+from sympy.functions.elementary.exponential import (exp, exp_polar, log)
 from sympy.functions.elementary.hyperbolic import (acosh, cosh)
 from sympy.functions.elementary.integers import (ceiling, floor)
 from sympy.functions.elementary.miscellaneous import (Max, sqrt)
 from sympy.functions.elementary.trigonometric import (acos, atan, cos, sin, tan)
+from sympy.functions.special.hyper import hyper
 from sympy.integrals.integrals import (Integral, integrate)
 from sympy.polys.polytools import factor
 from sympy.polys.rootoftools import CRootOf
@@ -912,7 +913,6 @@ def test_issue_31034():
 
 
 def test_issue_31017_c12():
-    from sympy import ceiling, exp_polar, floor, hyper, integrate
     expr = S.Half - 3*exp_polar(I*pi)/2
     assert NS(floor(expr), 15) == '2.00000000000000'
     assert NS(ceiling(expr), 15) == '2.00000000000000'
