@@ -540,7 +540,9 @@ class SciPyPrinter(NumPyPrinter):
         uf = self._settings.get('user_functions') or {}
 
         def _qual(mod_name, obj_fqn):
-            if not self._settings.get('fully_qualified_modules', True) and mod_name in uf:
+            if not self._settings.get('fully_qualified_modules', True) and (
+                mod_name in uf or (not uf and self._settings.get('inline', False))
+            ):
                 return obj_fqn
             return self._module_format(obj_fqn)
 

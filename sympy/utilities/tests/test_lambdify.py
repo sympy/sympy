@@ -2475,7 +2475,7 @@ def test_mpmath_and_cmath_fixes():
         mpmath.mp.dps = prev_dps
 
     if scipy:
-        where = symbols('where')
+        where_sym, binom_sym = symbols('where binom')
         for mods in (None, 'scipy', ['numpy', 'scipy']):
             fn = lambdify((n, k), binomial(n, k), mods)
             assert fn(-3, 2) == 6.0
@@ -2483,5 +2483,5 @@ def test_mpmath_and_cmath_fixes():
             assert fn(-3, -1) == 0.0
             assert fn(5, 7) == 0.0
             assert numpy.allclose(fn(numpy.array([-3, 5, -3]), numpy.array([2, 7, -1])), [6.0, 0.0, 0.0])
-            fn_shadow = lambdify((n, k, where), binomial(n, k) + where, mods)
-            assert fn_shadow(-3, 2, 10.0) == 16.0
+            fn_shadow = lambdify((n, k, where_sym, binom_sym), binomial(n, k) + where_sym + binom_sym, mods)
+            assert fn_shadow(-3, 2, 10.0, 5.0) == 21.0
