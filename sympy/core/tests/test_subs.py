@@ -940,3 +940,83 @@ def test_guard_against_indeterminate_evaluation():
     assert eq.subs([(y, oo), (x, 1)]) is S.NaN
     assert eq.subs({x: 1, y: oo}) is S.NaN
     assert eq.subs([(x, 1), (y, oo)], simultaneous=True) is S.NaN
+
+
+def test_issue_31761():
+    assert (x*y*sqrt(z**2)).subs(x*y, 1) == sqrt(z**2)
+    assert (x*y*sqrt((x*y + z)**2)).subs(x*y, 1) == sqrt((1 + z)**2)
+    assert (x*y*z**(a/2)).subs(x*y, 1) == z**(a/2)
+    assert (x*y*(z**2)**Rational(5, 3)).subs(
+        x*(z**2)**Rational(1, 3), 1) == y*(z**2)**Rational(4, 3)
+
+
+def test_mul_subs_fractional_exponent_once():
+    u = x*y
+    f = u*2**(u/2)
+    assert f.subs(u, 2*u) == 2*u*2**u
+    assert f.subs(u, u + 1) == (u + 1)*2**((u + 1)/2)
+    assert (2*x*z**(2*x)).subs(2*x, y) == y*z**y
+    assert (x*z**(x/4)/2).subs(x/2, x) == x*z**(x/2)
+    assert (x*z**(x/3)/3).subs(x/3, 2*x/3) == 2*x*z**(2*x/3)/3
+
+
+def test_mul_subs_unevaluated_product():
+    # Do not distribute a held product to discover another match.
+    held = Mul(S.Half, x + 1, evaluate=False)
+    assert held.subs(x/2, y) == held
+    held = Mul(S.Half, x + cos(x/2), evaluate=False)
+    assert held.subs(x/2, t) == x/2 + cos(t)/2
+    assert held.subs(x/2, 0) == x/2 + S.Half
+    assert held.subs(x/2, x/2 + 1) == x/2 + cos(x/2 + 1)/2
+    assert Mul(x**2, y**2, 1/x, evaluate=False).subs(x*y, t) == t*y
+
+
+def test_mul_subs_fraction_once():
+    u = x*y
+    assert (u/z).subs(u, 2*u) == 2*u/z
+    assert (u/z).subs(u, -u) == -u/z
+    assert (u*y/z).subs(u, x) == u/z
+    assert (1/u).subs(u, 1/u) == u
+    assert (1/(2*u)).subs(2*x, t) == 1/(t*y)
+    v = x/y
+    assert (v/(1 + v)).subs(v, 2*v) == 2*v/(1 + 2*v)
+    assert (v*sin(v)).subs(v, v + 1) == (v + 1)*sin(v + 1)
+    assert (2*v*exp(2*v)).subs(2*v, t) == t*exp(t)
+    assert (x*sin(x/2)/2).subs(x/2, -x/2) == x*sin(x/2)/2
+    d = Derivative(u*z, z)
+    assert (t/d).subs(u, z) == t/Subs(d, u, z)
+    A, B = symbols('A B', commutative=False)
+    assert (A**2*B**2/z).subs(A*B, t) == t*A*B/z
+
+
+def test_mul_subs_expanded_fraction():
+    assert (2*(x + 1)/y).subs((x + 1)/y, t) == 2*t
+    p = (x + y)/z
+    assert (2*(x + y)/z*sin(p)).subs(p, t) == 2*t*sin(t)
+    assert (2*(x + y)/z).subs(p, 2*p) == 4*p
+
+
+def test_mul_subs_compatible_powers():
+    u = x**y
+    root = sqrt(u)
+    assert (a**2*u).subs(a*root, z) == z**2
+    assert (a**2*exp(y)).subs(a*sqrt(exp(y)), z) == z**2
+    assert (a*u).subs(a*root, z) == z*root
+    assert (a*u**Rational(3, 2)).subs(a*u, z) == z*root
+    assert (a**3*x**(2*y)).subs(a*root, z) == z**3*root
+    assert (a**2/u).subs(a/root, z) == z**2
+    assert (a**3*u*root).subs(a*root, z) == z**3
+    # Flattened fractional powers need not equal nested powers.
+    assert (a*x**(y/2)).subs(a*root, z) == a*x**(y/2)
+    assert (a*root).subs(a*x**(y/2), z) == a*root
+
+
+def test_mul_subs_surviving_noncommutative_factors():
+    A, B = symbols('A B', commutative=False)
+    for u in (x*y, x/y):
+        assert (u*A**u).subs(u, z) == z*A**z
+        assert (u*A**(2*u)).subs(u, z) == z*A**(2*z)
+        assert (u*A**u*B**u).subs(u, z) == z*A**z*B**z
+        assert (u*A**u).subs(u, 2*u) == 2*u*A**(2*u)
+        assert (u*A**u).subs(u, u + 1) == (u + 1)*A**(u + 1)
+        assert (u*A*B).subs(u, z) == z*A*B

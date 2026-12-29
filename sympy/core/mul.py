@@ -1748,9 +1748,9 @@ class Mul(Expr, AssocOp):
 
         def breakup(eq):
             """break up powers of eq when treated as a Mul:
-                   b**(Rational*e) -> b**e, Rational
-                commutatives come back as a dictionary {b**e: Rational}
-                noncommutatives come back as a list [(b**e, Rational)]
+                   b**(Rational*e) -> (b, e), Rational
+                commutatives come back as a dictionary {(b, e): Rational}
+                noncommutatives come back as a list [((b, e), Rational)]
             """
 
             (c, nc) = (defaultdict(int), [])
@@ -1759,8 +1759,10 @@ class Mul(Expr, AssocOp):
                 (b, e) = base_exp(a)
                 if e is not S.One:
                     (co, _) = e.as_coeff_mul()
-                    b = Pow(b, e/co)
+                    b = (b, e/co)
                     e = co
+                else:
+                    b = (b, S.One)
                 if a.is_commutative:
                     c[b] += e
                 else:
@@ -1769,12 +1771,10 @@ class Mul(Expr, AssocOp):
 
         def rejoin(b, co):
             """
-            Put rational back with exponent; in general this is not ok, but
-            since we took it from the exponent for analysis, it's ok to put
-            it back.
+            Restore the rational coefficient of the original exponent.
             """
 
-            (b, e) = base_exp(b)
+            (b, e) = b
             return Pow(b, e*co)
 
         def ndiv(a, b):
@@ -1786,25 +1786,29 @@ class Mul(Expr, AssocOp):
                 return int(a/b)
             return 0
 
-        # give Muls in the denominator a chance to be changed (see issue 5651)
-        # rv will be the default return value
-        rv = None
-        n, d = fraction(self)
-        self2 = self
-        if d is not S.One:
-            self2 = n._subs(old, new)/d._subs(old, new)
-            if not self2.is_Mul:
-                return self2._subs(old, new)
-            if self2 != self:
-                rv = self2
-
-        # Now continue with regular substitution.
+        def subs_fraction():
+            # Give products in the denominator a chance to match (issue 5651).
+            # Do not match again on factors introduced by substitution.
+            n, d = fraction(self)
+            if d is not S.One and not d.is_Integer:
+                # Recognize an expanded numerator without factoring it.
+                if (any(a.is_Add for a in self.args) and
+                        self.is_commutative and old.is_commutative):
+                    _, od = fraction(old)
+                    if not od.is_Integer:
+                        q = self.extract_multiplicatively(old)
+                        if q is not None and q != self:
+                            return new*q._subs(old, new)
+                n1, d1 = n._subs(old, new), d._subs(old, new)
+                if n1 != n or d1 != d:
+                    return n1/d1
+            return None
 
         # handle the leading coefficient and use it to decide if anything
         # should even be started; we always know where to find the Rational
         # so it's a quick test
 
-        co_self = self2.args[0]
+        co_self = self.args[0]
         co_old = old.args[0]
         co_xmul = None
         if co_old.is_Rational and co_self.is_Rational:
@@ -1813,11 +1817,11 @@ class Mul(Expr, AssocOp):
             if co_old != co_self:
                 co_xmul = co_self.extract_multiplicatively(co_old)
         elif co_old.is_Rational:
-            return rv
+            return subs_fraction()
 
         # break self and old into factors
 
-        (c, nc) = breakup(self2)
+        (c, nc) = breakup(self)
         (old_c, old_nc) = breakup(old)
 
         # update the coefficients if we had an extraction
@@ -1827,14 +1831,35 @@ class Mul(Expr, AssocOp):
 
         if co_xmul and co_xmul.is_Rational and abs(co_old) != 1:
             mult = S(multiplicity(abs(co_old), co_self))
-            c.pop(co_self)
-            if co_old in c:
-                c[co_old] += mult
+            c.pop((co_self, S.One))
+            key = (co_old, S.One)
+            if key in c:
+                c[key] += mult
             else:
-                c[co_old] = mult
+                c[key] = mult
             co_residual = co_self/co_old**mult
         else:
             co_residual = 1
+
+        # Integer powers of a power can be expressed in the units of
+        # a nested power without changing its branch. Keep those units
+        # for reconstruction, including any fractional remainder.
+        for outer in list(c) + list(old_c):
+            u, e = outer
+            if e is not S.One:
+                continue
+            inner = base_exp(u)
+            if inner == outer:
+                continue
+            if not ((inner in c and outer in old_c) or
+                    (outer in c and inner in old_c)):
+                continue
+            if any(d[inner].q != 1 for d in (c, old_c) if inner in d):
+                continue
+            if any(not d.get(outer, 0) + d.get(inner, 0) for d in (c, old_c)):
+                continue
+            for d in (c, old_c):
+                d[outer] += d.pop(inner, 0)
 
         # do quick tests to see if we can't succeed
 
@@ -1855,7 +1880,7 @@ class Mul(Expr, AssocOp):
             # differences in sign
             ok = False
         if not ok:
-            return rv
+            return subs_fraction()
 
         if not old_c:
             cdid = None
@@ -1865,13 +1890,13 @@ class Mul(Expr, AssocOp):
                 c_e = c[b]
                 rat.append(ndiv(c_e, old_e))
                 if not rat[-1]:
-                    return rv
+                    return subs_fraction()
             cdid = min(rat)
 
         if not old_nc:
             ncdid = None
             for i in range(len(nc)):
-                nc[i] = rejoin(*nc[i])
+                nc[i] = rejoin(*nc[i]).subs(old, new)
         else:
             ncdid = 0  # number of nc replacements we did
             take = len(old_nc)  # how much to look at each time
@@ -1944,7 +1969,7 @@ class Mul(Expr, AssocOp):
             else:
 
                 if not ncdid:
-                    return rv
+                    return subs_fraction()
 
                 # although we didn't fail, certain nc terms may have
                 # failed so we rebuild them after attempting a partial
@@ -1972,7 +1997,7 @@ class Mul(Expr, AssocOp):
                 e = c[b] - old_c[b]*do
                 margs.append(rejoin(b, e))
             else:
-                margs.append(rejoin(b.subs(old, new), c[b]))
+                margs.append(rejoin(b, c[b]).subs(old, new))
         if cdid and not ncdid:
 
             # in case we are replacing commutative with non-commutative,
@@ -1980,7 +2005,7 @@ class Mul(Expr, AssocOp):
             # rest of this routine
 
             margs = [Pow(new, cdid)] + margs
-        return co_residual*self2.func(*margs)*self2.func(*nc)
+        return co_residual*self.func(*margs)*self.func(*nc)
 
     def _eval_nseries(self, x, n, logx, cdir=0):
         from .function import PoleError
