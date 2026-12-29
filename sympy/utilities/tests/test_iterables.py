@@ -983,3 +983,19 @@ def test_signed_permutations():
     assert list(signed_permutations((0, 1, 1))) == ans
     assert list(signed_permutations((1, 0, 1))) == ans
     assert list(signed_permutations((1, 1, 0))) == ans
+
+    result = list(signed_permutations((1, -1)))
+    assert len(result) == 4
+    assert set(result) == {(1, 1), (1, -1), (-1, 1), (-1, -1)}
+
+    a = Matrix([[1]])
+    result = list(signed_permutations((a, -a)))
+    assert len(result) == 4
+    assert (a, a) in result
+    assert (a, -a) in result
+    assert (-a, a) in result
+    assert (-a, -a) in result
+
+    b = a.as_immutable()
+    assert len(list(signed_permutations((a, -b)))) == 4
+    assert len(list(signed_permutations((-b, a)))) == 4
