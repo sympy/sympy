@@ -4,7 +4,7 @@ from sympy.core.symbol import Symbol
 from sympy.functions.elementary.exponential import log
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import sin
-from sympy.plotting.textplot import textplot_str
+from sympy.plotting.textplot import rescale, textplot_str
 
 from sympy.utilities.exceptions import ignore_warnings
 
@@ -202,3 +202,8 @@ def test_imaginary():
         '         -1                         0                          1'
     ]
     assert list(textplot_str(S.ImaginaryUnit, -1, 1)) == lines
+
+
+def test_rescale_large_finite_values():
+    assert rescale([1e308, 1.01e308], 2, 5, 1e308, 1.01e308) == [0, 4]
+    assert rescale([-1e308, 1e308], 2, 5, -1e308, 1e308) == [0, 4]
