@@ -636,6 +636,9 @@ def test_printers_32034_fixes():
     assert mp_p.doprint(dirichlet_eta(x)) == 'mpmath.altzeta(x)'
     assert mp_p.doprint(binomial(n, k)) == 'mpmath.binomial(n, k)'
     assert mp_p.doprint(Derivative(zeta(x, y), x)) == 'mpmath.zeta(x, y, derivative=1)'
+    assert mp_p.doprint(Derivative(zeta(x), y, evaluate=False)) == '0'
+    assert mp_p.doprint(Derivative(zeta(x, y), a, evaluate=False)) == '0'
+    assert mp_p.doprint(Derivative(zeta(x), x, y, evaluate=False)) == '0'
     raises(PrintMethodNotImplementedError, lambda: mp_p.doprint(Derivative(zeta(x, y), y)))
     assert mp_p.doprint(S.ImaginaryUnit) == 'mpmath.j'
 
@@ -661,6 +664,33 @@ def test_printers_32034_fixes():
     assert 'functools.reduce' in JaxPrinter().doprint(Or(x > 0, y > 0))
 
     sp_p = SciPyPrinter()
-    assert sp_p.doprint(binomial(n, k)) == 'scipy.special.binom(n, k)'
+    binom_code = sp_p.doprint(binomial(n, k))
+    assert 'scipy.special.binom' in binom_code
+    _np = import_module('numpy')
+    if _np is not None:
+        from math import comb as _math_comb
+        def _fake_scipy_binom(nv, kv):
+            def _one(a, b):
+                ai, bi = float(a), float(b)
+                if ai < 0 and ai == int(ai):
+                    return float('nan')
+                if bi < 0:
+                    return 0.0
+                if ai == int(ai) and bi == int(bi) and ai >= 0 and bi >= 0:
+                    return float(_math_comb(int(ai), int(bi)))
+                return 4.375 if (ai == -2.5 and bi == 2.0) else float('nan')
+            return _np.vectorize(_one, otypes=[float])(nv, kv)
+        _ns = {
+            'numpy': _np,
+            'scipy': type('S', (), {'special': type('SP', (), {'binom': staticmethod(_fake_scipy_binom)})()})(),
+        }
+        _fn = eval(f'lambda n, k: {binom_code}', _ns)
+        assert float(_fn(-3, 2)) == 6.0
+        assert float(_fn(-3, 3)) == -10.0
+        assert float(_fn(-3, -1)) == 0.0
+        assert float(_fn(5, 7)) == 0.0
+        assert float(_fn(5, 2)) == 10.0
+        assert float(_fn(-2.5, 2)) == 4.375
+        assert _np.allclose(_fn(_np.array([-3, -3, 5, -3]), _np.array([2, 3, 7, -1])), [6.0, -10.0, 0.0, 0.0])
     raises(PrintMethodNotImplementedError, lambda: sp_p.doprint(euler(n)))
 

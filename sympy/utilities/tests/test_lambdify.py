@@ -2458,6 +2458,8 @@ def test_mpmath_and_cmath_fixes():
             - mpmath.mpf(str(dirichlet_eta(3, Rational(4, 10)).evalf(30)))
         ) < mpmath.mpf('1e-25')
         assert abs(lambdify((x, y), Derivative(zeta(x, y), x), 'mpmath')(2, 1) - mpmath.zeta(2, 1, derivative=1)) < mpmath.mpf('1e-25')
+        assert lambdify((x, y), Derivative(zeta(x), y, evaluate=False), 'mpmath')(2, 1) == 0
+        assert lambdify((x, y), Derivative(zeta(x), x, y, evaluate=False), 'mpmath')(2, 1) == 0
         assert lambdify((n, k), binomial(n, k), 'mpmath')(-3, 2) == 6
         assert lambdify((x, k), RisingFactorial(x, k), 'mpmath')(-3, 5) == 0
         assert lambdify((x, k), FallingFactorial(x, k), 'mpmath')(3, 5) == 0
@@ -2468,4 +2470,13 @@ def test_mpmath_and_cmath_fixes():
         ) < mpmath.mpf('1e-25')
     finally:
         mpmath.mp.dps = prev_dps
+
+    if scipy:
+        for mods in (None, 'scipy', ['numpy', 'scipy']):
+            fn = lambdify((n, k), binomial(n, k), mods)
+            assert fn(-3, 2) == 6.0
+            assert fn(-3, 3) == -10.0
+            assert fn(-3, -1) == 0.0
+            assert fn(5, 7) == 0.0
+            assert numpy.allclose(fn(numpy.array([-3, 5, -3]), numpy.array([2, 7, -1])), [6.0, 0.0, 0.0])
 

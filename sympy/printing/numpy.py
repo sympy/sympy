@@ -391,7 +391,6 @@ _known_functions_scipy_special = {
     'laguerre': 'eval_laguerre',
     'assoc_laguerre': 'eval_genlaguerre',
     'beta': 'beta',
-    'binomial': 'binom',
     'LambertW' : 'lambertw',
 }
 
@@ -532,6 +531,42 @@ class SciPyPrinter(NumPyPrinter):
         return "{}({})[1]".format(
                 self._module_format("scipy.special.sici"),
                 self._print(expr.args[0]))
+
+    def _print_binomial(self, expr):
+        """Print pole-safe binomial coefficient using scipy.special.binom."""
+        n, k = expr.args
+        sn = self._print(n)
+        sk = self._print(k)
+        binom = self._module_format('scipy.special.binom')
+
+        def np_fn(name):
+            uf = self._settings.get('user_functions') or {}
+            if (
+                not self._settings.get('fully_qualified_modules', True)
+                and name not in uf
+                and self._module in uf
+            ):
+                self.module_imports[self._module].add(name)
+                return f'{self._module}.{name}'
+            return self._module_format(f'{self._module}.{name}')
+
+        where = np_fn('where')
+        logical_and = np_fn('logical_and')
+        less = np_fn('less')
+        ge = np_fn('greater_equal')
+        eq = np_fn('equal')
+        mod = np_fn('mod')
+        k_is_int = f"{eq}({mod}({sk}, 1), 0)"
+        n_is_int = f"{eq}({mod}({sn}, 1), 0)"
+        neg_int_k = f"{logical_and}({less}({sk}, 0), {k_is_int})"
+        neg_int_n = f"{logical_and}({less}({sn}, 0), {n_is_int})"
+        nonneg_int_k = f"{logical_and}({ge}({sk}, 0), {k_is_int})"
+        refl = f"(1 - 2*{mod}({sk}, 2))*{binom}({self._print(k - n - 1)}, {sk})"
+        return (
+            f"{where}({neg_int_k}, 0.0, "
+            f"{where}({logical_and}({neg_int_n}, {nonneg_int_k}), {refl}, "
+            f"{binom}({sn}, {sk})))"
+        )
 
 for func in _scipy_known_functions:
     setattr(SciPyPrinter, f'_print_{func}', _print_known_func)

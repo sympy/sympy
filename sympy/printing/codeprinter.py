@@ -3,7 +3,7 @@ from typing import Any
 
 from functools import wraps
 
-from sympy.core import Add, Mul, sympify, Float
+from sympy.core import Add, Mul, S, sympify, Float
 from sympy.core.basic import Basic
 from sympy.core.expr import Expr, UnevaluatedExpr
 from sympy.core.function import Lambda
@@ -487,6 +487,11 @@ class CodePrinter(StrPrinter):
                 )
             return self._print_not_supported(expr)
         orders = dict(wrt_order_pairs)
+        if any(
+            getattr(wrt, 'is_Symbol', False) and wrt not in obj.args and order != 0
+            for wrt, order in wrt_order_pairs
+        ):
+            return self._print(S.Zero)
         seq_orders = [orders.get(arg, 0) for arg in obj.args]
         return pmeth(obj.args, seq_orders)
 
