@@ -128,7 +128,7 @@ def test_NormalGamma():
     assert marginal_distribution(ng, 0)(1) == Rational(15, 32)
     assert marginal_distribution(ng, y)(1) == 32*exp(-4)
     assert marginal_distribution(ng, [0, 1])(x) == 32*x**2*exp(-4*x)
-    # Valid alpha <= 1/2 previously produced non-positive Student-t df (alpha - 1/2).
+    # Check valid alpha <= 1/2 boundary (Student-t df = 2*alpha stays positive).
     ng_small = NormalGamma('G2', 0, 1, Rational(1, 2), 1)
     assert marginal_distribution(ng_small, 0)(0) == 1/(pi*sqrt(2))
 
