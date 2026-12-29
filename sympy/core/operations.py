@@ -478,7 +478,7 @@ this object, use the * or + operator instead.
             terms = [term.doit(**hints) for term in self.args]
         else:
             terms = self.args
-        return self.func(*terms, evaluate=True)
+        return self.func(*terms, evaluate=global_parameters.evaluate)
 
 class ShortCircuit(Exception):
     pass
