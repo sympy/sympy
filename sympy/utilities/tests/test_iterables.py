@@ -662,6 +662,9 @@ def test_minlex():
     assert minlex((1, 0, 2), directed=False) == (0, 1, 2)
     assert minlex('aba') == 'aab'
     assert minlex(('bb', 'aaa', 'c', 'a'), key=len) == ('c', 'a', 'bb', 'aaa')
+    assert minlex(('bb', 'a', 'ccc'), directed=False, key=len) == ('a', 'bb', 'ccc')
+    assert minlex((1, 2, 0), directed=False, key=lambda x: -x) == (2, 1, 0)
+    assert minlex('acb', directed=False, key=ord) == 'abc'
 
 
 def test_ordered():
