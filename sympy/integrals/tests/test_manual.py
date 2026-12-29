@@ -336,10 +336,10 @@ def test_manualintegrate_trigpowers():
     f, F = sin(argument)**3*cos(argument)**2, cos(argument)**5/15 - cos(argument)**3/9
     assert manualintegrate(f, x) == F
     assert (F.diff(x) - f).rewrite(exp).cancel() == 0
-    f, F = tan(argument)**3*sec(argument)**2, sec(argument)**4/12 - sec(argument)**2/6
+    f, F = tan(argument)**3*sec(argument)**2, (sec(3*x + 2)**2 - 1)**2/12
     assert manualintegrate(f, x) == F
     assert (F.diff(x) - f).rewrite(exp).cancel() == 0
-    f, F = cot(argument)**3*csc(argument)**2, -csc(argument)**4/12 + csc(argument)**2/6
+    f, F = cot(argument)**3*csc(argument)**2, -(1 - csc(3*x + 2)**2)**2/12
     assert manualintegrate(f, x) == F
     assert (F.diff(x) - f).rewrite(exp).cancel() == 0
 

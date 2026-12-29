@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar, Literal, overload
-from collections import defaultdict
+from collections import Counter, defaultdict
 from functools import reduce
 from operator import attrgetter
 from .basic import _args_sortkey
@@ -947,40 +947,80 @@ class Add(Expr, AssocOp):
 
     def _eval_subs(self, old, new):
         if not old.is_Add:
-            if old is S.Infinity and -old in self.args:
-                # foo - oo is foo + (-oo) internally
-                return self.xreplace({-old: -new})
             return None
 
         coeff_self, terms_self = self.as_coeff_Add()
         coeff_old, terms_old = old.as_coeff_Add()
 
-        if coeff_self.is_Rational and coeff_old.is_Rational:
-            if terms_self == terms_old:   # (2 + a).subs( 3 + a, y) -> -1 + y
-                return self.func(new, coeff_self, -coeff_old)
-            if terms_self == -terms_old:  # (2 + a).subs(-3 - a, y) -> -1 - y
-                return self.func(-new, coeff_self, coeff_old)
+        if not (coeff_self.is_Rational and coeff_old.is_Rational):
+            # Only rational constants can be adjusted arithmetically.
+            coeff_self = coeff_old = S.Zero
+            terms_self, terms_old = self, old
 
-        if coeff_self.is_Rational and coeff_old.is_Rational \
-                or coeff_self == coeff_old:
-            args_old, args_self = self.func.make_args(
-                terms_old), self.func.make_args(terms_self)
-            if len(args_old) < len(args_self):  # (a+b+c).subs(b+c,x) -> a+x
-                self_set = set(args_self)
-                old_set = set(args_old)
+        def rebuild(replacement, coeff, ret=()):
+            args = [replacement]
+            # Do not introduce scalar zeros into a MatAdd.
+            if coeff:
+                args.append(coeff)
+            args.extend(s._subs(old, new) for s in ret)
+            return self.func(*args)
 
-                if old_set < self_set:
-                    ret_set = self_set - old_set
-                    return self.func(new, coeff_self, -coeff_old,
-                               *[s._subs(old, new) for s in ret_set])
+        if terms_self == terms_old:
+            return rebuild(new, coeff_self - coeff_old)
 
-                args_old = self.func.make_args(
-                    -terms_old)     # (a+b+c+d).subs(-b-c,x) -> a-x+d
-                old_set = set(args_old)
-                if old_set < self_set:
-                    ret_set = self_set - old_set
-                    return self.func(-new, coeff_self, coeff_old,
-                               *[s._subs(old, new) for s in ret_set])
+        args_old, args_self = self.func.make_args(
+            terms_old), self.func.make_args(terms_self)
+        if len(args_old) > len(args_self):
+            return None
+
+        def coefficients(args):
+            d = {}
+            for a in args:
+                c, b = a.as_coeff_Mul(rational=True)
+                if b.could_extract_minus_sign():
+                    c, b = -c, -b
+                if b in d or not c:
+                    return None
+                d[b] = c, a
+            return d
+
+        p, c = coefficients(args_old), coefficients(args_self)
+        if p is None or c is None:
+            # Repeated terms in held sums must not be combined merely
+            # to discover a match. Preserve their literal multiplicities.
+            counts = Counter(args_self)
+            for sign in (S.One, S.NegativeOne):
+                target = Counter(args_old if sign is S.One else
+                                 (-a for a in args_old))
+                if target <= counts:
+                    return rebuild(new if sign is S.One else -new,
+                                   coeff_self - sign*coeff_old,
+                                   (counts - target).elements())
+            return None
+        if not p.keys() <= c.keys():
+            return None
+
+        ratio = None
+        for b, (pc, _) in p.items():
+            sc = c[b][0]
+            if sc == pc:
+                r = S.One
+            elif sc == -pc:
+                r = S.NegativeOne
+            else:
+                r = abs(sc).extract_multiplicatively(abs(pc))
+                if r is None:
+                    return None
+                if (sc < 0) != (pc < 0):
+                    r = -r
+            if ratio is None:
+                ratio = r
+            elif ratio != r:
+                return None
+
+        return rebuild(new if ratio is S.One else ratio*new,
+                       coeff_self - ratio*coeff_old,
+                       (a for b, (_, a) in c.items() if b not in p))
 
     def removeO(self):
         args = [a for a in self.args if not a.is_Order]

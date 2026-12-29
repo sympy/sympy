@@ -681,7 +681,7 @@ def test_issue_4680():
 def test_issue_6158():
     assert (x - 1).subs(1, y) == x - y
     assert (x - 1).subs(-1, y) == x + y
-    assert (x - oo).subs(oo, y) == x - y
+    assert (x - oo).subs(oo, y) == x - oo
     assert (x - oo).subs(-oo, y) == x + y
 
 
@@ -940,3 +940,55 @@ def test_guard_against_indeterminate_evaluation():
     assert eq.subs([(y, oo), (x, 1)]) is S.NaN
     assert eq.subs({x: 1, y: oo}) is S.NaN
     assert eq.subs([(x, 1), (y, oo)], simultaneous=True) is S.NaN
+
+
+def test_add_subs_proportional():
+    assert (2*x + 2*y).subs(x + y, t) == 2*t
+    assert (2*x + 2*y + x*y).subs(x + y, t) == 2*t + x*y
+    assert (-2*x - 2*y + z).subs(x + y, t) == -2*t + z
+    assert (x/2 + y/2 + z).subs(x + y, t) == t/2 + z
+    assert (2*x + 2*y + 3).subs(x + y + 1, t) == 2*t + 1
+    assert (2*x + 2*y + sin(x + y)).subs(x + y, t) == 2*t + sin(t)
+    e = 2*x + 3*y + z
+    assert e.subs(x + y, t) == e
+    e = x + y + z
+    assert e.subs(2*x + 2*y, t) == e
+
+
+def test_add_subs_multiplicity():
+    w = Symbol('w')
+    assert Add(x, y, z, z, evaluate=False).subs(x + y, t) == t + 2*z
+    assert Add(x, x, y, evaluate=False).subs(x + y, t) == t + x
+    e = x + y + z + w
+    assert e.subs(Add(x, x, y, evaluate=False), t) == e
+    assert Add(x, y, z, z, evaluate=False).subs(-x - y, t) == 2*z - t
+    assert Add(x, x, y, z, evaluate=False).subs(
+        Add(-x, -x, -y, evaluate=False), t) == z - t
+    e = -2*x + y + z
+    assert e.subs(Add(x, x, evaluate=False), t) == e
+    e = 2*x + 1
+    assert e.subs(Add(-x, -x, evaluate=False), t) == e
+    assert Add(x, x, evaluate=False).subs(
+        Add(-x, -x, evaluate=False), t) == -t
+
+
+def test_add_subs_infinities():
+    f = Function('f')
+    for i in (oo, -oo):
+        assert (x + i).subs(i, t) == x + t
+        assert (x - i).subs(i, t) == x - i
+        assert (i + f(i)).subs(i, t) == t + f(t)
+        assert (i + f(-i)).subs(i, t) == t + f(-i)
+        assert (-i + f(i)).subs(i, t) == -i + f(t)
+        assert (-i + f(-i)).subs(i, t) == -i + f(-i)
+
+
+def test_add_subs_nonrational_coefficients():
+    for c in (oo, -oo, Float(3), Float(-3)):
+        e = x + y + c
+        assert e.subs(x + c, t) == y + t
+        assert e.subs(-x - c, t) == y - t
+        assert e.subs(-x + c, t) == e
+        assert e.subs(x - c, t) == e
+        assert e.subs(x + y, t) == c + t
+    assert (x + 3.0).subs(x + 2, t) == x + 3.0
