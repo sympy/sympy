@@ -1523,3 +1523,11 @@ def test_issue_31871():
     assert limit((1 + y)/(1 + I*y), x, oo) == -I
     y = exp(x + I*exp(x**2))
     assert limit((1 + y)/(1 + I*y), x, oo) == -I
+
+
+def test_limit_negative_base_symbolic_exponent():
+    h, k = symbols('h k', positive=True)
+    result = limit((-h)**(-k), h, 0, '+')
+    assert result.subs(k, 1) == -oo
+    assert result.subs(k, 2) == oo
+    assert result.subs(k, S.Half) == -I*oo
