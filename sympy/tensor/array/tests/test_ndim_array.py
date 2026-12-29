@@ -101,3 +101,69 @@ def test_eval_derivative_direction():
         arr2 = ArrayType([[x, y], [x*y, x**2]])
         assert arr2._eval_derivative(x) == ArrayType([[1, 0], [y, 2*x]])
         assert Derivative(arr2, x).doit() == ArrayType([[1, 0], [y, 2*x]])
+
+
+def test_sparse_dense_conversion_and_edge_cases():
+    from sympy import Rational, S, conjugate, diff, nan, oo, symbols
+    from sympy.tensor.array import (
+        ImmutableDenseNDimArray, ImmutableSparseNDimArray,
+        MutableDenseNDimArray, MutableSparseNDimArray, SparseNDimArray,
+    )
+
+    # Converting a sparse array to a dense array must copy values, not dict keys.
+    sp = SparseNDimArray({(0, 1): 5, (1, 0): 9}, (2, 2))
+    assert ImmutableDenseNDimArray(sp) == ImmutableDenseNDimArray([[0, 5], [9, 0]])
+    assert MutableDenseNDimArray(sp) == MutableDenseNDimArray([[0, 5], [9, 0]])
+
+    # Tuple-key dict normalization must not mutate the caller's dictionary.
+    caller_dict = {(0, 1): 5, (1, 0): 9}
+    snapshot = dict(caller_dict)
+    SparseNDimArray(caller_dict, (2, 2))
+    assert caller_dict == snapshot
+
+    # Strings and bytes must not recurse infinitely during shape scanning.
+    a_sym, b_sym = symbols("a b")
+    assert ImmutableDenseNDimArray(["a", "b"]) == ImmutableDenseNDimArray([a_sym, b_sym])
+    assert ImmutableDenseNDimArray([b"x"]) == ImmutableDenseNDimArray([b"x"], (1,))
+
+    # Mismatched length and negative shape checks across all array classes.
+    for cls in array_types:
+        raises(ValueError, lambda cls=cls: cls([1, 2], (2, 3)))
+        raises(ValueError, lambda cls=cls: cls([], (-1, 0)))
+        raises(ValueError, lambda cls=cls: cls([1, 2], (-1, -2)))
+        raises(ValueError, lambda cls=cls: cls([1], (0, 2)))
+
+        # Non-divisible step slicing, rank-0 / zero-dim tolist(), and conjugate/adjoint.
+        arr = cls([0, 1, 2, 3, 4])
+        assert arr[0:5:2].tolist() == [0, 2, 4]
+        assert arr[4:0:-2].tolist() == [4, 2]
+        assert cls([], (0,)).tolist() == []
+        assert cls([], (0, 3)).tolist() == []
+        assert cls([], (2, 0)).tolist() == [[], []]
+        assert cls([], (2, 0, 3)).tolist() == [[], []]
+        assert cls(5).tolist() == 5
+
+        c_arr = cls([[1, 1 + symbols("I") if False else S.ImaginaryUnit]])
+        assert conjugate(c_arr) == cls([[1, -S.ImaginaryUnit]])
+        assert c_arr.adjoint() == cls([[1], [-S.ImaginaryUnit]])
+
+    # Differentiating a scalar expression with respect to a full sparse array.
+    assert diff(x * y, ImmutableSparseNDimArray([x, y])) == ImmutableDenseNDimArray([y, x])
+    assert diff(x * y, ImmutableSparseNDimArray(x)) == ImmutableDenseNDimArray(y)
+
+    # Sparse multiplication/division by 0, oo, -oo, nan matches dense semantics.
+    sd = SparseNDimArray([1, 0, oo], (3,))
+    dd = ImmutableDenseNDimArray([1, 0, oo], (3,))
+    for scalar in (S.Zero, oo, -oo, nan):
+        assert (sd * scalar).tolist() == (dd * scalar).tolist()
+        if scalar is not nan:
+            assert (scalar * sd).tolist() == (scalar * dd).tolist()
+        else:
+            assert (scalar * sd) is (scalar * dd)
+        assert (sd / scalar).tolist() == (dd / scalar).tolist()
+
+    # Negative flat index and empty array flat index.
+    assert ImmutableSparseNDimArray([10, 20, 30])[-1] == 30
+    raises(ValueError, lambda: ImmutableSparseNDimArray([], (0,))[-1])
+    assert MutableDenseNDimArray([[1, 2]])[0, 0] / 2 == Rational(1, 2)
+

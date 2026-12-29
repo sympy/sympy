@@ -454,3 +454,21 @@ def test_issue_21870():
     assert a0.ndim == 0
     a1 = ImmutableDenseNDimArray(a0)
     assert a1.ndim == 0
+
+
+def test_sparse_zeros_subs_and_reshape():
+    from sympy.abc import x
+    z = ImmutableSparseNDimArray.zeros()
+    assert z == ImmutableSparseNDimArray(0)
+    assert z[()] == 0
+
+    sp = ImmutableSparseNDimArray({0: x, 1: 0}, (2,))
+    assert sp._sparse_array == {0: x}
+    assert sp.subs(x, 0)._sparse_array == {}
+    assert sp.xreplace({x: 0})._sparse_array == {}
+    assert sp.subs(x, 0) == ImmutableSparseNDimArray({}, (2,)) == ImmutableDenseNDimArray([0, 0])
+
+    raises(ValueError, lambda: ImmutableSparseNDimArray([1, 2]).reshape(3, 3))
+    assert ImmutableSparseNDimArray([5]).reshape() == ImmutableSparseNDimArray(5)
+    assert ImmutableDenseNDimArray([5]).reshape() == ImmutableDenseNDimArray(5)
+

@@ -1198,3 +1198,11 @@ def test_array_expressions_base_class():
     expr = ArrayAdd(A3, B3)
     assert expr[i, j] == ArrayElement(expr, (i, j))
     raises(IndexError, lambda: expr[i])
+
+
+def test_array_contraction_and_diagonal_bounds_validation():
+    A = Array(range(4), (2, 2))
+    raises(ValueError, lambda: ArrayDiagonal(A, (-1, 0)))
+    raises(ValueError, lambda: ArrayDiagonal(A, (0, 2)))
+    raises(ValueError, lambda: ArrayContraction(A, (-1, 0)))
+    raises(ValueError, lambda: ArrayContraction(A, (0, 2)))

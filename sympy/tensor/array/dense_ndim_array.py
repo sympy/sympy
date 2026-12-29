@@ -2,7 +2,7 @@ from __future__ import annotations
 import functools
 
 from sympy.core.basic import Basic
-from sympy.core.containers import Tuple
+from sympy.core.containers import (Dict, Tuple)
 from sympy.core.singleton import S
 from sympy.core.sympify import _sympify
 from sympy.tensor.array.mutable_ndim_array import MutableNDimArray
@@ -92,7 +92,7 @@ class DenseNDimArray(NDimArray):
     @classmethod
     def zeros(cls, *shape):
         list_length = functools.reduce(lambda x, y: x*y, shape, S.One)
-        return cls._new(([0]*list_length,), shape)
+        return cls._new([S.Zero]*list_length, shape)
 
     def tomatrix(self):
         """
@@ -140,7 +140,7 @@ class DenseNDimArray(NDimArray):
         [[1, 2], [3, 4], [5, 6]]
 
         """
-        new_total_size = functools.reduce(lambda x,y: x*y, newshape)
+        new_total_size = functools.reduce(lambda x, y: x*y, newshape, 1)
         if new_total_size != self._loop_size:
             raise ValueError(f"Expecting reshape size to {self._loop_size} but got prod({newshape}) = {new_total_size}")
 
@@ -156,12 +156,13 @@ class ImmutableDenseNDimArray(DenseNDimArray, ImmutableNDimArray): # type: ignor
     def _new(cls, iterable, shape, **kwargs):
         shape, flat_list = cls._handle_ndarray_creation_inputs(iterable, shape, **kwargs)
         shape = Tuple(*map(_sympify, shape))
-        # ``flat_list`` may be a one-shot iterator (e.g. the ``map`` object that
-        # ``applyfunc`` builds); materialize it so ``_check_special_bounds`` can
-        # take its length and the ``flatten`` below still sees the elements.
-        flat_list = list(flat_list)
-        cls._check_special_bounds(flat_list, shape)
-        flat_list = flatten(flat_list)
+        if isinstance(flat_list, (dict, Dict)):
+            cls._check_special_bounds(flat_list, shape)
+            total_size = int(functools.reduce(lambda x, y: x*y, shape, 1))
+            flat_list = [flat_list.get(i, S.Zero) for i in range(total_size)]
+        else:
+            flat_list = flatten(flat_list)
+            cls._check_special_bounds(flat_list, shape)
         flat_list = Tuple(*flat_list)
         self = Basic.__new__(cls, flat_list, shape, **kwargs)
         self._shape = shape
@@ -187,13 +188,22 @@ class MutableDenseNDimArray(DenseNDimArray, MutableNDimArray):
 
     @classmethod
     def _new(cls, iterable, shape, **kwargs):
+        is_uninitialized_copy = iterable is None and shape is None
         shape, flat_list = cls._handle_ndarray_creation_inputs(iterable, shape, **kwargs)
-        flat_list = flatten(flat_list)
+        if isinstance(flat_list, (dict, Dict)):
+            cls._check_special_bounds(flat_list, shape)
+            total_size = int(functools.reduce(lambda x, y: x*y, shape, 1))
+            flat_list = [_sympify(flat_list.get(i, S.Zero)) for i in range(total_size)]
+        else:
+            flat_list = flatten(flat_list)
+            if not is_uninitialized_copy:
+                cls._check_special_bounds(flat_list, shape)
+            flat_list = [_sympify(i) for i in flat_list]
         self = object.__new__(cls)
         self._shape = shape
         self._array = list(flat_list)
         self._ndim = len(shape)
-        self._loop_size = functools.reduce(lambda x,y: x*y, shape) if shape else len(flat_list)
+        self._loop_size = 0 if is_uninitialized_copy else functools.reduce(lambda x, y: x*y, shape, 1)
         return self
 
     def __setitem__(self, index, value):
@@ -210,10 +220,9 @@ class MutableDenseNDimArray(DenseNDimArray, MutableNDimArray):
         [[1, 0], [0, 1]]
 
         """
-        if isinstance(index, tuple) and any(isinstance(i, slice) for i in index):
-            value, eindices, slice_offsets = self._get_slice_data_for_array_assignment(index, value)
-            for i in eindices:
-                other_i = [ind - j for ind, j in zip(i, slice_offsets) if j is not None]
+        if isinstance(index, slice) or (isinstance(index, tuple) and any(isinstance(i, slice) for i in index)):
+            value, pairs = self._get_slice_data_for_array_assignment(index, value)
+            for i, other_i in pairs:
                 self._array[self._parse_index(i)] = value[other_i]
         else:
             index = self._parse_index(index)

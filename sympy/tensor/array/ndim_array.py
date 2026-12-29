@@ -9,6 +9,7 @@ from sympy.core.sympify import sympify
 from sympy.external.gmpy import SYMPY_INTS
 from sympy.printing.defaults import Printable
 
+import functools
 import itertools
 from collections.abc import Iterable
 
@@ -150,13 +151,17 @@ class NDimArray(Printable):
         raise NotImplementedError("A subclass of NDimArray should implement __getitem__")
 
     def _parse_index(self, index):
+        if self._loop_size == 0:
+            raise ValueError("Index not valid with an empty array")
+
         if isinstance(index, (SYMPY_INTS, Integer)):
             if index >= self._loop_size:
                 raise ValueError("Only a tuple index is accepted")
-            return index
-
-        if self._loop_size == 0:
-            raise ValueError("Index not valid with an empty array")
+            if index < -self._loop_size:
+                raise ValueError("Index " + str(index) + " out of border")
+            if index < 0:
+                index += self._loop_size
+            return int(index)
 
         if len(index) != self._ndim:
             raise ValueError('Wrong number of array axes')
@@ -199,7 +204,7 @@ class NDimArray(Printable):
     @classmethod
     def _scan_iterable_shape(cls, iterable):
         def f(pointer):
-            if not isinstance(pointer, Iterable):
+            if not isinstance(pointer, Iterable) or isinstance(pointer, (str, bytes)):
                 return [pointer], ()
 
             if len(pointer) == 0:
@@ -226,7 +231,10 @@ class NDimArray(Printable):
                 iterable = ()
             # Construction of a sparse array from a sparse array
             elif isinstance(iterable, SparseNDimArray):
-                return iterable._shape, iterable._sparse_array
+                if issubclass(cls, SparseNDimArray):
+                    return iterable._shape, iterable._sparse_array.copy()
+                from sympy.tensor.array.arrayop import Flatten
+                return iterable._shape, list(Flatten(iterable))
 
             # Construct N-dim array from another N-dim array:
             elif isinstance(iterable, NDimArray):
@@ -244,23 +252,33 @@ class NDimArray(Printable):
                 shape = ()
                 iterable = (iterable,)
 
-        if isinstance(iterable, (Dict, dict)) and shape is not None:
-            new_dict = iterable.copy()
-            for k in new_dict:
-                if isinstance(k, (tuple, Tuple)):
-                    new_key = 0
-                    for i, idx in enumerate(k):
-                        new_key = new_key * shape[i] + idx
-                    iterable[new_key] = iterable[k]
-                    del iterable[k]
-
         if isinstance(shape, (SYMPY_INTS, Integer)):
             shape = (shape,)
 
         if not all(isinstance(dim, (SYMPY_INTS, Integer)) for dim in shape):
             raise TypeError("Shape should contain integers only.")
 
-        return tuple(shape), iterable
+        shape = tuple(shape)
+
+        if isinstance(iterable, (Dict, dict)):
+            converted = {}
+            for k, v in iterable.items():
+                if isinstance(k, (tuple, Tuple)):
+                    if len(k) != len(shape):
+                        raise ValueError("Wrong number of array axes")
+                    new_key = 0
+                    for i, idx in enumerate(k):
+                        if idx >= shape[i] or idx < -shape[i]:
+                            raise ValueError("Index " + str(k) + " out of border")
+                        if idx < 0:
+                            idx += shape[i]
+                        new_key = new_key * shape[i] + idx
+                    converted[new_key] = v
+                else:
+                    converted[k] = v
+            iterable = converted
+
+        return shape, iterable
 
     def __len__(self):
         """Overload common function len(). Returns number of elements in array.
@@ -357,8 +375,14 @@ class NDimArray(Printable):
         from sympy.tensor.array import SparseNDimArray
         from sympy.tensor.array.arrayop import Flatten
 
-        if isinstance(self, SparseNDimArray) and f(S.Zero) == 0:
-            return type(self)({k: f(v) for k, v in self._sparse_array.items() if f(v) != 0}, self.shape)
+        if isinstance(self, SparseNDimArray):
+            if len(self._sparse_array) == self._loop_size or f(S.Zero) == 0:
+                sparse_res = {}
+                for k, v in self._sparse_array.items():
+                    fv = f(v)
+                    if fv != 0:
+                        sparse_res[k] = fv
+                return type(self)(sparse_res, self.shape)
 
         return type(self)(map(f, Flatten(self)), self.shape)
 
@@ -374,6 +398,15 @@ class NDimArray(Printable):
             return printer._print(self[()])
         if 0 in self.shape:
             return f"{self.__class__.__name__}([], {self.shape})"
+        def empty_shape(shape_left):
+            if len(shape_left) == 1:
+                return []
+            return [empty_shape(shape_left[1:]) for _ in range(shape_left[0])]
+
+        if self.ndim == 0:
+            return self[()]
+        if 0 in self.shape:
+            return empty_shape(self.shape)
         return f(self._loop_size, self.shape, 0, self._loop_size)
 
     def tolist(self):
@@ -401,6 +434,15 @@ class NDimArray(Printable):
                 result.append(f(sh, shape_left[1:], i+e*sh, i+(e+1)*sh))
             return result
 
+        def empty_shape(shape_left):
+            if len(shape_left) == 1:
+                return []
+            return [empty_shape(shape_left[1:]) for _ in range(shape_left[0])]
+
+        if self.ndim == 0:
+            return self[()]
+        if 0 in self.shape:
+            return empty_shape(self.shape)
         return f(self._loop_size, self.shape, 0, self._loop_size)
 
     def __add__(self, other):
@@ -437,9 +479,12 @@ class NDimArray(Printable):
 
         other = sympify(other)
         if isinstance(self, SparseNDimArray):
-            if other.is_zero:
-                return type(self)({}, self.shape)
-            return type(self)({k: other*v for (k, v) in self._sparse_array.items()}, self.shape)
+            if S.Zero * other == 0:
+                return type(self)(
+                    {k: v*other for (k, v) in self._sparse_array.items() if v*other != 0},
+                    self.shape,
+                )
+            return type(self)([i*other for i in Flatten(self)], self.shape)
 
         result_list = [i*other for i in Flatten(self)]
         return type(self)(result_list, self.shape)
@@ -454,9 +499,12 @@ class NDimArray(Printable):
 
         other = sympify(other)
         if isinstance(self, SparseNDimArray):
-            if other.is_zero:
-                return type(self)({}, self.shape)
-            return type(self)({k: other*v for (k, v) in self._sparse_array.items()}, self.shape)
+            if other * S.Zero == 0:
+                return type(self)(
+                    {k: other*v for (k, v) in self._sparse_array.items() if other*v != 0},
+                    self.shape,
+                )
+            return type(self)([other*i for i in Flatten(self)], self.shape)
 
         result_list = [other*i for i in Flatten(self)]
         return type(self)(result_list, self.shape)
@@ -470,8 +518,11 @@ class NDimArray(Printable):
             raise ValueError("scalar expected")
 
         other = sympify(other)
-        if isinstance(self, SparseNDimArray) and other != S.Zero:
-            return type(self)({k: v/other for (k, v) in self._sparse_array.items()}, self.shape)
+        if isinstance(self, SparseNDimArray) and other != S.Zero and S.Zero / other == 0:
+            return type(self)(
+                {k: v/other for (k, v) in self._sparse_array.items() if v/other != 0},
+                self.shape,
+            )
 
         result_list = [i/other for i in Flatten(self)]
         return type(self)(result_list, self.shape)
@@ -545,9 +596,12 @@ class NDimArray(Printable):
         return self._eval_transpose()
 
     def _eval_conjugate(self):
+        from sympy.tensor.array import SparseNDimArray
         from sympy.tensor.array.arrayop import Flatten
 
-        return self.func([i.conjugate() for i in Flatten(self)], self.shape)
+        if isinstance(self, SparseNDimArray):
+            return type(self)({k: v.conjugate() for k, v in self._sparse_array.items()}, self.shape)
+        return type(self)([i.conjugate() for i in Flatten(self)], self.shape)
 
     def conjugate(self):
         return self._eval_conjugate()
@@ -560,9 +614,8 @@ class NDimArray(Printable):
 
     def _slice_expand(self, s, dim):
         if not isinstance(s, slice):
-                return (s,)
-        start, stop, step = s.indices(dim)
-        return [start + i*step for i in range((stop-start)//step)]
+            return (s,)
+        return list(range(*s.indices(dim)))
 
     def _get_slice_data_for_array_access(self, index):
         sl_factors = [self._slice_expand(i, dim) for (i, dim) in zip(index, self.shape)]
@@ -570,19 +623,36 @@ class NDimArray(Printable):
         return sl_factors, eindices
 
     def _get_slice_data_for_array_assignment(self, index, value):
+        index = self._check_index_for_getitem(index)
         if not isinstance(value, NDimArray):
             value = type(self)(value)
         sl_factors, eindices = self._get_slice_data_for_array_access(index)
-        slice_offsets = [min(i) if isinstance(i, list) else None for i in sl_factors]
-        # TODO: add checks for dimensions for `value`?
-        return value, eindices, slice_offsets
+        expected_shape = tuple(len(i) for i in sl_factors if isinstance(i, list))
+        if value.shape != expected_shape:
+            raise ValueError("array shape mismatch")
+        other_factors = [range(len(i)) if isinstance(i, list) else (None,) for i in sl_factors]
+        pairs = (
+            (target_i, tuple(o for o in raw_other if o is not None))
+            for target_i, raw_other in zip(eindices, itertools.product(*other_factors))
+        )
+        return value, pairs
 
     @classmethod
     def _check_special_bounds(cls, flat_list, shape):
+        if any(dim < 0 for dim in shape):
+            raise ValueError("Shape cannot contain negative dimensions")
+        total_size = functools.reduce(lambda x, y: x*y, shape, 1)
+        if isinstance(flat_list, (dict, Dict)):
+            for k in flat_list:
+                if not isinstance(k, (SYMPY_INTS, Integer)) or k < 0 or k >= total_size:
+                    raise ValueError("Index out of border")
+            return
         if shape == () and len(flat_list) != 1:
             raise ValueError("arrays without shape need one scalar value")
         if shape == (0,) and len(flat_list) > 0:
             raise ValueError("if array shape is (0,) there cannot be elements")
+        if len(flat_list) != total_size:
+            raise ValueError(f"Expecting {total_size} elements for shape {shape}, got {len(flat_list)}")
 
     def _check_index_for_getitem(self, index):
         if isinstance(index, (SYMPY_INTS, Integer, slice)):
