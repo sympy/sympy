@@ -456,7 +456,12 @@ class CodePrinter(StrPrinter):
             # Simple rewrite to supported function possible
             target_f, required_fs = self._rewriteable_functions[expr.func.__name__]
             if self._can_print(target_f) and all(self._can_print(f) for f in required_fs):
-                return '(' + self._print(expr.rewrite(target_f)) + ')'
+                try:
+                    rewritten = expr.rewrite(target_f)
+                except TypeError:
+                    rewritten = expr
+                if rewritten != expr:
+                    return '(' + self._print(rewritten) + ')'
 
         if expr.is_Function and self._settings.get('allow_unknown_functions', False):
             return '%s(%s)' % (self._print(expr.func), ', '.join(map(self._print, expr.args)))
@@ -482,7 +487,7 @@ class CodePrinter(StrPrinter):
                 )
             return self._print_not_supported(expr)
         orders = dict(wrt_order_pairs)
-        seq_orders = [orders[arg] for arg in obj.args]
+        seq_orders = [orders.get(arg, 0) for arg in obj.args]
         return pmeth(obj.args, seq_orders)
 
     # Don't inherit the str-printer method for Heaviside to the code printers

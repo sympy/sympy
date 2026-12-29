@@ -2371,3 +2371,101 @@ def test_issue_28803_jointrandonsymbol_recursion():
 def test_frac_math():
     f = lambdify(x, [2*frac(x), -frac(x), frac(x)**2], 'math')
     assert f(1.75) == [1.5, -0.75, 0.5625]
+
+
+def test_numpy_broadcasting_logical_and_block_matrices():
+    if not numpy:
+        skip("numpy not installed.")
+
+    from sympy import (
+        And, Or, Xor, KroneckerDelta, Identity, MatrixSymbol,
+        FunctionMatrix, BlockDiagMatrix, Lambda, Matrix,
+    )
+    from sympy.tensor.array.expressions import ArrayDiagonal, ArrayContraction, ArrayTensorProduct
+    from sympy.tensor.array import Array, tensordiagonal, tensorproduct
+
+    i, j = symbols('i j')
+    arr = numpy.array([-1.0, 0.5, 2.0])
+    assert numpy.array_equal(lambdify((x, y), Piecewise((x, (x > 0) & (y > 0)), (0, True)), 'numpy')(arr, 1.0), [0.0, 0.5, 2.0])
+    assert numpy.array_equal(lambdify((x, y), And(x > 0, y > 0), 'numpy')(arr, 1.0), [False, True, True])
+    assert numpy.array_equal(lambdify((x, y), Or(x > 0, y > 0), 'numpy')(arr, arr.reshape(3, 1)), (arr > 0) | (arr.reshape(3, 1) > 0))
+    assert numpy.array_equal(lambdify((x, y), Xor(x > 0, y > 0), 'numpy')(arr, 1.0), [True, False, False])
+
+    assert numpy.array_equal(lambdify((x, y), KroneckerDelta(x, y), 'numpy')(numpy.array([0, 1, 2]), 1), [0, 1, 0])
+    assert lambdify((i, j), Identity(3)[i, j], 'numpy')(0, 0) == 1
+    assert lambdify((i, j), Identity(3)[i, j], 'numpy')(5, 5) == 0
+
+    assert numpy.array_equal(lambdify(x, FunctionMatrix(3, 3, Lambda((i, j), x)), 'numpy')(2.0), numpy.full((3, 3), 2.0))
+    assert numpy.array_equal(lambdify(i, FunctionMatrix(3, 3, Lambda((i, j), KroneckerDelta(i, j))), 'numpy')(0), numpy.eye(3))
+    A_sym = MatrixSymbol('A', 3, 3)
+    A_val = numpy.arange(9.0).reshape(3, 3)
+    assert numpy.array_equal(lambdify(A_sym, FunctionMatrix(3, 3, Lambda((i, j), A_sym[j, i])), 'numpy')(A_val), A_val.T)
+
+    A2 = MatrixSymbol('A2', 2, 2)
+    B3 = MatrixSymbol('B3', 3, 3)
+    out_bdm = lambdify((A2, B3), BlockDiagMatrix(A2, B3), 'numpy')(numpy.ones((2, 2)), numpy.full((3, 3), 2.0))
+    assert out_bdm.shape == (5, 5) and out_bdm[0, 0] == 1.0 and out_bdm[4, 4] == 2.0 and out_bdm[0, 4] == 0.0
+    assert numpy.array_equal(lambdify((x, y), BlockDiagMatrix(Matrix([[x]]), Matrix([[1, y]])), 'numpy')(1.5, -2.0), [[1.5, 0.0, 0.0], [0.0, 1.0, -2.0]])
+
+    T = ArraySymbol('T', (2, 3, 4))
+    A = ArraySymbol('A', (2, 4))
+    e_diag = ArrayDiagonal(ArrayTensorProduct(T, A), (2, 4), (0, 3))
+    Tn = numpy.arange(24).reshape(2, 3, 4)
+    An = numpy.arange(8).reshape(2, 4) + 1
+    r_diag = lambdify((T, A), e_diag, 'numpy')(Tn, An)
+    ref_diag = tensordiagonal(tensorproduct(Array(Tn.tolist()), Array(An.tolist())), (2, 4), (0, 3))
+    assert r_diag.shape == (3, 4, 2) and Array(r_diag.tolist()) == ref_diag
+
+    T3 = ArraySymbol('T3', (3, 3, 3))
+    nested = ArrayDiagonal(ArrayContraction(ArrayTensorProduct(T3, T3), (0, 3)), (0, 2))
+    assert lambdify(T3, nested, 'numpy')(numpy.ones((3, 3, 3))).shape == nested.shape
+
+
+def test_mpmath_and_cmath_fixes():
+    from sympy import Abs, Derivative, RisingFactorial, FallingFactorial, TribonacciConstant
+    from sympy import binomial, dirichlet_eta, euler, fibonacci, harmonic, laguerre, zeta, oo
+
+    assert lambdify(x, x - oo, 'cmath')(1) == float('-inf')
+    assert abs(lambdify(x, Abs(x), 'cmath')(3 + 4j) - 5.0) < 1e-12
+
+    if not mpmath:
+        skip("mpmath not installed.")
+
+    a, b, n, k = symbols('a b n k')
+    prev_dps = mpmath.mp.dps
+    mpmath.mp.dps = 30
+    try:
+        assert abs(
+            lambdify((a, b, x, y), betainc_regularized(a, b, x, y), 'mpmath')(
+                mpmath.mpf('2.5'), mpmath.mpf('0.75'), 0, mpmath.mpf('0.7')
+            ) - mpmath.mpf(str(betainc_regularized(Rational(5, 2), Rational(3, 4), 0, Rational(7, 10)).evalf(30)))
+        ) < mpmath.mpf('1e-25')
+        assert lambdify(n, euler(n), 'mpmath')(4) == 5
+        assert lambdify((n, x), euler(n, x), 'mpmath')(2, 3) == 6
+        assert abs(lambdify(n, bernoulli(n), 'mpmath')(1) - mpmath.mpf('0.5')) < mpmath.mpf('1e-25')
+        assert abs(
+            lambdify((n, x), bernoulli(n, x), 'mpmath')(3, mpmath.mpf('0.4'))
+            - mpmath.mpf(str(bernoulli(3, Rational(4, 10)).evalf(30)))
+        ) < mpmath.mpf('1e-25')
+        assert abs(
+            lambdify((n, x), laguerre(n, x), 'mpmath')(3, mpmath.mpf('0.4'))
+            - mpmath.mpf(str(laguerre(3, Rational(4, 10)).evalf(30)))
+        ) < mpmath.mpf('1e-25')
+        assert abs(lambdify((n, x), harmonic(n, x), 'mpmath')(3, 2) - mpmath.mpf(49)/36) < mpmath.mpf('1e-25')
+        assert lambdify(n, fibonacci(n), 'mpmath')(6) == 8
+        assert abs(
+            lambdify((x, a), dirichlet_eta(x, a), 'mpmath')(3, mpmath.mpf('0.4'))
+            - mpmath.mpf(str(dirichlet_eta(3, Rational(4, 10)).evalf(30)))
+        ) < mpmath.mpf('1e-25')
+        assert abs(lambdify((x, y), Derivative(zeta(x, y), x), 'mpmath')(2, 1) - mpmath.zeta(2, 1, derivative=1)) < mpmath.mpf('1e-25')
+        assert lambdify((n, k), binomial(n, k), 'mpmath')(-3, 2) == 6
+        assert lambdify((x, k), RisingFactorial(x, k), 'mpmath')(-3, 5) == 0
+        assert lambdify((x, k), FallingFactorial(x, k), 'mpmath')(3, 5) == 0
+        assert abs(lambdify(x, x*I**I, 'mpmath')(mpmath.mpf(1)) - mpmath.j**mpmath.j) < mpmath.mpf('1e-25')
+        assert abs(
+            lambdify(x, x*TribonacciConstant, 'mpmath')(mpmath.mpf(1))
+            - mpmath.mpf(str(TribonacciConstant.evalf(30)))
+        ) < mpmath.mpf('1e-25')
+    finally:
+        mpmath.mp.dps = prev_dps
+

@@ -99,7 +99,6 @@ MPMATH_TRANSLATIONS = {
     "Ci": "ci",
     "RisingFactorial": "rf",
     "FallingFactorial": "ff",
-    "betainc_regularized": "betainc",
 }
 
 UMATH_TRANSLATIONS: dict[str, str] = {

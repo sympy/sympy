@@ -600,3 +600,67 @@ def test_sympyprinter_not():
     f2 = lambdify((x, y), Not(And(x, y)), 'sympy')
     assert f2(True, True) is False
     assert f2(True, False) is True
+
+
+def test_printers_32034_fixes():
+    from sympy import (
+        Abs, Derivative, Identity, MatrixSymbol, FunctionMatrix, BlockDiagMatrix,
+        Lambda, S, betainc_regularized, bernoulli, binomial, dirichlet_eta,
+        euler, floor, fibonacci, gamma, harmonic, laguerre, polygamma, zeta,
+        KroneckerDelta,
+    )
+    from sympy.printing.numpy import NumPyPrinter, SciPyPrinter, JaxPrinter
+    from sympy.tensor.array.expressions import ArrayDiagonal, ArrayContraction, ArrayTensorProduct, ArraySymbol
+
+    x, y, a, b, n, k, i, j = symbols('x y a b n k i j')
+
+    # CmathPrinter constants, Abs, log10, and PrintMethodNotImplementedError
+    cp = CmathPrinter()
+    assert cp.doprint(-S.Infinity) == '-cmath.inf'
+    assert cp.doprint(S.NaN) == 'cmath.nan'
+    assert cp.doprint(S.ComplexInfinity) == 'cmath.nan'
+    assert cp.doprint(Abs(x)) == 'abs(x)'
+    raises(PrintMethodNotImplementedError, lambda: cp.doprint(floor(x)))
+    raises(PrintMethodNotImplementedError, lambda: cp.doprint(gamma(x)))
+
+    # MpmathPrinter translations and precision fixes
+    mp_p = MpmathPrinter()
+    assert mp_p.doprint(betainc_regularized(a, b, x, y)) == 'mpmath.betainc(a, b, x, y, regularized=True)'
+    assert mp_p.doprint(euler(n)) == 'mpmath.eulernum(n)'
+    assert mp_p.doprint(euler(n, x)) == 'mpmath.eulerpoly(n, x)'
+    assert mp_p.doprint(bernoulli(n, x)) == 'mpmath.bernpoly(n, x)'
+    assert mp_p.doprint(laguerre(n, x)) == 'mpmath.laguerre(n, 0, x)'
+    assert mp_p.doprint(harmonic(n)) == 'mpmath.harmonic(n)'
+    assert mp_p.doprint(polygamma(n, x)) == 'mpmath.psi(n, x)'
+    assert mp_p.doprint(fibonacci(n)) == 'mpmath.fibonacci(n)'
+    assert mp_p.doprint(dirichlet_eta(x)) == 'mpmath.altzeta(x)'
+    assert mp_p.doprint(binomial(n, k)) == 'mpmath.binomial(n, k)'
+    assert mp_p.doprint(Derivative(zeta(x, y), x)) == 'mpmath.zeta(x, y, derivative=1)'
+    raises(PrintMethodNotImplementedError, lambda: mp_p.doprint(Derivative(zeta(x, y), y)))
+    assert mp_p.doprint(S.ImaginaryUnit) == 'mpmath.j'
+
+    # ArrayPrinter diagonal axis ordering and nested ArrayDiagonal
+    T = ArraySymbol('T', (2, 3, 4))
+    A = ArraySymbol('A', (2, 4))
+    np_p = NumPyPrinter()
+    assert np_p.doprint(ArrayDiagonal(ArrayTensorProduct(T, A), (2, 4), (0, 3))) == 'numpy.einsum("abc,ac->bca", T, A)'
+    T3 = ArraySymbol('T3', (3, 3, 3))
+    nested = ArrayDiagonal(ArrayContraction(ArrayTensorProduct(T3, T3), (0, 3)), (0, 2))
+    assert np_p.doprint(nested) == 'numpy.einsum("abac->bca", numpy.einsum("abc,ade->bcde", T3,T3))'
+
+    # KroneckerDelta (2-arg and 3-arg) and SciPy/NumPy guards
+    assert '0 <= i and 2 >= i and i == j' not in pycode(Identity(3)[i, j]) or '0 <= i and i <= 2 and i == j' in pycode(Identity(3)[i, j])
+    assert 'numpy.where' in np_p.doprint(KroneckerDelta(x, y))
+    assert 'numpy.full((3, 3), x)' == np_p.doprint(FunctionMatrix(3, 3, Lambda((i, j), x)))
+    A_m = MatrixSymbol('A_m', 3, 3)
+    assert 'dtype=int' in np_p.doprint(FunctionMatrix(3, 3, Lambda((i, j), A_m[j, i])))
+    B1 = MatrixSymbol('B1', 2, 2)
+    B2 = MatrixSymbol('B2', 3, 3)
+    assert 'numpy.block(' in np_p.doprint(BlockDiagMatrix(B1, B2))
+    assert 'functools.reduce' in np_p.doprint(And(x > 0, y > 0))
+    assert 'functools.reduce' in JaxPrinter().doprint(Or(x > 0, y > 0))
+
+    sp_p = SciPyPrinter()
+    assert sp_p.doprint(binomial(n, k)) == 'scipy.special.binom(n, k)'
+    raises(PrintMethodNotImplementedError, lambda: sp_p.doprint(euler(n)))
+

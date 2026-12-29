@@ -285,12 +285,15 @@ class AbstractPythonCodePrinter(CodePrinter):
         return '({}).conjugate()'.format(self._print(expr.args[0]))
 
     def _print_KroneckerDelta(self, expr):
-        a, b = expr.args
-
-        return '(1 if {a} == {b} else 0)'.format(
-            a = self._print(a),
-            b = self._print(b)
-        )
+        a, b = expr.args[:2]
+        cond = f'{self._print(a)} == {self._print(b)}'
+        if len(expr.args) == 3:
+            low, high = expr.args[2]
+            if low != S.NegativeInfinity:
+                cond = f'{self._print(low)} <= {self._print(a)} and {cond}'
+            if high != S.Infinity:
+                cond = f'{self._print(a)} <= {self._print(high)} and {cond}'
+        return f'(1 if {cond} else 0)'
 
     def _print_MatrixBase(self, expr):
         name = expr.__class__.__name__
@@ -500,7 +503,6 @@ class ArrayPrinter:
             indices.append(lindices)
         mapping = {}
         letters_free = []
-        letters_dum = []
         for i in indices:
             for j in i:
                 if j not in mapping:
@@ -509,13 +511,11 @@ class ArrayPrinter:
                 else:
                     l = mapping[j]
                 contraction_string += l
-                if j in d:
-                    if l not in letters_dum:
-                        letters_dum.append(l)
-                else:
+                if j not in d:
                     letters_free.append(l)
             contraction_string += ","
         contraction_string = contraction_string[:-1]
+        letters_dum = [mapping[min(group)] for group in contraction_indices]
         return contraction_string, letters_free, letters_dum
 
     def _get_letter_generator_for_einsum(self):
@@ -565,14 +565,14 @@ class ArrayPrinter:
 
     def _print_ArrayDiagonal(self, expr):
         from sympy.tensor.array.expressions.array_expressions import ArrayTensorProduct
-        from sympy.tensor.array.expressions.array_expressions import _get_sub_ndim_list
+        from sympy.tensor.array.expressions.array_expressions import _get_sub_ndim_list, get_ndim
 
         diagonal_indices = list(expr.diagonal_indices)
         if isinstance(expr.expr, ArrayTensorProduct):
             subranks = _get_sub_ndim_list(expr.expr)
             elems = expr.expr.args
         else:
-            subranks = _get_sub_ndim_list(expr)
+            subranks = [get_ndim(expr.expr)]
             elems = [expr.expr]
         diagonal_string, letters_free, letters_dum = self._get_einsum_string(subranks, diagonal_indices)
         elems = [self._print(i) for i in elems]
@@ -726,7 +726,10 @@ from sympy.printing.pycode import PythonCodePrinter
 _known_functions_cmath = {
     'exp': 'exp',
     'sqrt': 'sqrt',
+    'Sqrt': 'sqrt',
     'log': 'log',
+    'ln': 'log',
+    'log10': 'log10',
     'cos': 'cos',
     'sin': 'sin',
     'tan': 'tan',
@@ -739,13 +742,17 @@ _known_functions_cmath = {
     'acosh': 'acosh',
     'asinh': 'asinh',
     'atanh': 'atanh',
+    'isinf': 'isinf',
+    'isnan': 'isnan',
 }
 
 _known_constants_cmath = {
     'Pi': 'pi',
     'E': 'e',
+    'Exp1': 'e',
     'Infinity': 'inf',
-    'NegativeInfinity': '-inf',
+    'NaN': 'nan',
+    'ComplexInfinity': 'nan',
 }
 
 class CmathPrinter(PythonCodePrinter):
@@ -753,19 +760,29 @@ class CmathPrinter(PythonCodePrinter):
     printmethod = "_cmathcode"
     language = "Python with cmath"
 
-    _kf = dict(chain(
-        _known_functions_cmath.items()
-    ))
+    _kf = {
+        'Abs': 'abs',
+        **{k: 'cmath.' + v for k, v in _known_functions_cmath.items()},
+    }
 
     _kc = {k: 'cmath.' + v for k, v in _known_constants_cmath.items()}
 
     def _print_Pow(self, expr, rational=False):
         return self._hprint_Pow(expr, rational=rational, sqrt='cmath.sqrt')
 
+    def _print_log2(self, expr):
+        return '({0}({1})/{0}(2))'.format(
+            self._module_format('cmath.log'), self._print(expr.args[0]))
+
+    def _print_NegativeInfinity(self, expr):
+        return '-' + self._print(S.Infinity)
+
     def _print_known_func(self, expr):
         func_name = expr.func.__name__
+        if func_name in _known_functions_cmath:
+            return f"cmath.{_known_functions_cmath[func_name]}({', '.join(map(self._print, expr.args))})"
         if func_name in self._kf:
-            return f"cmath.{self._kf[func_name]}({', '.join(map(self._print, expr.args))})"
+            return f"{self._kf[func_name]}({', '.join(map(self._print, expr.args))})"
         return super()._print_Function(expr)
 
     def _print_known_const(self, expr):
@@ -779,6 +796,10 @@ class CmathPrinter(PythonCodePrinter):
         """Prints `im(z)` as `z.imag`"""
         return f"({self._print(expr.args[0])}).imag"
 
+
+for k in PythonCodePrinter._kf:
+    if k not in CmathPrinter._kf and k != 'log2':
+        setattr(CmathPrinter, '_print_%s' % k, CodePrinter._print_not_supported)
 
 for k in CmathPrinter._kf:
     setattr(CmathPrinter, '_print_%s' % k, CmathPrinter._print_known_func)
@@ -802,6 +823,18 @@ _known_functions_mpmath = dict(_in_mpmath, **{
     'bessely': 'bessely',
     'besseli': 'besseli',
     'besselk': 'besselk',
+    'coth': 'coth',
+    'csch': 'csch',
+    'sech': 'sech',
+    'acot': 'acot',
+    'acoth': 'acoth',
+    'acsch': 'acsch',
+    'asech': 'asech',
+    'zeta': 'zeta',
+    'digamma': 'digamma',
+    'binomial': 'binomial',
+    'RisingFactorial': 'rf',
+    'FallingFactorial': 'ff',
 })
 _known_constants_mpmath = {
     'Exp1': 'e',
@@ -892,6 +925,80 @@ class MpmathPrinter(PythonCodePrinter):
     def _print_Pow(self, expr, rational=False):
         return self._hprint_Pow(expr, rational=rational, sqrt='mpmath.sqrt')
 
+    def _print_ImaginaryUnit(self, expr):
+        return self._module_format('mpmath.j')
+
+    def _print_TribonacciConstant(self, expr):
+        mpf = self._module_format('mpmath.mpf')
+        cbrt = self._module_format('mpmath.cbrt')
+        sqrt = self._module_format('mpmath.sqrt')
+        return f"(({mpf}(1) + {cbrt}(19 + 3*{sqrt}(33)) + {cbrt}(19 - 3*{sqrt}(33)))/{mpf}(3))"
+
+    def _print_betainc_regularized(self, expr):
+        return "{}({}, {}, {}, {}, regularized=True)".format(
+            self._module_format('mpmath.betainc'),
+            *(self._print(arg) for arg in expr.args)
+        )
+
+    def _print_polygamma(self, expr):
+        return "{}({}, {})".format(
+            self._module_format('mpmath.psi'),
+            self._print(expr.args[0]),
+            self._print(expr.args[1]),
+        )
+
+    def _print_euler(self, expr):
+        if len(expr.args) == 1:
+            return "{}({})".format(
+                self._module_format('mpmath.eulernum'),
+                self._print(expr.args[0]),
+            )
+        return "{}({}, {})".format(
+            self._module_format('mpmath.eulerpoly'),
+            self._print(expr.args[0]),
+            self._print(expr.args[1]),
+        )
+
+    def _print_bernoulli(self, expr):
+        if len(expr.args) == 2:
+            return "{}({}, {})".format(
+                self._module_format('mpmath.bernpoly'),
+                self._print(expr.args[0]),
+                self._print(expr.args[1]),
+            )
+        return self._print(expr._eval_rewrite_as_zeta(*expr.args))
+
+    def _print_laguerre(self, expr):
+        return "{}({}, 0, {})".format(
+            self._module_format('mpmath.laguerre'),
+            self._print(expr.args[0]),
+            self._print(expr.args[1]),
+        )
+
+    def _print_harmonic(self, expr):
+        if len(expr.args) == 1:
+            return "{}({})".format(
+                self._module_format('mpmath.harmonic'),
+                self._print(expr.args[0]),
+            )
+        return self._print(expr._eval_rewrite_as_zeta(*expr.args))
+
+    def _print_fibonacci(self, expr):
+        if len(expr.args) == 1:
+            return "{}({})".format(
+                self._module_format('mpmath.fibonacci'),
+                self._print(expr.args[0]),
+            )
+        return self._print_not_supported(expr)
+
+    def _print_dirichlet_eta(self, expr):
+        if len(expr.args) == 1:
+            return "{}({})".format(
+                self._module_format('mpmath.altzeta'),
+                self._print(expr.args[0]),
+            )
+        return self._print(expr._eval_rewrite_as_zeta(*expr.args))
+
     def _print_Integral(self, e):
         integration_vars, limits = _unpack_integral_limits(e)
 
@@ -903,12 +1010,17 @@ class MpmathPrinter(PythonCodePrinter):
 
 
     def _print_Derivative_zeta(self, args, seq_orders):
-        arg, = args
-        deriv_order, = seq_orders
-        return '{}({}, derivative={})'.format(
-            self._module_format('mpmath.zeta'),
-            self._print(arg), deriv_order
-        )
+        if len(args) == 1:
+            return '{}({}, derivative={})'.format(
+                self._module_format('mpmath.zeta'),
+                self._print(args[0]), seq_orders[0]
+            )
+        if len(args) == 2 and seq_orders[1] == 0:
+            return '{}({}, {}, derivative={})'.format(
+                self._module_format('mpmath.zeta'),
+                self._print(args[0]), self._print(args[1]), seq_orders[0]
+            )
+        return self._print_not_supported(args)
 
 
 for k in MpmathPrinter._kf:

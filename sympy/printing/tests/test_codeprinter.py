@@ -76,3 +76,15 @@ def test_issue_15791():
         c.doprint(ImmutableSparseMatrix(2, 2, {}))
     with raises(PrintMethodNotImplementedError):
         c.doprint(MutableSparseMatrix(2, 2, {}))
+
+
+def test_non_changing_rewrite_no_recursion():
+    from sympy.functions import SingularityFunction, fibonacci
+    from sympy.printing.pycode import pycode
+
+    x, a, n = symbols('x a n')
+    with raises(PrintMethodNotImplementedError):
+        pycode(SingularityFunction(x, a, n))
+    with raises(PrintMethodNotImplementedError):
+        pycode(fibonacci(n, x))
+

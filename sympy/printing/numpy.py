@@ -120,12 +120,26 @@ class NumPyPrinter(ArrayPrinter, PythonCodePrinter):
 
     def _print_FunctionMatrix(self, expr):
         from sympy.abc import i, j
+        from sympy.matrices.expressions.matexpr import MatrixElement
+        from sympy.tensor.array.expressions.array_expressions import ArrayElement
+        from sympy.tensor.indexed import Indexed
         lamda = expr.lamda
         if not isinstance(lamda, Lambda):
             lamda = Lambda((i, j), lamda(i, j))
-        return '{}(lambda {}: {}, {})'.format(self._module_format(self._module + '.fromfunction'),
+        if not lamda.expr.has(*lamda.variables):
+            return '{}({}, {})'.format(
+                self._module_format(self._module + '.full'),
+                self._print(expr.shape),
+                self._print(lamda.expr),
+            )
+        dtype_arg = ', dtype=int' if lamda.expr.has(Indexed, MatrixElement, ArrayElement) else ''
+        return '{}(lambda {}: {}, {}{})'.format(
+            self._module_format(self._module + '.fromfunction'),
             ', '.join(self._print(arg) for arg in lamda.args[0]),
-            self._print(lamda.args[1]), self._print(expr.shape))
+            self._print(lamda.args[1]),
+            self._print(expr.shape),
+            dtype_arg,
+        )
 
     def _print_HadamardProduct(self, expr):
         func = self._module_format(self._module + '.multiply')
@@ -197,19 +211,32 @@ class NumPyPrinter(ArrayPrinter, PythonCodePrinter):
                                                lhs=lhs, rhs=rhs)
         return super()._print_Relational(expr)
 
+    def _helper_reduce_args(self, op: str, *args):
+        if len(args) == 0:
+            raise NotImplementedError(f"Need at least one argument for {op}")
+        elif len(args) == 1:
+            return self._print(args[0])
+        _reduce = self._module_format('functools.reduce')
+        s_args = [self._print(arg) for arg in args]
+        return f"{_reduce}({op}, [{', '.join(s_args)}])"
+
     def _print_And(self, expr):
         "Logical And printer"
-        # We have to override LambdaPrinter because it uses Python 'and' keyword.
-        # If LambdaPrinter didn't define it, we could use StrPrinter's
-        # version of the function and add 'logical_and' to NUMPY_TRANSLATIONS.
-        return '{}.reduce(({}))'.format(self._module_format(self._module + '.logical_and'), ','.join(self._print(i) for i in expr.args))
+        return self._helper_reduce_args(
+            self._module_format(self._module + '.logical_and'), *expr.args
+        )
 
     def _print_Or(self, expr):
         "Logical Or printer"
-        # We have to override LambdaPrinter because it uses Python 'or' keyword.
-        # If LambdaPrinter didn't define it, we could use StrPrinter's
-        # version of the function and add 'logical_or' to NUMPY_TRANSLATIONS.
-        return '{}.reduce(({}))'.format(self._module_format(self._module + '.logical_or'), ','.join(self._print(i) for i in expr.args))
+        return self._helper_reduce_args(
+            self._module_format(self._module + '.logical_or'), *expr.args
+        )
+
+    def _print_Xor(self, expr):
+        "Logical Xor printer"
+        return self._helper_reduce_args(
+            self._module_format(self._module + '.logical_xor'), *expr.args
+        )
 
     def _print_Not(self, expr):
         "Logical Not printer"
@@ -218,6 +245,26 @@ class NumPyPrinter(ArrayPrinter, PythonCodePrinter):
         #     own because StrPrinter doesn't define it.
         return '{}({})'.format(self._module_format(self._module + '.logical_not'), ','.join(self._print(i) for i in expr.args))
 
+    def _print_KroneckerDelta(self, expr):
+        a, b = expr.args[:2]
+        eq = self._module_format(self._module + '.equal')
+        where = self._module_format(self._module + '.where')
+        cond = f"{eq}({self._print(a)}, {self._print(b)})"
+        if len(expr.args) == 3:
+            low, high = expr.args[2]
+            logical_and = self._module_format(self._module + '.logical_and')
+            _reduce = self._module_format('functools.reduce')
+            bounds = [cond]
+            if low != S.NegativeInfinity:
+                ge = self._module_format(self._module + '.greater_equal')
+                bounds.append(f"{ge}({self._print(a)}, {self._print(low)})")
+            if high != S.Infinity:
+                le = self._module_format(self._module + '.less_equal')
+                bounds.append(f"{le}({self._print(a)}, {self._print(high)})")
+            if len(bounds) > 1:
+                cond = f"{_reduce}({logical_and}, [{', '.join(bounds)}])"
+        return f"{where}({cond}, 1, 0)"
+
     def _print_Pow(self, expr, rational=False):
         # XXX Workaround for negative integer power error
         if expr.exp.is_integer and expr.exp.is_negative:
@@ -225,13 +272,7 @@ class NumPyPrinter(ArrayPrinter, PythonCodePrinter):
         return self._hprint_Pow(expr, rational=rational, sqrt=self._module + '.sqrt')
 
     def _helper_minimum_maximum(self, op: str, *args):
-        if len(args) == 0:
-            raise NotImplementedError(f"Need at least one argument for {op}")
-        elif len(args) == 1:
-            return self._print(args[0])
-        _reduce = self._module_format('functools.reduce')
-        s_args = [self._print(arg) for arg in args]
-        return f"{_reduce}({op}, [{', '.join(s_args)}])"
+        return self._helper_reduce_args(op, *args)
 
     def _print_Min(self, expr):
         return self._print_minimum(expr)
@@ -293,7 +334,7 @@ class NumPyPrinter(ArrayPrinter, PythonCodePrinter):
 
     def _print_BlockMatrix(self, expr):
         return '{}({})'.format(self._module_format(self._module + '.block'),
-                                 self._print(expr.args[0].tolist()))
+                                 self._print(expr.blocks.tolist()))
 
     def _print_NDimArray(self, expr):
         if expr.ndim == 0:
@@ -315,6 +356,8 @@ class NumPyPrinter(ArrayPrinter, PythonCodePrinter):
     _print_uppergamma = CodePrinter._print_not_supported
     _print_fresnelc = CodePrinter._print_not_supported
     _print_fresnels = CodePrinter._print_not_supported
+    _print_euler = CodePrinter._print_not_supported
+    _print_partition = CodePrinter._print_not_supported
 
 for func in _numpy_known_functions:
     setattr(NumPyPrinter, f'_print_{func}', _print_known_func)
@@ -348,6 +391,7 @@ _known_functions_scipy_special = {
     'laguerre': 'eval_laguerre',
     'assoc_laguerre': 'eval_genlaguerre',
     'beta': 'beta',
+    'binomial': 'binom',
     'LambertW' : 'lambertw',
 }
 
@@ -535,23 +579,6 @@ class JaxPrinter(NumPyPrinter):
     def __init__(self, settings=None):
         super().__init__(settings=settings)
         self.printmethod = '_jaxcode'
-
-    # These need specific override to allow for the lack of "jax.numpy.reduce"
-    def _print_And(self, expr):
-        "Logical And printer"
-        return "{}({}.asarray([{}]), axis=0)".format(
-            self._module_format(self._module + ".all"),
-            self._module_format(self._module),
-            ",".join(self._print(i) for i in expr.args),
-        )
-
-    def _print_Or(self, expr):
-        "Logical Or printer"
-        return "{}({}.asarray([{}]), axis=0)".format(
-            self._module_format(self._module + ".any"),
-            self._module_format(self._module),
-            ",".join(self._print(i) for i in expr.args),
-        )
 
 for func in _jax_known_functions:
     setattr(JaxPrinter, f'_print_{func}', _print_known_func)
