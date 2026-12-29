@@ -17,6 +17,7 @@ from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (asin, atan, cos, sin, tan)
 from sympy.functions.special.bessel import (besseli, besselj, besselk)
 from sympy.functions.special.beta_functions import beta
+from sympy.functions.special.delta_functions import DiracDelta
 from sympy.functions.special.error_functions import (erf, erfc, erfi, expint, owens_t)
 from sympy.functions.special.gamma_functions import (gamma, lowergamma, uppergamma)
 from sympy.functions.special.zeta_functions import zeta
@@ -1609,3 +1610,11 @@ def test_issue_16318():
 def test_compute_density():
     X = Normal('X', 0, Symbol("sigma")**2)
     raises(ValueError, lambda: density(X**5 + X))
+
+
+def test_density_imageset_preimages():
+    X = Normal('X', 0, 1)
+    for transform in (tan, sin):
+        expected = Integral(density(X)(X.symbol)*DiracDelta(transform(X.symbol) - y),
+                            (X.symbol, S.NegativeInfinity, S.Infinity))
+        assert density(transform(X), evaluate=False)(y) == expected
