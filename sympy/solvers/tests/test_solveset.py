@@ -15,7 +15,7 @@ from sympy.functions.elementary.complexes import (Abs, arg, im, re, sign, conjug
 from sympy.functions.elementary.exponential import (LambertW, exp, log)
 from sympy.functions.elementary.hyperbolic import (HyperbolicFunction,
     sinh, cosh, tanh, coth, sech, csch, asinh, acosh, atanh, acoth, asech, acsch)
-from sympy.functions.elementary.miscellaneous import sqrt, Min, Max
+from sympy.functions.elementary.miscellaneous import sqrt, Min, Max, real_root
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (
     TrigonometricFunction, acos, acot, acsc, asec, asin, atan, atan2,
@@ -848,6 +848,16 @@ def test_piecewise_solveset():
     g = Piecewise((0, Eq(x, pi)), ((x - pi)/sin(x), True))
     assert solveset(f, x, domain=S.Reals) == FiniteSet(0)
     assert solveset(g) == FiniteSet(pi)
+
+    # issue 25711
+    xr = Symbol('x', real=True)
+    e = -2*xr/(3*real_root(xr**2 - 1, 3)**2) + (2*real_root(xr, 3)**2)/(3*xr)
+    assert solveset(e, xr, domain=S.Reals) == FiniteSet(-sqrt(2)/2, sqrt(2)/2)
+    assert solveset(real_root(x, 3)**2/(3*x) - x/3, x, S.Reals) == FiniteSet(-1, 1)
+    assert solveset(sign(x)/x, x, S.Reals) is S.EmptySet
+    assert solveset((x**2 - 1)*sign(x)/x, x, S.Reals) == FiniteSet(-1, 1)
+    assert solveset(sign(x)/x <= 0, x, S.Reals) is S.EmptySet
+    assert solveset(Piecewise((0, x >= 1), (sign(x)/x, True)), x, S.Reals) == Interval(1, oo)
 
 
 def test_solveset_complex_polynomial():
