@@ -7,9 +7,11 @@ from sympy.vector.coordsysrect import CoordSys3D
 from sympy.simplify import simplify
 from sympy.core.symbol import symbols
 from sympy.core import S
+from sympy.functions.elementary.exponential import log
+from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import (cos, sin)
 from sympy.vector.vector import Dot
-from sympy.vector.operators import curl, divergence, gradient, Gradient, Divergence, Cross
+from sympy.vector.operators import curl, divergence, gradient, Divergence, Cross
 from sympy.vector.deloperator import Del
 from sympy.vector.functions import (
         is_conservative, is_solenoidal,
@@ -361,6 +363,16 @@ def test_differential_operators_curvilinear_system():
     assert curl(B.r*B.j + B.z*B.k) == 2*B.k
     assert curl(3*B.i + 2/B.r*B.j + 4*B.k) == Vector.zero
 
+def test_gradient_mixed_normalized_component():
+    a, b = CoordSys3D('a'), CoordSys3D('b')
+    dx, dy = a.x - b.x, a.y - b.y
+    field = dx / sqrt(dx**2 + dy**2)
+    expected = (field.diff(a.x)*a.i + field.diff(a.y)*a.j +
+                field.diff(b.x)*b.i + field.diff(b.y)*b.j)
+    assert gradient(field) == expected
+    assert gradient(field, doit=False).doit() == expected
+
+
 def test_mixed_coordinates():
     # gradient
     a = CoordSys3D('a')
@@ -369,12 +381,8 @@ def test_mixed_coordinates():
     assert gradient(a.x*b.y) == b.y*a.i + a.x*b.j
     assert gradient(3*cos(q)*a.x*b.x+a.y*(a.x+(cos(q)+b.x))) ==\
            (a.y + 3*b.x*cos(q))*a.i + (a.x + b.x + cos(q))*a.j + (3*a.x*cos(q) + a.y)*b.i
-    # Some tests need further work:
-    # assert gradient(a.x*(cos(a.x+b.x))) == (cos(a.x + b.x))*a.i + a.x*Gradient(cos(a.x + b.x))
-    # assert gradient(cos(a.x + b.x)*cos(a.x + b.z)) == Gradient(cos(a.x + b.x)*cos(a.x + b.z))
-    assert gradient(a.x**b.y) == Gradient(a.x**b.y)
-    # assert gradient(cos(a.x+b.y)*a.z) == None
-    assert gradient(cos(a.x*b.y)) == Gradient(cos(a.x*b.y))
+    assert gradient(a.x**b.y) == b.y*a.x**b.y/a.x*a.i + a.x**b.y*log(a.x)*b.j
+    assert gradient(cos(a.x*b.y)) == -b.y*sin(a.x*b.y)*a.i - a.x*sin(a.x*b.y)*b.j
     assert gradient(3*cos(q)*a.x*b.x*a.z*a.y+ b.y*b.z + cos(a.x+a.y)*b.z) == \
            (3*a.y*a.z*b.x*cos(q) - b.z*sin(a.x + a.y))*a.i + \
            (3*a.x*a.z*b.x*cos(q) - b.z*sin(a.x + a.y))*a.j + (3*a.x*a.y*b.x*cos(q))*a.k + \
