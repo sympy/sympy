@@ -1446,6 +1446,20 @@ def test_meijerg_option():
     assert integrate(tan(x), x, meijerg=True) == Integral(tan(x), x)
 
 
+def test_issue_32086():
+    A, B = -1 - I, -1 + I
+    f = 1/((1 + I)*x + 1)
+    expected = log((-1 - 2*I)/5)/(1 + I)
+    assert integrate(f, (x, A, B), meijerg=True) == expected
+    assert integrate(1/x, (x, A, B), meijerg=True) == -I*pi/2
+    assert integrate(3/x, (x, B, A), meijerg=True) == 3*I*pi/2
+    assert integrate(1/(x + 1), (x, I, 2*I), meijerg=True) == log((3 + I)/2)
+
+    for start, end in [(A, B), (-1, B), (A, -1)]:
+        integral = Integral(1/(x + 1), (x, start, end))
+        assert integral.doit(meijerg=True) == integral
+
+
 def test_risch_option():
     # risch=True only allowed on indefinite integrals
     raises(ValueError, lambda: integrate(1/log(x), (x, 0, oo), risch=True))
