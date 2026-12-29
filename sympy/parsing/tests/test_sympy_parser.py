@@ -8,7 +8,7 @@ import types
 from sympy.assumptions import Q
 from sympy.core import Symbol, Function, Float, Rational, Integer, I, Mul, Pow, Eq, Lt, Le, Gt, Ge, Ne
 from sympy.core.singleton import S
-from sympy.functions import exp, factorial, factorial2, sin, cos, Min, Max
+from sympy.functions import Abs, exp, factorial, factorial2, sin, cos, sqrt, Min, Max
 from sympy.logic import And, Xor
 from sympy.series import Limit
 from sympy.testing.pytest import raises
@@ -455,7 +455,6 @@ def test_evaluate_false_literal_fractions():
 
 
 def test_evaluate_false_explicit_evaluate_keyword():
-    from sympy import Abs, sqrt
     x = Symbol('x')
     assert parse_expr('sin(0, evaluate=True)', evaluate=False) == S.Zero
     assert parse_expr('sin(0, evaluate=False)', evaluate=False) == sin(
