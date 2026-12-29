@@ -145,6 +145,11 @@ def test_FourierSeries__add__sub():
 
     assert isinstance(fo + 1, Add)
 
+    combined = fourier_series(x**2, (x, -pi, pi)) + \
+        fourier_series(y**2, (y, -pi, pi))
+    assert combined.function == 2*x**2
+    assert combined.truncate(3) == fourier_series(2*x**2, (x, -pi, pi)).truncate(3)
+
     raises(ValueError, lambda: fo + fourier_series(x, (x, 0, 2)))
 
 

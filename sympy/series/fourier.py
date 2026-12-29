@@ -461,8 +461,8 @@ class FourierSeries(SeriesBase):
             if self.x not in function.free_symbols:
                 return function
 
-            an = self.an + other.an
-            bn = self.bn + other.bn
+            an = self.an + other.an.subs(y, x)
+            bn = self.bn + other.bn.subs(y, x)
             a0 = self.a0 + other.a0
 
             return self.func(function, self.args[1], (a0, an, bn))
