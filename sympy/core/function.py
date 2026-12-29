@@ -2463,7 +2463,10 @@ class Subs(Expr):
         return rv
 
     def evalf(self, prec=None, **options):
-        return self.doit().evalf(prec, **options)
+        res = self.doit()
+        if res == self:
+            return super().evalf(prec, **options)
+        return res.evalf(prec, **options)
 
     n = evalf  # type:ignore
 

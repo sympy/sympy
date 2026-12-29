@@ -940,3 +940,12 @@ def test_guard_against_indeterminate_evaluation():
     assert eq.subs([(y, oo), (x, 1)]) is S.NaN
     assert eq.subs({x: 1, y: oo}) is S.NaN
     assert eq.subs([(x, 1), (y, oo)], simultaneous=True) is S.NaN
+
+def test_subs_evalf_no_recursion():
+    from sympy.functions.elementary.complexes import sign
+    from sympy.functions.special.zeta_functions import dirichlet_eta
+    f = Function('f')
+    Subs(Derivative(f(y), y), y, 1).evalf()
+    Derivative(dirichlet_eta(x, y), y).subs({x: Rational(3, 10), y: Rational(9, 20)}).evalf()
+    sign(x**2 + I*x).diff(x).subs(x, Rational(3, 7)).evalf()
+    assert Subs(x + y, y, 1).evalf(subs={x: 2}) == Float(3)
