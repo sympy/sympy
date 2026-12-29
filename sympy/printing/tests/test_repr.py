@@ -12,6 +12,7 @@ from sympy.core.symbol import (Dummy, Symbol, Wild, symbols)
 from sympy.core.sympify import sympify
 from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.miscellaneous import (root, sqrt)
+from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import sin
 from sympy.functions.special.delta_functions import Heaviside
 from sympy.logic.boolalg import (false, true)
@@ -49,6 +50,13 @@ def sT(expr, string, import_stmt=None, **kwargs):
 
     assert srepr(expr, **kwargs) == string
     assert eval(string, ENV2) == expr
+
+
+def test_Piecewise():
+    # ExprCondPair has to be importable from sympy for the srepr to evaluate
+    sT(Piecewise((x, x > 0), (0, True)),
+       "Piecewise(ExprCondPair(Symbol('x'), StrictGreaterThan(Symbol('x'), "
+       "Integer(0))), ExprCondPair(Integer(0), true))")
 
 
 def test_printmethod():
