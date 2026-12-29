@@ -365,3 +365,10 @@ def test_issue_23952():
     assert unchanged(Pow, x, nn1 - nn2)
     assert unchanged(Pow, x, 1 - nn2)
     assert unchanged(Pow, x, -1 + nn2)
+
+
+def test_issue_31783():
+    for b in (2, S.Exp1):
+        e = expand(b**((x*(y + 1) + 1)**2))
+        assert expand(e) == e
+        assert e == b*b**(2*x)*b**(x**2)*b**(2*x*y)*b**(2*x**2*y)*b**(x**2*y**2)
