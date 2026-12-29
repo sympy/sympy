@@ -734,19 +734,26 @@ class Integral(AddWithLimits):
         if (meijerg is True and len(self.limits) == 1
                 and len(self.limits[0]) == 3 and function.has(Abs)):
             xv, low, high = self.limits[0]
+            reverse = (high - low).is_negative
+            if reverse:
+                low, high = high, low
             if (low.is_number and high.is_number and low.is_finite
                     and high.is_finite and low.is_extended_real
                     and high.is_extended_real and low.is_negative
+                    and high.is_positive is not None
                     and (high - low).is_positive
                     and function.free_symbols <= {xv}):
-                from sympy.integrals.meijerint import meijerint_definite as _meijer_d
-                stop = min(high, S.Zero)
-                pieces = [_meijer_d(function.subs(xv, -xv), xv,
-                                     -stop, -low)]
+                stop = S.Zero if high.is_positive else high
+                t = Dummy(positive=True)
+                pieces = [meijerint_definite(
+                    function.subs(xv, -t), t, -stop, -low)]
                 if high.is_positive:
-                    pieces.append(_meijer_d(function, xv, S.Zero, high))
+                    pieces.append(meijerint_definite(
+                        function.subs(xv, t), t, S.Zero, high))
                 if all(v is not None and v[1] is S.true for v in pieces):
                     answer = Add(*(v[0] for v in pieces))
+                    if reverse:
+                        answer = -answer
                     if conds == 'separate':
                         return answer, S.true
                     return answer

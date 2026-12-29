@@ -50,7 +50,7 @@ from sympy.functions.elementary.complexes import (re, im, arg, Abs, sign,
         periodic_argument)
 from sympy.functions.elementary.exponential import exp, exp_polar, log
 from sympy.functions.elementary.integers import ceiling
-from sympy.functions.elementary.hyperbolic import (cosh, sinh,
+from sympy.functions.elementary.hyperbolic import (asinh, cosh, sinh,
         _rewrite_hyperbolics_as_exp, HyperbolicFunction)
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise, piecewise_fold
@@ -1667,21 +1667,19 @@ def meijerint_indefinite(f, x):
     # Affine powers: integrate in the original shifted variable.  Pulling
     # out an unrestricted complex constant (b+x -> b*(1+x/b)) can change
     # principal branches, notably for b<0.
-    if f.is_Pow and f.base.has(x) and not f.exp.has(x):
+    # Reciprocals are left to the general method: log(b+x) has a cut too.
+    if (f.is_Pow and f.base.has(x) and not f.exp.has(x)
+            and f.exp != -1):
         base, exponent = f.as_base_exp()
         slope = base.diff(x)
         if not slope.has(x) and slope.is_zero is False and not base.diff(x, 2):
-            if exponent == -1:
-                return log(base)/slope
-            if exponent.is_number and exponent != -1:
+            if exponent.is_number:
                 return base**(exponent + 1)/(slope*(exponent + 1))
             return Piecewise(
                 (log(base)/slope, Eq(exponent, -1)),
                 (base**(exponent+1)/(slope*(exponent+1)), True))
 
-    # A complex-shifted inverse square root admits a logarithmic primitive
-    # on each open branch region.  Match constants on the two real half-lines
-    # when the principal square root crosses its cut at Re(z).
+    # Match the two real half-lines at the cut of the principal square root.
     if f.is_Pow and f.exp == -S.Half:
         quadratic = f.base
         for term in Add.make_args(quadratic):
@@ -1693,20 +1691,15 @@ def meijerint_indefinite(f, x):
             c = term - quadratic
             z = x-u
             beta = im(z)
-            if (not z.has(x) and c.is_positive is True and
+            if (not z.has(x) and not c.has(x) and c.is_positive is True and
                     beta.is_real is True and beta.is_zero is False):
-                alpha = re(z)
-                root = sqrt(beta**2+c)
-                primitive = log(u+sqrt(quadratic))
                 if x.is_extended_real is not True:
-                    return primitive
-                left0 = log(-S.ImaginaryUnit*beta +
-                            S.ImaginaryUnit*sign(beta)*root)
-                right0 = log(-S.ImaginaryUnit*beta -
-                             S.ImaginaryUnit*sign(beta)*root)
-                return Piecewise((primitive-left0, x < alpha),
-                                 (S.Zero, Eq(x, alpha)),
-                                 (primitive-right0, True))
+                    return log(u + sqrt(quadratic))
+                # The principal square root changes side at re(z). Use a
+                # primitive regular there, with opposite signs on each side.
+                value = sign(beta)*(asinh(S.ImaginaryUnit*u/sqrt(c))
+                                    - asinh(beta/sqrt(c)))
+                return Piecewise((-value, x < re(z)), (value, True))
 
     # Signed quadratic parameter: x**2 + a**2 has sqrt(a**2) = Abs(a),
     # not a.  The elementary primitive uses the strictly positive squared
@@ -1724,7 +1717,7 @@ def meijerint_indefinite(f, x):
     # Entire-function antiderivative of erf(x**m) for positive integer m.
     # Rewriting through a polar-power Meijer G can select the wrong branch
     # on the complex plane.  The 1F1 series gives a branch-independent form.
-    if f.func is erf:
+    if f.func == erf:
         base, exponent = f.args[0].as_base_exp()
         if base == x and exponent.is_Integer and exponent.is_positive:
             k = (exponent + 1)/(2*exponent)
