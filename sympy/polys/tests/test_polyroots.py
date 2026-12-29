@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from sympy.core.numbers import (I, Rational, pi)
+from sympy.core.relational import Eq, Equality
 from sympy.core.singleton import S
 from sympy.core.sorting import ordered
 from sympy.core.symbol import (Symbol, Wild, symbols)
@@ -412,6 +413,24 @@ def test_roots_preprocessing():
     g = Poly(-y**2 + exp(x), y, domain=ZZ[exp(x)])
 
     assert preprocess_roots(f) == (x, g)
+
+
+def test_roots_input_types() -> None:
+    equation = Eq(x**2, 1)
+    assert isinstance(equation, Equality)
+    expected = {-S.One: 1, S.One: 1}
+
+    assert roots(equation) == expected
+    assert roots({2: 1, 0: -1}, x) == expected
+    assert roots({(2,): 1, (0,): -1}, x) == expected
+    assert roots((1, 0, -1), x) == expected
+    assert roots([1, '0', -1]) == expected
+    assert roots((1, '0', -1), x) == expected
+    assert roots(range(1, -2, -1), x) == expected
+    coefficients: dict[int, int | str] = {2: '1', 0: -1}
+    assert roots(coefficients, x) == expected
+    assert roots('x**2 - 1') == expected
+    assert roots(1) == {}
 
 
 def test_roots0():
