@@ -81,6 +81,50 @@ def test_quaternion_construction():
     raises(ValueError, lambda: Quaternion(w, x, nc, z))
 
 
+def test_from_rotation_matrix_float_half_turns():
+    M = Matrix([[-7, 4, 4], [4, -1, 8], [4, 8, -1]]) / 9.0
+    M_pert = M.copy()
+    M_pert[1, 2] += 2.0**-52
+    M_sympy = Quaternion(0, 1, 2, 2).normalize().evalf().to_rotation_matrix()
+
+    for mat in (M, M_pert, M_sympy):
+        q = Quaternion.from_rotation_matrix(mat)
+        assert all(c.is_real for c in q.args)
+        assert q.a >= 0
+        assert abs(q.norm() - 1) < 1e-12
+        assert max(abs(e) for e in (q.to_rotation_matrix() - mat)) < 1e-12
+
+    axes = [
+        (1, 0, 0), (0, 1, 0), (0, 0, 1),
+        (-1, 0, 0), (0, -1, 0), (0, 0, -1),
+        (1, 2, 2), (-1, 2, -2), (3, -1, 2), (1, 1, 1),
+    ]
+    angles = [0.0, 0.5, math.pi / 2, 2 * math.pi / 3,
+              math.pi - 1e-6, math.pi - 1e-9, math.pi]
+    for axis in axes:
+        for angle in angles:
+            R = Quaternion.from_axis_angle(axis, angle).evalf().to_rotation_matrix()
+            q = Quaternion.from_rotation_matrix(R)
+            assert all(c.is_real for c in q.args)
+            assert q.a >= 0
+            assert abs(q.norm() - 1) < 1e-12
+            assert max(abs(e) for e in (q.to_rotation_matrix() - R)) < 1e-12
+
+    M_scaled = 4.0 * M_sympy
+    q_scaled = Quaternion.from_rotation_matrix(M_scaled)
+    assert all(c.is_real for c in q_scaled.args)
+    assert abs(q_scaled.norm() - 2) < 1e-12
+    assert max(abs(e) for e in (q_scaled.to_rotation_matrix() * q_scaled.norm()**2 - M_scaled)) < 1e-12
+
+    M_hp = Quaternion(0, 1, 2, 2).normalize().evalf(30).to_rotation_matrix()
+    q_hp = Quaternion.from_rotation_matrix(M_hp)
+    assert all(c.is_real for c in q_hp.args)
+    assert max(abs(e) for e in (q_hp.to_rotation_matrix() - M_hp)) < 1e-25
+
+    M_zero = Matrix([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
+    assert Quaternion.from_rotation_matrix(M_zero) == Quaternion(0, 0, 0, 0)
+
+
 def test_quaternion_construction_norm():
     q1 = Quaternion(*symbols('a:d'))
 
