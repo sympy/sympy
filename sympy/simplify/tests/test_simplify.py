@@ -1213,3 +1213,10 @@ def test_logcombine_numeric_log_factors():
     for base in [sqrt(2), pi]:
         expr = Mul(Rational(1, 3), 1 + 2*log(base, evaluate=False), evaluate=False)
         assert logcombine(expr) == Rational(1, 3) + log(base**Rational(2, 3))
+
+
+def test_nsimplify_tolerance_zero():
+    assert nsimplify(0.2*x, tolerance=0) == x/5
+    assert nsimplify(0.2*x, tolerance=0.0) == x/5
+    assert nsimplify(0.2*x, tolerance=S.Zero) == x/5
+    assert nsimplify(0.2, tolerance=0, rational=True) == Rational(1, 5)
