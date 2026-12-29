@@ -2394,6 +2394,23 @@ def test_numpy_broadcasting_logical_and_block_matrices():
     assert numpy.array_equal(lambdify((x, y), KroneckerDelta(x, y), 'numpy')(numpy.array([0, 1, 2]), 1), [0, 1, 0])
     assert lambdify((i, j), Identity(3)[i, j], 'numpy')(0, 0) == 1
     assert lambdify((i, j), Identity(3)[i, j], 'numpy')(5, 5) == 0
+    (
+        where_sym, equal_sym, logical_and_sym, greater_equal_sym,
+        less_equal_sym, reduce_sym, numpy_sym, functools_sym, _sympy_np_sym,
+    ) = symbols(
+        'where equal logical_and greater_equal less_equal reduce numpy functools _sympy_numpy'
+    )
+    assert lambdify((i, j, where_sym), KroneckerDelta(i, j) + where_sym, 'numpy')(1, 1, 5) == 6
+    assert lambdify(
+        (i, j, where_sym, equal_sym, logical_and_sym, greater_equal_sym,
+         less_equal_sym, reduce_sym, numpy_sym, functools_sym, _sympy_np_sym),
+        KroneckerDelta(i, j, (0, 2)) + where_sym + equal_sym + numpy_sym + functools_sym,
+        'numpy',
+    )(1, 1, 10, 20, 30, 40, 50, 60, 70, 80, 90) == 181
+    assert bool(lambdify(
+        (x, y, reduce_sym, functools_sym, logical_and_sym, numpy_sym),
+        And(x > 0, y > 0), 'numpy',
+    )(1, 2, 10, 20, 30, 40)) is True
 
     assert numpy.array_equal(lambdify(x, FunctionMatrix(3, 3, Lambda((i, j), x)), 'numpy')(2.0), numpy.full((3, 3), 2.0))
     assert numpy.array_equal(lambdify(i, FunctionMatrix(3, 3, Lambda((i, j), KroneckerDelta(i, j))), 'numpy')(0), numpy.eye(3))
@@ -2465,19 +2482,48 @@ def test_mpmath_and_cmath_fixes():
         assert lambdify((x, k), FallingFactorial(x, k), 'mpmath')(3, 5) == 0
         assert abs(lambdify(x, x*I**I, 'mpmath')(mpmath.mpf(1)) - mpmath.j**mpmath.j) < mpmath.mpf('1e-25')
         assert lambdify(n, n + I, 'mpmath')(2) == 2 + mpmath.j
-        j_sym, mpc_sym = symbols('j mpc')
+        j_sym, mpc_sym, mpmath_sym, mpf_sym, eulernum_sym, _sympy_mpmath_sym = symbols(
+            'j mpc mpmath mpf eulernum _sympy_mpmath'
+        )
         assert lambdify(j_sym, j_sym + I, 'mpmath')(2) == 2 + mpmath.j
         assert lambdify(mpc_sym, mpc_sym + I, 'mpmath')(2) == 2 + mpmath.j
         assert lambdify(mpc_sym, mpc_sym + I, mpmath)(2) == 2 + mpmath.j
+        assert lambdify(mpmath_sym, mpmath_sym + I, 'mpmath')(2) == 2 + mpmath.j
+        assert lambdify(mpmath_sym, mpmath_sym + I, mpmath)(2) == 2 + mpmath.j
+        assert lambdify((mpmath_sym, _sympy_mpmath_sym), mpmath_sym + _sympy_mpmath_sym + I, 'mpmath')(2, 3) == 5 + mpmath.j
+        assert lambdify(eulernum_sym, euler(eulernum_sym), 'mpmath')(4) == 5
         assert abs(
-            lambdify(x, x*TribonacciConstant, 'mpmath')(mpmath.mpf(1))
-            - mpmath.mpf(str(TribonacciConstant.evalf(30)))
+            lambdify((mpmath_sym, mpf_sym), mpf_sym * TribonacciConstant + mpmath_sym, 'mpmath')(
+                mpmath.mpf(0), mpmath.mpf(1)
+            ) - mpmath.mpf(str(TribonacciConstant.evalf(30)))
         ) < mpmath.mpf('1e-25')
     finally:
         mpmath.mp.dps = prev_dps
 
+    if numpy:
+        from math import comb as _math_comb
+        from sympy.printing.numpy import SciPyPrinter
+        def _fake_binom(nv, kv):
+            def _one(a, b):
+                ai, bi = float(a), float(b)
+                if bi < 0:
+                    return 0.0
+                if ai >= 0 and bi >= 0 and ai == int(ai) and bi == int(bi):
+                    return float(_math_comb(int(ai), int(bi)))
+                return float('nan')
+            return numpy.vectorize(_one, otypes=[float])(nv, kv)
+        _fake_sp = type('S', (), {'special': type('SP', (), {'binom': staticmethod(_fake_binom)})()})()
+        where_sym, binom_sym, numpy_sym, scipy_sym = symbols('where binom numpy scipy')
+        fn_fake_shadow = lambdify(
+            (n, k, where_sym, binom_sym, numpy_sym, scipy_sym),
+            binomial(n, k) + where_sym + binom_sym + numpy_sym + scipy_sym,
+            {'numpy': numpy, 'scipy': _fake_sp},
+            printer=SciPyPrinter,
+        )
+        assert float(fn_fake_shadow(-3, 2, 10.0, 5.0, 1.0, 2.0)) == 24.0
+
     if scipy:
-        where_sym, binom_sym = symbols('where binom')
+        where_sym, binom_sym, numpy_sym, scipy_sym = symbols('where binom numpy scipy')
         for mods in (None, 'scipy', ['numpy', 'scipy']):
             fn = lambdify((n, k), binomial(n, k), mods)
             assert fn(-3, 2) == 6.0
@@ -2485,5 +2531,9 @@ def test_mpmath_and_cmath_fixes():
             assert fn(-3, -1) == 0.0
             assert fn(5, 7) == 0.0
             assert numpy.allclose(fn(numpy.array([-3, 5, -3]), numpy.array([2, 7, -1])), [6.0, 0.0, 0.0])
-            fn_shadow = lambdify((n, k, where_sym, binom_sym), binomial(n, k) + where_sym + binom_sym, mods)
-            assert fn_shadow(-3, 2, 10.0, 5.0) == 21.0
+            fn_shadow = lambdify(
+                (n, k, where_sym, binom_sym, numpy_sym, scipy_sym),
+                binomial(n, k) + where_sym + binom_sym + numpy_sym + scipy_sym,
+                mods,
+            )
+            assert fn_shadow(-3, 2, 10.0, 5.0, 1.0, 2.0) == 24.0

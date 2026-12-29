@@ -128,13 +128,13 @@ class NumPyPrinter(ArrayPrinter, PythonCodePrinter):
             lamda = Lambda((i, j), lamda(i, j))
         if not lamda.expr.has(*lamda.variables):
             return '{}({}, {})'.format(
-                self._module_format(self._module + '.full'),
+                self._qual(self._module + '.full'),
                 self._print(expr.shape),
                 self._print(lamda.expr),
             )
         dtype_arg = ', dtype=int' if lamda.expr.has(Indexed, MatrixElement, ArrayElement) else ''
         return '{}(lambda {}: {}, {}{})'.format(
-            self._module_format(self._module + '.fromfunction'),
+            self._qual(self._module + '.fromfunction'),
             ', '.join(self._print(arg) for arg in lamda.args[0]),
             self._print(lamda.args[1]),
             self._print(expr.shape),
@@ -216,26 +216,26 @@ class NumPyPrinter(ArrayPrinter, PythonCodePrinter):
             raise NotImplementedError(f"Need at least one argument for {op}")
         elif len(args) == 1:
             return self._print(args[0])
-        _reduce = self._module_format('functools.reduce')
+        _reduce = self._qual('functools.reduce')
         s_args = [self._print(arg) for arg in args]
         return f"{_reduce}({op}, [{', '.join(s_args)}])"
 
     def _print_And(self, expr):
         "Logical And printer"
         return self._helper_reduce_args(
-            self._module_format(self._module + '.logical_and'), *expr.args
+            self._qual(self._module + '.logical_and'), *expr.args
         )
 
     def _print_Or(self, expr):
         "Logical Or printer"
         return self._helper_reduce_args(
-            self._module_format(self._module + '.logical_or'), *expr.args
+            self._qual(self._module + '.logical_or'), *expr.args
         )
 
     def _print_Xor(self, expr):
         "Logical Xor printer"
         return self._helper_reduce_args(
-            self._module_format(self._module + '.logical_xor'), *expr.args
+            self._qual(self._module + '.logical_xor'), *expr.args
         )
 
     def _print_Not(self, expr):
@@ -243,23 +243,23 @@ class NumPyPrinter(ArrayPrinter, PythonCodePrinter):
         # We have to override LambdaPrinter because it uses Python 'not' keyword.
         # If LambdaPrinter didn't define it, we would still have to define our
         #     own because StrPrinter doesn't define it.
-        return '{}({})'.format(self._module_format(self._module + '.logical_not'), ','.join(self._print(i) for i in expr.args))
+        return '{}({})'.format(self._qual(self._module + '.logical_not'), ','.join(self._print(i) for i in expr.args))
 
     def _print_KroneckerDelta(self, expr):
         a, b = expr.args[:2]
-        eq = self._module_format(self._module + '.equal')
-        where = self._module_format(self._module + '.where')
+        eq = self._qual(self._module + '.equal')
+        where = self._qual(self._module + '.where')
         cond = f"{eq}({self._print(a)}, {self._print(b)})"
         if len(expr.args) == 3:
             low, high = expr.args[2]
-            logical_and = self._module_format(self._module + '.logical_and')
-            _reduce = self._module_format('functools.reduce')
+            logical_and = self._qual(self._module + '.logical_and')
+            _reduce = self._qual('functools.reduce')
             bounds = [cond]
             if low != S.NegativeInfinity:
-                ge = self._module_format(self._module + '.greater_equal')
+                ge = self._qual(self._module + '.greater_equal')
                 bounds.append(f"{ge}({self._print(a)}, {self._print(low)})")
             if high != S.Infinity:
-                le = self._module_format(self._module + '.less_equal')
+                le = self._qual(self._module + '.less_equal')
                 bounds.append(f"{le}({self._print(a)}, {self._print(high)})")
             if len(bounds) > 1:
                 cond = f"{_reduce}({logical_and}, [{', '.join(bounds)}])"
@@ -281,7 +281,7 @@ class NumPyPrinter(ArrayPrinter, PythonCodePrinter):
         return '{}({}, axis={})'.format(self._module_format(self._module + '.amin'), self._print(expr.array), self._print(expr.axis))
 
     def _print_minimum(self, expr):
-        op = self._module_format(self._module + '.minimum')
+        op = self._qual(self._module + '.minimum')
         return self._helper_minimum_maximum(op, *expr.args)
 
     def _print_Max(self, expr):
@@ -291,7 +291,7 @@ class NumPyPrinter(ArrayPrinter, PythonCodePrinter):
         return '{}({}, axis={})'.format(self._module_format(self._module + '.amax'), self._print(expr.array), self._print(expr.axis))
 
     def _print_maximum(self, expr):
-        op = self._module_format(self._module + '.maximum')
+        op = self._qual(self._module + '.maximum')
         return self._helper_minimum_maximum(op, *expr.args)
 
     def _print_arg(self, expr):
@@ -333,7 +333,7 @@ class NumPyPrinter(ArrayPrinter, PythonCodePrinter):
             raise NotImplementedError("Symbolic matrix dimensions are not yet supported for identity matrices")
 
     def _print_BlockMatrix(self, expr):
-        return '{}({})'.format(self._module_format(self._module + '.block'),
+        return '{}({})'.format(self._qual(self._module + '.block'),
                                  self._print(expr.blocks.tolist()))
 
     def _print_NDimArray(self, expr):
@@ -537,22 +537,13 @@ class SciPyPrinter(NumPyPrinter):
         n, k = expr.args
         sn = self._print(n)
         sk = self._print(k)
-        uf = self._settings.get('user_functions') or {}
-
-        def _qual(mod_name, obj_fqn):
-            if not self._settings.get('fully_qualified_modules', True) and (
-                mod_name in uf or (not uf and self._settings.get('inline', False))
-            ):
-                return obj_fqn
-            return self._module_format(obj_fqn)
-
-        binom = _qual('scipy', 'scipy.special.binom')
-        where = _qual(self._module, f'{self._module}.where')
-        logical_and = _qual(self._module, f'{self._module}.logical_and')
-        less = _qual(self._module, f'{self._module}.less')
-        ge = _qual(self._module, f'{self._module}.greater_equal')
-        eq = _qual(self._module, f'{self._module}.equal')
-        mod = _qual(self._module, f'{self._module}.mod')
+        binom = self._qual('scipy.special.binom')
+        where = self._qual(f'{self._module}.where')
+        logical_and = self._qual(f'{self._module}.logical_and')
+        less = self._qual(f'{self._module}.less')
+        ge = self._qual(f'{self._module}.greater_equal')
+        eq = self._qual(f'{self._module}.equal')
+        mod = self._qual(f'{self._module}.mod')
         k_is_int = f"{eq}({mod}({sk}, 1), 0)"
         n_is_int = f"{eq}({mod}({sn}, 1), 0)"
         neg_int_k = f"{logical_and}({less}({sk}, 0), {k_is_int})"

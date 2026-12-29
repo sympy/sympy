@@ -7,8 +7,10 @@ from __future__ import annotations
 from typing import Any
 
 import builtins
+import importlib
 import inspect
 import keyword
+import re
 import textwrap
 import linecache
 import weakref
@@ -850,11 +852,13 @@ def lambdify(args, expr, modules=None, printer=None, use_imps=True,
         namespaces += list(modules)
     # fill namespace with first having highest priority
     namespace = {}
+    orig_namespace = {}
     for m in namespaces[::-1]:
         buf = _get_namespace(m)
         namespace.update(buf)
         if inspect.ismodule(m):
             namespace.setdefault(m.__name__, m)
+    orig_namespace.update(namespace)
 
     if hasattr(expr, "atoms"):
         #Try if you can extract symbols from the expression.
@@ -929,6 +933,8 @@ or tuple for the function arguments.
 
     # Create the function definition code and execute it
     funcname = '_lambdifygenerated'
+    if inspect.isclass(printer):
+        printer = printer()
     if _module_present('tensorflow', namespaces):
         funcprinter = _TensorflowEvaluatorPrinter(printer, dummify)
     else:
@@ -941,7 +947,51 @@ or tuple for the function arguments.
         cses, _expr = cse(expr)
     else:
         cses, _expr = (), expr
-    funcstr = funcprinter.doprint(funcname, iterable_args, _expr, cses=cses)
+
+    _shadowed_names = set()
+    for a in flatten(iterable_args):
+        if isinstance(a, str):
+            _shadowed_names.update(re.findall(r'[A-Za-z_]\w*', a))
+        elif isinstance(a, Symbol):
+            _shadowed_names.add(a.name)
+        else:
+            _shadowed_names.add(str(a))
+    for _ex in (expr, _expr):
+        if hasattr(_ex, "atoms"):
+            _shadowed_names.update(s.name for s in _ex.atoms(Symbol))
+
+    _printer_aliases = {}
+    _printer_required = set()
+    if hasattr(printer, '_use_module_aliases'):
+        _prev_use_aliases = printer._use_module_aliases
+        _prev_shadowed = printer._shadowed_names
+        _prev_aliases = printer._module_aliases
+        _prev_required = printer._required_modules
+        printer._use_module_aliases = True
+        printer._shadowed_names = _shadowed_names
+        printer._module_aliases = {}
+        printer._required_modules = set()
+    try:
+        funcstr = funcprinter.doprint(funcname, iterable_args, _expr, cses=cses)
+    finally:
+        if hasattr(printer, '_use_module_aliases'):
+            _printer_aliases = dict(printer._module_aliases)
+            _printer_required = set(printer._required_modules)
+            printer._use_module_aliases = _prev_use_aliases
+            printer._shadowed_names = _prev_shadowed
+            printer._module_aliases = _prev_aliases
+            printer._required_modules = _prev_required
+
+    for mod_path in sorted(_printer_required):
+        root_mod = mod_path.split('.', 1)[0]
+        if root_mod not in _shadowed_names:
+            mod_obj = _resolve_module(mod_path, orig_namespace)
+            if root_mod not in namespace:
+                namespace[root_mod] = (
+                    _resolve_module(root_mod, orig_namespace) if '.' in mod_path else mod_obj
+                )
+    for mod_path, alias in sorted(_printer_aliases.items()):
+        namespace[alias] = _resolve_module(mod_path, orig_namespace)
 
     # Collect the module imports from the code printers.
     imp_mod_lines = []
@@ -1012,6 +1062,22 @@ def _module_present(modname, modlist):
         if hasattr(m, '__name__') and m.__name__ == modname:
             return True
     return False
+
+def _resolve_module(mod_path: str, orig_namespace: dict[str, Any]) -> Any:
+    """Resolve *mod_path* from caller namespaces before falling back to import."""
+    if mod_path in orig_namespace:
+        return orig_namespace[mod_path]
+    parts = mod_path.split('.')
+    if parts[0] in orig_namespace:
+        obj = orig_namespace[parts[0]]
+        for part in parts[1:]:
+            if not hasattr(obj, part):
+                break
+            obj = getattr(obj, part)
+        else:
+            return obj
+    return importlib.import_module(mod_path)
+
 
 def _get_namespace(m):
     """

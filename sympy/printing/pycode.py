@@ -113,6 +113,10 @@ class AbstractPythonCodePrinter(CodePrinter):
         self.standard = std
 
         self.module_imports = defaultdict(set)
+        self._module_aliases = {}
+        self._shadowed_names = set()
+        self._required_modules = set()
+        self._use_module_aliases = False
 
         # Known functions and constants handler
         self.known_functions = dict(self._kf, **(settings or {}).get(
@@ -132,6 +136,39 @@ class AbstractPythonCodePrinter(CodePrinter):
             return fqn
         else:
             return fqn.split('(')[0].split('[')[0].split('.')[-1]
+
+    def _module_alias(self, mod_path):
+        """Return a collision-safe global alias for *mod_path*."""
+        if mod_path in self._module_aliases:
+            return self._module_aliases[mod_path]
+        alias_base = '_sympy_' + mod_path.replace('.', '_')
+        alias = alias_base
+        i = 0
+        while alias in self._shadowed_names:
+            i += 1
+            alias = f'{alias_base}_{i}'
+        self._module_aliases[mod_path] = alias
+        return alias
+
+    def _qual(self, obj_fqn):
+        """Return a collision-safe qualified reference for helper *obj_fqn*."""
+        mod_path, sep, attr = obj_fqn.rpartition('.')
+        if not sep:
+            return self._module_format(obj_fqn)
+        root_mod = mod_path.split('.', 1)[0]
+        if self._use_module_aliases:
+            self._required_modules.add(mod_path)
+            if root_mod in self._shadowed_names or mod_path in self._shadowed_names:
+                return f"{self._module_alias(mod_path)}.{attr}"
+            return obj_fqn
+        uf = self._settings.get('user_functions') or {}
+        if not self._settings['fully_qualified_modules'] and (
+            mod_path in uf
+            or root_mod in uf
+            or (not uf and self._settings.get('inline', False))
+        ):
+            return obj_fqn
+        return self._module_format(obj_fqn)
 
     def _format_code(self, lines):
         return lines
@@ -772,7 +809,7 @@ class CmathPrinter(PythonCodePrinter):
 
     def _print_log2(self, expr):
         return '({0}({1})/{0}(2))'.format(
-            self._module_format('cmath.log'), self._print(expr.args[0]))
+            self._qual('cmath.log'), self._print(expr.args[0]))
 
     def _print_NegativeInfinity(self, expr):
         return '-' + self._print(S.Infinity)
@@ -888,12 +925,12 @@ class MpmathPrinter(PythonCodePrinter):
 
         # Remove 'mpz' if gmpy is installed.
         args = str(tuple(map(int, e._mpf_)))
-        return '{func}({args})'.format(func=self._module_format('mpmath.mpf'), args=args)
+        return '{func}({args})'.format(func=self._qual('mpmath.mpf'), args=args)
 
 
     def _print_Rational(self, e):
         return "{func}({p})/{func}({q})".format(
-            func=self._module_format('mpmath.mpf'),
+            func=self._qual('mpmath.mpf'),
             q=self._print(e.q),
             p=self._print(e.p)
         )
@@ -903,52 +940,46 @@ class MpmathPrinter(PythonCodePrinter):
 
     def _print_uppergamma(self, e):
         return "{}({}, {}, {})".format(
-            self._module_format('mpmath.gammainc'),
+            self._qual('mpmath.gammainc'),
             self._print(e.args[0]),
             self._print(e.args[1]),
-            self._module_format('mpmath.inf'))
+            self._qual('mpmath.inf'))
 
     def _print_lowergamma(self, e):
         return "{}({}, 0, {})".format(
-            self._module_format('mpmath.gammainc'),
+            self._qual('mpmath.gammainc'),
             self._print(e.args[0]),
             self._print(e.args[1]))
 
     def _print_log2(self, e):
         return '({0}({1})/{0}(2))'.format(
-            self._module_format('mpmath.log'), self._print(e.args[0]))
+            self._qual('mpmath.log'), self._print(e.args[0]))
 
     def _print_log1p(self, e):
         return '{}({})'.format(
-            self._module_format('mpmath.log1p'), self._print(e.args[0]))
+            self._qual('mpmath.log1p'), self._print(e.args[0]))
 
     def _print_Pow(self, expr, rational=False):
-        return self._hprint_Pow(expr, rational=rational, sqrt='mpmath.sqrt')
+        return self._hprint_Pow(expr, rational=rational, sqrt=self._qual('mpmath.sqrt'))
 
     def _print_ImaginaryUnit(self, expr):
-        uf = self._settings.get('user_functions') or {}
-        if not self._settings.get('fully_qualified_modules', True) and (
-            'mpmath' in uf or ('mpc' not in uf and self._settings.get('inline', False))
-        ):
-            self.module_imports['mpmath'].add('mpc')
-            return 'mpmath.mpc(0, 1)'
-        return f"{self._module_format('mpmath.mpc')}(0, 1)"
+        return f"{self._qual('mpmath.mpc')}(0, 1)"
 
     def _print_TribonacciConstant(self, expr):
-        mpf = self._module_format('mpmath.mpf')
-        cbrt = self._module_format('mpmath.cbrt')
-        sqrt = self._module_format('mpmath.sqrt')
+        mpf = self._qual('mpmath.mpf')
+        cbrt = self._qual('mpmath.cbrt')
+        sqrt = self._qual('mpmath.sqrt')
         return f"(({mpf}(1) + {cbrt}(19 + 3*{sqrt}(33)) + {cbrt}(19 - 3*{sqrt}(33)))/{mpf}(3))"
 
     def _print_betainc_regularized(self, expr):
         return "{}({}, {}, {}, {}, regularized=True)".format(
-            self._module_format('mpmath.betainc'),
+            self._qual('mpmath.betainc'),
             *(self._print(arg) for arg in expr.args)
         )
 
     def _print_polygamma(self, expr):
         return "{}({}, {})".format(
-            self._module_format('mpmath.psi'),
+            self._qual('mpmath.psi'),
             self._print(expr.args[0]),
             self._print(expr.args[1]),
         )
@@ -956,11 +987,11 @@ class MpmathPrinter(PythonCodePrinter):
     def _print_euler(self, expr):
         if len(expr.args) == 1:
             return "{}({})".format(
-                self._module_format('mpmath.eulernum'),
+                self._qual('mpmath.eulernum'),
                 self._print(expr.args[0]),
             )
         return "{}({}, {})".format(
-            self._module_format('mpmath.eulerpoly'),
+            self._qual('mpmath.eulerpoly'),
             self._print(expr.args[0]),
             self._print(expr.args[1]),
         )
@@ -968,7 +999,7 @@ class MpmathPrinter(PythonCodePrinter):
     def _print_bernoulli(self, expr):
         if len(expr.args) == 2:
             return "{}({}, {})".format(
-                self._module_format('mpmath.bernpoly'),
+                self._qual('mpmath.bernpoly'),
                 self._print(expr.args[0]),
                 self._print(expr.args[1]),
             )
@@ -976,7 +1007,7 @@ class MpmathPrinter(PythonCodePrinter):
 
     def _print_laguerre(self, expr):
         return "{}({}, 0, {})".format(
-            self._module_format('mpmath.laguerre'),
+            self._qual('mpmath.laguerre'),
             self._print(expr.args[0]),
             self._print(expr.args[1]),
         )
@@ -984,7 +1015,7 @@ class MpmathPrinter(PythonCodePrinter):
     def _print_harmonic(self, expr):
         if len(expr.args) == 1:
             return "{}({})".format(
-                self._module_format('mpmath.harmonic'),
+                self._qual('mpmath.harmonic'),
                 self._print(expr.args[0]),
             )
         return self._print(expr._eval_rewrite_as_zeta(*expr.args))
@@ -992,7 +1023,7 @@ class MpmathPrinter(PythonCodePrinter):
     def _print_fibonacci(self, expr):
         if len(expr.args) == 1:
             return "{}({})".format(
-                self._module_format('mpmath.fibonacci'),
+                self._qual('mpmath.fibonacci'),
                 self._print(expr.args[0]),
             )
         return self._print_not_supported(expr)
@@ -1000,7 +1031,7 @@ class MpmathPrinter(PythonCodePrinter):
     def _print_dirichlet_eta(self, expr):
         if len(expr.args) == 1:
             return "{}({})".format(
-                self._module_format('mpmath.altzeta'),
+                self._qual('mpmath.altzeta'),
                 self._print(expr.args[0]),
             )
         return self._print(expr._eval_rewrite_as_zeta(*expr.args))
@@ -1018,12 +1049,12 @@ class MpmathPrinter(PythonCodePrinter):
     def _print_Derivative_zeta(self, args, seq_orders):
         if len(args) == 1:
             return '{}({}, derivative={})'.format(
-                self._module_format('mpmath.zeta'),
+                self._qual('mpmath.zeta'),
                 self._print(args[0]), seq_orders[0]
             )
         if len(args) == 2 and seq_orders[1] == 0:
             return '{}({}, {}, derivative={})'.format(
-                self._module_format('mpmath.zeta'),
+                self._qual('mpmath.zeta'),
                 self._print(args[0]), self._print(args[1]), seq_orders[0]
             )
         return self._print_not_supported(args)
