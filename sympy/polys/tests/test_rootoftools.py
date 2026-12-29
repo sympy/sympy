@@ -493,7 +493,8 @@ def test_RootSum___new__():
     assert RootSum(
         x**2 - 1, Lambda(x, exp(x)), quadratic=True) == exp(-1) + exp(1)
 
-    assert RootSum(x**3 + a*x + a**3, tan, x) == \
+    assert RootSum(x**3 + a*x + a**3, Lambda(x, x**2), x) == -2*a
+    assert RootSum(x**3 + a**2*x + a**3, tan, x) == \
         RootSum(x**3 + x + 1, Lambda(x, tan(a*x)))
     assert RootSum(a**3*x**3 + a*x + 1, tan, x) == \
         RootSum(x**3 + x + 1, Lambda(x, tan(x/a)))

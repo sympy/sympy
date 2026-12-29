@@ -413,6 +413,11 @@ def test_roots_preprocessing():
 
     assert preprocess_roots(f) == (x, g)
 
+    f = Poly(x**3 - a*y*x + y**3, x)
+    assert preprocess_roots(f) == (1, f)
+    f = Poly(x**3 - a*y**2*x + y**3, x)
+    assert preprocess_roots(f) == (y, Poly(x**3 - a*x + 1, x))
+
 
 def test_roots0():
     assert roots(1, x) == {}
