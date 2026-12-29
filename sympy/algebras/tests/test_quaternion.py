@@ -573,3 +573,108 @@ def test_issue_31799():
     axis, angle = q.to_axis_angle()
     assert angle == 0
     assert axis != (S.One, S.Zero, S.Zero)
+
+
+def test_quaternion_real_field_preservation():
+    q = Quaternion(1 + I, 2, 0, 1, real_field=False)
+    expected_inv = Quaternion(
+        Rational(7, 29) + Rational(3, 29)*I,
+        Rational(-10, 29) + Rational(4, 29)*I,
+        0,
+        Rational(-5, 29) + Rational(2, 29)*I,
+        real_field=False,
+    )
+    q_inv = q.inverse()
+    assert q_inv.real_field is False
+    assert [simplify(c) for c in q_inv.args] == list(expected_inv.args)
+    assert (q.product_matrix_left.inv() * Matrix([1, 0, 0, 0])).applyfunc(simplify) == (
+        q_inv.to_Matrix().applyfunc(simplify)
+    )
+    assert (q * q_inv).real_field is False
+    assert [simplify(c) for c in (q * q_inv).args] == [1, 0, 0, 0]
+    assert (q_inv * q).real_field is False
+    assert [simplify(c) for c in (q_inv * q).args] == [1, 0, 0, 0]
+    assert [simplify(c) for c in (q * q**-1).args] == [1, 0, 0, 0]
+
+    qc = Quaternion(2, 3, 5, 7, real_field=False)
+    qr = Quaternion(1, 0, 0, 0)
+    qc_I = Quaternion(2*I, 3*I, 5*I, 7*I, real_field=False)
+
+    assert qc * I == qc_I
+    assert (qc * I).real_field is False
+    assert (I * qc) == qc_I
+    assert (I * qc).real_field is False
+
+    assert (-qc).real_field is False
+    assert (-qc) * I == -(qc * I)
+
+    assert (qc + 0).real_field is False
+    assert (qc + 0) * I == qc_I
+    assert (qc + (1 + I)).real_field is False
+    assert (qc - 0).real_field is False
+    assert (qc + qr).real_field is False
+    assert (qr + qc).real_field is False
+    assert (qc - qr).real_field is False
+
+    assert (qc * qc).real_field is False
+    assert (qc * qc) * I == qc * (qc * I)
+    assert (qc * qr).real_field is False
+    assert (qr * qc).real_field is False
+    assert (2 * qc).real_field is False
+    assert (qc * 2).real_field is False
+    assert (qc / 2).real_field is False
+    assert (2 / qc).real_field is False
+
+    assert qc.conjugate().real_field is False
+    assert qc.conjugate() * I == Quaternion(2*I, -3*I, -5*I, -7*I, real_field=False)
+    assert qc.normalize().real_field is False
+    assert (qc**0).real_field is False
+    assert (qc**1).real_field is False
+    assert (qc**2).real_field is False
+    assert (qc**2) * I == qc * (qc * I)
+    assert (qc**-2).real_field is False
+
+    q_pcs = q.pow_cos_sin(2)
+    assert q_pcs.real_field is False
+    assert all(abs((a - b).evalf()) < 1e-12 for a, b in zip(q_pcs.args, (q**2).args))
+
+    assert qc.exp().real_field is False
+    assert qc.log().real_field is False
+    assert Quaternion(2, 0, 0, 0, real_field=False).log().real_field is False
+    assert qc.evalf().real_field is False
+    assert qc.subs(x, 1).real_field is False
+    assert qc.subs(x, 1) * I == qc_I
+    assert Quaternion(x, I*x, 0, 1, real_field=False).subs(x, 2).real_field is False
+    assert Quaternion(x, x**2, 0, I*x, real_field=False).diff(x).real_field is False
+    assert Quaternion(x, x**2, 0, I*x, real_field=False).integrate(x).real_field is False
+    assert qc.vector_part().real_field is False
+    assert qc.axis().real_field is False
+    assert qc.index_vector().real_field is False
+
+    q_real = Quaternion(1, 2, 3, 4)
+    assert (q_real + qr).real_field is True
+    assert (q_real * qr).real_field is True
+    assert (-q_real).real_field is True
+
+
+def test_quaternion_is_zero_complex_null():
+    z1 = Quaternion(1, I, 0, 0, real_field=False)
+    assert z1.norm() == 0
+    assert z1.is_zero_quaternion() is False
+    raises(ValueError, lambda: z1.to_euler('xyz'))
+    raises(ValueError, lambda: z1.inverse())
+
+    n = Quaternion(0, 1, I, 0, real_field=False)
+    k = Quaternion(0, 0, 0, 1)
+    assert n.norm() == 0
+    assert n.is_zero_quaternion() is False
+    assert n.parallel(k) is False
+    assert n.orthogonal(n) is True
+    assert n.orthogonal(Quaternion(0, 1, -I, 0, real_field=False)) is False
+
+    assert Quaternion(x, I*x, 0, 0, real_field=False).is_zero_quaternion() is None
+    nz = Symbol('nz', nonzero=True)
+    assert Quaternion(nz, I*nz, 0, 0, real_field=False).is_zero_quaternion() is False
+    assert Quaternion(0, 0, 0, 0, real_field=False).is_zero_quaternion() is True
+    assert Quaternion(1, w, x, y).is_zero_quaternion() is False
+    assert Quaternion(w, x, y, z, norm=1).is_zero_quaternion() is False

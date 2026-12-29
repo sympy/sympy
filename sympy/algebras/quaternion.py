@@ -16,7 +16,7 @@ from sympy.integrals.integrals import integrate
 from sympy.matrices.dense import MutableDenseMatrix as Matrix
 from sympy.core.expr import Expr
 from sympy.core.sympify import sympify, _sympify
-from sympy.core.logic import fuzzy_not, fuzzy_or
+from sympy.core.logic import fuzzy_and, fuzzy_not, fuzzy_or
 from sympy.utilities.misc import as_int
 
 
@@ -82,6 +82,12 @@ class Quaternion(Expr):
     Parameters
     ==========
 
+    real_field : bool
+        If ``True``, the quaternion is defined over the real field and the
+        imaginary unit ``I`` is treated as the quaternion unit ``i`` in
+        arithmetic with complex scalars. If ``False``, the quaternion is
+        defined over the complex field and ``I`` is treated as a commuting
+        scalar. Default value: ``True``.
     norm : None or number
         Pre-defined quaternion norm. If a value is given, Quaternion.norm
         returns this pre-defined value instead of calculating the norm
@@ -537,7 +543,7 @@ class Quaternion(Expr):
         .. [1] https://doi.org/10.1371/journal.pone.0276302
 
         """
-        if self.is_zero_quaternion():
+        if self.norm().is_zero:
             raise ValueError('Cannot convert a quaternion with norm 0.')
 
         extrinsic = _is_extrinsic(seq)
@@ -735,7 +741,8 @@ class Quaternion(Expr):
         return self.pow(p)
 
     def __neg__(self) -> Quaternion:
-        return Quaternion(-self.a, -self.b, -self.c, -self.d)
+        return Quaternion(-self.a, -self.b, -self.c, -self.d,
+                          real_field=self.real_field)
 
     def __truediv__(self, other: SExpr | Quaternion) -> Quaternion:
         return self * sympify(other)**-1
@@ -749,7 +756,7 @@ class Quaternion(Expr):
     def diff(self, *symbols, **kwargs):
         kwargs.setdefault('evaluate', True)
         a, b, c, d = [arg.diff(*symbols, **kwargs) for arg in self.args]
-        return self.func(a, b, c, d)
+        return self.func(a, b, c, d, real_field=self.real_field)
 
     def add(self, other: SExpr | Quaternion) -> Quaternion:
         """Adds quaternions.
@@ -798,12 +805,13 @@ class Quaternion(Expr):
             if q1.real_field and q2.is_complex:
                 return Quaternion(re(q2) + q1.a, im(q2) + q1.b, q1.c, q1.d)
             elif q2.is_commutative:
-                return Quaternion(q1.a + q2, q1.b, q1.c, q1.d)
+                return Quaternion(q1.a + q2, q1.b, q1.c, q1.d,
+                                  real_field=q1.real_field)
             else:
                 raise ValueError("Only commutative expressions can be added with a Quaternion.")
 
-        return Quaternion(q1.a + q2.a, q1.b + q2.b, q1.c + q2.c, q1.d
-                          + q2.d)
+        return Quaternion(q1.a + q2.a, q1.b + q2.b, q1.c + q2.c, q1.d + q2.d,
+                          real_field=q1.real_field and q2.real_field)
 
     def mul(self, other: SExpr | Quaternion) -> Quaternion:
         """Multiplies quaternions.
@@ -909,6 +917,7 @@ class Quaternion(Expr):
                               q1.b*q2.a + q1.c*q2.d - q1.d*q2.c + q1.a*q2.b,
                               -q1.b*q2.d + q1.c*q2.a + q1.d*q2.b + q1.a*q2.c,
                               q1.b*q2.c - q1.c*q2.b + q1.d*q2.a + q1.a * q2.d,
+                              real_field=q1.real_field and q2.real_field,
                               norm=norm)
 
         # If q1 is a number or a SymPy expression instead of a quaternion
@@ -916,7 +925,8 @@ class Quaternion(Expr):
             if q2.real_field and q1.is_complex:
                 return Quaternion(re(q1), im(q1), 0, 0) * q2
             elif q1.is_commutative:
-                return Quaternion(q1 * q2.a, q1 * q2.b, q1 * q2.c, q1 * q2.d)
+                return Quaternion(q1 * q2.a, q1 * q2.b, q1 * q2.c, q1 * q2.d,
+                                  real_field=q2.real_field)
             else:
                 raise ValueError("Only commutative expressions can be multiplied with a Quaternion.")
 
@@ -925,7 +935,8 @@ class Quaternion(Expr):
             if q1.real_field and q2.is_complex:
                 return q1 * Quaternion(re(q2), im(q2), 0, 0)
             elif q2.is_commutative:
-                return Quaternion(q2 * q1.a, q2 * q1.b, q2 * q1.c, q2 * q1.d)
+                return Quaternion(q2 * q1.a, q2 * q1.b, q2 * q1.c, q2 * q1.d,
+                                  real_field=q1.real_field)
             else:
                 raise ValueError("Only commutative expressions can be multiplied with a Quaternion.")
 
@@ -936,7 +947,8 @@ class Quaternion(Expr):
     def _eval_conjugate(self) -> Quaternion:
         """Returns the conjugate of the quaternion."""
         q = self
-        return Quaternion(q.a, -q.b, -q.c, -q.d, norm=q._norm)
+        return Quaternion(q.a, -q.b, -q.c, -q.d, real_field=q.real_field,
+                          norm=q._norm)
 
     def norm(self) -> Expr:
         """Returns the norm of the quaternion."""
@@ -995,7 +1007,7 @@ class Quaternion(Expr):
         if p == 1:
             return q
 
-        res = Quaternion(1, 0, 0, 0)
+        res = Quaternion(1, 0, 0, 0, real_field=q.real_field)
         while p > 0:
             if p & 1:
                 res *= q
@@ -1074,14 +1086,15 @@ class Quaternion(Expr):
 
         # Handle purely real quaternions to avoid division by zero
         if vector_norm.is_zero:
-            return Quaternion(a, atan2(S.Zero, q.a), 0, 0)
+            return Quaternion(a, atan2(S.Zero, q.a), 0, 0,
+                              real_field=q.real_field)
 
         angle_over_norm = acos(q.a / q_norm) / vector_norm
         b = q.b * angle_over_norm
         c = q.c * angle_over_norm
         d = q.d * angle_over_norm
 
-        return Quaternion(a, b, c, d)
+        return Quaternion(a, b, c, d, real_field=q.real_field)
 
     def _eval_subs(self, old: Expr, new: Expr) -> Quaternion: # type: ignore
         e1, e2, e3, e4 = [i.subs(old, new) for i in self.args]
@@ -1090,7 +1103,7 @@ class Quaternion(Expr):
             norm = norm.subs(old, new)
         elements = (e1, e2, e3, e4)
         _check_norm(elements, norm)
-        return Quaternion(*elements, norm=norm)
+        return Quaternion(*elements, real_field=self.real_field, norm=norm)
 
     def _eval_evalf(self, prec: int) -> Quaternion:
         """Returns the floating point approximations (decimal numbers) of the quaternion.
@@ -1116,7 +1129,7 @@ class Quaternion(Expr):
         """
         nprec = prec_to_dps(prec)
         a, b, c, d = [arg.evalf(n=nprec) for arg in self.args]
-        return Quaternion(a, b, c, d)
+        return Quaternion(a, b, c, d, real_field=self.real_field)
 
     def pow_cos_sin(self, p: int) -> Quaternion:
         """Computes the pth power in the cos-sin form.
@@ -1151,6 +1164,8 @@ class Quaternion(Expr):
         q = self
         (v, angle) = q.to_axis_angle()
         q2 = Quaternion.from_axis_angle(v, p * angle)
+        if not q.real_field:
+            q2 = Quaternion(*q2.args, real_field=False)
         return q2 * (q.norm()**p)
 
     def integrate(self, *symbols: SymbolLimits) -> Quaternion:
@@ -1183,7 +1198,8 @@ class Quaternion(Expr):
 
         """
         return Quaternion(integrate(self.a, *symbols), integrate(self.b, *symbols),
-                          integrate(self.c, *symbols), integrate(self.d, *symbols))
+                          integrate(self.c, *symbols), integrate(self.d, *symbols),
+                          real_field=self.real_field)
 
     @staticmethod
     def rotate_point(pin: tuple[SExpr, SExpr, SExpr],
@@ -1393,7 +1409,8 @@ class Quaternion(Expr):
 
         """
 
-        return Quaternion(0, self.b, self.c, self.d)
+        return Quaternion(0, self.b, self.c, self.d,
+                          real_field=self.real_field)
 
     def axis(self) -> Quaternion:
         r"""
@@ -1422,7 +1439,8 @@ class Quaternion(Expr):
         """
         axis = self.vector_part().normalize()
 
-        return Quaternion(0, axis.b, axis.c, axis.d)
+        return Quaternion(0, axis.b, axis.c, axis.d,
+                          real_field=self.real_field)
 
     def is_pure(self) -> bool | None:
         """
@@ -1481,7 +1499,9 @@ class Quaternion(Expr):
 
         """
 
-        return self.norm().is_zero
+        if self._norm is not None and self._norm.is_zero is False:
+            return False
+        return fuzzy_and(i.is_zero for i in self.args)
 
     def angle(self) -> Expr:
         r"""
