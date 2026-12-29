@@ -206,6 +206,9 @@ class ReprPrinter(Printer):
                 return self.doprint(member)
             if isinstance(member, frozenset):
                 return self._print_frozenset(member)
+            if type(member) is tuple:
+                items = ", ".join(map(print_member, member))
+                return "(%s,)" % items if len(member) == 1 else "(%s)" % items
             return repr(member)
         return "frozenset({%s})" % ", ".join(sorted(map(print_member, expr)))
 

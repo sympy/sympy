@@ -462,6 +462,15 @@ def test_set():
     assert srepr(s) in ("{Symbol('x'), Symbol('y')}", "{Symbol('y'), Symbol('x')}")
 
 
+def test_frozenset_tuple_members():
+    sT(frozenset({(x, date(2024, 10, 10))}),
+       "frozenset({(Symbol('x'), datetime.date(2024, 10, 10))})",
+       import_stmt="import datetime")
+    f = Function('f', tag=frozenset({(), (x,), (1, frozenset({(x, y)}))}))
+    assert eval(srepr(f), ENV) == f
+    assert eval(srepr(f(x)), ENV) == f(x)
+
+
 def test_Decimal():
     sT(Decimal('0.1'), "Decimal('0.1')", import_stmt="from decimal import Decimal")
     sT(frozenset({Decimal('0.10'), x}),
