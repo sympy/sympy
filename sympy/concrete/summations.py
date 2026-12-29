@@ -29,6 +29,7 @@ from sympy.logic.boolalg import And, Not
 from sympy.matrices.expressions.special import ZeroMatrix
 from sympy.polys.partfrac import apart
 from sympy.polys.polyerrors import PolynomialError, PolificationFailed
+from sympy.polys.polyroots import roots
 from sympy.polys.polytools import parallel_poly_from_expr, Poly, factor
 from sympy.polys.rationaltools import together
 from sympy.series.limitseq import limit_seq
@@ -1116,6 +1117,8 @@ def eval_sum(f, limits):
         return eval_sum_direct(f, (i, a, b))
     if isinstance(f, Piecewise):
         return None
+    if _has_pole(f, (i, a, b)):
+        return None
     # Try to do it symbolically. Even when the number of terms is
     # known, this can save time when b-a is big.
     value = eval_sum_symbolic(f.expand(), (i, a, b))
@@ -1124,6 +1127,38 @@ def eval_sum(f, limits):
     # Do it directly
     if definite:
         return eval_sum_direct(f, (i, a, b))
+
+
+def _has_pole(f, limits):
+    i, a, b = limits
+    if not f.is_rational_function(i):
+        return False
+    if a.is_extended_real is False or b.is_extended_real is False:
+        return False
+    _, den = together(f).as_numer_denom()
+    if i not in den.free_symbols:
+        return False
+
+    poly = Poly(den, i)
+    if den.free_symbols == {i}:
+        poles = roots(poly, filter='Z')
+    else:
+        poles = [r for r in roots(poly) if r.is_integer]
+
+    if not poles:
+        return False
+
+    if (b < a) is S.true:
+        if (b - a) == -1:
+            return False
+        a, b = b + 1, a - 1
+
+    for p in poles:
+        if (p >= a) is S.true and (b < p) is not S.true:
+            return True
+        if (p <= b) is S.true and (a > p) is not S.true:
+            return True
+    return False
 
 
 def eval_sum_direct(expr, limits):
