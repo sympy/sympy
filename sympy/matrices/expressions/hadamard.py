@@ -395,6 +395,14 @@ class HadamardPower(MatrixExpr):
         dexp = self.exp.diff(x)
         logbase = self.base.applyfunc(log)
         dlbase = logbase.diff(x)
+
+        if self.exp.is_Matrix:
+            return hadamard_product(
+                hadamard_product(dexp, logbase)
+                + hadamard_product(self.exp, dlbase),
+                self
+            )
+
         return hadamard_product(
             dexp*logbase + self.exp*dlbase,
             self
