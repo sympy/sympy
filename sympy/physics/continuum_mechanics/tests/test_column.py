@@ -606,3 +606,33 @@ def test_equations():
         + SingularityFunction(x, 10, 1)/52500
     )
     assert p == q
+
+def test_column_draw():
+    from sympy.testing.pytest import raises
+    from sympy.plotting.plot import Plot
+    import warnings
+
+    c = Column(10, 20000, 0.5)
+    c.apply_support(0)
+    c.apply_support(10)
+    c.apply_telescope_hinge(8)
+    c.apply_load(10, 5, -1)
+    c.apply_load(-5, 0, 0, end=4)
+    p = c.draw()
+    assert isinstance(p, Plot)
+    assert len(p._series) > 1
+
+    # symbolic length and load
+    L, E, A, F = symbols('L E A F')
+    c2 = Column(L, E, A)
+    c2.apply_support(0)
+    c2.apply_load(F, 5, -1)
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        p2 = c2.draw()
+        assert len(w) == 1
+        assert "sign" in str(w[0].message)
+    assert isinstance(p2, Plot)
+
+    c2.apply_load(F, 0, 0, end=5)
+    raises(ValueError, lambda: c2.draw(pictorial=False))
