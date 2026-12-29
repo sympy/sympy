@@ -249,10 +249,11 @@ def find_unit(quantity, unit_system="SI"):
     rv = []
     if isinstance(quantity, str):
         rv = [i for i in dir(u) if quantity in i and isinstance(getattr(u, i), Quantity)]
-        dim = getattr(u, quantity)
+        dim = getattr(u, quantity, None)
         if isinstance(dim, Dimension):
-            rv.extend(find_unit(dim))
+            rv.extend(find_unit(dim, unit_system))
     else:
+        dim_sys = unit_system.get_dimension_system()
         for i in sorted(dir(u)):
             other = getattr(u, i)
             if not isinstance(other, Quantity):
@@ -263,7 +264,9 @@ def find_unit(quantity, unit_system="SI"):
             elif isinstance(quantity, Dimension):
                 if other.dimension == quantity:
                     rv.append(str(i))
-            elif other.dimension == Dimension(unit_system.get_dimensional_expr(quantity)):
+            elif dim_sys.equivalent_dims(
+                other.dimension, Dimension(unit_system.get_dimensional_expr(quantity))
+            ):
                 rv.append(str(i))
     return sorted(set(rv), key=lambda x: (len(x), x))
 
