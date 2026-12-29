@@ -56,8 +56,8 @@ from sympy.polys.polyutils import (
 )
 from sympy.polys.rationaltools import together
 from sympy.polys.rootisolation import dup_isolate_real_roots_list
-from sympy.utilities.iterables import iterable
 from sympy.utilities import group, public, filldedent
+from sympy.utilities.iterables import iterable
 from sympy.utilities.exceptions import sympy_deprecation_warning
 from sympy.utilities.iterables import iterable, sift, numbered_symbols
 from sympy.utilities.misc import as_int
