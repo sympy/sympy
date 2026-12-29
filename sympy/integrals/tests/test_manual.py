@@ -1471,3 +1471,22 @@ def test_manualintegrate_trig_log_hang():
     expr = log((cos(x)/2 + 1) / (1 - cos(x)/2)) / cos(x)
     res = manualintegrate(expr, x)
     assert res is not None
+
+
+def test_issue_24518():
+    # Symbolic constants in parts_rule must be factored out so CyclicPartsRule
+    # handles exp(a*x)*cos(b*x) and exp(a*x)*cos(b*x + c)
+    ap, bp, cp = symbols('a b c', real=True, positive=True)
+    for expr in (exp(ap*x)*cos(bp*x), exp(ap*x)*cos(bp*x + cp)):
+        F = manualintegrate(expr, x)
+        assert not F.has(Integral)
+        assert (F.diff(x) - expr).rewrite(exp).cancel() == 0
+
+    # Duhamel-style integral: product-to-sum turns exp*sin*sin into exp*cos
+    omega_n, Omega, zeta, omega_1, t_tilda = symbols(
+        'omega_n Omega zeta omega_1 t_tilda', real=True, positive=True)
+    t = Symbol('t', real=True)
+    duhamel = sin(Omega*t_tilda)*exp(-zeta*omega_n*(t - t_tilda))*sin(omega_1*(t - t_tilda))
+    F = manualintegrate(duhamel, t_tilda)
+    assert not F.has(Integral)
+    assert (F.diff(t_tilda) - duhamel).simplify() == 0
