@@ -9,6 +9,7 @@ from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import piecewise_fold
 from sympy.integrals.integrals import Integral
 from sympy.solvers.solveset import solveset
+from .frv import SingleFiniteDistribution
 from .rv import (probability, expectation, density, where, given, pspace, cdf, PSpace,
                  characteristic_function, sample, sample_iter, random_symbols, independent, dependent,
                  sampling_density, moment_generating_function, quantile, is_random,
@@ -141,8 +142,10 @@ def entropy(expr, condition=None, **kwargs):
     """
     pdf = density(expr, condition, **kwargs)
     base = kwargs.get('b', exp(1))
+    if isinstance(pdf, SingleFiniteDistribution) and not pdf.is_symbolic:
+        pdf = dict(pdf.dict)
     if isinstance(pdf, dict):
-            return sum(-prob*log(prob, base) for prob in pdf.values())
+        return sum(-prob*log(prob, base) for prob in pdf.values() if prob != 0)
     return expectation(-log(pdf(expr), base))
 
 def covariance(X, Y, condition=None, **kwargs):
