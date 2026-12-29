@@ -1356,7 +1356,8 @@ class EvaluateFalseTransformer(ast.NodeTransformer):
             func = self.visit(node.func)
             args = [self.visit(arg) for arg in node.args]
             keywords = [ast.keyword(arg=keyword.arg, value=self.visit(keyword.value)) for keyword in node.keywords]
-            keywords.append(ast.keyword(arg='evaluate', value=ast.Constant(value=False)))
+            if not any(keyword.arg == 'evaluate' for keyword in keywords):
+                keywords.append(ast.keyword(arg='evaluate', value=ast.Constant(value=False)))
             return ast.Call(func=func, args=args, keywords=keywords)
         return self.generic_visit(node)
 

@@ -452,3 +452,20 @@ def test_evaluate_false_literal_fractions():
     # issue 24112
     assert str(parse_expr('-sqrt(7)/2 + 1/3 - 1/2', evaluate=False)) == (
         '-sqrt(7)/2 - 1/2 + 1/3')
+
+
+def test_evaluate_false_explicit_evaluate_keyword():
+    from sympy import Abs, sqrt
+    x = Symbol('x')
+    assert parse_expr('sin(0, evaluate=True)', evaluate=False) == S.Zero
+    assert parse_expr('sin(0, evaluate=False)', evaluate=False) == sin(
+        0, evaluate=False)
+    assert parse_expr('sqrt(4, evaluate=False)', evaluate=False) == sqrt(
+        4, evaluate=False)
+    assert parse_expr('sqrt(4, evaluate=True)', evaluate=False) == Integer(2)
+    assert parse_expr('Abs(x, evaluate=False)', evaluate=False) == Abs(
+        x, evaluate=False)
+    assert parse_expr('Abs(-2, evaluate=True)', evaluate=False) == Integer(2)
+    assert parse_expr('sin(cos(0, evaluate=True))', evaluate=False) == sin(
+        1, evaluate=False)
+    assert parse_expr('sin(0)', evaluate=False) == sin(0, evaluate=False)
