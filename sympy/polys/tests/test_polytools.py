@@ -3513,6 +3513,7 @@ def test_same_root():
     assert g_qq.same_root(S.Half, Rational(-3, 2)) is False
 
     raises(PolynomialError, lambda: Poly((x - 1)**2, x).same_root(1, 1))
+    raises(PolynomialError, lambda: Poly(0, x).same_root(0, 0))
 
 
 def test_torational_factor_list():
