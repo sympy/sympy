@@ -1826,6 +1826,12 @@ def test_parallel_poly_from_expr():
     assert resultant(p1, x + 1) == 0
     assert gcd(p1, x + 1) == p2
     assert groebner([Poly(x, x, y), Poly(x, y, x)]).exprs == [x]
+    assert groebner(iter([x, y]), x, y).exprs == [x, y]
+    from sympy.polys.domains import GF
+    K = GF(2).poly_ring(t)
+    raises(UnificationFailed, lambda: div(
+        Poly(x**2 + 1, x, y, domain=K),
+        Poly(x + 1, x, domain=K), x, y, auto=False))
 
     pe = Poly(x**2 - 2, x, extension=sqrt(2))
     assert gcd(pe, x - sqrt(2), x) == Poly(x - sqrt(2), x, extension=sqrt(2))

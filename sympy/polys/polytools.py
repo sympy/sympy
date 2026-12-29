@@ -56,6 +56,7 @@ from sympy.polys.polyutils import (
 )
 from sympy.polys.rationaltools import together
 from sympy.polys.rootisolation import dup_isolate_real_roots_list
+from sympy.utilities.iterables import iterable
 from sympy.utilities import group, public, filldedent
 from sympy.utilities.exceptions import sympy_deprecation_warning
 from sympy.utilities.iterables import iterable, sift, numbered_symbols
@@ -4925,11 +4926,11 @@ def parallel_poly_from_expr(exprs, *gens, **args):
 
 def _parallel_poly_from_expr(exprs, opt):
     """Construct polynomials from expressions. """
-    if hasattr(exprs, "__len__"):
+    if iterable(exprs):
         exprs = list(exprs)
 
     if (exprs and all(isinstance(f, Poly) for f in exprs) and
-            (not opt.gens or all(set(f.gens) == set(opt.gens) for f in exprs))):
+            (not opt.gens or all(set(f.gens) <= set(opt.gens) for f in exprs))):
         polys = [f.__class__._from_poly(f, opt) for f in exprs]
 
         if len(polys) > 1:
