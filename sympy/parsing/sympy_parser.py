@@ -89,6 +89,8 @@ def _add_factorial_tokens(name: str, result: list[TOKEN]) -> list[TOKEN]:
 class _ImplicitGroupToken(tuple):
     """Parenthesis token inserted by transforms, not by explicit user syntax."""
 
+    __slots__ = ()
+
 
 class ParenthesisGroup(list[TOKEN]):
     """List of tokens representing an expression in parentheses."""
