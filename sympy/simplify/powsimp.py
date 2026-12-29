@@ -3,6 +3,7 @@ from collections import defaultdict
 from functools import reduce
 from math import prod
 
+from sympy.core.expr import UnevaluatedExpr
 from sympy.core.function import expand_log, count_ops, _coeff_isneg
 from sympy.core import sympify, Basic, Dummy, S, Add, Mul, Pow, expand_mul, factor_terms
 from sympy.core.sorting import ordered, default_sort_key
@@ -137,7 +138,11 @@ def powsimp(expr, deep=False, combine='all', force=False, measure=count_ops):
                 continue
             if term.is_Pow:
                 term = _denest_pow(term)
-            if term.is_commutative:
+            is_comm = term.is_commutative
+            if (not is_comm and (term.is_Pow or isinstance(term, exp))
+                    and term.has(UnevaluatedExpr)):
+                is_comm = _is_commutative_with_unevaluated(term)
+            if is_comm:
                 b, e = term.as_base_exp()
                 if deep:
                     b, e = [recurse(i) for i in [b, e]]
@@ -629,6 +634,18 @@ def powdenest(eq, force=False, polar=False):
         _denest_pow, filter=lambda m: m.is_Pow or isinstance(m, exp)))
 
 _y = Dummy('y')
+
+
+def _is_commutative_with_unevaluated(t):
+    if t.is_commutative:
+        return True
+    if isinstance(t, UnevaluatedExpr):
+        return _is_commutative_with_unevaluated(t.args[0])
+    if t.is_Pow or t.is_Mul or t.is_Add:
+        return all(_is_commutative_with_unevaluated(a) for a in t.args)
+    if isinstance(t, exp):
+        return _is_commutative_with_unevaluated(t.exp)
+    return False
 
 
 def _denest_pow(eq):

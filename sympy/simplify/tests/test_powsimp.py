@@ -1,8 +1,10 @@
 from __future__ import annotations
+from sympy.core.expr import UnevaluatedExpr
 from sympy.core.function import Function
 from sympy.core.mul import Mul
 from sympy.core.numbers import (E, I, Rational, oo, pi)
 from sympy.core.parameters import distribute
+from sympy.core.power import Pow
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.functions.combinatorial.numbers import fibonacci
@@ -382,3 +384,26 @@ def test_powsimp_reciprocal_check():
     b = S.GoldenRatio**300 - sqrt(5)*fibonacci(300)
     expr = b*x
     assert powsimp(expr, combine='exp') == expr
+
+
+def test_issue_26846():
+    T = Symbol('T')
+    A = Symbol('A', commutative=False)
+    uT = UnevaluatedExpr(T)
+    uA = UnevaluatedExpr(A)
+
+    assert powsimp(exp(T)*Pow(E, uT, evaluate=False)) == exp(T + uT)
+    assert powsimp(exp(T)*exp(uT)) == exp(T + uT)
+    assert powsimp(exp(uT)*exp(T)) == exp(T + uT)
+    assert powsimp(exp(T)*exp(uT), combine='exp') == exp(T + uT)
+    assert powsimp(sin(exp(T)*exp(uT)), deep=True) == sin(exp(T + uT))
+    assert powsimp(exp(T)*exp(2*uT)) == exp(T + 2*uT)
+    assert powsimp(exp(T)*exp(T + uT)) == exp(2*T + uT)
+    assert powsimp(exp(T)*exp(uT + A)) == exp(T)*exp(uT + A)
+    assert powsimp(exp(T)*A*exp(uT)) == A*exp(T + uT)
+    assert powsimp(x**T*x**uT) == x**(T + uT)
+    assert powsimp(exp(T)*exp(uA)) == exp(T)*exp(uA)
+    p_uA = Pow(E, uA, evaluate=False)
+    assert powsimp(exp(T)*p_uA) == exp(T)*p_uA
+    assert powsimp(exp(uT)*exp(uT)) == exp(2*uT)
+    assert powsimp(exp(T)*Pow(E, uT, evaluate=False)).doit() == exp(2*T)
