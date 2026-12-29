@@ -1552,6 +1552,11 @@ def test_issue_30599_extraction_robustness():
     matches = find_substitutions(exp(x)*(sin(a) + sin(a)**100000000*exp(x)), x, u)
     assert matches
 
+    c2 = symbols('c2')
+    matches = find_substitutions(
+        exp(x)*(a**100000000*b**c2*exp(x) + a**100000000*b**c2), x, u)
+    assert matches
+
     Q = Operator('Q')
     matches = find_substitutions(exp(x)*(Q*exp(x) + Q), x, u)
     assert matches

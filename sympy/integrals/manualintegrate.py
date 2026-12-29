@@ -47,7 +47,7 @@ from sympy.core.numbers import Integer, Number, E, Rational
 from sympy.core.power import Pow
 from sympy.core.relational import Eq, Ne
 from sympy.core.singleton import S
-from sympy.core.sorting import ordered
+from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.symbol import Dummy, Symbol, Wild
 from sympy.core.exprtools import factor_terms
 from sympy.core.function import WildFunction, count_ops
@@ -1238,8 +1238,10 @@ def _content(coeffs):
     would be converted to a degree-sized dense polynomial. Split each
     coefficient into a numeric and a primitive part with as_content_primitive
     instead. A numeric primitive part pins the symbolic content to one, and
-    monomial primitive parts combine through the overlap of their power
-    dictionaries; anything else falls back to gcd_list.
+    primitive parts combine through the overlap of their power dictionaries:
+    a base with rational exponents contributes its smallest exponent, a base
+    with one identical non-rational exponent across every part contributes
+    that power, and any other base is left out.
     """
     nums = []
     prims = []
@@ -1253,11 +1255,15 @@ def _content(coeffs):
         prims = [-prim if prim.could_extract_minus_sign() else prim
                  for prim in prims]
         powers = [prim.as_powers_dict() for prim in prims]
-        if all(all(e.is_Rational for e in pd.values()) for pd in powers):
-            bases = set.intersection(*(set(pd) for pd in powers))
-            common = Mul(*(b**min(pd[b] for pd in powers) for b in bases))
-        else:
-            common = gcd_list(prims)
+        bases = set.intersection(*(set(pd) for pd in powers))
+        factors = []
+        for base in sorted(bases, key=default_sort_key):
+            exps = [pd[base] for pd in powers]
+            if all(e.is_Rational for e in exps):
+                factors.append(base**min(exps))
+            elif all(e == exps[0] for e in exps):
+                factors.append(base**exps[0])
+        common = Mul(*factors)
     return gcd_list(nums) * common
 
 
