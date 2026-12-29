@@ -49,6 +49,8 @@ def decompogen(f, symbol):
             arg = f.args[0]
         if arg == symbol:
             return [f]
+        if getattr(arg, 'is_Matrix', False) or not isinstance(arg, Expr):
+            return [f]
         return [f.subs(arg, symbol)] + decompogen(arg, symbol)
 
     # ===== Min/Max Functions ===== #
