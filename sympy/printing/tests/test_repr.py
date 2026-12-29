@@ -1,4 +1,5 @@
 from __future__ import annotations
+from decimal import Decimal
 from typing import Any
 
 from sympy import Add, Mul
@@ -458,6 +459,14 @@ def test_set():
     assert srepr(s) == "set()"
     s = {x, y}
     assert srepr(s) in ("{Symbol('x'), Symbol('y')}", "{Symbol('y'), Symbol('x')}")
+
+
+def test_Decimal():
+    sT(Decimal('0.1'), "Decimal('0.1')", import_stmt="from decimal import Decimal")
+    sT(frozenset({Decimal('0.10'), x}),
+       "frozenset({Decimal('0.10'), Symbol('x')})",
+       import_stmt="from decimal import Decimal")
+
 
 def test_Predicate():
     sT(Q.even, "Q.even")
