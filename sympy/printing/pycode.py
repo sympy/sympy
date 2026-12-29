@@ -926,6 +926,12 @@ class MpmathPrinter(PythonCodePrinter):
         return self._hprint_Pow(expr, rational=rational, sqrt='mpmath.sqrt')
 
     def _print_ImaginaryUnit(self, expr):
+        uf = self._settings.get('user_functions') or {}
+        if not self._settings.get('fully_qualified_modules', True) and (
+            'mpmath' in uf or ('mpc' not in uf and self._settings.get('inline', False))
+        ):
+            self.module_imports['mpmath'].add('mpc')
+            return 'mpmath.mpc(0, 1)'
         return f"{self._module_format('mpmath.mpc')}(0, 1)"
 
     def _print_TribonacciConstant(self, expr):

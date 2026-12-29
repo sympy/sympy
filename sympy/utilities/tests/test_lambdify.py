@@ -2465,8 +2465,10 @@ def test_mpmath_and_cmath_fixes():
         assert lambdify((x, k), FallingFactorial(x, k), 'mpmath')(3, 5) == 0
         assert abs(lambdify(x, x*I**I, 'mpmath')(mpmath.mpf(1)) - mpmath.j**mpmath.j) < mpmath.mpf('1e-25')
         assert lambdify(n, n + I, 'mpmath')(2) == 2 + mpmath.j
-        j_sym = symbols('j')
+        j_sym, mpc_sym = symbols('j mpc')
         assert lambdify(j_sym, j_sym + I, 'mpmath')(2) == 2 + mpmath.j
+        assert lambdify(mpc_sym, mpc_sym + I, 'mpmath')(2) == 2 + mpmath.j
+        assert lambdify(mpc_sym, mpc_sym + I, mpmath)(2) == 2 + mpmath.j
         assert abs(
             lambdify(x, x*TribonacciConstant, 'mpmath')(mpmath.mpf(1))
             - mpmath.mpf(str(TribonacciConstant.evalf(30)))
