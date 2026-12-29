@@ -1,4 +1,5 @@
 from __future__ import annotations
+from unittest.mock import patch
 from sympy.core.numbers import (I, pi)
 from sympy.core.relational import Eq
 from sympy.core.symbol import (Symbol, symbols)
@@ -149,15 +150,21 @@ def test_region_and():
 
 
 def test_uniform_mesh_contour_levels():
-    if not import_module('matplotlib'):
+    matplotlib = import_module('matplotlib',
+        import_kwargs={'fromlist': ['axes']})
+    if not matplotlib:
         skip("Matplotlib not the default backend")
+    Axes = matplotlib.axes.Axes
     x, y = symbols('x y')
 
-    for expr, levels in [(y > x**2, [0, float('inf')]),
-                         (Eq(x**2 + y**2, 5), [0])]:
+    for expr, method, levels in [
+            (y > x**2, 'contourf', [0, float('inf')]),
+            (Eq(x**2 + y**2, 5), 'contour', [0])]:
         p = plot_implicit(expr, adaptive=False, show=False)
-        p.process_series()
-        assert list(p.ax.collections[0].levels) == levels
+        with patch.object(Axes, method, autospec=True,
+                side_effect=getattr(Axes, method)) as mock:
+            p.process_series()
+        assert list(mock.call_args[1]['levels']) == levels
         p.close()
 
 
