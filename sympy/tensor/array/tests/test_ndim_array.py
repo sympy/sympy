@@ -107,7 +107,7 @@ def test_sparse_dense_conversion_and_edge_cases():
     from sympy import Rational, S, conjugate, diff, nan, oo, symbols
     from sympy.tensor.array import (
         ImmutableDenseNDimArray, ImmutableSparseNDimArray,
-        MutableDenseNDimArray, MutableSparseNDimArray, SparseNDimArray,
+        MutableDenseNDimArray, SparseNDimArray,
     )
 
     # Converting a sparse array to a dense array must copy values, not dict keys.
