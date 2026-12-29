@@ -342,7 +342,7 @@ class TestObstacleSetPathway:
         pathway = ObstacleSetPathway(self.pO, self.pA, self.pB, self.pI)
         pO_pA_force_vec = sqrt(2) / 2 * (self.N.x + self.N.y)
         pA_pB_force_vec = (
-            - sqrt(2 * cos(self.q) + 2) / 2 * self.N.x
+            - sqrt(2) * sqrt(cos(self.q) + 1) / 2 * self.N.x
             + sqrt(2) * sin(self.q) / (2 * sqrt(cos(self.q) + 1)) * self.N.y
         )
         pB_pI_force_vec = cos(self.q + pi/4) * self.N.x - sin(self.q + pi/4) * self.N.y

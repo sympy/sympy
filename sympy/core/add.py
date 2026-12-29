@@ -552,7 +552,13 @@ class Add(Expr, AssocOp):
         return
 
     def matches(self, expr, repl_dict=None, old=False):
-        return self._matches_commutative(expr, repl_dict, old)
+        d = self._matches_commutative(expr, repl_dict, old)
+        if d is None and getattr(expr, 'is_Mul', False):
+            c, r = expr.as_coeff_Mul()
+            if c is not S.One and r.is_Add:
+                return self._matches_commutative(
+                    Add(*(c*a for a in r.args)), repl_dict, old)
+        return d
 
     @staticmethod
     def _combine_inverse(lhs, rhs):
@@ -1240,7 +1246,7 @@ class Add(Expr, AssocOp):
             radical=radical, clear=clear)) for a in self.args]).primitive()
         if not clear and not con.is_Integer and prim.is_Add:
             con, d = con.as_numer_denom()
-            _p = prim/d
+            _p = (prim/d).ex
             if any(a.as_coeff_Mul()[0].is_Integer for a in _p.args):
                 prim = _p
             else:
@@ -1314,9 +1320,12 @@ class Add(Expr, AssocOp):
         return (Float(re_part)._mpf_, Float(im_part)._mpf_)
 
     def __neg__(self):
-        if not global_parameters.distribute:
+        if (not global_parameters.distribute or
+                not global_parameters.evaluate or
+                not self.is_commutative):
             return super().__neg__()
-        return Mul(S.NegativeOne, self)
+        return Add(*(-arg for arg in self.args))
+
 
 add = AssocOpDispatcher('add')
 

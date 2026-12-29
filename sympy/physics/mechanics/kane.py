@@ -1,5 +1,5 @@
 from __future__ import annotations
-from sympy import zeros, Matrix, diff, eye, linear_eq_to_matrix
+from sympy import zeros, Matrix, diff, eye, linear_eq_to_matrix, expand_mul
 from sympy.core.sorting import default_sort_key
 from sympy.physics.vector import (ReferenceFrame, dynamicsymbols,
                                   partial_velocity)
@@ -396,6 +396,12 @@ class KanesMethod(MethodBase):
 
             # If no acceleration constraints given, calculate them.
             if not acc:
+                if not vel and self.holonomic_constraints:
+                    # Cancel terms in automatically derived constraint coefficients
+                    # before differentiating to avoid expression blowup.
+                    n = len(self.holonomic_constraints)
+                    self._k_nh[:n, :] = self._k_nh[:n, :].applyfunc(expand_mul)
+                    self._f_nh[:n, :] = self._f_nh[:n, :].applyfunc(expand_mul)
                 _f_dnh = self._k_nh.diff(t)*self.u + self._f_nh.diff(t)
                 _f_dnh = msubs(_f_dnh, self._qdot_u_map)
                 self._f_dnh = _f_dnh

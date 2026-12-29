@@ -16,7 +16,6 @@ from sympy.core.function import (expand_log, count_ops, _mexpand,
 from sympy.core.mul import _unevaluated_Mul, _keep_coeff
 from sympy.core.numbers import Float, I, Integer, pi, Rational, equal_valued
 from sympy.core.relational import Relational
-from sympy.core.rules import Transform
 from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.sympify import _sympify
 from sympy.core.traversal import bottom_up as _bottom_up, walk as _walk
@@ -335,9 +334,17 @@ def hypersimp(f, k):
     g = expand_func(g)
     g = powsimp(g, deep=True, combine='exp')
     if not g.is_rational_function(k):
-        g = expand_mul(g)
-        g = expand_func(g)
-        g = powsimp(g, deep=True, combine='exp')
+        if g.has(gamma):
+            # Normalize gamma arguments so their shifts are recognizable.
+            g = g.replace(gamma, lambda t: gamma(expand_mul(t)))
+            g = expand_func(g)
+            g = powsimp(g, deep=True, combine='exp')
+
+        if not g.is_rational_function(k):
+            # Normalize exponents of powers that depend on k.
+            g = g.replace(
+                lambda h: (h.is_Pow or isinstance(h, exp)) and h.exp.has(k),
+                lambda h: Pow(h.base, expand_mul(h.exp)))
     if g.is_rational_function(k):
         return simplify(g, ratio=S.Infinity)
     else:
@@ -426,12 +433,15 @@ def signsimp(expr, evaluate=None):
     e = sub_post(sub_pre(e))
     if not isinstance(e, (Expr, Relational)) or e.is_Atom:
         return e
-    if e.is_Add:
-        rv = e.func(*[signsimp(a) for a in e.args])
-        if not evaluate and isinstance(rv, Add
-                ) and rv.could_extract_minus_sign():
-            return Mul(S.NegativeOne, -rv, evaluate=False)
-        return rv
+    neg = (not evaluate and e.is_Mul and len(e.args) == 2
+           and e.args[0] is S.NegativeOne and e.args[1].is_Add)
+    if e.is_Add or neg:
+        add = e.args[1] if neg else e
+        rv = add.func(*[signsimp(a) for a in add.args])
+        if not evaluate and isinstance(rv, Add) and rv.could_extract_minus_sign():
+            rv = Add(*(-a for a in rv.args))
+            neg = not neg
+        return S.NegativeOne*rv if neg else rv
     if evaluate:
         e = e.replace(lambda x: x.is_Mul and -(-x) != x, lambda x: -(-x))
     return e
@@ -498,18 +508,19 @@ def simplify(expr, ratio=1.7, measure=count_ops, rational=False, inverse=False, 
 
     ::
 
-        >>> from sympy import sqrt, simplify, count_ops, oo
-        >>> root = 1/(sqrt(2)+3)
+        >>> from sympy import besselj, S, simplify, count_ops, oo
+        >>> from sympy.abc import x
+        >>> expr = 2*besselj(S.Half, x)
 
-    Since ``simplify(root)`` would result in a slightly longer expression,
-    root is returned unchanged instead::
+    Since simplifying this expression to elementary functions would increase
+    its operation count, it is returned unchanged instead::
 
-       >>> simplify(root, ratio=1) == root
+       >>> simplify(expr, ratio=1) == expr
        True
 
     If ``ratio=oo``, simplify will be applied anyway::
 
-        >>> count_ops(simplify(root, ratio=oo)) > count_ops(root)
+        >>> count_ops(simplify(expr, ratio=oo)) > count_ops(expr)
         True
 
     Note that the shortest expression is not necessary the simplest, so
@@ -770,16 +781,7 @@ def simplify(expr, ratio=1.7, measure=count_ops, rational=False, inverse=False, 
     if short.has(TrigonometricFunction, HyperbolicFunction, ExpBase, exp):
         short = exptrigsimp(short)
 
-    # get rid of hollow 2-arg Mul factorization
-    hollow_mul = Transform(
-        lambda x: Mul(*x.args),
-        lambda x:
-        x.is_Mul and
-        len(x.args) == 2 and
-        x.args[0].is_Number and
-        x.args[1].is_Add and
-        x.is_commutative)
-    expr = short.xreplace(hollow_mul)
+    expr = short
 
     numer, denom = expr.as_numer_denom()
     if denom.is_Add:
@@ -1335,9 +1337,12 @@ def besselsimp(expr):
     def expander(fro):
         def repl(nu, z):
             if (nu % 1) == S.Half:
-                return simplify(trigsimp(unpolarify(
-                        fro(nu, z0).rewrite(besselj).rewrite(jn).expand(
-                            func=True)).subs(z0, z)))
+                result = unpolarify(
+                    fro(nu, z0).rewrite(besselj).rewrite(jn).expand(
+                        func=True))
+                if fro is besselk:
+                    return simplify(result.rewrite(exp).subs(z0, z))
+                return simplify(trigsimp(result.subs(z0, z)))
             elif nu.is_Integer and nu > 1:
                 return fro(nu, z).expand(func=True)
             return fro(nu, z)
@@ -1561,7 +1566,9 @@ def nsimplify(expr: Basic | complex, constants: Iterable[Expr | float] = (),
                 raise ValueError
             if full:
                 newexpr = newexpr[0]
-            expr = sympify(newexpr)
+            # Keep the sum under the radical, rather than extracting a
+            # rational factor before its terms have been combined.
+            expr = sympify(newexpr, locals={"sqrt": lambda a: sqrt(a.ex)})
             if x and not expr:  # don't let x become 0
                 raise ValueError
             if expr.is_finite is False and xv not in [_mpmath_inf, _mpmath_ninf]:

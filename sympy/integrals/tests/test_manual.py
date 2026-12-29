@@ -1,10 +1,11 @@
 from __future__ import annotations
-from sympy.core.function import (Derivative, Function, diff, expand)
+from sympy.core.function import (Derivative, Function, diff, expand, expand_mul)
 from sympy.core.numbers import (I, Rational, pi)
 from sympy.core.relational import Ne, Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, symbols)
 from sympy.core.mul import Mul
+from sympy.core.traversal import bottom_up
 from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.hyperbolic import (asinh, csch, cosh, coth, sech, sinh, tanh)
 from sympy.functions.elementary.miscellaneous import sqrt
@@ -31,8 +32,17 @@ f = Function('f')
 
 
 def assert_is_integral_of(f: Expr, F: Expr):
-    assert manualintegrate(f, x) == F
-    assert F.diff(x).equals(f)
+    result = manualintegrate(f, x)
+    def canonical(expr):
+        # Rebuild any unevaluated sums/products.
+        return bottom_up(expr,
+            lambda e: e.func(*e.args) if e.is_Add or e.is_Mul else e)
+    if result != F:
+        a, b = canonical(result.exx), canonical(F.exx)
+        assert a == b or canonical(expand_mul(a)) == canonical(expand_mul(b))
+    residual = F.diff(x) - f
+    # Exponential rewriting can prove identities that equals cannot.
+    assert residual.equals(0) or residual.rewrite(exp).expand() == 0
 
 
 def test_find_substitutions():
@@ -72,11 +82,11 @@ def test_manualintegrate_exponentials():
 
 def test_manualintegrate_parts():
     assert manualintegrate(exp(x) * sin(x), x) == \
-        (exp(x) * sin(x)) / 2 - (exp(x) * cos(x)) / 2
-    assert manualintegrate(2*x*cos(x), x) == 2*x*sin(x) + 2*cos(x)
+        (exp(x)*sin(x) - exp(x)*cos(x))/2
+    assert manualintegrate(2*x*cos(x), x) == 2*(x*sin(x) + cos(x))
     assert manualintegrate(x * log(x), x) == x**2*log(x)/2 - x**2/4
     assert manualintegrate(log(x), x) == x * log(x) - x
-    assert manualintegrate((3*x**2 + 5) * exp(x), x) == \
+    assert manualintegrate((3*x**2 + 5) * exp(x), x).ex == \
         3*x**2*exp(x) - 6*x*exp(x) + 11*exp(x)
     assert manualintegrate(atan(x), x) == x*atan(x) - log(x**2 + 1)/2
 
@@ -104,9 +114,9 @@ def test_manualintegrate_trigonometry():
 
     assert manualintegrate(x * sec(x**2), x) == log(tan(x**2) + sec(x**2))/2
     assert manualintegrate(cos(x)*csc(sin(x)), x) == -log(cot(sin(x)) + csc(sin(x)))
-    assert manualintegrate(cos(3*x)*sec(x), x) == -x + sin(2*x)
+    assert manualintegrate(cos(3*x)*sec(x), x).ex == -x + sin(2*x)
     assert manualintegrate(sin(3*x)*sec(x), x) == \
-        log(-2*cos(2*x) - 2)/2 - cos(2*x)
+        (log(-1*(2*cos(2*x) + 2)) - 2*cos(2*x))/2
 
     assert_is_integral_of(sinh(2*x), cosh(2*x)/2)
     assert_is_integral_of(x*cosh(x**2), sinh(x**2)/2)
@@ -143,18 +153,18 @@ def test_manualintegrate_bioche_substitution():
     F = (log(tan(x + pi/4) + 2)/5
          - log(tan(x + pi/4)**2 + 1)/10
          + 2*atan(tan(x + pi/4))/5)
-    assert manualintegrate(f, x) == F
-    assert (F.diff(x) - f).rewrite(exp).cancel().expand() == 0
+    assert manualintegrate(f, x).ex == F
+    assert (F.diff(x) - f).trigsimp() == 0
 
     # The double-angle substitution produces a quadratic whose discriminant
     # expands to zero.
     f = tan(x)/(a + b*tan(x)**2)**2
     F = Piecewise((
-        Mul(-1, 1/((4*a**2 - 4*b**2)/(4*a**2 - 8*a*b + 4*b**2) + cos(2*x)),
+        Mul(-1, 1/((4*a**2 - 4*b**2)/(2*(2*a**2 - 4*a*b + 2*b**2)) + cos(2*x)),
             1/(2*a**2 - 4*a*b + 2*b**2),
-            (4*a**2 - 4*b**2)/(4*a**2 - 8*a*b + 4*b**2) - 1, evaluate=False)
+            (4*a**2 - 4*b**2)/(2*(2*a**2 - 4*a*b + 2*b**2)) - 1, evaluate=False)
         - log(2*a**2 + 4*a*b + 2*b**2 + (4*a**2 - 4*b**2)*cos(2*x)
-              + (2*a**2 - 4*a*b + 2*b**2)*cos(2*x)**2)/(4*a**2 - 8*a*b + 4*b**2),
+              + (2*a**2 - 4*a*b + 2*b**2)*cos(2*x)**2)/(2*(2*a**2 - 4*a*b + 2*b**2)),
         Ne(2*a**2 - 4*a*b + 2*b**2, 0)),
         ((-cos(2*x)**2/2 - cos(2*x))/(2*a**2 + 4*a*b + 2*b**2), True))
     assert manualintegrate(f, x) == F
@@ -186,23 +196,22 @@ def test_manualintegrate_bioche_substitution():
 
     # Multiple harmonics with a common phase shift
     f = 1/(sin(2*x + 2) + cos(4*x + 4) + 2)
-    F = (2*sqrt(5)*atan(3*sqrt(5)*(tan(x + 1) - S(2)/3)/5)/25
-         - S.One/5/(tan(x + 1) + 1))
+    F = (2*sqrt(5)*atan(3*sqrt(5)*(tan((2*x + 2)/2) - S(2)/3)/5)/25
+         - S.One/5/(tan((2*x + 2)/2) + 1))
     assert manualintegrate(f, x) == F
-    assert (F.diff(x) - f).rewrite(exp).cancel() == 0
+    assert (F.diff(x) - f).rewrite(exp).expand().cancel() == 0
 
     # Commensurate arguments with a residual phase
     f = 1/(sin(x) + cos(x + pi/3) + 2)
     radical = sqrt(4*sqrt(3)/9 + S(8)/9)
     F = 4*atan((tan(x/2) - sqrt(3)/3 + S(2)/3)/radical)/(3*radical)
-    assert manualintegrate(f, x) == F
+    assert (manualintegrate(f, x) - F).simplify() == 0
     assert (F.diff(x) - f).simplify() == 0
 
     # Expand a separable symbolic residual phase termwise
     f = cos(x + a)/(sin(x) + 2)
-    first_term = Mul(-1,
-        -4*sqrt(3)*atan(2*sqrt(3)*(tan(x/2) + S.Half)/3)/3
-        + 2*atan(tan(x/2)), sin(a), evaluate=False)
+    first_term = -2*(atan(tan(x/2))
+        - 2*sqrt(3)*atan(2*sqrt(3)*(tan(x/2) + S.Half)/3)/3)*sin(a)
     F = first_term + log(sin(x) + 2)*cos(a)
     assert manualintegrate(f, x) == F
     assert manualintegrate(f.subs(a, 1), x) == F.subs(a, 1)
@@ -223,14 +232,14 @@ def test_manualintegrate_bioche_substitution():
 
     # Cotangent must be treated as a polynomial generator in the guard above
     f = 1/(cot(x)**2 + 1)
-    F = atan(tan(x))/2 - 2*tan(x)/(4*tan(x)**2 + 4)
-    assert manualintegrate(f, x) == F
+    F = atan(tan(x))/2 - tan(x)/(2*(tan(x)**2 + 1))
+    assert manualintegrate(f, x).ex == F
     assert (F.diff(x) - f).rewrite(exp).cancel() == 0
 
     f = 1/(csc(2*x) + 2)
     F = (-sqrt(3)*(log(tan(x) - sqrt(3) + 2)
          - log(tan(x) + sqrt(3) + 2))/12 + atan(tan(x))/2)
-    assert manualintegrate(f, x) == F
+    assert manualintegrate(f, x).ex == F
     assert (F.diff(x) - f).rewrite(exp).cancel() == 0
 
     # Inputs outside the scope of Bioche's rules
@@ -257,11 +266,11 @@ def test_manualintegrate_bioche_phase_parametrization():
     # Parametrize a residual phase using sin(a)
     f = 1/(cos(x - a) - cos(x + a) + sin(x) + 3)
     sa = sin(a)
-    linear = 2*sa/3 + tan(x/2) + S.One/3
-    radical = sqrt(-4*sa**2/9 - 4*sa/9 + S(8)/9)
+    linear = (4*sa + 2)/6 + tan(x/2)
+    radical = sqrt(-16*sa**2 - 16*sa + 32)
     F = 2*Piecewise(
         (-S.One/3/linear, Eq(16*sa**2 + 16*sa, 32)),
-        (atan(linear/radical)/(3*radical), True))
+        (2*atan(6*linear/radical)/radical, True))
     assert manualintegrate(f, x) == F
     assert (F.subs(a, 0).diff(x) - f.subs(a, 0)).rewrite(exp).cancel() == 0
     assert (F.subs(a, pi/2).diff(x) - f.subs(a, pi/2)).rewrite(exp).cancel() == 0
@@ -269,11 +278,11 @@ def test_manualintegrate_bioche_phase_parametrization():
     # Parametrize a residual phase using cos(a)
     f = 1/(sin(x + a) + sin(x - a) + sin(x) + 3)
     ca = cos(a)
-    linear = 2*ca/3 + tan(x/2) + S.One/3
-    radical = sqrt(-4*ca**2/9 - 4*ca/9 + S(8)/9)
+    linear = (4*ca + 2)/6 + tan(x/2)
+    radical = sqrt(-16*ca**2 - 16*ca + 32)
     F = 2*Piecewise(
         (-S.One/3/linear, Eq(16*ca**2 + 16*ca, 32)),
-        (atan(linear/radical)/(3*radical), True))
+        (2*atan(6*linear/radical)/radical, True))
     assert manualintegrate(f, x) == F
     assert (F.subs(a, pi/2).diff(x) - f.subs(a, pi/2)).rewrite(exp).cancel() == 0
     assert (F.subs(a, 0).diff(x) - f.subs(a, 0)).rewrite(exp).cancel() == 0
@@ -295,8 +304,8 @@ def test_manualintegrate_bioche_phase_parametrization():
     f = ((sin(a)*sin(x) + 2*cos(a)*cos(x))
         /(sin(a)*cos(x) - cos(a)*sin(x)))
     ta, tx = tan(a), tan(x)
-    F1 = (((ta**2/2 + 1)*log(tx**2 + 1) + ta*atan(tx))/(ta**2 + 1)
-        - (ta**2 + 2)*log(-ta + tx)/(ta**2 + 1))
+    F1 = ((ta**2 + 2)*log(tx**2 + 1)/2 + ta*atan(tx))/(ta**2 + 1) \
+        - (ta**2 + 2)*log(tx - ta)/(ta**2 + 1)
     F2 = -log(cos(x))
     F = Piecewise((F1, Ne(cos(a), 0)), (F2, True))
     assert manualintegrate(f, x) == F
@@ -322,9 +331,9 @@ def test_manualintegrate_trigpowers():
     assert manualintegrate(tan(x)**3 * sec(x), x) == sec(x)**3/3 - sec(x)
     assert manualintegrate(tan(x) * sec(x) **2, x) == sec(x)**2/2
 
-    assert manualintegrate(cot(x)**5 * csc(x), x) == \
+    assert manualintegrate(cot(x)**5 * csc(x), x).ex == \
         -csc(x)**5/5 + 2*csc(x)**3/3 - csc(x)
-    assert manualintegrate(cot(x)**2 * csc(x)**6, x) == \
+    assert manualintegrate(cot(x)**2 * csc(x)**6, x).ex == \
         -cot(x)**7/7 - 2*cot(x)**5/5 - cot(x)**3/3
 
     f = sin(2*x)**3*cos(3*x)
@@ -334,28 +343,28 @@ def test_manualintegrate_trigpowers():
 
     argument = 3*x + 2
     f, F = sin(argument)**3*cos(argument)**2, cos(argument)**5/15 - cos(argument)**3/9
+    assert manualintegrate(f, x).ex == F
+    assert (F.diff(x) - f).trigsimp() == 0
+    f, F = tan(argument)**3*sec(argument)**2, (sec(argument)**2 - 1)**2/12
     assert manualintegrate(f, x) == F
-    assert (F.diff(x) - f).rewrite(exp).cancel() == 0
-    f, F = tan(argument)**3*sec(argument)**2, sec(argument)**4/12 - sec(argument)**2/6
+    assert (F.diff(x) - f).subs(sec(argument)**2, 1 + tan(argument)**2).expand() == 0
+    f, F = cot(argument)**3*csc(argument)**2, -(1 - csc(argument)**2)**2/12
     assert manualintegrate(f, x) == F
-    assert (F.diff(x) - f).rewrite(exp).cancel() == 0
-    f, F = cot(argument)**3*csc(argument)**2, -csc(argument)**4/12 + csc(argument)**2/6
-    assert manualintegrate(f, x) == F
-    assert (F.diff(x) - f).rewrite(exp).cancel() == 0
+    assert (F.diff(x) - f).subs(csc(argument)**2, 1 + cot(argument)**2).expand() == 0
 
     argument = a*x + b
     f = tan(argument)**6
     generic_F = tan(argument)**5/(5*a) - tan(argument)**3/(3*a) + tan(argument)/a - x
     degenerate_F = x*tan(b)**6
     F = Piecewise((generic_F, Ne(a, 0)), (degenerate_F, True))
-    assert manualintegrate(f, x) == F
+    assert manualintegrate(f, x).exx == F
     assert (generic_F.diff(x) - f).cancel() == 0
     assert (degenerate_F.diff(x) - f.subs(a, 0)).cancel() == 0
     f = cot(argument)**6
     generic_F = -cot(argument)**5/(5*a) + cot(argument)**3/(3*a) - cot(argument)/a - x
     degenerate_F = x*cot(b)**6
     F = Piecewise((generic_F, Ne(a, 0)), (degenerate_F, True))
-    assert manualintegrate(f, x) == F
+    assert manualintegrate(f, x).exx == F
     assert (generic_F.diff(x) - f).cancel() == 0
     assert (degenerate_F.diff(x) - f.subs(a, 0)).cancel() == 0
 
@@ -369,7 +378,7 @@ def test_manualintegrate_trigpowers():
     assert manualintegrate(f, x) == F
     assert (F.diff(x) - f).rewrite(exp).cancel() == 0
     f, F = cot(2*x)**-4, tan(2*x)**3/6 - tan(2*x)/2 + x
-    assert manualintegrate(f, x) == F
+    assert manualintegrate(f, x).ex == F
     assert (F.diff(x) - f).rewrite(exp).cancel() == 0
 
 
@@ -450,13 +459,13 @@ def test_manualintegrate_inversetrig():
     assert manualintegrate(x*atan(a*x), x) == -a*(x/a**2 - Piecewise((x, Eq(a**2, 0)),
                                             (atan(x/sqrt(a**(-2)))/(a**2*sqrt(a**(-2))), True))/a**2)/2 + x**2*atan(a*x)/2
     # acsc
-    assert manualintegrate(acsc(x), x) == x*acsc(x) - log(sqrt(1 - 1/x**2) - 1)/2 + log(sqrt(1 - 1/x**2) + 1)/2
-    assert manualintegrate(acsc(a*x), x) == (a*x*acsc(a*x) - log(sqrt(1 - 1/(a**2*x**2)) - 1)/2 +
+    assert manualintegrate(acsc(x), x).ex == x*acsc(x) - log(sqrt(1 - 1/x**2) - 1)/2 + log(sqrt(1 - 1/x**2) + 1)/2
+    assert manualintegrate(acsc(a*x), x).exx == (a*x*acsc(a*x) - log(sqrt(1 - 1/(a**2*x**2)) - 1)/2 +
                                               log(sqrt(1 - 1/(a**2*x**2)) + 1)/2)/a
     assert manualintegrate(x*acsc(a*x), x) == x**2*acsc(a*x)/2 + x*sqrt(1 - 1/(a**2*x**2))/(2*a)
     # asec
-    assert manualintegrate(asec(x), x) == x*asec(x) + log(sqrt(1 - 1/x**2) - 1)/2 - log(sqrt(1 - 1/x**2) + 1)/2
-    assert manualintegrate(asec(a*x), x) == (a*x*asec(a*x) + log(sqrt(1 - 1/(a**2*x**2)) - 1)/2 -
+    assert manualintegrate(asec(x), x).ex == x*asec(x) + log(sqrt(1 - 1/x**2) - 1)/2 - log(sqrt(1 - 1/x**2) + 1)/2
+    assert manualintegrate(asec(a*x), x).exx == (a*x*asec(a*x) + log(sqrt(1 - 1/(a**2*x**2)) - 1)/2 -
                                         log(sqrt(1 - 1/(a**2*x**2)) + 1)/2)/a
     assert manualintegrate(x*asec(a*x), x) == x**2*asec(a*x)/2 - x*sqrt(1 - 1/(a**2*x**2))/(2*a)
     # acot
@@ -514,12 +523,12 @@ def test_manualintegrate_trivial_substitution():
 
 
 def test_manualintegrate_rational():
-    assert manualintegrate(1/(4 - x**2), x) == -log(x - 2)/4 + log(x + 2)/4
-    assert manualintegrate(1/(-1 + x**2), x) == log(x - 1)/2 - log(x + 1)/2
+    assert manualintegrate(1/(4 - x**2), x) == -1*(log(x - 2) - log(x + 2))/4
+    assert manualintegrate(1/(-1 + x**2), x) == (log(x - 1) - log(x + 1))/2
     # apart splits this into 1/(x + 1) and the undecomposable 1/(x**4 + 1).
     f = (x**4 + x + 2)/((x + 1)*(x**4 + 1))
     F = manualintegrate(f, x)
-    assert F == log(x + 1) - sqrt(2)*log(x**2 - sqrt(2)*x + 1)/8 + \
+    assert F.exx == log(x + 1) - sqrt(2)*log(x**2 - sqrt(2)*x + 1)/8 + \
         sqrt(2)*log(x**2 + sqrt(2)*x + 1)/8 + sqrt(2)*atan(sqrt(2)*x - 1)/4 + sqrt(2)*atan(sqrt(2)*x + 1)/4
     assert (F.diff(x) - f).cancel() == 0
 
@@ -715,26 +724,26 @@ def test_manualintegrate_exp_trig():
     F = I**(Rational(3, 2))*sqrt(pi)*exp(I/4)*erfi(I**(Rational(3, 2))*(2*I*x + 1)/2)/4 + sqrt(pi)*exp(-I/4)*erfi((-2*I*x + 1)/(2*sqrt(-I)))/(4*sqrt(-I))
     # Didn't use assert_is_integral_of because the derivative of F.diff(x) is
     # too complicated to simplify to f.
-    assert manualintegrate(f, x) == F
+    assert manualintegrate(f, x).exx == F.exx
 
     f = exp(x)*sin(x**2)
     F = -I*(I**(Rational(3, 2))*sqrt(pi)*exp(I/4)*erfi(I**(Rational(3, 2))*(2*I*x + 1)/2)/2 - sqrt(pi)*exp(-I/4)*erfi((-2*I*x + 1)/(2*sqrt(-I)))/(2*sqrt(-I)))/2
-    assert manualintegrate(f, x) == F
+    assert manualintegrate(f, x).exx == F.exx
 
     f = exp(x)*cosh(x**2)
     F = sqrt(pi)*exp(S.One/4)*erf(x - S.One/2)/4 + sqrt(pi)*exp(-S.One/4)*erfi(x + S.One/2)/4
-    assert manualintegrate(f, x) == F
+    assert manualintegrate(f, x).exx == F.exx
 
     f = exp(x)*sinh(x**2)
     F = -sqrt(pi)*exp(S.One/4)*erf(x - S.One/2)/4 + sqrt(pi)*exp(-S.One/4)*erfi(x + S.One/2)/4
-    assert manualintegrate(f, x) == F
+    assert manualintegrate(f, x).exx == F.exx
 
 
 @slow
 def test_manualintegrate_exp_trig_pow():
     f = exp(x)*cos(x**2)**2
     F = exp(x)/2 + sqrt(pi)*(1 - I)*exp(I/8)*erfi((2 - 2*I)*(4*I*x + 1)/8)/16 + sqrt(pi)*(1 + I)*exp(-I/8)*erfi((2 + 2*I)*(-4*I*x + 1)/8)/16
-    assert manualintegrate(f, x) == F
+    assert manualintegrate(f, x).expand() == F.expand()
 
     f = exp(x)*sin(x**2)**3
     F = I*(-3*I**(Rational(3, 2))*sqrt(pi)*exp(I/4)*erfi(I**(Rational(3, 2))*(2*I*x + 1)/2)/2 + 3*sqrt(pi)*exp(-I/4)*erfi((-2*I*x + 1)/(2*sqrt(-I)))/(2*sqrt(-I)) + sqrt(3)*I**(Rational(3, 2))*sqrt(pi)*exp(I/12)*erfi(sqrt(3)*I**(Rational(3, 2))*(6*I*x + 1)/6)/6 - sqrt(3)*sqrt(pi)*exp(-I/12)*erfi(sqrt(3)*(-6*I*x + 1)/(6*sqrt(-I)))/(6*sqrt(-I)))/8
@@ -742,11 +751,11 @@ def test_manualintegrate_exp_trig_pow():
 
     f = exp(x)*cosh(x**2)**4
     F = 3*exp(x)/8 + sqrt(2)*sqrt(pi)*exp(Rational(1, 8))*erf(sqrt(2)*(4*x - 1)/4)/16 + sqrt(pi)*exp(Rational(1, 16))*erf(2*x - Rational(1, 4))/64 + sqrt(2)*sqrt(pi)*exp(-Rational(1, 8))*erfi(sqrt(2)*(4*x + 1)/4)/16 + sqrt(pi)*exp(-Rational(1, 16))*erfi(2*x + Rational(1, 4))/64
-    assert manualintegrate(f, x) == F
+    assert manualintegrate(f, x).expand() == F.expand()
 
     f = exp(x)*sinh(x**2)**5
     F = 5*sqrt(3)*sqrt(pi)*exp(Rational(1, 12))*erf(sqrt(3)*(6*x - 1)/6)/192 - sqrt(5)*sqrt(pi)*exp(Rational(1, 20))*erf(sqrt(5)*(10*x - 1)/10)/320 - 5*sqrt(pi)*exp(Rational(1, 4))*erf(x - Rational(1, 2))/32 - 5*sqrt(3)*sqrt(pi)*exp(-Rational(1, 12))*erfi(sqrt(3)*(6*x + 1)/6)/192 + sqrt(5)*sqrt(pi)*exp(-Rational(1, 20))*erfi(sqrt(5)*(10*x + 1)/10)/320 + 5*sqrt(pi)*exp(-Rational(1, 4))*erfi(x + Rational(1, 2))/32
-    assert manualintegrate(f, x) == F
+    assert manualintegrate(f, x).expand() == F.expand()
 
 
 @slow
@@ -816,7 +825,7 @@ def test_manualintegrate_owent():
     assert_is_integral_of(f, F)
 
     f = owens_t(x, y)
-    F = x*owens_t(x, y) + sqrt(2)*(sqrt(2)*y*Piecewise((sqrt(pi)*erfi(x*(-y**2 - 1)/(2*sqrt(-y**2/2 - S.One/2)))/(2*sqrt(-y**2/2 - S.One/2)), Ne(y**2, - 1)), (Integral(exp(-x**2*y**2/2 - x**2/2), x), True))/sqrt(pi) - exp(-x**2/2)*erf(sqrt(2)*x*y/2))/(4*sqrt(pi))
+    F = x*owens_t(x, y) + sqrt(2)*(sqrt(2)*y*Piecewise((sqrt(pi)*erfi(x*sqrt(-y**2/2 - S.One/2))/(2*sqrt(-y**2/2 - S.One/2)), Ne(y**2, - 1)), (Integral(exp(-x**2*y**2/2 - x**2/2), x), True))/sqrt(pi) - exp(-x**2/2)*erf(sqrt(2)*x*y/2))/(4*sqrt(pi))
     assert manualintegrate(f, x) == F
 
     f = exp(-x**2)*erf(2*x)
@@ -898,7 +907,7 @@ def test_issue_6799():
 
     integrand = (cos(n*(x-phi))*cos(n*x))
     limits = (x, -pi, pi)
-    assert manualintegrate(integrand, x) == \
+    assert manualintegrate(integrand, x).ex == \
         x*cos(n*phi)/2 - sin(n*phi - 2*n*x)/(4*n)
     assert r * integrate(integrand, limits).trigsimp() / pi == r * cos(n * phi)
     assert not integrate(integrand, limits).has(Dummy)
@@ -916,7 +925,7 @@ def test_issue_3796():
 
 def test_manual_true():
     assert integrate(exp(x) * sin(x), x, manual=True) == \
-        (exp(x) * sin(x)) / 2 - (exp(x) * cos(x)) / 2
+        (exp(x)*sin(x) - exp(x)*cos(x))/2
     assert integrate(sin(x) * cos(x), x, manual=True) in \
         [sin(x) ** 2 / 2, -cos(x)**2 / 2]
 
@@ -968,33 +977,33 @@ def test_issue_2850():
     assert manualintegrate(acos(x)*log(x), x) == -x*acos(x) + 2*sqrt(1 - x**2) + \
     (x*acos(x) - sqrt(1 - x**2))*log(x) + log(sqrt(1 - x**2) - 1)/2 - \
     log(sqrt(1 - x**2) + 1)/2
-    assert manualintegrate(atan(x)*log(x), x) == -x*atan(x) + (x*atan(x) - \
+    assert manualintegrate(atan(x)*log(x), x).exx == -x*atan(x) + (x*atan(x) - \
             log(x**2 + 1)/2)*log(x) + log(x**2 + 1)/2 + Integral(log(x**2 + 1)/x, x)/2
 
 
 def test_issue_9462():
-    assert manualintegrate(sin(2*x)*exp(x), x) == exp(x)*sin(2*x)/5 - 2*exp(x)*cos(2*x)/5
+    assert manualintegrate(sin(2*x)*exp(x), x) == (exp(x)*sin(2*x) - 2*exp(x)*cos(2*x))/5
     assert not integral_steps(sin(2*x)*exp(x), x).contains_dont_know()
     assert manualintegrate((x - 3) / (x**2 - 2*x + 2)**2, x) == \
-                           (4 - 4*x)/(4*x**2 - 8*x + 8) - atan(x - 1) \
+                           -1*(2*x - 2)/(2*(x**2 - 2*x + 2)) - atan(x - 1) \
                            - S.Half/(x**2 - 2*x + 2)
 
 
 def test_cyclic_parts():
     f = cos(x)*exp(x/4)
     F = 16*exp(x/4)*sin(x)/17 + 4*exp(x/4)*cos(x)/17
-    assert manualintegrate(f, x) == F and F.diff(x) == f
+    assert manualintegrate(f, x).ex == F and F.diff(x) == f
     f = x*cos(x)*exp(x/4)
     F = (x*(16*exp(x/4)*sin(x)/17 + 4*exp(x/4)*cos(x)/17) -
         128*exp(x/4)*sin(x)/289 + 240*exp(x/4)*cos(x)/289)
-    assert manualintegrate(f, x) == F and F.diff(x) == f
+    assert (manualintegrate(f, x) - F).expand() == 0 and F.diff(x) == f
 
 
 @slow
 def test_issue_10847_slow():
     assert manualintegrate((4*x**4 + 4*x**3 + 16*x**2 + 12*x + 8)
-                           / (x**6 + 2*x**5 + 3*x**4 + 4*x**3 + 3*x**2 + 2*x + 1), x) == \
-                           8*x/(4*x**2 + 4) + 3*atan(x) - 1/(x**2 + 1) - 3/(x + 1)
+                           / (x**6 + 2*x**5 + 3*x**4 + 4*x**3 + 3*x**2 + 2*x + 1), x).ex == \
+                           2*x/(x**2 + 1) + 3*atan(x) - 1/(x**2 + 1) - 3/(x + 1)
 
 
 @slow
@@ -1008,31 +1017,31 @@ def test_issue_10847():
         rc*Piecewise(((-1/x, Eq(rc, 0))), ((log(-sqrt(rc) + x) - log(sqrt(rc) + x))/(2*sqrt(rc)), rc > 0),
                      (atan(x/sqrt(-rc))/sqrt(-rc), True)) + x
 
-    assert manualintegrate(sqrt(x - y) * log(z / x), x) == \
+    assert manualintegrate(sqrt(x - y) * log(z / x), x).exx == \
         4*y**2*Piecewise((-1/sqrt(x - y), Eq(y, 0)),
                          (atan(sqrt(x - y)/sqrt(y))/sqrt(y), True))/3 - 4*y*sqrt(x - y)/3 + \
         2*(x - y)**Rational(3, 2)*log(z/x)/3 + 4*(x - y)**Rational(3, 2)/9
     ry = Symbol('y', real=True)
     rz = Symbol('z', real=True)
-    assert manualintegrate(sqrt(x - ry) * log(rz / x), x) == \
-        4*ry**2*Piecewise((-1/sqrt(x - ry), Eq(ry, 0)), ((log(-sqrt(-ry) + sqrt(x - ry)) - log(sqrt(-ry) + sqrt(x - ry)))/(2*sqrt(-ry)), ry < 0),
-                          (atan(sqrt(x - ry)/sqrt(ry))/sqrt(ry), True))/3 - 4*ry*sqrt(x - ry)/3 + 2*(x - ry)**(Rational(3, 2))*log(rz/x)/3 + 4*(x - ry)**(Rational(3, 2))/9
+    assert manualintegrate(sqrt(x - ry) * log(rz / x), x).exx == \
+        (4*ry**2*Piecewise((-1/sqrt(x - ry), Eq(ry, 0)), ((log(-sqrt(-ry) + sqrt(x - ry)) - log(sqrt(-ry) + sqrt(x - ry)))/(2*sqrt(-ry)), ry < 0),
+                          (atan(sqrt(x - ry)/sqrt(ry))/sqrt(ry), True))/3 - 4*ry*sqrt(x - ry)/3 + 2*(x - ry)**(Rational(3, 2))*log(rz/x)/3 + 4*(x - ry)**(Rational(3, 2))/9).exx
 
-    assert manualintegrate(sqrt(x) * log(x), x) == 2*x**Rational(3, 2)*log(x)/3 - 4*x**Rational(3, 2)/9
+    assert manualintegrate(sqrt(x) * log(x), x).ex == 2*x**Rational(3, 2)*log(x)/3 - 4*x**Rational(3, 2)/9
 
     result = manualintegrate(sqrt(a*x + b) / x, x)
-    assert result == Piecewise((sqrt(b)*log(x), Eq(a, 0)),
+    assert result.exx == Piecewise((sqrt(b)*log(x), Eq(a, 0)),
                                 (-2*b/sqrt(a*x + b) + 2*sqrt(a*x + b), Eq(b, 0)),
                                 (2*b*atan(sqrt(a*x + b)/sqrt(-b))/sqrt(-b) + 2*sqrt(a*x + b), True))
 
     ra = Symbol('a', real=True)
     rb = Symbol('b', real=True)
-    assert manualintegrate(sqrt(ra*x + rb) / x, x) == \
+    assert manualintegrate(sqrt(ra*x + rb) / x, x).expand() == \
         Piecewise((sqrt(rb)*log(x), Eq(ra, 0)),
                   (-2*rb/sqrt(ra*x + rb) + 2*sqrt(ra*x + rb), Eq(rb, 0)),
                   (I*rb*(log(-sqrt(rb) + sqrt(ra*x + rb)) - log(sqrt(rb) + sqrt(ra*x + rb)))/sqrt(-rb)
                    + 2*sqrt(ra*x + rb), rb > 0),
-                  (2*rb*atan(sqrt(ra*x + rb)/sqrt(-rb))/sqrt(-rb) + 2*sqrt(ra*x + rb), True))
+                  (2*rb*atan(sqrt(ra*x + rb)/sqrt(-rb))/sqrt(-rb) + 2*sqrt(ra*x + rb), True)).expand()
 
     assert expand(manualintegrate(sqrt(ra*x + rb) / (x + rc), x)) == \
            Piecewise((sqrt(rb)*log(rc + x), Eq(ra, 0)),
@@ -1045,8 +1054,8 @@ def test_issue_10847():
                      (-2*sqrt(ra*rc - rb)*atan(sqrt(ra*x + rb)/sqrt(ra*rc - rb)) + 2*sqrt(ra*x + rb), True))
 
     assert manualintegrate(sqrt(2*x + 3) / (x + 1), x) == 2*sqrt(2*x + 3) - log(sqrt(2*x + 3) + 1) + log(sqrt(2*x + 3) - 1)
-    assert manualintegrate(sqrt(2*x + 3) / 2 * x, x) == (2*x + 3)**Rational(5, 2)/20 - (2*x + 3)**Rational(3, 2)/4
-    assert manualintegrate(x**Rational(3,2) * log(x), x) == 2*x**Rational(5,2)*log(x)/5 - 4*x**Rational(5,2)/25
+    assert manualintegrate(sqrt(2*x + 3) / 2 * x, x).ex == (2*x + 3)**Rational(5, 2)/20 - (2*x + 3)**Rational(3, 2)/4
+    assert manualintegrate(x**Rational(3,2) * log(x), x).ex == 2*x**Rational(5,2)*log(x)/5 - 4*x**Rational(5,2)/25
     assert manualintegrate(x**(-3) * log(x), x) == -log(x)/(2*x**2) - 1/(4*x**2)
     assert manualintegrate(log(y)/(y**2*(1 - 1/y)), y) == \
         (-log(y) + log(y - 1))*log(y) + log(y)**2/2 - Integral(log(y - 1)/y, y)
@@ -1064,9 +1073,9 @@ def test_constant_independent_of_symbol():
 
 def test_issue_12641():
     assert manualintegrate(sin(2*x), x) == -cos(2*x)/2
-    assert manualintegrate(cos(x)*sin(2*x), x) == -cos(x)/2 - cos(3*x)/6
+    assert manualintegrate(cos(x)*sin(2*x), x) == (-cos(x) - cos(3*x)/3)/2
     assert manualintegrate((sin(2*x)*cos(x))/(1 + cos(x)), x) == \
-        -2*log(cos(x) + 1) - cos(x)**2 + 2*cos(x)
+        -2*(log(cos(x) + 1) + cos(x)**2/2 - cos(x))
 
 
 @slow
@@ -1123,7 +1132,7 @@ def test_quadratic_denom():
     f = (5*x + 2)/(3*x**2 - 2*x + 8)
     assert manualintegrate(f, x) == 5*log(3*x**2 - 2*x + 8)/6 + 11*sqrt(23)*atan(3*sqrt(23)*(x - Rational(1, 3))/23)/69
     g = 3/(2*x**2 + 3*x + 1)
-    assert manualintegrate(g, x) == 3*log(x + S.Half) - 3*log(x + 1)
+    assert manualintegrate(g, x) == 3*(log(x + S.Half) - log(x + 1))
     f = 1/(x**2 + 4*x + 2)**3
     F = manualintegrate(f, x)
     assert (f - F.diff(x)).cancel() == 0
@@ -1217,14 +1226,15 @@ def test_manualintegrate_sqrt_linear():
                           10*(3*x + 2)**(S(7)/2)/567 - 4*(3*x + 2)**(S(5)/2)/27 +
                           40*(3*x + 2)**(S(3)/2)/81 + 136*sqrt(3*x + 2)/81)
     assert manualintegrate(x/sqrt(a+b*x)**3, x) == \
-        Piecewise((-2*((-a/sqrt(a + b*x) - sqrt(a + b*x))/b**2), Ne(b, 0)), (x**2/(2*a**(S(3)/2)), True))
+        Piecewise((-2*(-a/sqrt(a + b*x) - sqrt(a + b*x))/b**2, Ne(b, 0)), (x**2/(2*a**(S(3)/2)), True))
     assert_is_integral_of((sqrt(3*x+3)+1)/((2*x+2)**(1/S(3))+1),
                           3*sqrt(6)*(2*x + 2)**(S(7)/6)/14 - 3*sqrt(6)*(2*x + 2)**(S(5)/6)/10 -
                           3*sqrt(6)*(2*x + 2)**(S.One/6)/2 + 3*(2*x + 2)**(S(2)/3)/4 - 3*(2*x + 2)**(S.One/3)/2 +
                           sqrt(6)*sqrt(2*x + 2)/2 + 3*log((2*x + 2)**(S.One/3) + 1)/2 +
                           3*sqrt(6)*atan((2*x + 2)**(S.One/6))/2)
     assert_is_integral_of(sqrt(x+sqrt(x)),
-                          2*sqrt(sqrt(x) + x)*(sqrt(x)/12 + x/3 - S(1)/8) + log(2*sqrt(x) + 2*sqrt(sqrt(x) + x) + 1)/8)
+                          2*(sqrt(sqrt(x) + x)*(sqrt(x)/12 + x/3 - S(1)/8)
+                             + log(2*sqrt(x) + 2*sqrt(sqrt(x) + x) + 1)/16))
     assert_is_integral_of(sqrt(2*x+3+sqrt(4*x+5))**3,
                           sqrt(2*x + sqrt(4*x + 5) + 3) *
                           (9*x/10 + 11*(4*x + 5)**(S(3)/2)/40 + sqrt(4*x + 5)/40 + (4*x + 5)**2/10 + S(11)/10)/2)
@@ -1241,7 +1251,7 @@ def test_manualintegrate_chebyshev_substitution():
     integrand = sqrt(x)/(1 + x**(S.One/3))
     antiderivative = (6*x**(S(7)/6)/7 - 6*x**(S(5)/6)/5
                       - 6*x**(S.One/6) + 2*sqrt(x) + 6*atan(x**(S.One/6)))
-    assert manualintegrate(integrand, x) == antiderivative
+    assert manualintegrate(integrand, x).ex == antiderivative
     assert (antiderivative.diff(x) - integrand).cancel() == 0
 
     # (m + 1)/n is an integer. Check the generic and b = 0 branches.
@@ -1269,7 +1279,7 @@ def test_manualintegrate_chebyshev_substitution():
     assert (F.diff(x) - f).cancel() == 0
 
     f = 1/(x**4*sqrt(25 - x**2))
-    F = -sqrt(25 - x**2)/(625*x) - (25 - x**2)**(S(3)/2)/(1875*x**3)
+    F = -1*(sqrt(25 - x**2)/x + (25 - x**2)**(S(3)/2)/(3*x**3))/625
     assert manualintegrate(f, x) == F
     assert (F.diff(x) - f).cancel() == 0
 
@@ -1286,7 +1296,7 @@ def test_manualintegrate_sqrt_fractional_linear():
     assert F2.diff(x) == f.subs(a, 0)
     # linear dependent bases (2*x + 2)/(x - 1) and (x + 1)/(x - 1)
     f = ((2*x+2)/(x-1))**(S.One/4)*sqrt(((x+1)/(x-1)))
-    F = (-8*2**(S.One/4)*(-((x + 1)/(x - 1))**(S.One/4)/2/(4*sqrt((x + 1)/(x - 1)) + 4)
+    F = (-8*2**(S.One/4)*(-((x + 1)/(x - 1))**(S.One/4)/8/(sqrt((x + 1)/(x - 1)) + 1)
          + 3*log(((x + 1)/(x - 1))**(S.One/4) - 1)/16 - 3*log(((x + 1)/(x - 1))**(S.One/4) + 1)/16
          + 3*atan(((x + 1)/(x - 1))**(S.One/4))/8 - S(1)/16/(((x + 1)/(x - 1))**(S.One/4) + 1)
          - S(1)/16/(((x + 1)/(x - 1))**(S.One/4) - 1)))
@@ -1304,12 +1314,12 @@ def test_manualintegrate_euler_substitution():
     F = (-log(1 + 1/(x + sqrt(x**2 + 2*x + 2)))/2
          + log(x + sqrt(x**2 + 2*x + 2))/2
          - S.Half/(1 + 1/(x + sqrt(x**2 + 2*x + 2))))
-    assert manualintegrate(f, x) == F
+    assert manualintegrate(f, x).ex == F
     assert (F.diff(x) - f).cancel() == 0
 
     # Proportional quadratic radicals
     f = sqrt(2*x**2 + 2)/((x + sqrt(x**2 + 1))*sqrt(x**2 + 1))
-    F = sqrt(2)*(log(2*(x + sqrt(x**2 + 1))**2)
+    F = sqrt(2)*(log((x + sqrt(x**2 + 1))**2)
                   - 1/(x + sqrt(x**2 + 1))**2)/4
     assert manualintegrate(f, x) == F
     assert (F.diff(x) - f).cancel() == 0
@@ -1322,8 +1332,8 @@ def test_manualintegrate_euler_substitution():
 
     # Symbolic quadratic coefficient and its degenerate branch
     f = 1/(sqrt(c)*x + sqrt(c*x**2 + 1))
-    F1 = (log((sqrt(c)*x + sqrt(c*x**2 + 1))**2)/2
-          - 1/(2*(sqrt(c)*x + sqrt(c*x**2 + 1))**2))/(2*sqrt(c))
+    F1 = (log((sqrt(c)*x + sqrt(c*x**2 + 1))**2)
+          - 1/(sqrt(c)*x + sqrt(c*x**2 + 1))**2)/(4*sqrt(c))
     F2 = x
     assert manualintegrate(f, x) == Piecewise((F1, Ne(c, 0)), (F2, True))
     assert (F1.diff(x) - f).cancel() == 0
@@ -1429,6 +1439,14 @@ def test_manualintegrate_sqrt_quadratic_reduction():
     assert (intg_result.args[0][0].diff(x) - term_n5).cancel() == 0
     # case delta = 0
     assert (intg_result.args[1][0].subs(c, b**2/(4*a)).diff(x) - term_n5.subs(c, b**2/(4*a))).cancel() == 0
+
+def test_sqrt_quadratic_discriminant():
+    h = Symbol('h', real=True, nonzero=True)
+    f = 1/sqrt((y - x)**2 + h**2)**3
+    F = manualintegrate(f, x)
+    assert not F.has(Piecewise, Integral)
+    assert (F.diff(x) - f).cancel() == 0
+
 
 def test_manualintegrate_sqrt_quadratic_polynomial_reduction_rule():
     f = (d*x**3 + x)/(3*x**2 + b*x + c)**(S(5)/2)

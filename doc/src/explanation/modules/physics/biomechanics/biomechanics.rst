@@ -441,10 +441,10 @@ constants. These are: :math:`\tau_a = 0.015`, :math:`\tau_d = 0.060`, and
 
 >>> actf2 = FirstOrderActivationDeGroote2016.with_defaults('first')
 >>> actf2.rhs()
-Matrix([[(16.6666666666667*(3*a_first(t)/2 + 1/2)*(tanh(10.0*a_first(t) - 10.0*e_first(t))/2 + 1/2) + (1/2 - tanh(10.0*a_first(t) - 10.0*e_first(t))/2)/(0.0225*a_first(t) + 0.0075))*(e_first(t) - a_first(t))]])
+Matrix([[(16.6666666666667*(3*a_first(t)/2 + 1/2)*(1/2 - tanh(10.0*(e_first(t) - a_first(t)))/2) + 66.6666666666667*(tanh(10.0*(e_first(t) - a_first(t)))/2 + 1/2)/(3*a_first(t)/2 + 1/2))*(e_first(t) - a_first(t))]])
 >>> constants = {tau_a: sm.Float('0.015'), tau_d: sm.Float('0.060'), b: sm.Float('10.0')}
->>> actf.rhs().subs(constants)
-Matrix([[(16.6666666666667*(3*a_first(t)/2 + 1/2)*(tanh(10.0*a_first(t) - 10.0*e_first(t))/2 + 1/2) + 66.6666666666667*(1/2 - tanh(10.0*a_first(t) - 10.0*e_first(t))/2)/(3*a_first(t)/2 + 1/2))*(e_first(t) - a_first(t))]])
+>>> actf.rhs().subs(constants) == actf2.rhs()
+True
 
 Custom
 ------
@@ -697,7 +697,7 @@ the constants recommended in [DeGroote2016]_.
 >>> fl_M_pas3
 FiberForceLengthPassiveDeGroote2016(l_M(t)/l_M_opt, 0.6, 4.0)
 >>> fl_M_pas3.doit()
-2.37439874427164e-5*exp(6.66666666666667*l_M(t)/l_M_opt) - 0.0186573603637741
+0.0186573603637741*(exp(6.66666666666667*(l_M(t)/l_M_opt - 1)) - 1)
 
 Sensible values for :math:`\tilde{l}^M` fall
 within the range :math:`[0.0, 2.0]`, which we will plot below.
@@ -801,7 +801,7 @@ the constants recommended in [DeGroote2016]_.
 >>> fl_M_act3
 FiberForceLengthActiveDeGroote2016(l_M(t)/l_M_opt, 0.814, 1.06, 0.162, 0.0633, 0.433, 0.717, -0.0299, 0.2, 0.1, 1.0, 0.354, 0.0)
 >>> fl_M_act3.doit()
-0.814*exp(-(l_M(t)/l_M_opt - 1.06)**2/(2*(0.162 + 0.0633*l_M(t)/l_M_opt)**2)) + 0.433*exp(-(l_M(t)/l_M_opt - 0.717)**2/(2*(0.2*l_M(t)/l_M_opt - 0.0299)**2)) + 0.1*exp(-(2.82485875706215*l_M(t)/l_M_opt - 2.82485875706215)**2/2)
+0.814*exp(-(l_M(t)/l_M_opt - 1.06)**2/(2*(0.162 + 0.0633*l_M(t)/l_M_opt)**2)) + 0.433*exp(-(l_M(t)/l_M_opt - 0.717)**2/(2*(0.2*l_M(t)/l_M_opt - 0.0299)**2)) + 0.1*exp(-3.98991349867535*(l_M(t)/l_M_opt - 1.0)**2)
 
 Sensible values for :math:`\tilde{l}^M` fall
 within the range :math:`[0.0, 2.0]`, which we will plot below.
@@ -1274,7 +1274,7 @@ These are associated with its first order differential equation :math:`\dot{a}
    :nofigs:
 
    >>> muscle_activation.rhs()
-   Matrix([[(16.6666666666667*(3*a_muscle(t)/2 + 1/2)*(tanh(10.0*a_muscle(t) - 10.0*e_muscle(t))/2 + 1/2) + (1/2 - tanh(10.0*a_muscle(t) - 10.0*e_muscle(t))/2)/(0.0225*a_muscle(t) + 0.0075))*(e_muscle(t) - a_muscle(t))]])
+   Matrix([[(16.6666666666667*(3*a_muscle(t)/2 + 1/2)*(1/2 - tanh(10.0*(e_muscle(t) - a_muscle(t)))/2) + 66.6666666666667*(tanh(10.0*(e_muscle(t) - a_muscle(t)))/2 + 1/2)/(3*a_muscle(t)/2 + 1/2))*(e_muscle(t) - a_muscle(t))]])
 
 We can now create the musculotendon model using the pathways and activation
 dynamics. However, the model still requires some parameters to define the
@@ -1336,7 +1336,7 @@ state and ordinary differential equation as the activation model:
    [alpha_opt],
    [     beta]])
    >>> muscle.rhs()
-   Matrix([[(16.6666666666667*(3*a_muscle(t)/2 + 1/2)*(tanh(10.0*a_muscle(t) - 10.0*e_muscle(t))/2 + 1/2) + (1/2 - tanh(10.0*a_muscle(t) - 10.0*e_muscle(t))/2)/(0.0225*a_muscle(t) + 0.0075))*(e_muscle(t) - a_muscle(t))]])
+   Matrix([[(16.6666666666667*(3*a_muscle(t)/2 + 1/2)*(1/2 - tanh(10.0*(e_muscle(t) - a_muscle(t)))/2) + 66.6666666666667*(tanh(10.0*(e_muscle(t) - a_muscle(t)))/2 + 1/2)/(3*a_muscle(t)/2 + 1/2))*(e_muscle(t) - a_muscle(t))]])
 
 The musculotendon provides the extra ordinary differential equations as well as
 the muscle specific forces applied to the pathway:

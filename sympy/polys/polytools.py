@@ -6844,6 +6844,8 @@ def _generic_factor_list(expr, gens, args, method):
             numer, denom = expr, 1
         else:
             numer, denom = together(expr).as_numer_denom()
+            if opt.domain is not None and opt.domain.is_FiniteField:
+                numer, denom = numer.ex, denom.ex
 
         cp, fp = _symbolic_factor_list(numer, opt, method)
         cq, fq = _symbolic_factor_list(denom, opt, method)
@@ -6919,7 +6921,8 @@ def to_rational_coeffs(f):
     >>> g
     Poly(x**3 + x**2 - 1/4*x - 1/4, x, domain='QQ')
     >>> r1 = simplify(1/r)
-    >>> Poly(lc*r**3*(g.as_expr()).subs({x:x*r1}), x, domain='EX') == p
+    >>> q = Poly(lc*r**3*(g.as_expr()).subs({x:x*r1}), x, domain='EX')
+    >>> all(simplify(c) == 0 for c in (p - q).all_coeffs())
     True
 
     """
@@ -7043,11 +7046,12 @@ def _torational_factor_list(p, x):
     lc, r, t, g = res
     factors = factor_list(g.as_expr())
     if lc:
+        from sympy.simplify.radsimp import radsimp
         c = simplify(factors[0]*lc*r**n)
-        r1 = simplify(1/r)
+        r1 = factor_terms(radsimp(1/r))
         a = []
         for z in factors[1:][0]:
-            a.append((simplify(z[0].subs({x: x*r1})), z[1]))
+            a.append((z[0].subs({x: x*r1}), z[1]))
     else:
         c = factors[0]
         a = []
@@ -7771,7 +7775,7 @@ def nth_power_roots_poly(f, n, *gens, **args):
     >>> R_f = [ (r**2).expand() for r in roots(f) ]
     >>> R_g = roots(g).keys()
 
-    >>> set(R_f) == set(R_g)
+    >>> set(R_f) == {r.expand() for r in R_g}
     True
 
     """
@@ -7816,7 +7820,7 @@ def cancel(f, *gens, _signsimp=True, **args):
     will appear as a sum. To recover a rational form use `together` on the result:
 
     >>> cancel(x/2 + 1)
-    x/2 + 1
+    (x + 2)/2
     >>> together(_)
     (x + 2)/2
     """
@@ -7852,6 +7856,18 @@ def cancel(f, *gens, _signsimp=True, **args):
         if f.has(Piecewise):
             raise PolynomialError()
         R, (F, G) = sring((p, q), *gens, **args)
+        if not isinstance(f, Tuple) and not (gens or args) and any(
+                g.is_Pow and g.exp.is_Rational and g.exp.is_negative
+                for g in R.symbols):
+            # Multiplying while forming p and q can introduce denominators.
+            pn, pd = p.as_numer_denom()
+            qn, qd = q.as_numer_denom()
+            if pd != 1 or qd != 1:
+                if pd == qd:
+                    p, q = pn, qn
+                else:
+                    p, q = pn*qd, qn*pd
+                R, (F, G) = sring((p, q))
         if not R.ngens:
             if not isinstance(f, Tuple):
                 return f.expand()

@@ -726,8 +726,7 @@ class Beam:
         50*SingularityFunction(x, 0, 0) - 10*SingularityFunction(x, 0, 1)
         + 10*SingularityFunction(x, 5, 1) - 4250*SingularityFunction(x, 8, -2)/3
         >>> b.deflection()
-        -SingularityFunction(x, 0, 2)/16 + SingularityFunction(x, 0, 3)/240
-        - SingularityFunction(x, 5, 3)/240 + 85*SingularityFunction(x, 8, 0)/24
+        -(25*SingularityFunction(x, 0, 2) - 5*SingularityFunction(x, 0, 3)/3 + 5*SingularityFunction(x, 5, 3)/3 - 4250*SingularityFunction(x, 8, 0)/3)/400
         """
         loc = sympify(loc)
         E = self.elastic_modulus
@@ -1370,9 +1369,13 @@ class Beam:
             left_val = bm.subs(x, left_mid)
             right_val = bm.subs(x, right_mid)
 
-            product=left_val*right_val
-            if isinstance(product,Expr):
-                if product.is_negative:
+            product = left_val*right_val
+            if isinstance(product, Expr):
+                negative = product.is_negative
+                if negative is None:
+                    # Distributing numeric coefficients can expose the sign.
+                    negative = (left_val.exx*right_val.exx).is_negative
+                if negative:
                     points.append(point)
         return points
 
@@ -1640,9 +1643,9 @@ class Beam:
             >>> b.solve_for_reaction_loads(R1, R2)
             >>> b.plot_shear_stress()
             Plot object containing:
-            [0]: cartesian line: 6875*SingularityFunction(x, 0, 0) - 2500*SingularityFunction(x, 2, 0)
-            - 5000*SingularityFunction(x, 4, 1) + 15625*SingularityFunction(x, 8, 0)
-            + 5000*SingularityFunction(x, 8, 1) for x over (0.0, 8.0)
+            [0]: cartesian line: (13750*SingularityFunction(x, 0, 0) - 5000*SingularityFunction(x, 2, 0)
+            - 10000*SingularityFunction(x, 4, 1) + 31250*SingularityFunction(x, 8, 0)
+            + 10000*SingularityFunction(x, 8, 1))/2 for x over (0.0, 8.0)
         """
 
         shear_stress = self.shear_stress()
@@ -1819,9 +1822,9 @@ class Beam:
             >>> b.solve_for_reaction_loads(R1, R2)
             >>> b.plot_slope()
             Plot object containing:
-            [0]: cartesian line: -8.59375e-5*SingularityFunction(x, 0, 2) + 3.125e-5*SingularityFunction(x, 2, 2)
-            + 2.08333333333333e-5*SingularityFunction(x, 4, 3) - 0.0001953125*SingularityFunction(x, 8, 2)
-            - 2.08333333333333e-5*SingularityFunction(x, 8, 3) + 0.00138541666666667 for x over (0.0, 8.0)
+            [0]: cartesian line: 1.25e-8*(-6875*SingularityFunction(x, 0, 2) + 2500*SingularityFunction(x, 2, 2) +
+            5000*SingularityFunction(x, 4, 3)/3 - 15625*SingularityFunction(x, 8, 2) - 5000*SingularityFunction(x, 8, 3)/3
+            + 332500/3) for x over (0.0, 8.0)
         """
         slope = self.slope()
         if subs is None:
@@ -1877,10 +1880,9 @@ class Beam:
             >>> b.solve_for_reaction_loads(R1, R2)
             >>> b.plot_deflection()
             Plot object containing:
-            [0]: cartesian line: 0.00138541666666667*x - 2.86458333333333e-5*SingularityFunction(x, 0, 3)
-            + 1.04166666666667e-5*SingularityFunction(x, 2, 3) + 5.20833333333333e-6*SingularityFunction(x, 4, 4)
-            - 6.51041666666667e-5*SingularityFunction(x, 8, 3) - 5.20833333333333e-6*SingularityFunction(x, 8, 4)
-            for x over (0.0, 8.0)
+            [0]: cartesian line: 1.25e-8*(332500*x/3 - 6875*SingularityFunction(x, 0, 3)/3
+            + 2500*SingularityFunction(x, 2, 3)/3 + 1250*SingularityFunction(x, 4, 4)/3
+            - 15625*SingularityFunction(x, 8, 3)/3 - 1250*SingularityFunction(x, 8, 4)/3) for x over (0.0, 8.0)
         """
         deflection = self.deflection()
         if subs is None:
@@ -2384,7 +2386,10 @@ class Beam:
             moment_curve1 = moment_curve1.subs(reaction, self._ild_reactions[reaction])
             moment_curve2 = moment_curve2.subs(reaction, self._ild_reactions[reaction])
 
-        moment_eq = moment_curve1 - (moment_curve1 - moment_curve2) * SingularityFunction(a, distance, 0)
+        # Collect the terms of each curve before taking their difference.
+        moment_curve1 = moment_curve1.ex
+        moment_curve2 = moment_curve2.ex
+        moment_eq = moment_curve1 - (moment_curve1 - moment_curve2).ex * SingularityFunction(a, distance, 0)
 
         self._ild_moment = moment_eq
 
@@ -2776,7 +2781,7 @@ class Beam3D(Beam):
     is restricted.
 
     >>> from sympy.physics.continuum_mechanics.beam import Beam3D
-    >>> from sympy import symbols, simplify, collect, factor
+    >>> from sympy import symbols, factor
     >>> l, E, G, I, A = symbols('l, E, G, I, A')
     >>> b = Beam3D(l, E, G, I, A)
     >>> x, q, m = symbols('x, q, m')
@@ -2792,14 +2797,12 @@ class Beam3D(Beam):
     >>> factor(b.slope())
     [0, 0, x*(x - l)*(-A*G*l**3*q + 2*A*G*l**2*q*x - 12*E*I*l*q - 72*E*I*m + 24*E*I*q*x)/(12*E*I*(A*G*l**2 + 12*E*I))]
     >>> dx, dy, dz = b.deflection()
-    >>> dy = collect(simplify(dy), x)
     >>> dx == dz == 0
     True
-    >>> dy == (x*(12*E*I*l*(A*G*l**2*q - 2*A*G*l*m + 12*E*I*q)
-    ... + x*(A*G*l*(3*l*(A*G*l**2*q - 2*A*G*l*m + 12*E*I*q) + x*(-2*A*G*l**2*q + 4*A*G*l*m - 24*E*I*q))
-    ... + A*G*(A*G*l**2 + 12*E*I)*(-2*l**2*q + 6*l*m - 4*m*x + q*x**2)
-    ... - 12*E*I*q*(A*G*l**2 + 12*E*I)))/(24*A*E*G*I*(A*G*l**2 + 12*E*I)))
-    True
+    >>> factor(dy)
+    x*(x - l)*(-A**2*G**2*l**3*q*x + A**2*G**2*l**2*q*x**2
+    - 12*A*E*G*I*l**2*q + 24*A*E*G*I*l*m - 12*A*E*G*I*l*q*x
+    - 48*A*E*G*I*m*x + 12*A*E*G*I*q*x**2 - 144*E**2*I**2*q)/(24*A*E*G*I*(A*G*l**2 + 12*E*I))
 
     References
     ==========
@@ -4063,7 +4066,7 @@ class Beam3D(Beam):
             >>> b.solve_for_reaction_loads(R1, R2, R3, R4)
             >>> b.solve_slope_deflection()
             >>> b.max_deflection()
-            [(0, 0), (10, 495/14), (10*sqrt(10793)/43 - 10, 20*sqrt(10793)/301 + (10*sqrt(10793)/43 - 10)**4/6400 - (10*sqrt(10793)/43 - 10)**3/160 + 27*(10*sqrt(10793)/43 - 10)**2/560 - 20/7)]
+            [(0, 0), (10, 495/14), (10*(sqrt(10793) - 43)/43, 25*(sqrt(10793) - 43)**4/54700816 - 25*(sqrt(10793) - 43)**3/318028 + 135*(sqrt(10793) - 43)**2/51772 + 20*(sqrt(10793) - 43)/301)]
         """
 
         max_def = []

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from sympy.core.sympify import sympify
 from sympy.core.symbol import Symbol, symbols
-from sympy import sin, cos, pi, atan, diff, Piecewise, solve, rad
+from sympy import sin, cos, pi, atan, Piecewise, solve, rad
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.solvers.solveset import linsolve
 from sympy.matrices import Matrix
@@ -562,16 +562,11 @@ class Cable:
                 raise ValueError("The lowest point is inconsistent with the supports")
 
             A = coefficient_solution[0][0]
-            C = coefficient_solution[0][1] + coefficient_solution[0][0]*lowest_x**2
-            B = -2*coefficient_solution[0][0]*lowest_x
             self._lowest_y_global = coefficient_solution[0][1]
             lowest_y = self._lowest_y_global
 
-            # y = A*x**2 + B*x + C
-            # shifting origin to lowest point
+            # With the origin at the lowest point, the curve is Y = A*X**2.
             X = Symbol('X')
-            Y = Symbol('Y')
-            Y = A*(X + lowest_x)**2 + B*(X + lowest_x) + C - lowest_y
 
             temp_list = list(self._loads['distributed'].values())
             applied_force = temp_list[0]
@@ -579,7 +574,7 @@ class Cable:
             horizontal_force_constant = (applied_force * (self._right_support[0] - lowest_x)**2) / (2 * (self._right_support[1] - lowest_y))
 
             self._tension.clear()
-            tangent_slope_to_curve = diff(Y, X)
+            tangent_slope_to_curve = 2*A*X
             self._tension['distributed'] = horizontal_force_constant / (cos(atan(tangent_slope_to_curve)))
 
             label = self._support_labels[0]
@@ -608,7 +603,7 @@ class Cable:
         >>> p = c.draw()
         >>> p  # doctest: +ELLIPSIS
         Plot object containing:
-        [0]: cartesian line: Piecewise((10 - 1.37*x, x <= 2), (8.52 - 0.63*x, x <= 4), (2*x/3 + 10/3, x <= 10)) for x over (0.0, 10.0)
+        [0]: cartesian line: Piecewise((10 - 1.37*x, x <= 2), (7.26 - 0.63*(x - 2), x <= 4), (2*(x - 10)/3 + 10, x <= 10)) for x over (0.0, 10.0)
         ...
         >>> p.show()
 

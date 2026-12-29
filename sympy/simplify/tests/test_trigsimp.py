@@ -37,7 +37,7 @@ def test_trigsimp1():
     assert trigsimp(1/sin(x)**2 - cot(x)**2) == 1
 
     assert trigsimp(5*cos(x)**2 + 5*sin(x)**2) == 5
-    assert trigsimp(5*cos(x/2)**2 + 2*sin(x/2)**2) == 3*cos(x)/2 + Rational(7, 2)
+    assert trigsimp(5*cos(x/2)**2 + 2*sin(x/2)**2) == (3*cos(x) + 7)/2
 
     assert trigsimp(sin(x)/cos(x)) == tan(x)
     assert trigsimp(2*tan(x)*cos(x)) == 2*sin(x)
@@ -213,10 +213,11 @@ def test_trigsimp_issues():
     # issue 29056: the expressions below previously manipulated Dummy variables
     # in a way that prevented restoring them, leaving them in the final output
     z = (-sinh((x - 2*I*atan(sinh(x/2)))/4))*sinh((x + 2*I*atan(sinh(x/2)))/4)
-    assert trigsimp(z) == -cosh(x/2)/2 + 1/(2*sqrt(sinh(x/2)**2 + 1))
+    assert trigsimp(z) == (1/sqrt(sinh(x/2)**2 + 1) - cosh(x/2))/2
     z = cosh(x/4 + I/2*atan(sinh(x/2))) * cosh(-x/4 + I/2*atan(sinh(x/2)))
     z1 = -I*sinh(x/4 + I/2*atan(sinh(x/2))) * -I*sinh(-x/4 + I/2*atan(sinh(x/2)))
     assert trigsimp(cosh(x/2) * (z - z1)) == cosh(x/2)/sqrt(sinh(x/2)**2 + 1)
+
 
 def test_trigsimp_issue_2515():
     x = Symbol('x')
@@ -321,7 +322,7 @@ def test_hyperbolic_simp():
     assert trigsimp(coth(x)**2 - 1/sinh(x)**2) == 1
 
     assert trigsimp(5*cosh(x)**2 - 5*sinh(x)**2) == 5
-    assert trigsimp(5*cosh(x/2)**2 - 2*sinh(x/2)**2) == 3*cosh(x)/2 + Rational(7, 2)
+    assert trigsimp(5*cosh(x/2)**2 - 2*sinh(x/2)**2) == (3*cosh(x) + 7)/2
 
     assert trigsimp(sinh(x)/cosh(x)) == tanh(x)
     assert trigsimp(tanh(x)) == trigsimp(sinh(x)/cosh(x))
@@ -443,6 +444,7 @@ def test_exptrigsimp():
 
     assert exptrigsimp(exp(x) + exp(-x)) == 2*cosh(x)
     assert exptrigsimp(exp(x) - exp(-x)) == 2*sinh(x)
+    assert exptrigsimp(2*cosh(x) - 2*sinh(x)) == 2*exp(-x)
     assert exptrigsimp((2*exp(x)-2*exp(-x))/(exp(x)+exp(-x))) == 2*tanh(x)
     assert exptrigsimp((2*exp(2*x)-2)/(exp(2*x)+1)) == 2*tanh(x)
     e = [cos(x) + I*sin(x), cos(x) - I*sin(x),

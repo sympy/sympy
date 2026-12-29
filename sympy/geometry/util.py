@@ -354,7 +354,10 @@ def _distance_difference(a, b):
         t = expand_mul(t)
         return expand_multinomial(t**2, deep=False) if t.is_Add else t**2
 
-    return sum(square(u) - square(v) for u, v in zip(a, b))
+    diff = sum(square(u) - square(v) for u, v in zip(a, b))
+    if diff.is_positive is not None:
+        return diff
+    return expand_mul(diff)
 
 
 def closest_points(*args):
@@ -653,7 +656,7 @@ def idiff(eq, y, x, n=1):
     >>> idiff(circ, y, x)
     -x/y
     >>> idiff(circ, y, x, 2).simplify()
-    (-x**2 - y**2)/y**3
+    -(x**2 + y**2)/y**3
 
     Here, ``a`` is assumed to be independent of ``x``:
 
@@ -664,7 +667,7 @@ def idiff(eq, y, x, n=1):
     ``y`` in a list.
 
     >>> idiff(x + a + y, [y, a], x)
-    -Derivative(a, x) - 1
+    -(Derivative(a, x) + 1)
 
     See Also
     ========

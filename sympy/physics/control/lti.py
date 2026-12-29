@@ -272,13 +272,13 @@ def phase_margin(system):
 
     >>> tf = TransferFunction(1, s**3 + 2*s**2 + s, s)
     >>> phase_margin(tf)
-    180 + 180*(atan(((12**(1/3)*(sqrt(93) + 9)**(1/3) - 2*18**(1/3)/(sqrt(93) + 9)**(1/3))**2/36 - 1)/(2*18**(1/3)/(3*(sqrt(93) + 9)**(1/3)) - 12**(1/3)*(sqrt(93) + 9)**(1/3)/3)) - pi)/pi
+    180 + 180*(-pi - atan(3*((12**(1/3)*(sqrt(93) + 9)**(1/3) - 2*18**(1/3)/(sqrt(93) + 9)**(1/3))**2/36 - 1)/(12**(1/3)*(sqrt(93) + 9)**(1/3) - 2*18**(1/3)/(sqrt(93) + 9)**(1/3))))/pi
     >>> phase_margin(tf).n()
     21.3863897518751
 
     >>> tf1 = TransferFunction(s**3, s**2 + 5*s, s)
     >>> phase_margin(tf1)
-    180*(pi + atan(sqrt(2)*(-sqrt(101)/10 - 51/10)*sqrt(sqrt(101) + 1)/(2*(sqrt(101)/2 + 51/2))))/pi - 180
+    180*(pi - atan(sqrt(2)*sqrt(sqrt(101) + 1)/10))/pi - 180
     >>> phase_margin(tf1).n()
     -25.1783920627277
 
@@ -2853,19 +2853,19 @@ class MIMOSeries(MIMOLinearTimeInvariant):
     [ - ]                 [-  -]
     [ 1 ]{t}              [s  1]{t}
     >>> MIMOSeries(tfm_c, tfm_b, tfm_a).doit()
-    TransferFunctionMatrix(((TransferFunction(150*s**4 + 25*s, 6*s**3, s), TransferFunction(150*s**4 + 5*s, 6*s**2, s)), (TransferFunction(150*s**3 + 25, 6*s**3, s), TransferFunction(150*s**3 + 5, 6*s**2, s))))
+    TransferFunctionMatrix(((TransferFunction(25*(6*s**4 + s), 6*s**3, s), TransferFunction(5*(30*s**4 + s), 6*s**2, s)), (TransferFunction(25*(6*s**3 + 1), 6*s**3, s), TransferFunction(5*(30*s**3 + 1), 6*s**2, s))))
     >>> pprint(_, use_unicode=False)  # (2 Inputs -A-> 2 Outputs) -> (2 Inputs -B-> 1 Output) -> (1 Input -C-> 2 Outputs) is equivalent to (2 Inputs -Series Equivalent-> 2 Outputs).
-    [     4              4      ]
-    [150*s  + 25*s  150*s  + 5*s]
-    [-------------  ------------]
-    [        3             2    ]
-    [     6*s           6*s     ]
-    [                           ]
-    [      3              3     ]
-    [ 150*s  + 25    150*s  + 5 ]
-    [ -----------    ---------- ]
-    [        3             2    ]
-    [     6*s           6*s     ]{t}
+    [   /   4    \    /    4    \]
+    [25*\6*s  + s/  5*\30*s  + s/]
+    [-------------  -------------]
+    [       3              2     ]
+    [    6*s            6*s      ]
+    [                            ]
+    [   /   3    \    /    3    \]
+    [25*\6*s  + 1/  5*\30*s  + 1/]
+    [-------------  -------------]
+    [       3              2     ]
+    [    6*s            6*s      ]{t}
     >>> a1 = Matrix([[4, 1], [2, -3]])
     >>> b1 = Matrix([[5, 2], [-3, -3]])
     >>> c1 = Matrix([[2, -4], [0, 1]])
@@ -3455,19 +3455,19 @@ class MIMOParallel(MIMOLinearTimeInvariant):
     [ 2        1   ]      [  1      2    ]      [  s      2    ]
     [s  - 1        ]{t}   [        s  - 1]{t}   [        s  - 1]{t}
     >>> MIMOParallel(tfm_a, tfm_b, tfm_c).doit()
-    TransferFunctionMatrix(((TransferFunction(s**2 + s*(2*s + 2) - 1, s*(s**2 - 1), s), TransferFunction(2*s**2 + 5*s*(s**2 - 1) - 1, s*(s**2 - 1), s)), (TransferFunction(s**2 + s*(s + 2) + 5*s*(s**2 - 1) - 1, s*(s**2 - 1), s), TransferFunction(5*s**2 + 2*s - 3, s**2 - 1, s))))
+    TransferFunctionMatrix(((TransferFunction(s**2 + s*(2*s + 2) - 1, s*(s**2 - 1), s), TransferFunction(2*s**2 + 5*s*(s**2 - 1) - 1, s*(s**2 - 1), s)), (TransferFunction(s**2 + s*(s + 2) + 5*s*(s**2 - 1) - 1, s*(s**2 - 1), s), TransferFunction(2*s + 5*(s**2 - 1) + 2, s**2 - 1, s))))
     >>> pprint(_, use_unicode=False)
     [       2                              2       / 2    \    ]
     [      s  + s*(2*s + 2) - 1         2*s  + 5*s*\s  - 1/ - 1]
     [      --------------------         -----------------------]
-    [             / 2    \                       / 2    \      ]
-    [           s*\s  - 1/                     s*\s  - 1/      ]
+    [             / 2    \                      / 2    \       ]
+    [           s*\s  - 1/                    s*\s  - 1/       ]
     [                                                          ]
-    [ 2                   / 2    \             2               ]
-    [s  + s*(s + 2) + 5*s*\s  - 1/ - 1      5*s  + 2*s - 3     ]
-    [---------------------------------      --------------     ]
-    [              / 2    \                      2             ]
-    [            s*\s  - 1/                     s  - 1         ]{t}
+    [ 2                   / 2    \               / 2    \      ]
+    [s  + s*(s + 2) + 5*s*\s  - 1/ - 1   2*s + 5*\s  - 1/ + 2  ]
+    [---------------------------------   --------------------  ]
+    [             / 2    \                       2             ]
+    [           s*\s  - 1/                      s  - 1         ]{t}
 
     ``MIMOParallel`` can also be used to connect MIMO ``StateSpace`` systems.
 
@@ -4500,13 +4500,13 @@ class MIMOFeedback(MIMOLinearTimeInvariant):
         |    [  -    -----]    [-  -]   |     [  -    -----]
         \    [  1      s  ]{t} [1  1]{t}/     [  1      s  ]{t}
         >>> pprint(F_1.doit(), use_unicode=False)
-        [  -s           s - 1       ]
-        [-------     -----------    ]
-        [6*s - 1     s*(6*s - 1)    ]
-        [                           ]
-        [5*s - 5  (s - 1)*(6*s + 24)]
-        [-------  ------------------]
-        [6*s - 1     s*(6*s - 1)    ]{t}
+        [         -s                  s - 1       ]
+        [       -------            -----------    ]
+        [       6*s - 1            s*(6*s - 1)    ]
+        [                                         ]
+        [-5*(5*s - (6*s - 1))   (s - 1)*(6*s + 24)]
+        [---------------------  ------------------]
+        [       6*s - 1            s*(6*s - 1)    ]{t}
 
         If the user wants the resultant ``TransferFunctionMatrix`` object without
         canceling the common factors then the ``cancel`` kwarg should be passed ``False``.
@@ -4810,11 +4810,11 @@ class TransferFunctionMatrix(MIMOLinearTimeInvariant):
     [-------*-----  ------- + -----]
     [9*s - 9 s + 2  9*s - 9   s + 2]{t}
     >>> tfm_6.doit()
-    TransferFunctionMatrix(((TransferFunction(3*p - 3*a, (s + 2)*(9*s - 9), s), TransferFunction(27*s + (p - a)*(s + 2) - 27, (s + 2)*(9*s - 9), s)),))
+    TransferFunctionMatrix(((TransferFunction(3*(p - a), (s + 2)*(9*s - 9), s), TransferFunction((p - a)*(s + 2) + 3*(9*s - 9), (s + 2)*(9*s - 9), s)),))
     >>> pprint(_, use_unicode=False)
-    [    3*p - 3*a      27*s + (p - a)*(s + 2) - 27]
-    [-----------------  ---------------------------]
-    [(s + 2)*(9*s - 9)       (s + 2)*(9*s - 9)     ]{t}
+    [    3*(p - a)      (p - a)*(s + 2) + 3*(9*s - 9)]
+    [-----------------  -----------------------------]
+    [(s + 2)*(9*s - 9)        (s + 2)*(9*s - 9)      ]{t}
     >>> tf_9 = TransferFunction(1, s, s)
     >>> tf_10 = TransferFunction(1, s**2, s)
     >>> tfm_7 = TransferFunctionMatrix([[Series(tf_9, tf_10), tf_9], [tf_10, Parallel(tf_9, tf_10)]])
@@ -4947,9 +4947,9 @@ class TransferFunctionMatrix(MIMOLinearTimeInvariant):
     ``.rewrite(TransferFunctionMatrix)``.
 
     >>> (-tfm_8 + tfm_10 + tfm_8*tfm_9).doit()
-    TransferFunctionMatrix(((TransferFunction((a + s)*(s + 2)**3 - 3*(s + 2)**2*(s**2 + s + 1) - 9*(s + 2)*(s**2 + s + 1), (s + 2)**3*(s**2 + s + 1), s),), (TransferFunction((p + s)*(-3*p**4 + 9*p - 6), (p + s)**2*(s + 2), s),), (TransferFunction((p - a)*(s + 2)*(s**2 + s + 1)**2 + (a + s)*(s + 2)*(9*s - 9)*(s**2 + s + 1) + (3*a + 3*s)*(9*s - 9)*(s**2 + s + 1), (s + 2)*(9*s - 9)*(s**2 + s + 1)**2, s),)))
+    TransferFunctionMatrix(((TransferFunction((a + s)*(s + 2)**3 - 3*(s + 2)**2*(s**2 + s + 1) - 9*(s + 2)*(s**2 + s + 1), (s + 2)**3*(s**2 + s + 1), s),), (TransferFunction(-3*(p + s)*(p**4 - 3*p + 2), (p + s)**2*(s + 2), s),), (TransferFunction((p - a)*(s + 2)*(s**2 + s + 1)**2 - 3*(-a - s)*(9*s - 9)*(s**2 + s + 1) + (a + s)*(s + 2)*(9*s - 9)*(s**2 + s + 1), (s + 2)*(9*s - 9)*(s**2 + s + 1)**2, s),)))
     >>> (-tfm_12 * -tfm_8 * -tfm_9).rewrite(TransferFunctionMatrix)
-    TransferFunctionMatrix(((TransferFunction(3*(3*p - 3*a)*(p + s)*(s + 2)*(s**2 + s + 1)**2 + 3*(-3*a - 3*s)*(p + s)*(s + 2)*(9*s - 9)*(s**2 + s + 1) + 3*(a + s)*(s + 2)**2*(9*s - 9)*(-p**4 + 3*p - 2)*(s**2 + s + 1), (p + s)*(s + 2)**3*(9*s - 9)*(s**2 + s + 1)**2, s),), (TransferFunction(3*(p - a)*(p + s)*(s + 2)**2*(-p**4 + 3*p - 2)*(s**2 + s + 1) + 3*(3*a + 3*s)*(p + s)**2*(s + 2)*(9*s - 9) + 3*(p + s)*(s + 2)*(9*s - 9)*(-3*p**4 + 9*p - 6)*(s**2 + s + 1), (p + s)**2*(s + 2)**3*(9*s - 9)*(s**2 + s + 1), s),)))
+    TransferFunctionMatrix(((TransferFunction(3*(-3*(a - p)*(p + s)*(s + 2)*(s**2 + s + 1)**2 - 3*(a + s)*(p + s)*(s + 2)*(9*s - 9)*(s**2 + s + 1) + (a + s)*(s + 2)**2*(9*s - 9)*(-p**4 + 3*p - 2)*(s**2 + s + 1)), (p + s)*(s + 2)**3*(9*s - 9)*(s**2 + s + 1)**2, s),), (TransferFunction(3*((p - a)*(p + s)*(s + 2)**2*(-p**4 + 3*p - 2)*(s**2 + s + 1) + 3*(a + s)*(p + s)**2*(s + 2)*(9*s - 9) - 3*(p + s)*(s + 2)*(9*s - 9)*(p**4 - 3*p + 2)*(s**2 + s + 1)), (p + s)**2*(s + 2)**3*(9*s - 9)*(s**2 + s + 1), s),)))
 
     See Also
     ========
@@ -5162,8 +5162,10 @@ class TransferFunctionMatrix(MIMOLinearTimeInvariant):
         return self._expr_mat.shape
 
     def __neg__(self):
-        neg = -self._expr_mat
-        return _to_TFM(neg, self.var, self.sampling_time)
+        # Negate the transfer functions, rather than multiplying their
+        # expression matrix by -1 (which retains a factored numerator).
+        return self.func([[-self[i, j] for j in range(self.shape[1])]
+                          for i in range(self.shape[0])])
 
     @_check_other_MIMO
     def __add__(self, other):
