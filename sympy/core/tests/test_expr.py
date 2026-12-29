@@ -2198,6 +2198,13 @@ def test_round():
         assert S.true not in (eq > 1, eq < 1)
         assert int(eq) == int(.9) == 0
         assert int(-eq) == int(-.9) == 0
+        # issue 31279: truncation toward zero for negative expressions near integers
+    assert int(-3 - pi/10**20) == -3
+    assert int(-3 + pi/10**20) == -2
+    assert int(-1 - pi/10**20) == -1
+    assert int(-1 + pi/10**20) == 0
+    assert int(3 - pi/10**20) == 2
+    assert int(3 + pi/10**20) == 3
 
     # https://github.com/sympy/sympy/issues/28279
     phi = (1+sqrt(5))/2
