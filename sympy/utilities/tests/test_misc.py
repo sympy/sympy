@@ -154,7 +154,7 @@ def test_as_int():
     raises(ValueError, lambda : as_int(S('1.'+'0'*20+'1')))
     assert as_int(True, strict=False) == 1
     assert as_int(2.0, strict=False) == 2
-    assert as_int(Decimal('3'), strict=False) == 3
+    assert as_int(Decimal(3), strict=False) == 3
     raises(ValueError, lambda: as_int(2.5, strict=False))
     raises(ValueError, lambda: as_int(float('inf'), strict=False))
     raises(ValueError, lambda: as_int(float('-inf'), strict=False))
