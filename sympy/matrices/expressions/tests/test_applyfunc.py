@@ -7,6 +7,7 @@ from sympy.functions.elementary.trigonometric import sin
 from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions.matexpr import MatrixSymbol
 from sympy.matrices.expressions.matmul import MatMul
+from sympy.matrices.expressions.transpose import Transpose
 from sympy.simplify.simplify import simplify
 
 
@@ -128,3 +129,11 @@ def test_derivative_keeps_function_argument():
     assert dexpr[0, 0, 0, 0] == exp(X[0, 0] + 1)
     assert dexpr[1, 2, 1, 2] == exp(X[1, 2] + 1)
     assert dexpr[0, 0, 0, 1] == 0
+
+
+def test_applyfunc_doit_deep():
+    expr = ElementwiseApplyFunction(exp, Transpose(Transpose(X)))
+    res = expr.doit()
+    assert res.expr == X
+    assert res.dummy_eq(ElementwiseApplyFunction(exp, X))
+    assert expr.doit(deep=False) == expr

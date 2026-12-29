@@ -109,7 +109,7 @@ class ElementwiseApplyFunction(MatrixExpr):
                 expr.expr
             ).doit(**hints)
         else:
-            return self
+            return self.func(self.function, expr)
 
     def _entry(self, i, j, **kwargs):
         return self.function(self.expr._entry(i, j, **kwargs))
