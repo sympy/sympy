@@ -557,6 +557,13 @@ def test_slow_examples_factorable():
 def test_Riccati_special_minus2():
     _ode_solver_test(_get_examples_ode_sol_riccati)
 
+    d = Symbol('d')
+    eq = a*f(x).diff(x) + b*f(x)**2 + c*f(x)/x + d/x**2
+    mu = sqrt(4*b*d - (a - c)**2)
+    sol = dsolve(eq, f(x), hint='Riccati_special_minus2')
+    assert sol == Eq(f(x), (a - c - mu*tan(C1 + mu*log(x)/(2*a)))/(2*b*x))
+    assert checkodesol(eq, sol, order=1) == (True, 0)
+
 
 @slow
 def test_1st_rational_riccati():
@@ -565,6 +572,14 @@ def test_1st_rational_riccati():
 
 def test_Bernoulli():
     _ode_solver_test(_get_examples_ode_sol_bernoulli)
+
+    n = Symbol('n')
+    P, Q = map(Function, ('P', 'Q'))
+    eq = f(x).diff(x) + P(x)*f(x) - Q(x)*f(x)**n
+    p = Integral(P(x), x)
+    q = Integral(Q(x)*exp(-p*(n - 1)), x)
+    assert dsolve(eq, f(x), hint='Bernoulli_Integral') == Eq(
+        f(x), ((C1 - n*q + q)*exp((n - 1)*p))**(-1/(n - 1)))
 
 
 def test_1st_linear():

@@ -530,17 +530,17 @@ def dsolve(eq, func=None, hint="default", simplify=True,
     Examples
     ========
 
-    >>> from sympy import Function, dsolve, Eq, Derivative, sin, cos, symbols
+    >>> from sympy import Function, dsolve, Eq, Derivative, sin, symbols
     >>> from sympy.abc import x
     >>> f = Function('f')
     >>> dsolve(Derivative(f(x), x, x) + 9*f(x), f(x))
     Eq(f(x), C1*sin(3*x) + C2*cos(3*x))
 
-    >>> eq = sin(x)*cos(f(x)) + cos(x)*sin(f(x))*f(x).diff(x)
+    >>> eq = 2*x*f(x)*f(x).diff(x) + f(x)**2 - 1
     >>> dsolve(eq, hint='1st_exact')
-    [Eq(f(x), 2*pi - acos(C1/cos(x))), Eq(f(x), acos(C1/cos(x)))]
+    [Eq(f(x), -sqrt(C1/x + 1)), Eq(f(x), sqrt(C1/x + 1))]
     >>> dsolve(eq, hint='almost_linear')
-    [Eq(f(x), 2*pi - acos(C1/cos(x))), Eq(f(x), acos(C1/cos(x)))]
+    [Eq(f(x), -sqrt(C1/x + 1)), Eq(f(x), sqrt(C1/x + 1))]
     >>> t = symbols('t')
     >>> x, y = symbols('x, y', cls=Function)
     >>> eq = (Eq(Derivative(x(t),t), 12*t*x(t) + 8*y(t)), Eq(Derivative(y(t),t), 21*x(t) + 7*t*y(t)))
@@ -1658,36 +1658,17 @@ def odesimp(ode, eq, func, hint):
     Examples
     ========
 
-    >>> from sympy import sin, symbols, dsolve, pprint, Function
+    >>> from sympy import symbols, dsolve, Function
     >>> from sympy.solvers.ode.ode import odesimp
     >>> x = symbols('x')
     >>> f = Function('f')
 
-    >>> ode = x*f(x).diff(x) - f(x) - x*sin(f(x)/x)
-    >>> eq = dsolve(ode, f(x),
-    ... hint='1st_homogeneous_coeff_subs_indep_div_dep_Integral',
-    ... simplify=False)
-    >>> pprint(eq, wrap_line=False)
-                            x
-                           ----
-                           f(x)
-                             /
-                            |
-                            |   /        1   \
-                            |  -|u1 + -------|
-                            |   |        /1 \|
-                            |   |     sin|--||
-                            |   \        \u1//
-    log(f(x)) = log(C1) +   |  ---------------- d(u1)
-                            |          2
-                            |        u1
-                            |
-                           /
-
-    >>> pprint(odesimp(ode, eq, f(x),
-    ... hint='1st_homogeneous_coeff_subs_indep_div_dep'
-    ... ))
-    f(x) = 2*x*atan(C1*x)
+    >>> ode = f(x).diff(x) - x*f(x)**2
+    >>> eq = dsolve(ode, f(x), hint='separable_Integral', simplify=False)
+    >>> eq
+    Eq(Integral(_y**(-2), (_y, f(x))), C1 + Integral(x, x))
+    >>> odesimp(ode, eq, f(x), hint='separable')
+    Eq(f(x), -2/(C1 + x**2))
     """
     x = func.args[0]
     f = func.func
@@ -1826,9 +1807,9 @@ def ode_sol_simplicity(sol, func, trysolving=True):
     such as ``min(listofsolutions, key=lambda i: ode_sol_simplicity(i,
     f(x)))``.
 
-    >>> from sympy import symbols, Function, Eq, tan, Integral
+    >>> from sympy import symbols, Function, Eq, Integral
     >>> from sympy.solvers.ode.ode import ode_sol_simplicity
-    >>> x, C1, C2 = symbols('x, C1, C2')
+    >>> x, C1 = symbols('x, C1')
     >>> f = Function('f')
 
     >>> ode_sol_simplicity(Eq(f(x), C1*x**2), f(x))
@@ -1837,12 +1818,16 @@ def ode_sol_simplicity(sol, func, trysolving=True):
     -1
     >>> ode_sol_simplicity(Eq(f(x), C1*Integral(2*x, x)), f(x))
     oo
-    >>> eq1 = Eq(f(x)/tan(f(x)/(2*x)), C1)
-    >>> eq2 = Eq(f(x)/tan(f(x)/(2*x) + f(x)), C2)
+    >>> eq1 = Eq(f(x)**5 + f(x), C1 + x)
+    >>> eq2 = Eq(2*f(x)**5 + 2*f(x), 2*C1 + 2*x)
     >>> [ode_sol_simplicity(eq, f(x)) for eq in [eq1, eq2]]
-    [28, 35]
-    >>> min([eq1, eq2], key=lambda i: ode_sol_simplicity(i, f(x)))
-    Eq(f(x)/tan(f(x)/(2*x)), C1)
+    [26, 34]
+
+    Since neither equation could be solved explicitly, there is no need
+    to try solving them again when choosing the simpler one.
+
+    >>> min([eq1, eq2], key=lambda i: ode_sol_simplicity(i, f(x), trysolving=False))
+    Eq(f(x)**5 + f(x), C1 + x)
 
     """
     # TODO: if two solutions are solved for f(x), we still want to be
