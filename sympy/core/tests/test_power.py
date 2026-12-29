@@ -4,7 +4,7 @@ import pytest
 
 from sympy.core import (
     Basic, Rational, Symbol, S, Float, Integer, Mul, Number, Pow,
-    Expr, I, nan, pi, symbols, oo, zoo, N)
+    Expr, I, nan, pi, symbols, oo, zoo, N, Mod)
 from sympy.core.parameters import global_parameters
 from sympy.core.tests.test_evalf import NS
 from sympy.core.function import expand_multinomial
@@ -690,3 +690,13 @@ def test_issue_28219():
     assert Pow(S.Zero, -1, evaluate=False).as_real_imag() == (S.NaN, S.NaN)
     x = Symbol('x', real=True)
     assert Pow(x, -1, evaluate=False).as_real_imag() == (1/x, S.Zero)
+
+
+def test_mod_power_symbolic_modulus():
+    n = symbols('n', integer=True, positive=True)
+    exp = Pow(2, 3, evaluate=False)
+    expr = Pow(2, exp, evaluate=False)
+
+    result = Mod(expr, n)
+
+    assert result == Mod(expr, n, evaluate=False)
