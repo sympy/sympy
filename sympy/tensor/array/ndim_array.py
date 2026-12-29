@@ -630,6 +630,8 @@ class NDimArray(Printable):
         expected_shape = tuple(len(i) for i in sl_factors if isinstance(i, list))
         if value.shape != expected_shape:
             raise ValueError("array shape mismatch")
+        if value is self:
+            value = type(self)(value)
         other_factors = [range(len(i)) if isinstance(i, list) else (None,) for i in sl_factors]
         pairs = (
             (target_i, tuple(o for o in raw_other if o is not None))

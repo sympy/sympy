@@ -394,6 +394,12 @@ def test_mutable_slice_assignment_and_sparse_zero_cleanup():
         vec = cls([1, 2, 3, 4])
         vec[0:4:2] = [8, 9]
         assert vec.tolist() == [8, 2, 9, 4]
+        self_vec = cls([0, 2, 3])
+        self_vec[::-1] = self_vec
+        assert self_vec.tolist() == [3, 2, 0]
+        self_mat = cls([[0, 2], [3, 4]])
+        self_mat[::-1, ::-1] = self_mat
+        assert self_mat.tolist() == [[4, 3], [2, 0]]
         raises(ValueError, lambda vec=vec: vec.__setitem__(slice(0, 2), [1, 2, 3]))
         raises(ValueError, lambda cls=cls: cls([], (0,)).__setitem__(-1, 5))
 
