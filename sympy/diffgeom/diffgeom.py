@@ -1380,7 +1380,7 @@ class TensorProduct(Expr):
     def __call__(self, *fields):
         """Apply on a list of fields.
 
-        If the number of input fields supplied is not equal to the order of
+        If the number of input fields supplied is less than the order of
         the tensor product field, the list of arguments is padded with ``None``'s.
 
         The list of arguments is divided in sublists depending on the order of
@@ -1391,7 +1391,9 @@ class TensorProduct(Expr):
         """
         tot_order = covariant_order(self) + contravariant_order(self)
         tot_args = len(fields)
-        if tot_args != tot_order:
+        if tot_args > tot_order:
+            raise ValueError(f"Expected at most {tot_order} fields, got {tot_args}.")
+        if tot_args < tot_order:
             fields = list(fields) + [None]*(tot_order - tot_args)
         orders = [covariant_order(f) + contravariant_order(f) for f in self._args]
         indices = [sum(orders[:i + 1]) for i in range(len(orders) - 1)]
