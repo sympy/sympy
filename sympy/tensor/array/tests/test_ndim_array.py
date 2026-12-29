@@ -166,4 +166,3 @@ def test_sparse_dense_conversion_and_edge_cases():
     assert ImmutableSparseNDimArray([10, 20, 30])[-1] == 30
     raises(ValueError, lambda: ImmutableSparseNDimArray([], (0,))[-1])
     assert MutableDenseNDimArray([[1, 2]])[0, 0] / 2 == Rational(1, 2)
-

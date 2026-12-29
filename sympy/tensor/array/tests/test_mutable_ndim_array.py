@@ -411,4 +411,3 @@ def test_mutable_slice_assignment_and_sparse_zero_cleanup():
     assert ms._sparse_array == {}
     assert -1 not in ms._sparse_array
     assert MutableSparseNDimArray.zeros() == MutableSparseNDimArray(0)
-

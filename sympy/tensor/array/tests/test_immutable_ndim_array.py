@@ -471,4 +471,3 @@ def test_sparse_zeros_subs_and_reshape():
     raises(ValueError, lambda: ImmutableSparseNDimArray([1, 2]).reshape(3, 3))
     assert ImmutableSparseNDimArray([5]).reshape() == ImmutableSparseNDimArray(5)
     assert ImmutableDenseNDimArray([5]).reshape() == ImmutableDenseNDimArray(5)
-
