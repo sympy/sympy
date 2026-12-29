@@ -223,19 +223,21 @@ class BlockMatrix(MatrixExpr):
                 # Block triangular: the inverse exists exactly when both
                 # diagonal blocks are invertible, so a diagonal block that is
                 # known to be singular makes the whole matrix singular.
-                if (ask(Q.invertible(A)) is False or
-                        ask(Q.invertible(D)) is False):
+                a = ask(Q.invertible(A))
+                d = ask(Q.invertible(D))
+                if a is False or d is False:
                     raise NonInvertibleMatrixError(
                         'Matrix det == 0; not invertible.')
-                if not (ask(Q.invertible(A)) and ask(Q.invertible(D))):
+                if not (a and d):
                     return Inverse(self)
+                AI, DI = A.I, D.I
                 if C.is_ZeroMatrix:
                     # Block upper triangular
-                    return BlockMatrix([[A.I, -A.I*B*D.I],
-                                        [ZeroMatrix(D.shape[0], A.shape[1]), D.I]])
+                    return BlockMatrix([[AI, -AI*B*DI],
+                                        [ZeroMatrix(D.shape[0], A.shape[1]), DI]])
                 # Block lower triangular
-                return BlockMatrix([[A.I, ZeroMatrix(A.shape[0], D.shape[1])],
-                                    [-D.I*C*A.I, D.I]])
+                return BlockMatrix([[AI, ZeroMatrix(A.shape[0], D.shape[1])],
+                                    [-DI*C*AI, DI]])
         return Inverse(self)
 
     def _eval_as_real_imag(self):
