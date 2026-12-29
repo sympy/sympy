@@ -561,8 +561,11 @@ def as_int(n: SupportsIndex | SupportsInt, strict: bool = True) -> int:
     else:
         try:
             result = int(n)
-        except TypeError:
-            raise ValueError('%s is not an integer' % (n,))
-        if n - result: # type: ignore
+            # Keep subtraction inside try so objects with __int__ but no __sub__
+            # raise ValueError instead of TypeError, and catch OverflowError for
+            # infinities (float/Decimal).
+            if n - result: # type: ignore
+                raise ValueError('%s is not an integer' % (n,))
+        except (TypeError, OverflowError):
             raise ValueError('%s is not an integer' % (n,))
         return result

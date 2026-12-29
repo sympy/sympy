@@ -1,5 +1,6 @@
 from __future__ import annotations
 from textwrap import dedent
+from decimal import Decimal
 import sys
 from subprocess import Popen, PIPE
 import os
@@ -152,6 +153,21 @@ def test_as_int():
     raises(ValueError, lambda : as_int(1e23))
     raises(ValueError, lambda : as_int(S('1.'+'0'*20+'1')))
     assert as_int(True, strict=False) == 1
+    assert as_int(2.0, strict=False) == 2
+    assert as_int(Decimal('3'), strict=False) == 3
+    raises(ValueError, lambda: as_int(2.5, strict=False))
+    raises(ValueError, lambda: as_int(float('inf'), strict=False))
+    raises(ValueError, lambda: as_int(float('-inf'), strict=False))
+    raises(ValueError, lambda: as_int(float('nan'), strict=False))
+    raises(ValueError, lambda: as_int(Decimal('Infinity'), strict=False))
+    raises(ValueError, lambda: as_int(Decimal('-Infinity'), strict=False))
+    raises(ValueError, lambda: as_int(Decimal('NaN'), strict=False))
+
+    class IntOnly:
+        def __int__(self):
+            return 7
+
+    raises(ValueError, lambda: as_int(IntOnly(), strict=False))
 
 def test_deprecated_find_executable():
     with warns_deprecated_sympy():
