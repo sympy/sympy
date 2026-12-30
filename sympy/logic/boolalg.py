@@ -2071,9 +2071,8 @@ def is_literal(expr):
         return is_literal(expr.args[0])
     elif expr in (True, False) or isinstance(expr, AppliedPredicate) or expr.is_Atom:
         return True
-    elif not isinstance(expr, BooleanFunction) and all(
-            (isinstance(expr, AppliedPredicate) or a.is_Atom) for a in expr.args):
-        return True
+    elif not isinstance(expr, BooleanFunction):
+      return isinstance(expr, Boolean) or all(a.is_Atom for a in expr.args)
     return False
 
 
