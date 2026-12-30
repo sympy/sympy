@@ -10,7 +10,7 @@ import cmath
 
 from sympy.testing.pytest import raises, warns_deprecated_sympy
 from sympy.concrete.summations import Sum
-from sympy.core.function import (Function, Lambda, diff)
+from sympy.core.function import (Function, Lambda, Subs, diff)
 from sympy.core.numbers import (E, Float, I, Rational, all_close, oo, pi)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
@@ -2133,6 +2133,22 @@ def test_issue_13881():
     arr2 = numpy.array([[14],[28],[42]])
 
     assert numpy.array_equal(f(arr1), arr2)
+
+
+def test_lambdify_cse_bound_variables():
+    i, j, n = symbols('i j n', integer=True)
+    a = IndexedBase('a')
+    p = a[i] + 1
+    s = Sum(p**2 + p**3, (i, 0, n - 1))
+    assert lambdify((a, n), s, 'math', cse=True)([1, 2], 2) == 48
+
+    p = i + j + 1
+    s = Sum(p**2 + p**3, (j, 1, i), (i, 1, 2))
+    assert lambdify([], s, 'math', cse=True)() == s.doit() == 266
+
+    p = x**2 + 1
+    s = Subs(p**2 + p**3, x**2, 1)
+    assert lambdify(x, s, 'math', cse=True)(2) == 12
 
 
 def test_23536_lambdify_cse_dummy():

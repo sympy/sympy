@@ -855,7 +855,7 @@ def pde_separate(eq, fun, sep, strategy='mul'):
     # Divide by terms when doing multiplicative separation
     if not do_add:
         eq = 0
-        for i in result.args:
+        for i in Add.make_args(result):
             eq += i/functions
         result = eq
 
@@ -920,7 +920,7 @@ def _separate(eq, dep, others):
     # FIRST PASS
     # Extract derivatives depending our separable variable...
     terms = set()
-    for term in eq.args:
+    for term in Add.make_args(eq):
         if term.is_Mul:
             for i in term.args:
                 if i.is_Derivative and not i.has(*others):
@@ -939,13 +939,13 @@ def _separate(eq, dep, others):
     # FIXME: Find lcm() of all the divisors and divide with it, instead of
     # current hack :(
     # https://github.com/sympy/sympy/issues/4597
-    if len(div) > 0:
+    if div and Add(*(1/i for i in div)) != 0:
         # double sum required or some tests will fail
-        eq = Add(*[simplify(Add(*[term/i for i in div])) for term in eq.args])
+        eq = Add(*[simplify(Add(*[term/i for i in div])) for term in Add.make_args(eq)])
     # SECOND PASS - separate the derivatives
     div = set()
     lhs = rhs = 0
-    for term in eq.args:
+    for term in Add.make_args(eq):
         # Check, whether we have already term with independent variable...
         if not term.has(*others):
             lhs += term
@@ -959,7 +959,7 @@ def _separate(eq, dep, others):
         div.add(sep)
         rhs -= term.expand()
     # Do the division
-    fulldiv = reduce(operator.add, div)
+    fulldiv = reduce(operator.add, div) if div else S.One
     lhs = simplify(lhs/fulldiv).expand()
     rhs = simplify(rhs/fulldiv).expand()
     # ...and check whether we were successful :)

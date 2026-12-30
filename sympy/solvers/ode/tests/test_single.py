@@ -1801,8 +1801,8 @@ def _get_examples_ode_sol_separable():
 
     'separable_21': {
         'eq': f(x)*diff(f(x), x) + x - 3*x*f(x)**2,
-        'sol': [Eq(f(x), -sqrt(3)*sqrt(C1*exp(3*x**2) + 1)/3),
-        Eq(f(x), sqrt(3)*sqrt(C1*exp(3*x**2) + 1)/3)],
+        'sol': [Eq(f(x), -sqrt(C1*exp(3*x**2) + 3)/3),
+        Eq(f(x), sqrt(C1*exp(3*x**2) + 3)/3)],
     },
 
     'separable_22': {

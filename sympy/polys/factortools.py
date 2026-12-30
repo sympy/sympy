@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from sympy.external.gmpy import GROUND_TYPES
 
+from sympy.core.intfunc import integer_log
 from sympy.core.random import _randint
 
 from sympy.polys.galoistools import (
@@ -309,7 +310,9 @@ def dup_zz_hensel_lift(p, f, f_list, l, K):
 
     m = p
     k = r // 2
-    d = int(_ceil(_log2(l)))
+    if l < 1:
+        raise ValueError("l must be positive")
+    d = int(l - 1).bit_length()
 
     g = gf_from_int_poly([lc], p)
 
@@ -377,7 +380,7 @@ def dup_zz_zassenhaus(f, K):
             break
     p, fsqf = min(a, key=lambda x: len(x[1]))
 
-    l = int(_ceil(_log(2*B + 1, p)))
+    l = integer_log(2*B, int(p))[0] + 1
 
     modular = [gf_to_int_poly(ff, p) for ff in fsqf]
 

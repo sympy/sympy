@@ -253,13 +253,17 @@ def _(expr):
     allargs_prime = allargs(x, Q.prime(x), expr)
     return Implies(allargs_prime, ~Q.prime(expr))
 
-@class_fact_registry.register(Mul)
+
+@class_fact_registry.multiregister(Mul)
 def _(expr):
-    # General Case: Odd number of imaginary args implies mul is imaginary(To be implemented)
-    allargs_imag_or_real = allargs(x, Q.imaginary(x) | Q.real(x), expr)
-    allargs_not_zero = allargs(x, ~Q.zero(x), expr)
-    onearg_imaginary = exactlyonearg(x, Q.imaginary(x), expr)
-    return Implies(allargs_imag_or_real & allargs_not_zero, Implies(onearg_imaginary, Q.imaginary(expr)))
+    args = expr.args
+    real = [Q.real(a) & ~Q.imaginary(a) for a in args]
+    not_zero = ~Q.zero(expr)
+    imaginary = Q.imaginary(expr)
+    return [
+        And(Q.imaginary(a), not_zero, *real[:i], *real[i+1:]) >> imaginary
+        for i, a in enumerate(args)
+    ]
 
 @class_fact_registry.register(Mul)
 def _(expr):

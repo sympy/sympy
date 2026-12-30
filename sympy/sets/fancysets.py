@@ -2,8 +2,9 @@ from __future__ import annotations
 from functools import reduce
 from itertools import product
 
-from sympy.assumptions import Q
+from sympy.assumptions import Q, global_assumptions
 from sympy.core.basic import Basic
+from sympy.core.cache import cacheit
 from sympy.core.containers import Tuple
 from sympy.core.expr import Expr
 from sympy.core.function import Lambda
@@ -639,17 +640,11 @@ class Range(Set):
             dif = stop - start
             n = dif/step
             if n.is_Rational:
-                if dif == 0:
+                n = ceiling(n)
+                if n <= 0:
                     null = True
-                else:  # (x, x + 5, 2) or (x, 3*x, x)
-                    n = floor(n)
+                else:
                     end = start + n*step
-                    if dif.is_Rational:  # (x, x + 5, 2)
-                        if (end - stop).is_negative:
-                            end += step
-                    else:  # (x, 3*x, x)
-                        if (end/stop - 1).is_negative:
-                            end += step
             elif n.is_extended_negative:
                 null = True
             else:
@@ -806,14 +801,25 @@ class Range(Set):
         # this only distinguishes between definite null range
         # and non-null/unknown null; getting True doesn't mean
         # that it actually is not null
-        assumptions = [
-            Q.finite(a) for a in (self.start, self.stop)
-            if a.is_infinite is not True]
-        assumptions = And(*assumptions) if assumptions else None
-        b = is_eq(self.start, self.stop, assumptions=assumptions)
+        b = self._is_null(self.start, self.stop, frozenset(global_assumptions))
         if b is None:
             raise ValueError('cannot tell if Range is null or not')
         return not bool(b)
+
+    @staticmethod
+    @cacheit
+    def _is_null(start, stop, context):
+        # The context is part of the cache key because is_eq can consult
+        # global assumptions. Try the old assumptions system first when
+        # we already know whether the endpoints are finite.
+        if not context and all(a.is_finite is True or a.is_infinite is True
+                               for a in (start, stop)):
+            b = is_eq(start, stop)
+            if b is not None:
+                return b
+        facts = [Q.finite(a) for a in (start, stop) if a.is_infinite is not True]
+        assumptions = And(*facts) if facts else None
+        return is_eq(start, stop, assumptions=assumptions)
 
     def __getitem__(self, i):
         ooslice = "cannot slice from the end with an infinite value"

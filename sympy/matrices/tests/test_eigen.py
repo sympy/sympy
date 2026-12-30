@@ -6,13 +6,13 @@ from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import (cos, sin)
-from sympy.matrices import eye, Matrix
+from sympy.matrices import eye, Matrix, SparseMatrix
 from sympy.core.singleton import S
 from sympy.testing.pytest import raises, XFAIL
 from sympy.matrices.exceptions import NonSquareMatrixError, MatrixError
 from sympy.matrices.expressions.fourier import DFT
 from sympy.simplify.simplify import simplify
-from sympy.matrices.immutable import ImmutableMatrix
+from sympy.matrices.immutable import ImmutableMatrix, ImmutableSparseMatrix
 from sympy.testing.pytest import slow
 from sympy.testing.matrices import allclose
 from sympy import expand
@@ -219,6 +219,19 @@ def test_eigenvals():
     # XXX Used dry-run test because arbitrary symbol that appears in
     # CRootOf may not be unique.
     assert m.eigenvals()
+
+    x = Symbol('x')
+    M_trig = Matrix([[sin(x)**2, 0], [0, 1 - cos(x)**2]])
+    assert M_trig.eigenvals(simplify=True) == {sin(x)**2: 2}
+    assert M_trig.eigenvals(simplify=True, multiple=True) == [sin(x)**2, sin(x)**2]
+    assert M_trig.eigenvals(simplify=simplify) == {sin(x)**2: 2}
+
+    M_trig3 = Matrix([
+        [sin(x)**2, 0, 0],
+        [0, 1 - cos(x)**2, 0],
+        [0, 0, 1 - cos(x)**2]])
+    assert M_trig3.eigenvals(simplify=True) == {sin(x)**2: 3}
+    assert M_trig3.eigenvals(simplify=True, multiple=True) == [sin(x)**2]*3
 
 
 @slow
@@ -507,6 +520,17 @@ def test_jordan_form():
     A = Matrix([[-3, 1, 2], [1, -1, 0], [1, 0, -2]])
     P, J = A.jordan_form()
     assert (P * J * P.inv()).applyfunc(nsimplify) == A
+
+
+def test_jordan_form_float_atoms():
+    for cls in (Matrix, ImmutableMatrix, SparseMatrix, ImmutableSparseMatrix):
+        A = cls([[Float('0.5'), Float('0.5') + Float('0.25')*sqrt(2)],
+                 [0, Float('0.5')]])
+        P, J = A.jordan_form()
+        assert type(P) is type(A)
+        assert type(J) is type(A)
+        assert allclose(P*J, A*P)
+        assert J == cls([[Float('0.5'), Float(1)], [0, Float('0.5')]])
 
 
 def test_singular_values():

@@ -152,7 +152,7 @@ def test_positive_definite():
     assert _ask_recursive(Q.positive_definite(X**3), Q.positive_definite(X)) is True
     assert _ask_recursive(Q.positive_definite(X*Z*X),
             Q.positive_definite(X) & Q.positive_definite(Z)) is True
-    assert _ask_recursive(Q.positive_definite(X), Q.orthogonal(X)) is True
+    assert _ask_recursive(Q.positive_definite(X), Q.orthogonal(X)) is None
     assert _ask_recursive(Q.positive_definite(Y.T*X*Y),
             Q.positive_definite(X) & Q.fullrank(Y)) is True
     assert _ask_recursive(Q.positive_definite(Y.T*X*Y), Q.positive_definite(X)) is None

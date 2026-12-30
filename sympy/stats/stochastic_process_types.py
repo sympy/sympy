@@ -479,8 +479,8 @@ class MarkovProcess(StochasticProcess):
         # if given condition is None, then there is no need to work out
         # state_space from random variables
         if given_condition is not None:
-            rand_var = list(given_condition.atoms(RandomSymbol) -
-                        given_condition.atoms(RandomIndexedSymbol))
+            rand_var = [a for a in given_condition.atoms(RandomSymbol)
+                        if not isinstance(a, RandomIndexedSymbol)]
             if len(rand_var) == 1:
                 state_index = rand_var[0].pspace.set
 

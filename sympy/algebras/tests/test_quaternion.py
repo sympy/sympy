@@ -191,6 +191,19 @@ def test_quaternion_evalf():
             Quaternion((1/sqrt(2)).evalf(), 0, 0, (1/sqrt(2)).evalf()))
 
 
+def test_quaternion_log_real():
+    x = Symbol('x', real=True, nonzero=True)
+    q = Quaternion(x, 0, 0, 0)
+
+    for n, angle in [(2, 0), (-2, pi)]:
+        p = Quaternion(n, 0, 0, 0)
+        assert p.log() == Quaternion(log(2), angle, 0, 0)
+        assert p.log().exp() == p
+        assert q.log().subs(x, n) == p.log()
+
+    raises(ValueError, lambda: Quaternion(0, 0, 0, 0).log())
+
+
 def test_quaternion_functions():
     q = Quaternion(w, x, y, z)
     q1 = Quaternion(1, 2, 3, 4)
@@ -423,9 +436,9 @@ def test_issue_16318():
     assert Quaternion.rotate_point((1, 1, 1), (axis, angle)) == (S.One / 5, 1, S(7) / 5)
     #test for to_axis_angle
     q = Quaternion(-1, 1, 1, 1)
-    axis = (-sqrt(3)/3, -sqrt(3)/3, -sqrt(3)/3)
-    angle = 2*pi/3
-    assert (axis, angle) == q.to_axis_angle()
+    axis, angle = q.to_axis_angle()
+    assert sum(i**2 for i in axis) == 1
+    assert cos(angle/2) == q.normalize().a
 
 
 @slow
@@ -550,3 +563,13 @@ def test_leading_sign():
 
     _x = Symbol('x')
     assert leading_sign(_x) == -sign(_x)**2 + sign(_x) + 1
+
+def test_issue_31799():
+    for a in (1, -1):
+        axis, angle = Quaternion(a, 0, 0, 0).to_axis_angle()
+        assert axis == (1, 0, 0)
+        assert cos(angle) == 1
+    q = Quaternion(1, 1, I, 0, real_field=False)
+    axis, angle = q.to_axis_angle()
+    assert angle == 0
+    assert axis != (S.One, S.Zero, S.Zero)

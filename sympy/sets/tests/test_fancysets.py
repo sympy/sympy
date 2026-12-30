@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from sympy.assumptions import Q, assuming
 from sympy.core.expr import unchanged
 from sympy.sets.contains import Contains
 from sympy.sets.fancysets import (ImageSet, Range, normalize_theta_set,
@@ -567,6 +568,17 @@ def test_range_is_finite_set():
     assert Range(oo, n).is_finite_set is True
 
 
+def test_Range_global_assumptions():
+    i, j = symbols('i j', integer=True)
+    r = Range(i, j)
+    raises(ValueError, lambda: bool(r))
+    with assuming(Q.zero(i - j)):
+        assert not r
+    with assuming(Q.nonzero(i - j)):
+        assert r
+    raises(ValueError, lambda: bool(r))
+
+
 def test_Range_is_iterable():
     assert Range(-100, 100).is_iterable is True
     assert Range(2, oo).is_iterable is False
@@ -973,6 +985,35 @@ def test_symbolic_Range():
 
     m = Symbol('m', integer=True, positive=True, even=True)
     assert Range(n, n+m, 2).size == m/2
+
+
+def test_Range_symbolic_step_canonicalization():
+    x = Symbol('x', integer=True)
+    assert Range(x, x - 5, -2) == Range(x, x - 6, -2)
+    assert Range(x, x - 5, -2).size == 3
+    assert (x - 4) in Range(x, x - 5, -2)
+    assert list(Range(x, x - 5, -2).subs(x, 3)) == list(range(3, -2, -2))
+
+    assert Range(x, x - 2, -3) == Range(x, x - 3, -3)
+    assert Range(x, x - 2, -3).size == 1
+    assert list(Range(x, x - 2, -3).subs(x, 5)) == [5]
+
+    assert Range(x, x - 5, 2) == Range(0, 0, 1)
+    assert Range(x, x - 5, 2).is_empty is True
+    assert Range(x + 5, x, -2) == Range(x + 5, x - 1, -2)
+    assert Range(x + 5, x, -2).size == 3
+
+    p = Symbol('p', integer=True, positive=True)
+    assert Range(8*p, 3*p, -2*p) == Range(8*p, 2*p, -2*p)
+    assert Range(-3*p, 0, 2*p) == Range(-3*p, p, 2*p)
+    assert Range(3*p, 0, -2*p) == Range(3*p, -p, -2*p)
+    assert Range(-p, -3*p, p) == Range(0, 0, 1)
+    assert Range(-p, -3*p, p).is_empty is True
+
+    n, m = symbols('n m', integer=True)
+    assert Range(n, m + n - 3, -3).subs(m, 1) == Range(n, n - 3, -3)
+    assert Range(x, x + 2*m, 2).subs(m, 3) == Range(x, x + 6, 2)
+    assert Range(x, x + 2*m + 1, 2).subs(m, -1) == Range(0, 0, 1)
 
 
 def test_issue_18400():

@@ -116,6 +116,11 @@ def test_FreeGroupElm_eliminate_word():
     assert w3.eliminate_word(x, y*z) == y*z*y*z*y**3*z**-1
     assert (y**-3).eliminate_word(y, x**-1*z**-1) == z*x*z*x*z*x
     raises(ValueError, lambda: w.eliminate_word(F.identity, x))
+
+    assert (x**-1*y*x).eliminate_word(x, y) == y
+    assert (x*y*x**-1).eliminate_word(x, y, inverse=False) == y**2*x**-1
+    assert (x*y*x*y*x).eliminate_word(x*y*x, z) == z*y*x
+    assert (x*y*x**-1).eliminate_word(y, inverse=False) == F.identity
     #assert w3.eliminate_word(x, y*x) == y*x*y*x**2*y*x*y*x*y*x*z**3
     #assert w3.eliminate_word(x, x*y) == x*y*x**2*y*x*y*x*y*x*y*z**3
 
@@ -125,6 +130,37 @@ def test_FreeGroupElm_array_form():
     assert (x**2*z*y*x**-2).array_form == \
         ((Symbol('x'), 2), (Symbol('z'), 1), (Symbol('y'), 1), (Symbol('x'), -2))
     assert (x**-2*y**-1).array_form == ((Symbol('x'), -2), (Symbol('y'), -1))
+
+
+def test_FreeGroupElm_subword():
+    w = x**1000000*y**-1000000*z**3
+    assert w.subword(999999, 1000002) == x*y**-2
+    assert w.subword(1999999, 2000002) == y**-1*z**2
+    assert w.subword(-2, 1, strict=False) == x
+    assert w.subword(2000001, 2000005, strict=False) == z**2
+    assert w.subword(1, 1) == F.identity
+    raises(ValueError, lambda: w.subword(-1, 1))
+    raises(ValueError, lambda: w.subword(0, len(w) + 1))
+
+
+def test_FreeGroupElm_subword_index():
+    w = x**1000000*y**-1000000*z**3
+    assert w.subword_index(x*y**-2) == 999999
+    assert w.subword_index(y**-2, 1000001) == 1000001
+    assert w.subword_index(y**-1*z**2) == 1999999
+    assert w.subword_index(x*y**-1000000*z) == 999999
+    assert w.subword_index(F.identity, len(w)) == len(w)
+    raises(ValueError, lambda: w.subword_index(y))
+    raises(ValueError, lambda: w.subword_index(x*y**-2, 1000000))
+    raises(ValueError, lambda: w.subword_index(x*y**-999999*z))
+
+    w = x**2*y*x**3*y**-1*z
+    assert w.subword_index(x) == 0
+    assert w.subword_index(x, 2) == 3
+    assert w.subword_index(x**2*y) == 0
+    assert w.subword_index(x**2*y**-1) == 4
+    assert w.subword_index(x, -3) == -3
+    assert w.subword_index(z, -1) == len(w) - 1
 
 
 def test_FreeGroupElm_letter_form():
