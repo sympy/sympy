@@ -2151,6 +2151,12 @@ def test_categories():
         r" & C " + "\n" \
         r"\end{array}" + "\n"
 
+    assert latex(grid, symbol_names={Symbol("A"): r"\mathcal{A}"}) == \
+        r"\begin{array}{cc}" + "\n" \
+        r"\mathcal{A} & B \\" + "\n" \
+        r" & C " + "\n" \
+        r"\end{array}" + "\n"
+
 
 def test_Modules():
     from sympy.polys.domains import QQ
