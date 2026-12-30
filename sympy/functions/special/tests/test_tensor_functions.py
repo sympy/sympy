@@ -20,7 +20,9 @@ def test_levicivita():
     assert LeviCivita(i, j, k) == LeviCivita(i, j, k, evaluate=False)
     assert LeviCivita(i, j, i) == 0
     assert LeviCivita(1, i, i) == 0
-    assert LeviCivita(i, j, k).doit() == sign((j - i)*(k - i)*(k - j))
+    LC = LeviCivita(i, j, k).doit()
+    assert  LC == sign((j - i)*(k - i)*(k - j))
+    assert LC.subs({i: 1, j: 4, k: 3}) == LeviCivita(1, 4, 3) == -1
     assert LeviCivita(1, 2, 3, 1) == 0
     assert LeviCivita(4, 5, 1, 2, 3) == 1
     assert LeviCivita(4, 5, 2, 1, 3) == -1
