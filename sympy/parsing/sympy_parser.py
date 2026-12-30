@@ -1,7 +1,7 @@
 """Transform a string with Python-like source code into SymPy expression. """
 from __future__ import annotations
 from tokenize import (generate_tokens, untokenize, TokenError,
-    NUMBER, STRING, NAME, OP, ENDMARKER, ERRORTOKEN, NEWLINE, COMMENT, NL)
+    NUMBER, STRING, NAME, OP, ENDMARKER, ERRORTOKEN, NEWLINE, COMMENT)
 
 from keyword import iskeyword
 
@@ -609,7 +609,7 @@ def _convert_lambda_tokens(tokens: list[TOKEN], start: int) -> tuple[list[TOKEN]
                 break
             elif depth == 0 and tokVal in ('*', '**'):
                 raise TokenError("Starred arguments in lambda not supported")
-        elif depth == 0 and tokNum in (COMMENT, NL, NEWLINE, ENDMARKER):
+        elif depth == 0 and tokNum in (NEWLINE, ENDMARKER):
             break
 
     if colon_idx is None:
@@ -628,10 +628,17 @@ def _convert_lambda_tokens(tokens: list[TOKEN], start: int) -> tuple[list[TOKEN]
                 if depth == 0:
                     break
                 depth -= 1
-            elif depth == 0 and tokVal in (',', ';'):
+            elif depth == 0 and tokVal in (',', ';', ':'):
                 break
-        elif depth == 0 and tokNum in (COMMENT, NL, NEWLINE, ENDMARKER):
-            break
+        elif depth == 0:
+            if tokNum in (NEWLINE, ENDMARKER):
+                break
+            if tokNum == COMMENT and (
+                idx + 1 >= n or tokens[idx + 1][0] in (NEWLINE, ENDMARKER)
+            ):
+                break
+            if tokNum == NAME and tokVal in ('for', 'async'):
+                break
 
         if tokNum == NAME and tokVal == 'lambda':
             nested_tokens, idx = _convert_lambda_tokens(tokens, idx)

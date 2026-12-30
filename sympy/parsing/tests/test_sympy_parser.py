@@ -468,6 +468,14 @@ def test_lambda_notation():
     assert parse_expr('lambda x: [1, 2, 3][1:3]') == Lambda(x, [2, 3])
     assert parse_expr('lambda x: x # c') == Lambda(x, x)
     assert parse_expr('lambda x: (x # c\n + 1)') == Lambda(x, x + 1)
+    assert parse_expr('(lambda:\n 1)()') == 1
+    assert parse_expr('(lambda: # c\n 1)()') == 1
+    assert parse_expr('(lambda x: x # c\n)') == Lambda(x, x)
+    assert parse_expr('{lambda: 1: 2}') == {Lambda((), 1): 2}
+    assert parse_expr('[lambda: 1 for i in (1, 2)]', {'i': 0}) == [
+        Lambda((), 1),
+        Lambda((), 1),
+    ]
     assert parse_expr('(lambda x: x + 1)(2)') == 3
     assert parse_expr('[lambda x: x, lambda y: y]') == [Lambda(x, x), Lambda(y, y)]
     assert parse_expr('lambda x: {x: lambda y: x + y}') == Lambda(
