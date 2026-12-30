@@ -179,10 +179,10 @@ def to_NNF(expr, composite_map=None):
     if composite_map is None:
         composite_map = {}
 
-    if expr is S.true or expr == S.true:
+    if expr == S.true:
         # Use sympy.assumptions.cnf.AND() because an empty conjunction represents True
         return AND()
-    if expr is S.false or expr == S.false:
+    if expr == S.false:
         # Use sympy.assumptions.cnf.OR() because an empty disjunction represents False
         return OR()
 

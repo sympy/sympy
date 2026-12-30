@@ -58,6 +58,8 @@ def test_issue_30861():
     lit = Literal(Eq(x, y), True)
     assert to_NNF(lit) == lit
     assert CNF.to_CNF(lit).clauses == {frozenset({lit})}
+    assert AND() != OR()
+    assert OR() != AND()
 
     for val in (None, S.true, S.false, 42, "lit"):
         assert lit != val
