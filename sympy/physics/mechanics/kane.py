@@ -698,15 +698,14 @@ class KanesMethod(MethodBase):
         else:
             f_a = Matrix()
         # Dicts to sub to zero, for splitting up expressions
-        u_zero = dict.fromkeys(self.u, 0)
         ud_zero = dict.fromkeys(self._udot, 0)
-        qd_zero = dict.fromkeys(self._qdot, 0)
         qd_u_zero = dict.fromkeys(Matrix([self._qdot, self.u]), 0)
+        qd_u_ud_zero = dict.fromkeys(Matrix([self._qdot, self.u, self._udot]), 0)
         # Break the kinematic differential eqs apart into f_0 and f_1
-        f_0 = msubs(self._f_k, u_zero) + self._k_kqdot*Matrix(self._qdot)
-        f_1 = msubs(self._f_k, qd_zero) + self._k_ku*Matrix(self.u)
-        # Break the dynamic differential eqs into f_2 and f_3
-        f_2 = msubs(self._frstar, qd_u_zero)
+        f_0 = self._k_kqdot*Matrix(self._qdot)
+        f_1 = self._f_k + self._k_ku*Matrix(self.u)
+        # Break the dynamic differential eqs into f_2 (the udot terms) and f_3
+        f_2 = msubs(self._frstar, qd_u_zero) - msubs(self._frstar, qd_u_ud_zero)
         f_3 = msubs(self._frstar, ud_zero) + self._fr
         f_4 = zeros(len(f_2), 1)
 
