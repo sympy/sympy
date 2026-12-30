@@ -3057,7 +3057,7 @@ def signed_permutations(t):
     result = []
 
     for val in t:
-        opposite = -val
+        opposite = val * -1
         if seen is not None:
             try:
                 if opposite in seen:

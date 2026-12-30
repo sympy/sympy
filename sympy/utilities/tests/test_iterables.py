@@ -999,3 +999,9 @@ def test_signed_permutations():
     b = a.as_immutable()
     assert len(list(signed_permutations((a, -b)))) == 4
     assert len(list(signed_permutations((-b, a)))) == 4
+
+    class MulOnly:
+        def __mul__(self, sign):
+            return 3 * sign
+
+    assert list(signed_permutations((MulOnly(),))) == [(3,), (-3,)]
