@@ -32,7 +32,7 @@ from abc import ABC, abstractmethod
 
 
 __all__ = ['TransferFunction', 'DiscreteTransferFunction',
-           'create_transfer_function','PIDController', 'Series',
+           'create_transfer_function', 'PIDController', 'Series',
            'MIMOSeries', 'Parallel', 'MIMOParallel', 'Feedback', 'MIMOFeedback',
            'TransferFunctionMatrix', 'StateSpace', 'DiscreteStateSpace',
            'create_state_space', 'gbt', 'bilinear', 'forward_diff',
@@ -1316,7 +1316,7 @@ class TransferFunctionBase(SISOLinearTimeInvariant, ABC):
     def __add__(self, other):
         if hasattr(other, "is_StateSpace_object") and other.is_StateSpace_object:
             return Parallel(self, other)
-        if isinstance(other, (self.__class__, Series, Feedback)):
+        if isinstance(other, (TransferFunctionBase, Series, Feedback)):
             if not self.var == other.var:
                 raise ValueError(filldedent("""
                     All the transfer functions should use the same complex
@@ -1341,7 +1341,7 @@ class TransferFunctionBase(SISOLinearTimeInvariant, ABC):
     def __sub__(self, other):
         if hasattr(other, "is_StateSpace_object") and other.is_StateSpace_object:
             return Parallel(self, -other)
-        elif isinstance(other, (self.__class__, Series)):
+        elif isinstance(other, (TransferFunctionBase, Series)):
             if not self.var == other.var:
                 raise ValueError(filldedent("""
                     All the transfer functions should use the same complex
@@ -1366,7 +1366,7 @@ class TransferFunctionBase(SISOLinearTimeInvariant, ABC):
     def __mul__(self, other):
         if hasattr(other, "is_StateSpace_object") and other.is_StateSpace_object:
             return Series(self, other)
-        elif isinstance(other, (self.__class__, Parallel, Feedback)):
+        elif isinstance(other, (TransferFunctionBase, Parallel, Feedback)):
             if not self.var == other.var:
                 raise ValueError(filldedent("""
                     All the transfer functions should use the same complex variable
@@ -1387,7 +1387,7 @@ class TransferFunctionBase(SISOLinearTimeInvariant, ABC):
 
     @_compatibility_decorator
     def __truediv__(self, other):
-        if isinstance(other, self.__class__):
+        if isinstance(other, TransferFunctionBase):
             if not self.var == other.var:
                 raise ValueError(filldedent("""
                     All the transfer functions should use the same complex
@@ -1395,8 +1395,8 @@ class TransferFunctionBase(SISOLinearTimeInvariant, ABC):
             return Series(self, create_transfer_function(other.den, other.num,
                                        self.var, self.sampling_time))
         elif (isinstance(other, Parallel) and len(other.args
-                ) == 2 and isinstance(other.args[0], self.__class__)
-            and isinstance(other.args[1], (Series, self.__class__))):
+                ) == 2 and isinstance(other.args[0], TransferFunctionBase)
+            and isinstance(other.args[1], (Series, TransferFunctionBase))):
 
             if not self.var == other.var:
                 raise ValueError(filldedent("""
@@ -2270,121 +2270,6 @@ class DiscreteTransferFunction(TransferFunctionBase):
 
     _is_continuous = False
 
-class PIDController(TransferFunction):
-    r"""
-    A class for representing PID (Proportional-Integral-Derivative)
-    controllers in control systems. The PIDController class is a subclass
-    of TransferFunction, representing the controller's transfer function
-    in the Laplace domain. The arguments are ``kp``, ``ki``, ``kd``,
-    ``tf``, and ``var``, where ``kp``, ``ki``, and ``kd`` are the
-    proportional, integral, and derivative gains respectively.``tf``
-    is the derivative filter time constant, which can be used to
-    filter out the noise and ``var`` is the complex variable used in
-    the transfer function.
-
-    Parameters
-    ==========
-
-    kp : Expr, Number
-        Proportional gain. Defaults to ``Symbol('kp')`` if not specified.
-    ki : Expr, Number
-        Integral gain. Defaults to ``Symbol('ki')`` if not specified.
-    kd : Expr, Number
-        Derivative gain. Defaults to ``Symbol('kd')`` if not specified.
-    tf : Expr, Number
-        Derivative filter time constant.  Defaults to ``0`` if not specified.
-    var : Symbol
-        The complex frequency variable.  Defaults to ``s`` if not specified.
-
-    Examples
-    ========
-
-    >>> from sympy import symbols
-    >>> from sympy.physics.control.lti import PIDController
-    >>> kp, ki, kd = symbols('kp ki kd')
-    >>> p1 = PIDController(kp, ki, kd)
-    >>> print(p1)
-    PIDController(kp, ki, kd, 0, s)
-    >>> p1.doit()
-    TransferFunction(kd*s**2 + ki + kp*s, s, s)
-    >>> p1.kp
-    kp
-    >>> p1.ki
-    ki
-    >>> p1.kd
-    kd
-    >>> p1.tf
-    0
-    >>> p1.var
-    s
-    >>> p1.to_expr()
-    (kd*s**2 + ki + kp*s)/s
-
-    See Also
-    ========
-
-    TransferFunction
-
-    References
-    ==========
-
-    .. [1] https://en.wikipedia.org/wiki/PID_controller
-    .. [2] https://in.mathworks.com/help/control/ug/proportional-integral-derivative-pid-controllers.html
-
-    """
-    def __new__(cls, kp=Symbol('kp'), ki=Symbol('ki'), kd=Symbol('kd'), tf=0, var=Symbol('s')):
-        kp, ki, kd, tf = _sympify(kp), _sympify(ki), _sympify(kd), _sympify(tf)
-        num = kp*tf*var**2 + kp*var + ki*tf*var + ki + kd*var**2
-        den = tf*var**2 + var
-        obj = TransferFunction.__new__(cls, num, den, var)
-        return obj
-
-    def __init__(self, kp=Symbol('kp'), ki=Symbol('ki'), kd=Symbol('kd'), tf=0, var=Symbol('s')):
-        self._kp = kp
-        self._ki = ki
-        self._kd = kd
-        self._tf = tf
-
-    def __repr__(self):
-        return f"PIDController({self.kp}, {self.ki}, {self.kd}, {self.tf}, {self.var})"
-
-    __str__ = __repr__
-
-    @property
-    def kp(self):
-        """
-        Returns the Proportional gain (kp) of the PIDController.
-        """
-        return self._kp
-
-    @property
-    def ki(self):
-        """
-        Returns the Integral gain (ki) of the PIDController.
-        """
-        return self._ki
-
-    @property
-    def kd(self):
-        """
-        Returns the Derivative gain (kd) of the PIDController.
-        """
-        return self._kd
-
-    @property
-    def tf(self):
-        """
-        Returns the Derivative filter time constant (tf) of the PIDController.
-        """
-        return self._tf
-
-    def doit(self):
-        """
-        Convert the PIDController into TransferFunction.
-        """
-        return TransferFunction(self.num, self.den, self.var)
-
-    _is_continuous = True
 
 def _flatten_args(args, _cls):
     temp_args = []
@@ -6780,3 +6665,5 @@ class DiscreteStateSpace(StateSpaceBase):
         return self._sampling_time
 
     _is_continuous = False
+
+from .controllers import PIDController
