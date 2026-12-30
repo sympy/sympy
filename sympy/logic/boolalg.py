@@ -2922,7 +2922,7 @@ def simplify_logic(expr, form=None, deep=True, force=False, dontcare=None):
         if form_ok and all(is_literal(a)
                 for a in expr.args):
             return expr
-        
+
     if not isinstance(expr, BooleanFunction) and dontcare is None:
         return expr
     # Replace Relationals with Dummys to possibly
