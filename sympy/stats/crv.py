@@ -129,6 +129,8 @@ class ConditionalContinuousDomain(ContinuousDomain, ConditionalDomain):
                             lintvl = Interval(limit[1], limit[2])
                             # Intersect them to get [0, oo]
                             intvl = cintvl.intersect(lintvl)
+                            if intvl is S.EmptySet:
+                                return S.Zero
                             # Put back into limits list
                             limits[i] = (symbol, intvl.left, intvl.right)
             else:
@@ -459,6 +461,8 @@ class ContinuousPSpace(PSpace):
             # and in the correct order
             replacement  = {rv: Dummy(str(rv)) for rv in self.symbols}
             norm = domain.compute_expectation(self.pdf, **kwargs)
+            if norm.is_zero:
+                raise ValueError("Condition has zero probability.")
             pdf = self.pdf / norm.xreplace(replacement)
             # XXX: Converting set to tuple. The order matters to Lambda though
             # so we shouldn't be starting with a set here...

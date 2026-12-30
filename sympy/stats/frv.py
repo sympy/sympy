@@ -343,10 +343,11 @@ class FinitePSpace(PSpace):
     def conditional_space(self, condition):
         domain = self.where(condition)
         prob = self.probability(condition)
+        if prob.is_zero:
+            raise ValueError("Condition has zero probability.")
         density = {key: val / prob
                 for key, val in self._density.items() if domain._test(key)}
         return FinitePSpace(domain, density)
-
     def sample(self, size=(), library='scipy', seed=None):
         """
         Internal sample method
@@ -477,6 +478,8 @@ class SingleFinitePSpace(SinglePSpace, FinitePSpace):
             "for random variables with symbolic sized distributions.")
         domain = self.where(condition)
         prob = self.probability(condition)
+        if prob.is_zero:
+            raise ValueError("Condition has zero probability.")
         density = {key: val / prob
                 for key, val in self._density.items() if domain._test(key)}
         return FinitePSpace(domain, density)

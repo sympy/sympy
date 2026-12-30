@@ -510,3 +510,22 @@ def test_symbolic_conditions():
     assert Z == \
     Piecewise((Rational(1, 4), n < 1), (0, True)) + Piecewise((S.Half, n < 2), (0, True)) + \
     Piecewise((Rational(3, 4), n < 3), (0, True)) + Piecewise((S.One, n < 4), (0, True))
+
+def test_zero_probability_conditioning():
+    from sympy.stats import given
+    D = Die('D', 6)
+    raises(ValueError, lambda: P(D > 6, D > 6))
+    raises(ValueError, lambda: P(D > 3, D > 6))
+    raises(ValueError, lambda: E(D, D > 6))
+    raises(ValueError, lambda: E(D + 10, D > 6))
+    raises(ValueError, lambda: variance(D, D > 6))
+    raises(ValueError, lambda: density(given(D, D > 6)))
+
+    D1, D2 = Die('D1', 6), Die('D2', 6)
+    raises(ValueError, lambda: P(D1 > 1, D1 + D2 > 12))
+    raises(ValueError, lambda: E(D1, D1 + D2 > 12))
+
+    # Symbolic probability where zero-ness is unknown should still evaluate
+    p = Symbol('p')
+    B = Bernoulli('B', p)
+    assert E(B, B > 0) == 1
