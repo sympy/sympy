@@ -4297,10 +4297,19 @@ class TriangularDistribution(SingleContinuousDistribution):
 
     def _characteristic_function(self, t):
         a, b, c = self.a, self.b, self.c
+        s = I*t
+        if (c - a).is_zero:
+            return 2*(exp(b*s) - exp(a*s) - (b - a)*s*exp(a*s)) / ((b - a)**2 * s**2)
+        if (b - c).is_zero:
+            return 2*((b - a)*s*exp(b*s) - exp(b*s) + exp(a*s)) / ((b - a)**2 * s**2)
         return -2 *((b-c) * exp(I*a*t) - (b-a) * exp(I*c*t) + (c-a) * exp(I*b*t)) / ((b-a)*(c-a)*(b-c)*t**2)
 
     def _moment_generating_function(self, t):
         a, b, c = self.a, self.b, self.c
+        if (c - a).is_zero:
+            return 2*(exp(b*t) - exp(a*t) - (b - a)*t*exp(a*t)) / ((b - a)**2 * t**2)
+        if (b - c).is_zero:
+            return 2*((b - a)*t*exp(b*t) - exp(b*t) + exp(a*t)) / ((b - a)**2 * t**2)
         return 2 * ((b - c) * exp(a * t) - (b - a) * exp(c * t) + (c - a) * exp(b * t)) / (
         (b - a) * (c - a) * (b - c) * t ** 2)
 
