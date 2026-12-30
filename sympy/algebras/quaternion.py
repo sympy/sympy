@@ -1254,14 +1254,15 @@ class Quaternion(Expr):
 
         """
         q = self
-        if q.a.is_negative:
-            q = q * -1
 
         q = q.normalize()
         angle = trigsimp(2 * acos(q.a))
 
         # Since quaternion is normalised, q.a is less than 1.
         s = sqrt(1 - q.a*q.a)
+
+        if s.is_zero and all(component.is_zero for component in (q.b, q.c, q.d)):
+            return ((S.One, S.Zero, S.Zero), angle)
 
         x = trigsimp(q.b / s)
         y = trigsimp(q.c / s)

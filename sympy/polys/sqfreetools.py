@@ -314,8 +314,8 @@ def dmp_sqf_norm(
         High-level interface for using this function.
     """
     if not u:
-        s, g, r = dup_sqf_norm(_dup(f), K)
-        return [s], _dmp(g), _dmp(r)
+        s0, g0, r0 = dup_sqf_norm(_dup(f), K)
+        return [s0], _dmp(g0), _dmp(r0)
 
     if not K.is_Algebraic:
         raise DomainError("ground domain must be algebraic")
@@ -505,6 +505,8 @@ def dmp_sqf_part(f, u, K):
 
 def dup_gf_sqf_list(f, K, all=False):
     """Compute square-free decomposition of ``f`` in ``GF(p)[x]``. """
+    if not f:
+        return K.zero, []
     f_orig = f
 
     f = dup_convert(f, K, K.dom)
