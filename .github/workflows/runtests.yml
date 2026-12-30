@@ -311,7 +311,7 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install --upgrade pip
       - run: pip install -r requirements-dev.txt
-      - run: pip install "numpy<2.6" scipy tensorflow
+      - run: pip install numpy scipy tensorflow
       - run: pip install .
       # Test modules that can use tensorflow
       - run: bin/test_tensorflow.py
