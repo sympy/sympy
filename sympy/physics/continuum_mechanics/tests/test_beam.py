@@ -1446,3 +1446,15 @@ def test_torsion_Beam3D():
     assert b.angular_deflection().subs(x, 12) == sympify("53/840")
     assert b.angular_deflection().subs(x, 17) == sympify("2/35")
     assert b.angular_deflection().subs(x, 20) == sympify("3/56")
+
+
+def test_torsion_Beam3D_load_order():
+    E, G, I, A = symbols('E G I A')
+    for positions in [(4, 8), (8, 4)]:
+        b = Beam3D(20, E, G, I, A, x)
+        for position in positions:
+            b.apply_moment_load(4, position, -2, dir='x')
+        b.solve_for_torsion()
+        twist = b.angular_deflection()
+        assert twist.subs(x, 6) == 20/(G*I)
+        assert twist.subs(x, 20) == 24/(G*I)

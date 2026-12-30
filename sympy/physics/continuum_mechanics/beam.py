@@ -3163,8 +3163,7 @@ class Beam3D(Beam):
         sum_moments = 0
         for point in list(self._torsion_moment):
             sum_moments += self._torsion_moment[point]
-        list(self._torsion_moment).sort()
-        pointsList = list(self._torsion_moment)
+        pointsList = sorted(self._torsion_moment)
         torque_diagram = Piecewise((sum_moments, x<=pointsList[0]), (0, x>=pointsList[0]))
         for i in range(len(pointsList))[1:]:
             sum_moments -= self._torsion_moment[pointsList[i-1]]
