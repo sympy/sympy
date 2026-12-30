@@ -18,6 +18,7 @@ from sympy.functions.special.delta_functions import Heaviside
 
 from sympy.utilities.lambdify import lambdify
 from sympy.testing.pytest import raises, skip, ignore_warnings
+from sympy import Id, Lambda, MatrixSymbol, simplify, symbols
 
 def test_Min():
     from sympy.abc import x, y, z
@@ -576,7 +577,7 @@ def test_minmax_no_evaluate():
         assert Min(0, p).args == (0, p)
 
 def test_IdentityFunction_evalf():
-    from sympy import Id, Lambda, MatrixSymbol, simplify, symbols
+
     x, y = symbols('x y')
 
     assert Id.evalf() is Id
@@ -588,4 +589,5 @@ def test_IdentityFunction_evalf():
 
     A = MatrixSymbol('A', 2, 2)
     B = MatrixSymbol('B', 2, 2)
-    assert simplify((A * B).applyfunc(lambda t: t)) is not None
+    expr = (A * B).applyfunc(lambda t: t)
+    assert simplify(expr) == expr
