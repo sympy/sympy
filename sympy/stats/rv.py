@@ -468,6 +468,10 @@ class IndependentProductPSpace(ProductPSpace):
         cond_inv = False
         if isinstance(condition, Ne):
             condition = Eq(condition.args[0], condition.args[1])
+            if condition is S.true:
+                return S.Zero
+            if condition is S.false:
+                return S.One
             cond_inv = True
         elif isinstance(condition, And): # they are independent
             return Mul(*[self.probability(arg) for arg in condition.args])

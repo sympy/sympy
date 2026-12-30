@@ -21,6 +21,7 @@ from sympy.core.function import (expand_mul, expand_log, Derivative,
                                  Function, expand_power_exp, _mexpand, expand,
                                  expand_func)
 from sympy.core.logic import fuzzy_not, fuzzy_and
+from sympy.core.evalf import pure_complex
 from sympy.core.numbers import Float, Rational, _illegal
 from sympy.core.intfunc import integer_log, ilcm
 from sympy.core.power import Pow
@@ -354,7 +355,11 @@ def checksol(f, symbol, sol=None, **flags):
             val_n = val.n(18).n(12, chop=True)
             if val_n is S.NaN:
                 return False
-            return (abs(val_n) < 1e-9) is S.true
+            is_zero = abs(val_n) < 1e-9
+            if is_zero is S.true:
+                return True
+            if is_zero is S.false:
+                return False
 
     if flags.get('warn', False):
         warnings.warn("\n\tWarning: could not verify solution %s." % sol)
@@ -1267,6 +1272,9 @@ def solve(f, *symbols, **flags):
         got_None = []  # solutions for which one or more symbols gave None
         no_False = []  # solutions for which no symbols gave False
         for sol in solution:
+            if any(isinstance(k, (re, im)) and val.is_extended_real is False
+                  for k, val in sol.items()):
+               continue
             v = fuzzy_and(check_assumptions(val, **symb.assumptions0)
                           for symb, val in sol.items())
             if v is False:
@@ -2374,8 +2382,8 @@ def solve_linear_system(system, *symbols, **flags):
     {}
 
     """
-    assert system.shape[1] == len(symbols) + 1
-
+    if system.shape[1] != len(symbols) + 1:
+        raise ValueError("system must have one more column than the number of symbols")
     # This is just a wrapper for solve_lin_sys
     eqs = list(system * Matrix(symbols + (-1,)))
     eqs, ring = sympy_eqs_to_ring(eqs, symbols)
@@ -2577,6 +2585,8 @@ def det_perm(M):
     args = []
     s = True
     n = M.rows
+    if n == 0:
+        return S.One
     list_ = M.flat()
     for perm in generate_bell(n):
         fac = []
@@ -2603,7 +2613,11 @@ def det_minor(M):
 
     """
     n = M.rows
-    if n == 2:
+    if n == 0:
+        return S.One
+    elif n == 1:
+        return M[0, 0]
+    elif n == 2:
         return M[0, 0]*M[1, 1] - M[1, 0]*M[0, 1]
     else:
         return sum((1, -1)[i % 2]*Add(*[M[0, i]*d for d in
@@ -3108,6 +3122,14 @@ def nsolve(*args, dict=False, **kwargs):
         f = Matrix(f).T
     if iterable(x0):
         x0 = list(x0)
+
+    for i in (x0 if isinstance(x0, list) else [x0]):
+        if isinstance(i, Expr) and pure_complex(i, or_real=True) is None:
+            raise TypeError(
+                "You must evaluate numeric initial guesses; "
+                "e.g. use pi.n() instead of pi"
+            )
+
     if not isinstance(f, Matrix):
         # assume it's a SymPy expression
         if isinstance(f, Eq):

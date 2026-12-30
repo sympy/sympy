@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from operator import lt
-from typing import Callable, cast
+from typing import cast
 
 from sympy.core import Basic, Integer, S
 
@@ -33,12 +32,6 @@ class OmegaPower(Basic):
     def mult(self) -> Integer:
         return self.args[1]
 
-    def _compare_term(self, other: OmegaPower, op: Callable) -> bool:
-        if self.exp == other.exp:
-            return op(self.mult, other.mult)
-        else:
-            return op(self.exp, other.exp)
-
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, OmegaPower):
             if not isinstance(other, (Integer, int)):
@@ -55,7 +48,10 @@ class OmegaPower(Basic):
                 other = OmegaPower(0, other)
             except TypeError:
                 return NotImplemented
-        return self._compare_term(other, lt)
+        if self.exp == other.exp:
+            return bool(self.mult < other.mult)
+        else:
+            return bool(self.exp < other.exp)
 
 
 class Ordinal(Basic):
@@ -86,9 +82,12 @@ class Ordinal(Basic):
     args: tuple[OmegaPower, ...]
 
     def __new__(cls, *terms: OmegaPower):
+        if len(terms) == 0 and cls is Ordinal:
+            return ord0
+
         obj = super().__new__(cls, *terms)
         powers = [i.exp for i in obj.args]
-        if not all(powers[i] >= powers[i+1] for i in range(len(powers) - 1)):
+        if not all(powers[i] > powers[i+1] for i in range(len(powers) - 1)):
             raise ValueError("powers must be in decreasing order")
         return obj
 
@@ -98,14 +97,10 @@ class Ordinal(Basic):
 
     @property
     def leading_term(self) -> OmegaPower:
-        if self == ord0:
-            raise ValueError("ordinal zero has no leading term")
         return self.terms[0]
 
     @property
     def trailing_term(self) -> OmegaPower:
-        if self == ord0:
-            raise ValueError("ordinal zero has no trailing term")
         return self.terms[-1]
 
     @property
@@ -130,7 +125,7 @@ class Ordinal(Basic):
     def convert(cls, integer_value: Integer | int) -> Ordinal:
         if integer_value == 0:
             return ord0
-        return Ordinal(OmegaPower(0, integer_value))
+        return Ordinal(OmegaPower(ord0, integer_value))
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Ordinal):
@@ -162,29 +157,6 @@ class Ordinal(Basic):
 
     def __ge__(self, other: Ordinal | Integer | int) -> bool:
         return not self < other
-
-    def __str__(self) -> str:
-        net_str = ""
-        if self == ord0:
-            return 'ord0'
-        for plus_count, i in enumerate(self.terms):
-            if plus_count:
-                net_str += " + "
-
-            if i.exp == ord0:
-                net_str += str(i.mult)
-            elif i.exp == 1:
-                net_str += 'w'
-            elif len(i.exp.terms) > 1 or i.exp.is_limit_ordinal:
-                net_str += 'w**(%s)'%i.exp
-            else:
-                net_str += 'w**%s'%i.exp
-
-            if not i.mult == 1 and not i.exp == ord0:
-                net_str += '*%s'%i.mult
-        return(net_str)
-
-    __repr__ = __str__
 
     def __add__(self, other: Ordinal | Integer | int) -> Ordinal:
         if not isinstance(other, Ordinal):
@@ -329,26 +301,30 @@ class OrdinalZero(Ordinal):
     def __new__(cls):
         return Ordinal.__new__(cls)
 
+    @property
+    def leading_term(self) -> OmegaPower:
+        raise ValueError("OrdinalZero has no leading term")
 
-class OrdinalOmega(Ordinal):
+    @property
+    def trailing_term(self) -> OmegaPower:
+        raise ValueError("OrdinalZero has no trailing term")
+
+
+def OrdinalOmega():
     """The ordinal omega which forms the base of all ordinals in cantor normal form.
 
-    OrdinalOmega can be imported as ``omega``.
+    OrdinalOmega can be imported as ``w``.
 
     Examples
     ========
 
-    >>> from sympy.sets.ordinals import omega
-    >>> omega + omega
+    >>> from sympy.sets.ordinals import w
+    >>> w + w
     w*2
     """
-    def __new__(cls):
-        return Ordinal.__new__(cls)
-
-    @property
-    def terms(self) -> tuple[OmegaPower]:
-        return (OmegaPower(1, 1),)
+    return Ordinal(OmegaPower(1, 1))
 
 
 ord0 = OrdinalZero()
-omega = OrdinalOmega()
+w = OrdinalOmega()
+omega = w

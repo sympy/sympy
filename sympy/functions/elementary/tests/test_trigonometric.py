@@ -217,6 +217,14 @@ def test_sin_rewrite():
     assert sin(x).rewrite(besselj).subs(x, 0) == sin(0)
 
 
+def test_trig_rewrite_exp_deep():
+    for func in (sin, cos, tan, cot, sec, csc):
+        for inner in (sin, sinh):
+            expr = func(inner(x))
+            assert expr.rewrite(exp, deep=False).has(inner)
+            assert not expr.rewrite(exp, deep=True).has(inner)
+
+
 def _test_extrig(f, i, e):
     from sympy.core.function import expand_trig
     assert unchanged(f, i)
@@ -1657,7 +1665,10 @@ def test_sincos_rewrite_sqrt():
 
 @slow
 def test_sincos_rewrite_sqrt_257():
-    assert cos(pi/257).rewrite(sqrt).evalf(64) == cos(pi/257).evalf(64)
+    c = cos(pi/257)
+    e = c.rewrite(sqrt)
+    assert e.evalf(64) == c.evalf(64)
+    assert ((e + 1)**2).expand().evalf(64) == ((c + 1)**2).evalf(64)
 
 
 @slow

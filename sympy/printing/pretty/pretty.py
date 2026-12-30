@@ -908,10 +908,11 @@ class PrettyPrinter(Printer):
             if s is None:
                 s = pform     # First element
             else:
-                coeff = item.as_coeff_mmul()[0]
-                if S(coeff).could_extract_minus_sign():
+                coeff = S(item.as_coeff_mmul()[0])
+                # an Add coefficient is printed in parentheses, so the
+                # term does not start with a minus sign
+                if not coeff.is_Add and coeff.could_extract_minus_sign():
                     s = prettyForm(*stringPict.next(s, ' '))
-                    pform = self._print(item)
                 else:
                     s = prettyForm(*stringPict.next(s, ' + '))
                 s = prettyForm(*stringPict.next(s, pform))
@@ -1218,9 +1219,8 @@ class PrettyPrinter(Printer):
         #Fixing the newlines
         lengths = []
         strs = ['']
-        flag = []
+        flag = [0] * len(o1)
         for i, partstr in enumerate(o1):
-            flag.append(0)
             # XXX: What is this hack?
             if '\n' in partstr:
                 tempstr = partstr
@@ -1280,6 +1280,9 @@ class PrettyPrinter(Printer):
 
         if expr.ndim == 0:
             return self._print(expr[()])
+
+        if 0 in expr.shape:
+            return prettyForm('[]')
 
         level_str = [[]] + [[] for i in range(expr.ndim)]
         shape_ranges = [list(range(i)) for i in expr.shape]
@@ -1979,7 +1982,10 @@ class PrettyPrinter(Printer):
         if pform.binding > prettyForm.MUL:
             pform = prettyForm(*pform.parens())
         pform = prettyForm(*pform.right(' mod '))
-        pform = prettyForm(*pform.right(self._print(expr.args[1])))
+        divisor = self._print(expr.args[1])
+        if divisor.binding > prettyForm.MUL:
+            divisor = prettyForm(*divisor.parens())
+        pform = prettyForm(*pform.right(divisor))
         pform.binding = prettyForm.OPEN
         return pform
 
@@ -2320,7 +2326,7 @@ class PrettyPrinter(Printer):
 
         return self._print_seq(u.args, None, None, delimiter,
              parenthesize=lambda set: set.is_ProductSet or set.is_Intersection
-                               or set.is_Union)
+                               or set.is_Union or set.is_Complement)
 
     def _print_ImageSet(self, ts):
         if self._use_unicode:

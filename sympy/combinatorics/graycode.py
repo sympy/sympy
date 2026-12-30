@@ -405,7 +405,7 @@ def get_subset_from_bitstring(super_set: list[T], bitstring: str) -> list[T]:
     if len(super_set) != len(bitstring):
         raise ValueError("The sizes of the lists are not equal")
     return [super_set[i] for i, j in enumerate(bitstring)
-            if bitstring[i] == '1']
+            if j == '1']
 
 
 def graycode_subsets(gray_code_set: list[T]) -> Iterator[list[T]]:

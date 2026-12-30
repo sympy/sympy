@@ -170,8 +170,8 @@ def test_ccode_functions2():
     assert ccode(Mod(p1, p2)**s) == 'pow(p1 % p2, s)'
     n = symbols('n', integer=True, negative=True)
     assert ccode(Mod(-n, p2)) == '(-n) % p2'
-    assert ccode(fibonacci(n)) == '((1.0/5.0)*pow(2, -n)*sqrt(5)*(pow(sqrt(5) + 1, n) - pow(1 - sqrt(5), n)))'
-    assert ccode(lucas(n)) == '(pow(2, -n)*(pow(1 - sqrt(5), n) + pow(sqrt(5) + 1, n)))'
+    assert ccode(fibonacci(n)) == '((1.0/5.0)*pow(2, -n)*sqrt(5)*(pow(sqrt(5) + 1, n) - pow(-1, n)*pow(sqrt(5) - 1, n)))'
+    assert ccode(lucas(n)) == '(pow(2, -n)*(pow(-1, n)*pow(sqrt(5) - 1, n) + pow(sqrt(5) + 1, n)))'
 
 
 def test_ccode_user_functions():
@@ -678,8 +678,8 @@ def test_C99CodePrinter__precision():
         check(expm1(x*4.0), 'expm1{s}(4.0{S}*x)')
         check(Mod(p, 2), 'p % 2')
         check(Mod(2*p + 3, 3*p + 5, evaluate=False), '(2*p + 3) % (3*p + 5)')
-        check(Mod(x + 2.0, 3.0), 'fmod{s}(1.0{S}*x + 2.0{S}, 3.0{S})')
-        check(Mod(x, 2.0*x + 3.0), 'fmod{s}(1.0{S}*x, 2.0{S}*x + 3.0{S})')
+        check(Mod(x + 2.0, 3.0), 'fmod{s}(x + 2.0{S}, 3.0{S})')
+        check(Mod(x, 2.0*x + 3.0), 'fmod{s}(x, 2.0{S}*x + 3.0{S})')
         check(log(x/2), 'log{s}((1.0{S}/2.0{S})*x)')
         check(log10(3*x/2), 'log10{s}((3.0{S}/2.0{S})*x)')
         check(log2(x*8.0), 'log2{s}(8.0{S}*x)')

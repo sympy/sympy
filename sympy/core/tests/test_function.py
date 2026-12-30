@@ -505,6 +505,8 @@ def test_Subs():
     assert len(Subs(f(x, y), (x, y), (0, 1)).variables) == 2
     assert Subs(f(x, y), (x, y), (0, 1)).point == Tuple(0, 1)
 
+    assert Subs(x + Symbol('_0'), x, 0) != Subs(2*x, x, 0)
+
     assert Subs(f(x), x, 0) == Subs(f(y), y, 0)
     assert Subs(f(x, y), (x, y), (0, 1)) == Subs(f(x, y), (y, x), (1, 0))
     assert Subs(f(x)*y, (x, y), (0, 1)) == Subs(f(y)*x, (y, x), (0, 1))
@@ -549,6 +551,130 @@ def test_Subs():
     assert Derivative(f(x, g(x)), x).doit() == Derivative(
         f(x, g(x)), g(x))*Derivative(g(x), x) + Subs(Derivative(
         f(y, g(x)), y), y, x)
+
+
+
+def test_Subs_as_dummy():
+    _0, _1 = symbols('_0 _1')
+    s = Subs(x**2, x, 2*x)
+    t = Subs(x**2, x, 2*y)
+    u = Subs(y**2, y, 2*x)
+    assert s == u
+    for e, point in [(s, 2*x), (t, 2*y), (u, 2*x)]:
+        assert e.as_dummy().args == Subs(_0**2, _0, point).args
+        assert e.as_dummy().free_symbols == e.free_symbols
+        assert e.as_dummy().doit() == e.doit()
+    e = Subs(_0**2, _0, 2*_0)
+    assert e.as_dummy().args == Subs(_1**2, _1, 2*_0).args
+    e = Subs(x + y, (x, y), (y, x))
+    assert e.as_dummy().doit() == e.doit()
+    e = Subs(Subs(x, x, 2*x), x, y)
+    assert e.as_dummy().doit() == e.doit() == 2*y
+    assert not e.has_free(x)
+    assert e.has_free(y)
+    e = Integral(s, (x, 0, 1))
+    assert e.as_dummy().doit() == e.doit() == Rational(4, 3)
+    e = Integral(Subs(y + _0, (y, _0), (x, 2)), (x, 0, 1))
+    assert e.as_dummy().doit() == e.doit() == Rational(5, 2)
+    e = Integral(Subs(y**2, (y, _0**2), (x, 2)), (x, 0, 1))
+    assert e.as_dummy().doit() == e.doit() == Rational(1, 3)
+    e = Subs(x**4, x**2, x)
+    assert e.as_dummy().doit() == e.doit()
+    e = Subs(x*y, (x, y**2), (y, 1))
+    assert e.as_dummy().doit() == e.doit() == 1
+
+
+def test_Subs_has_free():
+    s = Subs(x**2, x, 2*x)
+    t = Subs(x**2, x, 2*y)
+    u = Subs(y**2, y, 2*x)
+    for pair in [(s, u), (u, s)]:
+        clear_cache()
+        for e in pair:
+            assert e.has_xfree({x})
+            assert e.has_free(x)
+            assert not e.has_free(y)
+    assert not t.has_free(x)
+    assert t.has_free(y)
+    assert (x + t).has_free(x)
+    assert not exp(t).has_free(x)
+    assert not Lambda(z, exp(t)).has_free(x)
+    assert Lambda(z, exp(t)).has_free(y)
+    assert not Lambda(x, s).has_free(x)
+    c = Subs(sin(y**2), y**2, 1)
+    assert not c.has_free(y)
+    assert (x + c).as_independent(x, as_Add=True) == (c, x)
+    assert (x + s).as_independent(x, as_Add=True) == (0, x + s)
+
+
+def test_Subs_sequential():
+    a, b = symbols('a b')
+    e = Subs(x + y, (x, y), (a + y, b))
+    f = Subs(x + y, (y, x), (b, a + y))
+    assert e != f
+    assert e.doit() == a + 2*b
+    assert f.doit() == a + b + y
+    assert e.free_symbols == {a, b}
+    assert f.free_symbols == {a, b, y}
+    for s in (e, f):
+        assert s.as_dummy().free_symbols == s.free_symbols
+        assert s.as_dummy().doit() == s.doit()
+    for pair in ((e, f), (f, e)):
+        clear_cache()
+        for s in pair:
+            assert s.has_free(y) == (s is f)
+            assert s.has_xfree({y}) == (s is f)
+
+    e = Subs(x*y, (x, y**2), (y, 1))
+    f = Subs(x*y, (y**2, x), (1, y))
+    assert e.doit() == 1
+    assert f.doit() == y**2
+    assert e != f
+
+
+def test_Subs_composite_arguments_derivative():
+    x, y, z = symbols('x y z')
+    f = Function('f')
+
+    # Regression test: differentiating a function with multiple
+    # composite arguments must not introduce spurious free symbols.
+    result = f(x + y, x*y).diff(y).diff(x)
+    assert result.free_symbols == {x, y}
+
+    # Check that repeated differentiation with different composite
+    # arguments and differentiation orders does not introduce
+    # unexpected free symbols.
+    cases = [
+        # Different differentiation order.
+        (f(x + y, x*y), (x, y), {x, y}),
+
+        # Composite arguments involving powers and constants.
+        (f(x**2 + y, x*y + 1), (y, x), {x, y}),
+
+        # Multiple arguments containing the same composite expression.
+        (f(x + y, x + y), (y, x), {x, y}),
+
+        # Three composite arguments with overlapping free symbols.
+        (f(x + y, x*y, x*z + y), (y, x), {x, y, z}),
+
+        # Nested composite expressions.
+        (f((x + y)**2, x*y + x), (y, x), {x, y}),
+
+        # Repeated differentiation of the same expression.
+        (f(x + y, x*y), (y, x, y), {x, y}),
+
+        # Different powers and a different differentiation order.
+        (f(x**2 + y**2, x*y + y**3), (x, y, x), {x, y}),
+    ]
+
+    for expr, variables, allowed_symbols in cases:
+        result = expr
+        for variable in variables:
+            result = result.diff(variable)
+
+        assert result.free_symbols <= allowed_symbols
+
+
 
 def test_doitdoit():
     done = Derivative(f(x, g(x)), x, g(x)).doit()

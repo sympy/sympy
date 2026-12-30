@@ -6,7 +6,8 @@ from typing import Generic, TypeVar, Any, TYPE_CHECKING
 from sympy.external.gmpy import MPZ, MPQ
 from sympy.core.numbers import I
 from sympy.polys.polyclasses import DMP
-from sympy.polys.polyerrors import CoercionFailed
+from sympy.polys.densebasic import _dmp
+from sympy.polys.polyerrors import CoercionFailed, NotReversible
 from sympy.polys.domains.integerring import ZZ, IntegerRing
 from sympy.polys.domains.rationalfield import QQ, RationalField
 from sympy.polys.domains.algebraicfield import AlgebraicField
@@ -312,6 +313,9 @@ class GaussianDomain(RingExtension[Telem, Tdom], ConjugateDomain):
         """Inject generators into this domain. """
         return self.poly_ring(*gens)
 
+    def drop(self, *gens):
+        return self
+
     def canonical_unit(self, a: Telem) -> Telem:
         unit = self.units[-a.quadrant()]  # - for inverse power
         return unit
@@ -367,7 +371,7 @@ class GaussianDomain(RingExtension[Telem, Tdom], ConjugateDomain):
         return self.dtype(a.x, -a.y)
 
 
-class GaussianIntegerRing(GaussianDomain[GaussianInteger, MPZ], Ring[MPZ]):
+class GaussianIntegerRing(GaussianDomain[GaussianInteger, MPZ], Ring[GaussianInteger]):
     r"""Ring of Gaussian integers ``ZZ_I``
 
     The :ref:`ZZ_I` domain represents the `Gaussian integers`_ `\mathbb{Z}[i]`
@@ -468,7 +472,7 @@ class GaussianIntegerRing(GaussianDomain[GaussianInteger, MPZ], Ring[MPZ]):
 
     """
     dom: IntegerRing = ZZ
-    mod = DMP([ZZ.one, ZZ.zero, ZZ.one], ZZ)
+    mod = DMP(_dmp([ZZ.one, ZZ.zero, ZZ.one]), ZZ)
     dtype = GaussianInteger
     zero = dtype(ZZ(0), ZZ(0))
     one = dtype(ZZ(1), ZZ(0))
@@ -547,7 +551,17 @@ class GaussianIntegerRing(GaussianDomain[GaussianInteger, MPZ], Ring[MPZ]):
 
     def lcm(self, a: GaussianInteger, b: GaussianInteger) -> GaussianInteger:
         """Least common multiple of a and b over ZZ_I."""
+        if not a or not b:
+            return self.zero
         return (a * b) // self.gcd(a, b)
+
+    def is_unit(self, a: GaussianInteger) -> bool:
+        return a in self.units
+
+    def revert(self, a: GaussianInteger) -> GaussianInteger:
+        if not self.is_unit(a):
+            raise NotReversible("only units are reversible in a ring")
+        return self.conjugate(a)
 
     def from_GaussianIntegerRing(K1, a, K0) -> GaussianInteger:
         """Convert a ZZ_I element to ZZ_I."""
@@ -679,7 +693,7 @@ class GaussianRationalField(GaussianDomain[GaussianRational, MPQ], Field[Gaussia
     .. _Gaussian rationals: https://en.wikipedia.org/wiki/Gaussian_rational
     """
     dom: RationalField = QQ
-    mod = DMP([QQ.one, QQ.zero, QQ.one], QQ)
+    mod = DMP(_dmp([QQ.one, QQ.zero, QQ.one]), QQ)
     dtype = GaussianRational
     zero = dtype(QQ(0), QQ(0))
     one = dtype(QQ(1), QQ(0))

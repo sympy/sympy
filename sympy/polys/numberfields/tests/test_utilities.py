@@ -20,6 +20,7 @@ def test_AlgIntPowers_01():
     zeta_pow = AlgIntPowers(T)
     raises(ValueError, lambda: zeta_pow[-1])
     for e in range(10):
+        assert all(T.domain.of_type(c) for c in zeta_pow[e])
         a = e % 5
         if a < 4:
             c = zeta_pow[e]

@@ -223,6 +223,19 @@ class MatMul(MatrixExpr, Mul):
             ).doit()
         return Inverse(self)
 
+    def _eval_derivative(self, x):
+        from .matadd import MatAdd
+        args = self.args
+        terms = []
+        for i, arg in enumerate(args):
+            d_arg = arg.diff(x)
+            term = MatMul(*(args[:i] + (d_arg,) + args[i + 1:])).doit()
+            if not term.is_ZeroMatrix:
+                terms.append(term)
+        if not terms:
+            return ZeroMatrix(*self.shape)
+        return MatAdd(*terms).doit()
+
     def doit(self, **hints):
         deep = hints.get('deep', True)
         if deep:
@@ -481,6 +494,9 @@ def refine_MatMul(expr, assumptions):
     >>> with assuming(Q.orthogonal(X)):
     ...     print(refine(expr))
     I
+    >>> with assuming(Q.unitary(X)):
+    ...     print(refine(X * X.adjoint()))
+    I
     """
     newargs = []
     exprargs = []
@@ -493,10 +509,10 @@ def refine_MatMul(expr, assumptions):
 
     last = exprargs[0]
     for arg in exprargs[1:]:
-        if arg == last.T and ask(Q.orthogonal(arg), assumptions):
-            last = Identity(arg.shape[0])
-        elif arg == last.conjugate() and ask(Q.unitary(arg), assumptions):
-            last = Identity(arg.shape[0])
+        if arg == last.T and ask(Q.orthogonal(arg) | Q.orthogonal(last), assumptions):
+            last = Identity(last.shape[0])
+        elif arg == last.adjoint() and ask(Q.unitary(arg) | Q.unitary(last), assumptions):
+            last = Identity(last.shape[0])
         else:
             newargs.append(last)
             last = arg

@@ -1632,6 +1632,9 @@ def test_args_cnc():
     raises(ValueError, lambda: Mul(x, x, evaluate=False).args_cnc(cset=True))
     assert Mul(x, y, x, evaluate=False).args_cnc() == \
         [[x, y, x], []]
+    B = symbols('B', commutative=False)
+    assert Mul(B, y, A, x, evaluate=False).args_cnc() == [[y, x], [B, A]]
+    raises(ValueError, lambda: Mul(A, x, x, evaluate=False).args_cnc(cset=True))
     # always split -1 from leading number
     assert (-1.*x).args_cnc() == [[-1, 1.0, x], []]
 
@@ -1942,6 +1945,8 @@ def test_is_constant():
     assert x.is_constant() is False
     assert x.is_constant(y) is True
     assert log(x/y).is_constant() is False
+    assert ((1.0*x - y)**2.0 - (x - y)**2.0).is_constant() is True
+    assert ((1.0001*x - y)**2.0 - (x - y)**2.0).is_constant() is False
 
     assert checksol(x, x, Sum(x, (x, 1, n))) is False
     assert checksol(x, x, Sum(x, (x, 1, n))) is False
@@ -1959,6 +1964,17 @@ def test_is_constant():
     assert meter.is_constant() is True
     assert (3*meter).is_constant() is True
     assert (x*meter).is_constant() is False
+
+
+def test_equals_with_order():
+    assert (x + O(x**3)).equals(x + O(x**3))
+    assert (x**2*(1 + I) + O(x**3)).equals(
+        x**2 + I*x**2 + O(x**3))
+    assert (x + O(x**3)).equals(x + x**2 + O(x**3)) is False
+    assert (x + O(x**3)).equals(x + O(x**4)) is False
+    assert (x + O(x**3)).equals(x) is False
+    assert (x + O(x**3)).equals(x + O(x**3) + 1) is False
+    assert O(x**3).equals(S.Zero) is False
 
 
 def test_equals():
@@ -2195,6 +2211,17 @@ def test_round():
                "520181585966267100")
     assert a(857) == a857
 
+
+def test_round_negative_one_digit():
+    # rounding a negative number to a single significant digit must not
+    # give a zero Float (-0.e-1)
+    assert str(Float('-0.06').round(1)) == '-0.1'
+    assert str(Rational(-3, 50).round(1)) == '-0.1'
+    assert str(Rational(3, 50).round(1)) == '0.1'
+    assert str(S('-0.055').round(1)) == '-0.1'
+    assert str(Float('-0.6').round(0)) == '-1.00000000000000'
+    assert str(round(Rational(-1, 15), 1)) == '-0.1'
+    assert str(Rational(1, 10**5).round(5)) == '1.e-5'
 
 def test_held_expression_UnevaluatedExpr():
     x = symbols("x")

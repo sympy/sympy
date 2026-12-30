@@ -15,7 +15,8 @@ from sympy.core.sympify import sympify
 from sympy.core import (S, Pow, Dummy, pi, Expr, Wild, Mul, Add)
 from sympy.core.containers import Tuple
 from sympy.core.function import (Lambda, expand_complex, AppliedUndef,
-                                expand_log, _mexpand, expand_trig, nfloat)
+                                expand_log, _mexpand, expand_trig,
+                                nfloat, expand_power_exp)
 from sympy.core.mod import Mod
 from sympy.core.numbers import I, Number, Rational, oo
 from sympy.core.intfunc import integer_log
@@ -49,6 +50,7 @@ from sympy.sets import (FiniteSet, imageset, Interval, Intersection,
 from sympy.sets.sets import Set, ProductSet
 from sympy.matrices import zeros, Matrix, MatrixBase
 from sympy.ntheory.factor_ import divisors
+from sympy.ntheory.generate import cycle_length
 from sympy.ntheory.residue_ntheory import discrete_log, nthroot_mod
 from sympy.polys import (roots, Poly, degree, together, PolynomialError,
                          RootOf, factor, lcm, gcd)
@@ -771,8 +773,13 @@ def _is_function_class_equation(func_class, f, symbol):
 
 def _solve_as_rational(f, symbol, domain):
     """ solve rational functions"""
+    original_f = f
     f = together(_mexpand(f, recursive=True), deep=True)
     g, h = fraction(f)
+    if g.is_zero:
+        excluded = Union(*[_solveset(d, symbol, domain)
+                           for d in denoms(original_f, symbol)])
+        return domain - excluded
     if not h.has(symbol):
         try:
             return _solve_as_poly(g, symbol, domain)
@@ -955,8 +962,8 @@ def _solve_trig1(f, symbol, domain):
 def _solve_trig2(f, symbol, domain):
     """Secondary helper to solve trigonometric equations,
     called when first helper fails """
-    f = trigsimp(f)
     f_original = f
+    f = trigsimp(f)
     trig_functions = f.atoms(sin, cos, tan, sec, cot, csc)
     trig_arguments = [e.args[0] for e in trig_functions]
     denominators = []
@@ -1004,15 +1011,20 @@ def _solve_trig2(f, symbol, domain):
         return ConditionSet(symbol, Eq(f_original, 0), domain)
     solns = solveset(g, y, S.Reals) - solveset(h, y, S.Reals)
 
-    if isinstance(solns, FiniteSet):
-        result = Union(*[invert_real(tan(symbol/mu), s, symbol)[1]
-                       for s in solns])
-        dsol = invert_real(tan(symbol/mu), oo, symbol)[1]
-        if degree(h) > degree(g):                   # If degree(denom)>degree(num) then there
-            result = Union(result, dsol)            # would be another sol at Lim(denom-->oo)
+    if isinstance(solns, FiniteSet) or solns is S.EmptySet:
+        result = Union(*[
+            invert_real(tan(symbol/mu), s, symbol)[1]
+            for s in solns
+        ])
+        if (degree(h) > degree(g) and
+                domain_check(f_original, symbol, mu*pi/2)):
+            # The transformed rational function vanishes at tangent
+            # infinity. Include these points only if the original
+            # expression is defined there.
+            n = Dummy('n', integer=True)
+            dsol = imageset(n, mu*pi*n + mu*pi/2, S.Integers)
+            result = Union(result, dsol)
         return Intersection(result, domain)
-    elif solns is S.EmptySet:
-        return S.EmptySet
     else:
         return ConditionSet(symbol, Eq(f_original, 0), S.Reals)
 
@@ -1022,6 +1034,8 @@ def _solve_as_poly(f, symbol, domain=S.Complexes):
     Solve the equation using polynomial techniques if it already is a
     polynomial equation or, with a change of variables, can be made so.
     """
+    if f.is_zero:
+        return domain
     result = None
     if f.is_polynomial(symbol):
         solns = roots(f, symbol, cubics=True, quartics=True,
@@ -1564,6 +1578,17 @@ def _invert_modular(modterm, rhs, n, symbol):
             x_indep_term = rhs - Mod(g, m)
             return _invert_modular(Mod(h, m), Mod(x_indep_term, m), n, symbol)
 
+    for reject in range(2):
+        if a.is_Mul:
+            g, h = a.as_independent(symbol)
+            c = g.as_coeff_Mul()[0]
+            if (c.is_Rational and c.q != 1 and
+                    h.is_Pow and not h.exp.is_Integer):
+                if reject:
+                    return modterm, rhs
+                else:
+                    a = expand_power_exp(a)
+
     if a.is_Mul:
         # g*h = a
         g, h = a.as_independent(symbol)
@@ -1578,6 +1603,31 @@ def _invert_modular(modterm, rhs, n, symbol):
             # remainder -> solution independent of n of equation.
             # m, rhs are made coprime by dividing number_gcd(m, rhs)
             if not (m.is_Integer and rhs.is_Integer and base.is_Integer):
+                return modterm, rhs
+            # The modular-power sequence has a finite preperiod followed by
+            # a cycle, even when base and modulus are not coprime. For small
+            # cycles we can solve it without discrete logarithms.
+            if m > 1 and abs(base) > 1 and expo == symbol:
+                modulus, target = int(m), int(rhs)
+                b = int(base) % modulus
+                step = lambda residue: b*residue % modulus
+                period, start = next(cycle_length(step, 1, nmax=1024))
+                if start is not None:
+                    residue = 1
+                    for exponent in range(start + period):
+                        if residue == target:
+                            if exponent < start:
+                                return symbol, FiniteSet(exponent)
+                            return symbol, ImageSet(
+                                Lambda(n, period*n + exponent), S.Naturals0)
+                        residue = step(residue)
+                    return symbol, S.EmptySet
+
+            # The discrete-log method requires an integer-valued exponent.
+            # Bases -1, 0, 1 can have solutions for negative exponents too.
+            if (m <= 1 or abs(base) <= 1 or
+                    expo.xreplace({symbol: Dummy(integer=True)}).is_integer
+                    is not True):
                 return modterm, rhs
             if number_gcd(m.p, base.p) != 1 or number_gcd(m.p, rhs.p) != 1:
                 return modterm, rhs
@@ -1657,7 +1707,7 @@ def _solve_modular(f, symbol, domain):
     >>> solve_modulo(-7 + Mod(x, 5), x, S.Integers)
     EmptySet
     >>> solve_modulo(Mod(12**x, 21) - 18, x, S.Integers)
-    ConditionSet(x, Eq(Mod(12**x, 21) - 18, 0), Integers)
+    ImageSet(Lambda(_n, 6*_n + 2), Naturals0)
     >>> solve_modulo(Mod(sin(x), 7) - 3, x, S.Integers) # not solvable
     ConditionSet(x, Eq(Mod(sin(x), 7) - 3, 0), Integers)
     >>> solve_modulo(3 - Mod(x, 5), x, Intersection(S.Integers, Interval(0, 100)))
