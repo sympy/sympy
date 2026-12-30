@@ -1,11 +1,12 @@
 from __future__ import annotations
+from sympy.core.numbers import oo
 from sympy.core.singleton import S
 from sympy.core.sympify import sympify
 from sympy.functions.elementary.miscellaneous import Min, Max
 from sympy.sets.sets import (EmptySet, FiniteSet, Intersection,
     Interval, ProductSet, Set, Union, UniversalSet)
 from sympy.sets.fancysets import (ComplexRegion, Naturals, Naturals0,
-    Integers, Rationals, Reals)
+    Integers, Rationals, Reals, Range)
 from sympy.multipledispatch import Dispatcher
 
 
@@ -142,6 +143,77 @@ def _(a, b):
         return {
             FiniteSet(*[x for x in a if b.contains(x) != True]), b}
     return None
+
+@union_sets.register(Range, Range)
+def _(a, b):
+    if a.is_empty:
+        return b
+    if b.is_empty:
+        return a
+    if not all(v.is_Number for r in (a, b) for v in r.args):
+        return None  # TODO symbolic range collapse
+
+    # Work in increasing order.
+    if a.step < 0:
+        a = a.reversed
+    if b.step < 0:
+        b = b.reversed
+
+    # All integers have no finite residue anchor.
+    if a.start == -oo and a.stop == oo:
+        return a
+    if b.start == -oo and b.stop == oo:
+        return b
+
+    # A finite stop has the same residue as the elements of the Range.
+    ref_a = a.start if a.start.is_finite else a.stop
+    ref_b = b.start if b.start.is_finite else b.stop
+    delta = ref_a - ref_b
+
+    # Containment also applies to ranges with different steps.
+    for r, s in ((a, b), (b, a)):
+        if (s.inf <= r.inf and r.sup <= s.sup
+                and delta % s.step == 0
+                and (r.size == 1 or r.step % s.step == 0)):
+            return s
+
+    # The step of a singleton can be chosen freely.
+    step_a, step_b = a.step, b.step
+    if a.size == b.size == 1:
+        lo, hi = sorted((a.start, b.start))
+        step = hi - lo
+        return Range(lo, hi + step, step)
+    if a.size == 1:
+        step_a = step_b
+    if b.size == 1:
+        step_b = step_a
+    if step_a != step_b:
+        return None
+
+    step = step_a
+    residue = delta % step
+    lo = min(a.inf, b.inf)
+    hi = max(a.sup, b.sup)
+
+    # Interleaved ranges with no leftover elements.
+    half = step // 2
+    if (step % 2 == 0 and residue == half
+            and (a.inf == b.inf or abs(a.inf - b.inf) == half)
+            and (a.sup == b.sup or abs(a.sup - b.sup) == half)):
+        step = half
+    elif residue == 0:
+        if a.inf > b.inf:
+            a, b = b, a
+        if b.inf > a.sup + step:
+            return None
+    else:
+        return None
+
+    # A doubly infinite Range requires step 1.
+    if lo == -oo and hi == oo and step != 1:
+        return None
+    return Range(lo, hi + step, step)
+
 
 @union_sets.register(Set, Set)
 def _(a, b):
