@@ -60,3 +60,28 @@ def test_forces():
     a.solve()
     assert abs(a.axial_force_at(7.999999999999999)-149.430523405935) < 1e-12
     assert abs(a.shear_force_at(7.999999999999999)-64.9227473161196) < 1e-12
+
+
+def test_remove_load_at_shared_position():
+    a = Arch((0, 0), (10, 0), crown_x=5, crown_y=5)
+    a.apply_load(-1, 'C', 3, 10, angle=270)
+    a.apply_load(-1, 'D', 3, 5, angle=270)
+    a.remove_load('D')
+    a.solve()
+    assert a.reaction_force == {
+        Symbol('R_A_x'): 3, Symbol('R_A_y'): 7,
+        Symbol('R_B_x'): -3, Symbol('R_B_y'): 3,
+    }
+
+
+def test_remove_load_at_shared_position_mixed():
+    for removed, horizontal in [('C', 4), ('D', 3)]:
+        a = Arch((0, 0), (10, 0), crown_x=5, crown_y=5)
+        a.apply_load(-1, 'C', 3, 10, angle=270)
+        a.apply_load(0, 'D', 3, -5, end=5)
+        a.remove_load(removed)
+        a.solve()
+        assert a.reaction_force == {
+            Symbol('R_A_x'): horizontal, Symbol('R_A_y'): 10 - horizontal,
+            Symbol('R_B_x'): -horizontal, Symbol('R_B_y'): horizontal,
+        }

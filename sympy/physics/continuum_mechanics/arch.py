@@ -55,8 +55,6 @@ class Arch:
         self._member = None
         self._member_force = None
         self._reaction_force = {Symbol('R_A_x'):0, Symbol('R_A_y'):0, Symbol('R_B_x'):0, Symbol('R_B_y'):0}
-        self._points_disc_x = set()
-        self._points_disc_y = set()
         self._moment_x  = {}
         self._moment_y = {}
         self._load_x = {}
@@ -208,7 +206,6 @@ class Arch:
                 raise KeyError("provide end greater than start")
 
             self._distributed_loads[label] = {'start':start, 'end':end, 'f_y': mag}
-            self._points_disc_y.add(start)
 
             if start in self._moment_y:
                 self._moment_y[start] -= mag*(Min(x,end)-start)*(x0-(start+(Min(x,end)))/2)
@@ -226,8 +223,6 @@ class Arch:
             height = self._shape_eqn.subs({'x':start})
 
             self._conc_loads[label] = {'x':start, 'y':height, 'f_x':mag*cos(rad(angle)), 'f_y': mag*sin(rad(angle)), 'mag':mag, 'angle':angle}
-            self._points_disc_x.add(start)
-            self._points_disc_y.add(start)
 
             if start in self._moment_x:
                 self._moment_x[start] += self._conc_loads[label]['f_x']*(y-self._conc_loads[label]['y'])
@@ -275,7 +270,6 @@ class Arch:
             start = self._distributed_loads[label]['start']
             end = self._distributed_loads[label]['end']
             mag  = self._distributed_loads[label]['f_y']
-            self._points_disc_y.remove(start)
             self._load_y[start] -= mag*(Min(x,end)-start)
             self._moment_y[start] += mag*(Min(x,end)-start)*(x0-(start+(Min(x,end)))/2)
             val = self._distributed_loads.pop(label)
@@ -285,8 +279,6 @@ class Arch:
 
             self._loads_applied.pop(label)
             start = self._conc_loads[label]['x']
-            self._points_disc_x.remove(start)
-            self._points_disc_y.remove(start)
             self._moment_y[start] += self._conc_loads[label]['f_y']*(x0-start)
             self._moment_x[start] -= self._conc_loads[label]['f_x']*(y-self._conc_loads[label]['y'])
             self._load_x[start] -= self._conc_loads[label]['f_x']
@@ -473,8 +465,10 @@ class Arch:
         x = Symbol('x')
         x0 = Symbol('x0')
 
-        discontinuity_points_x = sorted(self._points_disc_x)
-        discontinuity_points_y = sorted(self._points_disc_y)
+        point_loads = {load['x'] for load in self._conc_loads.values()}
+        distributed_starts = {load['start'] for load in self._distributed_loads.values()}
+        discontinuity_points_x = sorted(point_loads)
+        discontinuity_points_y = sorted(point_loads | distributed_starts)
 
         self._moment_x_func = Piecewise((0,True))
         self._moment_y_func = Piecewise((0,True))
