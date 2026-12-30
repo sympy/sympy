@@ -1,5 +1,6 @@
 from __future__ import annotations
 import itertools
+import sys
 
 from sympy.core import S, UnevaluatedExpr
 from sympy.core.add import Add
@@ -2065,8 +2066,6 @@ class PrettyPrinter(Printer):
         return prettyForm.__add__(*pforms)
 
     def _print_Mul(self, product):
-        from sympy.physics.units import Quantity
-
         # Check for unevaluated Mul. In this case we need to make sure the
         # identities are visible, multiple Rational factors are not combined
         # etc so we display in a straight-forward form that fully preserves all
@@ -2094,8 +2093,11 @@ class PrettyPrinter(Printer):
             args = list(product.args)
 
         # If quantities are present append them at the back
-        args = sorted(args, key=lambda x: isinstance(x, Quantity) or
-                     (isinstance(x, Pow) and isinstance(x.base, Quantity)))
+        units_mod = sys.modules.get('sympy.physics.units')
+        if units_mod is not None:
+            Quantity = units_mod.Quantity
+            args = sorted(args, key=lambda x: isinstance(x, Quantity) or
+                         (isinstance(x, Pow) and isinstance(x.base, Quantity)))
 
         # Gather terms for numerator/denominator
         for item in args:

@@ -10,6 +10,7 @@ from sympy.core.mul import Mul
 from sympy.core.mod import Mod
 from sympy.core import (EulerGamma, GoldenRatio, Catalan)
 from sympy.core.numbers import (I, Rational, oo, pi)
+from sympy.core.parameters import evaluate
 from sympy.core.power import Pow
 from sympy.core.relational import (Eq, Ge, Gt, Le, Lt, Ne)
 from sympy.core.singleton import S
@@ -8120,3 +8121,12 @@ def test_issue_2747():
 """
     assert pretty(expr) == ascii_str
     assert upretty(expr) == ucode_str
+
+
+def test_issue_8683():
+    with evaluate(False):
+        expr = (Abs(x - 1) - Abs(2*x + 1) - 3).subs({
+            Abs(x - 1): -x + 1,
+            Abs(2*x + 1): -2*x - 1,
+        })
+        assert pretty(expr) == '1 - x - (-2*x - 1) - 3'
