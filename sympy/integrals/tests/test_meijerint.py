@@ -1,8 +1,10 @@
 from __future__ import annotations
-from sympy.core.function import expand, expand_func, expand_mul
+from sympy.calculus.singularities import singularities
+from sympy.core.function import Derivative, Function, expand, expand_func, expand_mul
 from sympy.core.numbers import (I, Rational, oo, pi)
 from sympy.core.singleton import S
 from sympy.core.sorting import default_sort_key
+from sympy.core.symbol import Symbol, symbols
 from sympy.functions.elementary.complexes import Abs, arg, re, unpolarify
 from sympy.functions.elementary.exponential import (exp, exp_polar, log)
 from sympy.functions.elementary.hyperbolic import cosh, acosh, sinh
@@ -13,11 +15,12 @@ from sympy.functions.special.error_functions import (erf, erfc)
 from sympy.functions.special.gamma_functions import (gamma, polygamma)
 from sympy.functions.special.hyper import (hyper, meijerg)
 from sympy.integrals.integrals import (Integral, integrate)
+from sympy.matrices.expressions.matexpr import MatrixSymbol
 from sympy.polys.polytools import cancel
 from sympy.simplify.hyperexpand import hyperexpand
 from sympy.simplify.simplify import simplify
 from sympy.integrals.meijerint import (_rewrite_single, _rewrite1,
-    meijerint_indefinite, _inflate_g, _create_lookup_table,
+    _guess_expansion, meijerint_indefinite, _inflate_g, _create_lookup_table,
     meijerint_definite, meijerint_inversion)
 from sympy.testing.pytest import slow
 from sympy.core.random import (verify_numerically,
@@ -118,15 +121,65 @@ def test_recursive():
     e = integrate(r, (x, 0, oo), meijerg=True)
     assert simplify(e.expand()) == (
         sqrt(2)*sqrt(pi)*(
-        (erf(sqrt(2)*(a + b)/2) + 1)*exp(-a**2/2 + a*b - b**2/2))/4)
+        (2 - erfc(sqrt(2)*(a + b)/2))*exp(-a**2/2 + a*b - b**2/2))/4)
     e = integrate(exp(-(x - a)**2)*exp(-(x - b)**2)*exp(c*x), (x, 0, oo), meijerg=True)
     assert simplify(e) == (
-        sqrt(2)*sqrt(pi)*(erf(sqrt(2)*(2*a + 2*b + c)/4) + 1)*exp(-a**2 - b**2
+        sqrt(2)*sqrt(pi)*(2 - erfc(sqrt(2)*(2*a + 2*b + c)/4))*exp(-a**2 - b**2
         + (2*a + 2*b + c)**2/8)/4)
     assert simplify(integrate(exp(-(x - a - b - c)**2), (x, 0, oo), meijerg=True)) == \
-        sqrt(pi)/2*(1 + erf(a + b + c))
+        sqrt(pi)/2*(2 - erfc(a + b + c))
     assert simplify(integrate(exp(-(x + a + b + c)**2), (x, 0, oo), meijerg=True)) == \
-        sqrt(pi)/2*(1 - erf(a + b + c))
+        sqrt(pi)/2*erfc(a + b + c)
+    assert _rewrite_single(exp(-a*x)*exp(-b*x), x, recursive=True) == (
+        [(1, 0, meijerg(((1,), ()), ((), ()), 1/(x*(a + b))))], True)
+
+
+def test_issue_32066():
+    mu, t = symbols('mu t', real=True)
+    sigma = symbols('sigma', positive=True)
+    sr = symbols('sigma', real=True)
+    ag, bg = symbols('ag bg')
+    f, _ = meijerint_definite(exp(-(x - mu)**2/(2*sigma**2)), x, -oo, t)
+    assert not f.atoms(exp)
+    assert singularities(f, t) is S.EmptySet
+    assert f.subs(t, 0) == sqrt(2)*sqrt(pi)*sigma*erfc(sqrt(2)*mu/(2*sigma))/2
+    assert f.subs(t, mu) == sqrt(2)*sqrt(pi)*sigma/2
+    fu, _ = meijerint_definite(exp(-(x - mu)**2/(2*sigma**2)), x, t, oo)
+    assert not fu.atoms(exp)
+    assert singularities(fu, t) is S.EmptySet
+    assert fu.subs(t, mu) == sqrt(2)*sqrt(pi)*sigma/2
+    g, _ = meijerint_definite(exp(-ag*x**2 + bg*x), x, 0, oo)
+    assert g.subs(bg, 0) == sqrt(pi)/(2*sqrt(ag))
+    h, _ = meijerint_definite(exp(-(x - mu)**2), x, -oo, t)
+    assert not h.atoms(exp)
+    assert singularities(h, t) is S.EmptySet
+    assert h.subs(t, 0) == sqrt(pi)*erfc(mu)/2
+    assert h.subs(t, mu) == sqrt(pi)/2
+    fr, _ = meijerint_definite(exp(-(x - mu)**2/(2*sr**2)), x, -oo, t)
+    assert not fr.atoms(exp)
+    assert fr.subs(t, mu) == sqrt(2)*sqrt(pi)*sr/2
+    A, B = symbols('A B', commutative=False)
+    M = MatrixSymbol('M', 2, 2)
+    assert _guess_expansion(exp(A*x)*exp(B*x), x) == [(exp(x*A)*exp(x*B), 'original integrand')]
+    assert _guess_expansion(exp(M*x)*exp(x), x) == [(exp(x)*exp(x*M), 'original integrand')]
+    f_fn = Function('f')
+    mixed = exp(-x)*exp(x*Derivative(f_fn(y, z), y, z))
+    assert _guess_expansion(mixed, x) == [(mixed, 'original integrand')]
+    assert meijerint_definite(mixed, x, 0, oo) is not None
+    n = Symbol('n', integer=True, positive=True)
+    sym_order = exp(-x)*exp(x*Derivative(f_fn(y), (y, n)))
+    assert _guess_expansion(sym_order, x) == [(sym_order, 'original integrand')]
+    assert meijerint_definite(sym_order, x, 0, oo) is not None
+    assert integrate(sym_order, (x, 0, oo), meijerg=True) is not None
+    frac_order = exp(-x)*exp(x*Derivative(f_fn(y), (y, Rational(1, 2))))
+    assert _guess_expansion(frac_order, x) == [(frac_order, 'original integrand')]
+    inv_sym_order = exp(-x)*exp(x/Derivative(f_fn(y), (y, n)))
+    assert _guess_expansion(inv_sym_order, x) == [(inv_sym_order, 'original integrand')]
+    single_order = exp(-x)*exp(x*Derivative(f_fn(y), (y, 2)))
+    assert _guess_expansion(single_order, x) == [
+        (single_order, 'original integrand'),
+        (exp(x*(Derivative(f_fn(y), (y, 2)) - 1)), 'combine exp by powers of x'),
+    ]
 
 
 @slow
