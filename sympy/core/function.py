@@ -2408,7 +2408,7 @@ class Subs(Expr):
         # remove self mappings
         vp = [(vi, pi) for vi, pi in zip(v, p) if vi != pi]
         if not vp:
-            return self.expr
+            return e.doit(**hints)
         v, p = zip(*vp)
 
         if isinstance(e, Derivative):

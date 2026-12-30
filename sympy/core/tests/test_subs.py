@@ -892,6 +892,10 @@ def test_Subs_subs_capture():
     s = Subs(sqrt(x**2), x, -1)
     assert s.subs(x, p).doit() == 1
 
+    e = Integral(x, (x, 0, 1))
+    assert Subs(e, y, y).doit() == S.Half
+    assert Subs(e, (y, z), (y, z)).doit() == S.Half
+
 
 def test_issue_13333():
     eq = 1/x
