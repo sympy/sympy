@@ -612,10 +612,10 @@ class frac(DefinedFunction):
     def __gt__(self, other):
         if self.is_extended_real:
             other = _sympify(other)
-            # Check if other < 0
+            # Check if other >= 1
             if self._value_one_or_more(other):
                 return S.false
-            # Check if other >= 1
+            # Check if other < 0
             if other.is_extended_negative:
                 return S.true
         return Gt(self, other, evaluate=False)
