@@ -159,10 +159,10 @@ def list2numpy(l, dtype=object):  # pragma: no cover
     matrix2numpy
     """
     from numpy import empty
-    a = empty(len(l), dtype)
+    a = empty(len(l), dtype=object)
     for i, s in enumerate(l):
         a[i] = s
-    return a
+    return a.astype(dtype, copy=False)
 
 
 def matrix2numpy(m, dtype=object):  # pragma: no cover
@@ -174,11 +174,11 @@ def matrix2numpy(m, dtype=object):  # pragma: no cover
     list2numpy
     """
     from numpy import empty
-    a = empty(m.shape, dtype)
+    a = empty(m.shape, dtype=object)
     for i in range(m.rows):
         for j in range(m.cols):
             a[i, j] = m[i, j]
-    return a
+    return a.astype(dtype, copy=False)
 
 
 ###########

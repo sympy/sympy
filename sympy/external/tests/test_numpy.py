@@ -131,6 +131,13 @@ def test_list2numpy():
     assert (array([x**2, x]) == list2numpy([x**2, x])).all()
 
 
+def test_list2numpy_string_dtype():
+    l = [Symbol('alpha'), 123]
+    assert list2numpy(l, dtype=str).tolist() == ['alpha', '123']
+    assert list2numpy(l, dtype=bytes).tolist() == [b'alpha', b'123']
+    assert list2numpy(l, dtype='U2').tolist() == ['al', '12']
+
+
 def test_Matrix1():
     m = Matrix([[x, x**2], [5, 2/x]])
     assert (array(m.subs(x, 2)) == array([[2, 4], [5, 1]])).all()
@@ -226,6 +233,13 @@ def test_matrix2numpy_conversion():
     d = matrix2numpy(Matrix([[1, 2], [10, 20]]), dtype='float64')
     assert c.dtype == numpy.dtype('int8')
     assert d.dtype == numpy.dtype('float64')
+
+
+def test_matrix2numpy_string_dtype():
+    m = Matrix([[Symbol('alpha'), 123], [x**2, Rational(1, 2)]])
+    expected = [['alpha', '123'], ['x**2', '1/2']]
+    assert matrix2numpy(m, dtype=str).tolist() == expected
+    assert array(m, dtype=str).tolist() == expected
 
 
 def test_issue_3728():
