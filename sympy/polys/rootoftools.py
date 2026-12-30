@@ -1,6 +1,7 @@
 """Implementation of RootOf class and related tools. """
 from __future__ import annotations
 
+from typing import Any
 
 
 from sympy.core.basic import Basic
@@ -802,7 +803,7 @@ class ComplexRootOf(RootOf):
         if dom.is_QQ or dom.is_ZZ:
             return cls._get_roots_qq(method, poly, radicals)
         elif dom.is_ZZ_I or dom.is_QQ_I:
-            coeffs = poly.rep.to_list()
+            coeffs: list[Any] = poly.rep.to_list()
 
             if all(c.y == 0 for c in coeffs):
                 poly = poly.set_domain(dom.dom)

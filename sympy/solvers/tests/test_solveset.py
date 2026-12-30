@@ -1541,6 +1541,9 @@ def test_conditionset():
     assert solveset(x + sin(x) > 1, x, domain=S.Reals
         ).dummy_eq(ConditionSet(x, x + sin(x) > 1, S.Reals))
 
+    assert solveset(cos(x) >= 0, x, domain=S.Reals
+        ).dummy_eq(ConditionSet(x, cos(x) >= 0, S.Reals))
+
     assert solveset(Eq(sin(Abs(x)), x), x, domain=S.Reals
         ).dummy_eq(ConditionSet(x, Eq(-x + sin(Abs(x)), 0), S.Reals))
 
@@ -2432,6 +2435,9 @@ def test_issue_16643():
     n = Dummy('n')
     assert solveset(x**2*sin(x), x).dummy_eq(Union(ImageSet(Lambda(n, 2*n*pi + pi), S.Integers),
                                                    ImageSet(Lambda(n, 2*n*pi), S.Integers)))
+    assert solveset((x**2 + 1)*sin(x)*sqrt(x), x, S.Reals).dummy_eq(
+        Union(ImageSet(Lambda(n, 2*n*pi), S.Integers),
+              ImageSet(Lambda(n, 2*n*pi + pi), S.Integers)))
 
 
 def test_issue_19587():
