@@ -466,6 +466,14 @@ def test__solve_inequality():
     e = Eq(1 - x, x*(1/x - 1))
     assert _solve_inequality(e, x) == Ne(x, 0)
     assert _solve_inequality(x < x*(1/x - 1), x) == (x < S.Half) & Ne(x, 0)
+    xr = Symbol('xr', real=True)
+    yr = Symbol('yr', real=True)
+    assert solve(xr*(yr/xr - 1) < 0, xr) == (
+        (xr > yr) & Ne(xr, 0))
+    assert solve(xr*(1/xr + 1) >= yr, xr) == (
+        (xr >= yr - 1) & Ne(xr, 0))
+    assert solve([Eq(xr*(2/xr - 1), yr), xr < 5], xr) == (
+        (xr < 5) & Ne(xr, 0) & Eq(xr, 2 - yr))
 
 
 def test__pt():

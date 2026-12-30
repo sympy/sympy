@@ -955,8 +955,8 @@ def _solve_inequality(ie, s, linear=False):
             conds.append(Ne(d, 0))
             continue
         if isinstance(c, Eq) and c.lhs == s:
-            if classify(rv, s, c.rhs) is S.true:
-                # rv is permitting this value but it shouldn't
+            if classify(rv, s, c.rhs) is not S.false:
+                # Exclude values that were poles in the original relation.
                 conds.append(~c)
         else:
             conds.append(Ne(d, 0))
