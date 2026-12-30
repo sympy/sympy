@@ -345,6 +345,68 @@ def test_contains_nonreal_symbols():
     assert l.contains(p)
 
 
+def test_closest_points():
+    p = Point(0, 0)
+    q = Point(3, 1)
+    a = [cls(p, (2, 0)) for cls in (Line, Ray, Segment)] + [p]
+    b = [cls(q, (3, -1)) for cls in (Line, Ray, Segment)] + [q]
+    expected_a = [Point(3, 0), Point(3, 0), Point(2, 0), p]
+    expected_b = [Point(3, 0)]*3 + [q]
+    for e, u in zip(a, expected_a):
+        for f, v in zip(b, expected_b):
+            assert e.closest_points(f) == (u, v)
+            assert f.closest_points(e) == (v, u)
+
+    l1 = Line((0, 0, 0), (1, 2, 3))
+    l2 = Line((0, 1, 0), (2, 2, 1))
+    u, v = l1.closest_points(l2)
+    assert u == Point(Rational(1, 7), Rational(2, 7), Rational(3, 7))
+    assert v == l2.p1
+    assert u in l1 and v in l2
+    assert (u - v).dot(l1.direction) == (u - v).dot(l2.direction) == 0
+    assert u.distance(v) == l1.distance(l2) == sqrt(35)/7
+
+    l1 = Line((0, 0, 0), (1, 1, 1))
+    l2 = l1.parallel_line((1, 2, 3))
+    assert l1.closest_points(l2) == (l1.p1, Point(-1, 0, 1))
+    assert l1.closest_points(l1) == (l1.p1, l1.p1)
+
+    r3 = Ray((0, 0, 0), (1, 0, 0))
+    s3 = Segment((2, -1, 1), (2, 1, 1))
+    assert r3.closest_points(s3) == (Point(2, 0, 0), Point(2, 0, 1))
+
+    s = Segment((0, 0), (1, 0))
+    r = Ray((0, -2), (1, -1))
+    assert s.closest_points(r) == (s.p2, Point(Rational(3, 2), Rational(-1, 2)))
+    r = Ray((2, 1), (3, 2))
+    assert s.closest_points(r) == (s.p2, r.p1)
+    assert r.closest_points(s) == (r.p1, s.p2)
+
+    s2 = Segment((3, 1), (2, 1))
+    assert s.closest_points(s2) == (s.p2, s2.p2)
+    s2 = Segment((2, 0), (Rational(1, 2), 0))
+    u, v = s.closest_points(s2)
+    assert u == v and u in s and v in s2
+
+    r1 = Ray((0, 0), (1, 0))
+    r2 = Ray((-1, 1), (-2, 1))
+    assert r1.closest_points(r2) == (r1.p1, r2.p1)
+    assert r1.closest_points(Point(x, 1)) == (Point(Max(0, x), 0), Point(x, 1))
+    assert s.closest_points(Point(x, 1)) == (Point(Min(1, Max(0, x)), 0), Point(x, 1))
+
+    l1 = Line((0, 0), (1, 0))
+    assert l1.closest_points(Line((x, 1), (x, 2))) == (Point(x, 0),)*2
+    r = Ray((x, y), (x, y + 1))
+    u, v = Point(x, 0), Point(x, y + Max(0, -y))
+    assert l1.closest_points(r) == (u, v)
+    assert r.closest_points(l1) == (v, u)
+    raises(Undecidable, lambda: l1.closest_points(Line((0, 1), (1, 1 + x))))
+
+    l1 = Line((0, 0, 0, 0), (1, 0, 0, 0))
+    l2 = Line((1, 2, 3, 4), (1, 3, 3, 4))
+    assert l1.closest_points(l2) == (Point(1, 0, 0, 0), Point(1, 0, 3, 4))
+
+
 def test_distance_2d():
     p1 = Point(0, 0)
     p2 = Point(1, 1)
