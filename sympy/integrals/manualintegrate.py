@@ -1482,7 +1482,7 @@ def orthogonal_poly_rule(integral):
     for klass in orthogonal_poly_classes:
         if isinstance(integrand, klass):
             var_index = orthogonal_poly_var_index.get(klass, 1)
-            if (integrand.args[var_index] is symbol and not
+            if (integrand.args[var_index] == symbol and not
                 any(v.has(symbol) for v in integrand.args[:var_index])):
                     return orthogonal_poly_classes[klass](integrand, symbol, *integrand.args[:var_index])
 
@@ -1643,7 +1643,7 @@ def inverse_trig_rule(integral: IntegralInfo, degenerate=True):
         quadratic_base = sqrt(c/a)*(symbol-h)
         constant = 1/sqrt(c)
         u_func = None
-        if quadratic_base is not symbol:
+        if quadratic_base != symbol:
             u_func = quadratic_base
             quadratic_base = u_var
         standard_form = 1/sqrt(sign_a + sign_c*quadratic_base**2)
