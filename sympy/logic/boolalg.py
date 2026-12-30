@@ -2904,6 +2904,13 @@ def simplify_logic(expr, form=None, deep=True, force=False, dontcare=None):
     if form not in (None, 'cnf', 'dnf'):
         raise ValueError("form can be cnf or dnf only")
     expr = sympify(expr)
+    from sympy.core.relational import Relational
+    if deep:
+        variables = expr.atoms(Relational)
+        if variables:
+            from sympy.simplify.simplify import simplify
+            s = tuple(map(simplify, variables))
+            expr = expr.xreplace(dict(zip(variables, s)))
     # check for quick exit if form is given: right form and all args are
     # literal and do not involve Not
     if form:
@@ -2913,16 +2920,10 @@ def simplify_logic(expr, form=None, deep=True, force=False, dontcare=None):
         elif form == 'dnf':
             form_ok = is_dnf(expr)
 
-        if form_ok and dontcare is None and all(is_literal(a)
-               for a in expr.args):
-           return expr
-    from sympy.core.relational import Relational
-    if deep:
-        variables = expr.atoms(Relational)
-        from sympy.simplify.simplify import simplify
-        s = tuple(map(simplify, variables))
-        expr = expr.xreplace(dict(zip(variables, s)))
-    if not isinstance(expr, BooleanFunction) and dontcare is None:
+        if form_ok and all(is_literal(a)
+                for a in expr.args):
+            return expr
+    if not isinstance(expr, BooleanFunction):
         return expr
     # Replace Relationals with Dummys to possibly
     # reduce the number of variables
