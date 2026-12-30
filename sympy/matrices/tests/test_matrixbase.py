@@ -18,7 +18,7 @@ from sympy.abc import a, b, c, d, t, x, y, z
 from sympy.core.kind import NumberKind, UndefinedKind
 from sympy.matrices.determinant import _find_reasonable_pivot_naive
 from sympy.matrices.exceptions import (
-    MatrixError, NonSquareMatrixError, ShapeError)
+    MatrixError, NonInvertibleMatrixError, NonSquareMatrixError, ShapeError)
 from sympy.matrices.kind import MatrixKind
 from sympy.matrices.utilities import _dotprodsimp_state, _simplify, dotprodsimp
 from sympy.tensor.array.array_derivatives import ArrayDerivative
@@ -2163,9 +2163,32 @@ def test_issue_3749():
 def test_inv_iszerofunc():
     A = eye(4)
     A.col_swap(0, 1)
-    for method in "GE", "LU":
+    for method in "GE", "LU", "BLOCK":
         assert A.inv(method=method, iszerofunc=lambda x: x == 0) == \
             A.inv(method="ADJ")
+
+    M_num = Matrix([[Float('1e-12'), 0], [0, 1]])
+    tol_zero = lambda e: abs(e) < 1e-9
+    for method in "GE", "LU", "BLOCK":
+        raises(NonInvertibleMatrixError,
+               lambda: M_num.inv(method=method, iszerofunc=tol_zero))
+    raises(NonInvertibleMatrixError,
+           lambda: M_num.inverse_LU(iszerofunc=tol_zero))
+    raises(NonInvertibleMatrixError,
+           lambda: M_num.inverse_BLOCK(iszerofunc=tol_zero))
+
+    M_sym = Matrix([[sin(x)**2 + cos(x)**2 - 1, 0], [0, 1]])
+    sym_zero = lambda e: simplify(e) == 0
+    for method in "GE", "LU", "BLOCK":
+        raises(NonInvertibleMatrixError,
+               lambda: M_sym.inv(method=method, iszerofunc=sym_zero))
+
+    M_big = diag(Float('1e-12'), *([1]*21))
+    raises(NonInvertibleMatrixError,
+           lambda: M_big.inverse_BLOCK(iszerofunc=tol_zero))
+    M_big_d = diag(*([1]*21), Float('1e-12'))
+    raises(NonInvertibleMatrixError,
+           lambda: M_big_d.inverse_BLOCK(iszerofunc=tol_zero))
 
 
 def test_jacobian_metrics():

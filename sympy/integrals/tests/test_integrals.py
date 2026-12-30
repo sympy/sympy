@@ -780,7 +780,7 @@ def test_integrate_returns_piecewise():
     assert integrate(x*sin(n*x), x) == Piecewise(
         (-x*cos(n*x)/n + sin(n*x)/n**2, Ne(n, 0)), (0, True))
     assert integrate(exp(x*y), (x, 0, z)) == Piecewise(
-        (exp(y*z)/y - 1/y, (y > -oo) & (y < oo) & Ne(y, 0)), (z, True))
+        (exp(y*z)/y - 1/y, Ne(y, 0)), (z, True))
     # https://github.com/sympy/sympy/issues/23707
     assert integrate(exp(t)*exp(-t*sqrt(x - y)), t) == Piecewise(
         (-exp(t)/(sqrt(x - y)*exp(t*sqrt(x - y)) - exp(t*sqrt(x - y))),
@@ -800,6 +800,21 @@ def test_integrate_max_min():
     int3 = integrate(x*exp(-x**2), (x, c, oo))
     assert int1 == int2 + int3 == sqrt(pi)*c*erf(c)/2 + \
         sqrt(pi)*c/2 + exp(-c**2)/2
+
+
+def test_issue_23223():
+    t = Symbol('t', real=True)
+    assert integrate(Abs(cos(t)), (t, -pi/2, pi/2)) == Integral(
+        Piecewise((cos(t), cos(t) >= 0), (-cos(t), True)), (t, -pi/2, pi/2))
+    assert integrate(Abs(sin(t)), (t, 0, 7*pi)) == Integral(
+        Piecewise((sin(t), sin(t) >= 0), (-sin(t), True)), (t, 0, 7*pi))
+    assert integrate(Abs(sin(t)*cos(t)), (t, pi, 2*pi)) == Integral(
+        Piecewise((sin(t)*cos(t), sin(t)*cos(t) >= 0), (-sin(t)*cos(t), True)),
+        (t, pi, 2*pi))
+    assert integrate(Abs(cos(t))*sin(t), (t, -pi, pi)) == Integral(
+        Piecewise((sin(t)*cos(t), cos(t) >= 0), (-sin(t)*cos(t), True)), (t, -pi, pi))
+    assert integrate(Abs(cos(t)), (t, -pi/2, 0)) == Integral(
+        Piecewise((cos(t), cos(t) >= 0), (-cos(t), True)), (t, -pi/2, 0))
 
 
 def test_integrate_Abs_sign():
@@ -1128,6 +1143,11 @@ def test_is_zero():
     # this is zero but is beyond the scope of what is_zero
     # should be doing
     assert Integral(sin(x), (x, 0, 2*pi)).is_zero is None
+    assert Integral(exp(I*x), (x, 0, 2*pi)).is_zero is None
+    p = Symbol('p', positive=True)
+    assert Integral(p, (p, 0)).is_zero is None
+    # A preceding limit can introduce dependence on the next variable.
+    assert Integral(1, (x, 0, exp(I*y)), (y, 0, 2*pi)).is_zero is None
 
 
 def test_series():
@@ -1433,6 +1453,16 @@ def test_risch_option():
     assert integrate(log(1/x)*y, x, y, risch=True) == y**2*(x*log(1/x)/2 + x/2)
     assert integrate(erf(x), x, risch=True) == Integral(erf(x), x)
     # TODO: How to test risch=False?
+
+
+def test_risch_fallback_options():
+    # Disable the other integration algorithms when evaluating Risch residuals.
+    f = exp(-x**2)
+    i = NonElementaryIntegral(f, x)
+    options = {'heurisch': False, 'meijerg': False, 'manual': False}
+    assert integrate(f, x, **options) == i
+    assert integrate(f + x*exp(-2*x**2), x, **options) == i - exp(-2*x**2)/4
+    assert integrate(f + sqrt(x), x, **options) == i + 2*x**Rational(3, 2)/3
 
 
 @slow
@@ -1753,7 +1783,7 @@ def test_issue_15509():
     N = CoordSys3D('N')
     x = N.x
     assert integrate(cos(a*x + b), (x, x_1, x_2), heurisch=True) == Piecewise(
-        (-sin(a*x_1 + b)/a + sin(a*x_2 + b)/a, (a > -oo) & (a < oo) & Ne(a, 0)), \
+        (-sin(a*x_1 + b)/a + sin(a*x_2 + b)/a, Ne(a, 0)), \
             (-x_1*cos(b) + x_2*cos(b), True))
 
 
@@ -1868,7 +1898,7 @@ def test_issue_7827():
         Sum(Piecewise((-cos(n*x)/n, Ne(n, 0)), (0, True)), (n, 1, N))
     assert integrate(integrate(summation(sin(n*x), (n,1,N)), x), x) == \
         Piecewise((Sum(Piecewise((-sin(n*x)/n**2, Ne(n, 0)), (-x/n, True)),
-        (n, 1, N)), (n > -oo) & (n < oo) & Ne(n, 0)), (0, True))
+        (n, 1, N)), Ne(n, 0)), (0, True))
     assert integrate(Sum(x, (n, 1, M)), x) == M*x**2/2
     raises(ValueError, lambda: integrate(Sum(x, (x, y, n)), y))
     raises(ValueError, lambda: integrate(Sum(x, (x, 1, n)), n))
@@ -1918,7 +1948,7 @@ def test_issue_5547():
 
     assert integrate(r0**2*cos(R0*z)**2, (z, -L/2, L/2)) == Piecewise(
         (-r0**2*(-L*R0/4 - sin(L*R0/2)*cos(L*R0/2)/2)/R0 +
-         r0**2*(L*R0/4 + sin(L*R0/2)*cos(L*R0/2)/2)/R0, (R0 > -oo) & (R0 < oo) & Ne(R0, 0)),
+         r0**2*(L*R0/4 + sin(L*R0/2)*cos(L*R0/2)/2)/R0, Ne(R0, 0)),
         (L*r0**2, True))
 
     w = 2*pi*z/L
@@ -2432,3 +2462,16 @@ def test_reverse_limits():
     L = Integral(x*y, (x, a, b), y)
     assert L.reverse_limits() == Integral(-x*y, (x, b, a), y)
     assert L.reverse_limits(x) == Integral(-x*y, (x, b, a), y)
+
+
+def test_piecewise_condition_with_Ne_not_restricted_to_reals():
+    # issue 31017: Ne(log(y), 0) was narrowed to (y > 0) & Ne(y, 1), so the
+    # value for y = 1 was used for every y <= 0
+    r = integrate(y**x, (x, 0, 2))
+    assert r == Piecewise((y**2/log(y) - 1/log(y), Ne(log(y), 0)), (2, True))
+    assert r.subs(y, -2) == 3/log(-2)
+    # a complex value of y can be substituted
+    r = integrate(exp(x*y), (x, 0, z))
+    assert r.subs(y, I) == -I*exp(I*z) + I
+    r = integrate(Piecewise((x, Eq(y, I)), (2*x, True)), (x, 0, 1))
+    assert r == Piecewise((S.Half, Eq(y, I)), (1, True))
