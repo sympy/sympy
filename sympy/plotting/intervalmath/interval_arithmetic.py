@@ -345,6 +345,8 @@ class interval:
             if not self.is_valid:
                 #Don't do anything
                 return self
+            elif other == 0:
+                return _pow_zero_base(self)
             elif other < 0:
                 if self.width > 0:
                     return interval(-float('inf'), float('inf'), is_valid=False)
@@ -367,6 +369,19 @@ class interval:
 
     def __hash__(self):
         return hash((self.is_valid, self.start, self.end))
+
+
+def _pow_zero_base(power):
+    """Evaluates zero raised to an interval."""
+    if power.end < 0:
+        return interval(-float('inf'), float('inf'), is_valid=False)
+    if power.start > 0:
+        return interval(0, 0, is_valid=power.is_valid)
+    if power.start == power.end == 0:
+        return interval(1, 1, is_valid=power.is_valid)
+    # 0**x is not defined for negative x
+    is_valid = None if power.start < 0 else power.is_valid
+    return interval(0, 1, is_valid=is_valid)
 
 
 def _as_ratio(power):

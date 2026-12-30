@@ -430,3 +430,13 @@ def test_rpow_negative_base_parity():
                                (-2, 3, -8)]:
         result = base**interval(power, power)
         assert (result.start, result.end) == (value, value)
+
+
+def test_rpow_zero_base():
+    for power, bounds, is_valid in [
+            ((1, 2), (0, 0), True), ((0, 0), (1, 1), True),
+            ((0, 1), (0, 1), True), ((-1, 1), (0, 1), None)]:
+        result = 0**interval(*power)
+        assert (result.start, result.end) == bounds
+        assert result.is_valid is is_valid
+    assert (0**interval(-2, -1)).is_valid is False
