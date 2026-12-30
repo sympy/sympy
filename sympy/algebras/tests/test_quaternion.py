@@ -564,6 +564,34 @@ def test_leading_sign():
     _x = Symbol('x')
     assert leading_sign(_x) == -sign(_x)**2 + sign(_x) + 1
 
+
+def test_small_float_rotation():
+    q = Quaternion(1.0, 1e-9, 0, 0)
+    axis, angle = q.to_axis_angle()
+    assert math.isclose(axis[0], 1)
+    assert axis[1:] == (0, 0)
+    assert math.isclose(angle, 2e-9)
+    point = Quaternion.rotate_point((0, 1, 0), (axis, angle))
+    assert math.isclose(point[2], 2e-9)
+    assert math.isclose(q.log().b, 1e-9)
+    assert all(math.isclose(x, y) for x, y in zip(q.pow_cos_sin(2).args, (q**2).args))
+
+    q = Quaternion(2, 0, -3e-8, 4e-8)
+    axis, angle = q.to_axis_angle()
+    assert math.isclose(axis[1], -0.6)
+    assert math.isclose(axis[2], 0.8)
+    assert math.isclose(angle, 5e-8)
+
+
+def test_small_rotation_with_float_factor():
+    component = 1e-10 * sqrt(2)
+    q = Quaternion(1, component, 0, 0)
+    axis, angle = q.to_axis_angle()
+    assert math.isclose(axis[0], 1)
+    assert math.isclose(angle, 2 * component)
+    assert math.isclose(q.log().b, component)
+
+
 def test_issue_31799():
     for a in (1, -1):
         axis, angle = Quaternion(a, 0, 0, 0).to_axis_angle()
