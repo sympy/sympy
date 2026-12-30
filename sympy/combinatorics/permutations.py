@@ -2164,10 +2164,8 @@ class Permutation(Atom):
 
         min, descents, ascents, inversions
         """
-        a = self.array_form
-        if not a:
-            return 0
-        return max(_a for i, _a in enumerate(a) if _a != i)
+        a = self._array_form
+        return next((i for i in range(len(a) - 1, -1, -1) if a[i] != i), 0)
 
     def min(self) -> int:
         """
@@ -2186,10 +2184,7 @@ class Permutation(Atom):
 
         max, descents, ascents, inversions
         """
-        a = self.array_form
-        if not a:
-            return 0
-        return min(_a for i, _a in enumerate(a) if _a != i)
+        return next((i for i, e in enumerate(self._array_form) if e != i), 0)
 
     def inversions(self):
         """
