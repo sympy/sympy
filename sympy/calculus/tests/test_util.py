@@ -30,6 +30,8 @@ from sympy.calculus.util import AccumBounds
 a = Symbol('a', real=True)
 
 def test_function_range():
+    assert function_range(tan(x), x, Interval(0, 6*pi)) == S.Reals
+    assert function_range(x + sin(x), x, Interval(0, 8*pi)) == Interval(0, 8*pi)
     assert function_range(sin(x), x, Interval(-pi/2, pi/2)
         ) == Interval(-1, 1)
     assert function_range(sin(x), x, Interval(0, pi)

@@ -1130,7 +1130,7 @@ def test_solve_trig_hyp_by_inversion():
         ImageSet(Lambda(n, sqrt(3)*(2*n*pi - 4 - asec(-I))/3), S.Integers),
         ImageSet(Lambda(n, sqrt(3)*(2*n*pi - 4 + asec(-I))/3), S.Integers)))
 
-    assert all_close(solveset(tan(3.14*x)**(S(3)/2)-5.678, x, Interval(0, 3)),
+    assert all_close(solveset(tan(3.14*x)**(S(3)/2)-5.678, x, Interval(0, 3)).doit(),
         FiniteSet(0.403301114561067, 0.403301114561067 + 0.318471337579618*pi,
                 0.403301114561067 + 0.636942675159236*pi))
 
@@ -1591,6 +1591,26 @@ def test_solvify():
     assert solvify(sin(x) + 1, x, S.Reals) == [pi*Rational(3, 2)]
     raises(NotImplementedError, lambda: solvify(sin(exp(x)), x, S.Complexes))
 
+    # single finite ImageSet
+    assert solvify(tan(x), x, Interval(0, 4*pi)) == [
+        i*pi for i in range(5)]
+
+    # mixed Union with duplicates
+    assert sorted(solvify(
+        (x - 1)*sin(x)*sin(2*x), x, Interval(0, 6*pi))) == [
+        0, 1] + [i*pi/2 for i in range(1, 13)]
+
+    # periodic Union with duplicates
+    assert sorted(solvify(
+        sin(x)*sin(2*x)*(2 + cos(x/3)), x, S.Reals)) == [
+        i*pi/2 for i in range(12)]
+
+    t = cos(pi*x**Rational(1, 3))
+    f = t**2 - 2*t + 1
+    assert solvify(f, x, Interval(0, 8)) == [0, 8]
+
+    assert solvify(sin(x), x, S.Integers) is None
+
 
 def test_solvify_piecewise():
     p1 = Piecewise((0, x < -1), (x**2, x <= 1), (log(x), True))
@@ -1603,6 +1623,10 @@ def test_solvify_piecewise():
     assert solvify(p2, x, S.Reals) == [-6, 1]
     assert solvify(p3, x, S.Reals) == [0]
     assert solvify(p4, x, S.Reals) == [pi]
+
+    p = Piecewise((sin(x), (x >= 0) & (x <= 6*pi)), (0, True))
+    assert sorted(solvify(p, x, S.Reals)) == [
+        i*pi for i in range(7)]
 
 
 def test_abs_invert_solvify():
@@ -1846,6 +1870,10 @@ def test_solve_decomposition():
     assert solve_decomposition(f6, x, S.Reals) == S.EmptySet
     assert solve_decomposition(f7, x, S.Reals) == S.EmptySet
     assert solve_decomposition(x, x, Interval(1, 2)) == S.EmptySet
+
+    assert solve_decomposition(
+        sin(x + 1), x, Interval(-1, 4*pi)) == FiniteSet(
+        *(i*pi - 1 for i in range(5)))
 
 
 # nonlinsolve testcases

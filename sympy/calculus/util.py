@@ -21,10 +21,8 @@ from sympy.functions.elementary.hyperbolic import (sinh, cosh, tanh, coth,
 from sympy.polys.polytools import degree, lcm_list
 from sympy.sets.sets import (Interval, Intersection, FiniteSet, Union,
                              Complement)
-from sympy.sets.fancysets import ImageSet
 from sympy.sets.conditionset import ConditionSet
 from sympy.utilities import filldedent
-from sympy.utilities.iterables import iterable
 from sympy.matrices.dense import hessian
 
 
@@ -240,7 +238,8 @@ def function_range(f, symbol, domain):
 
     if period is not None:
         if isinstance(domain, Interval):
-            if (domain.inf - domain.sup).is_infinite:
+            if (domain.sup - domain.inf).is_infinite or (
+                    domain.sup - domain.inf > period) is S.true:
                 domain = Interval(0, period)
         elif isinstance(domain, Union):
             for sub_dom in domain.args:
@@ -248,7 +247,7 @@ def function_range(f, symbol, domain):
                 ((sub_dom.inf - sub_dom.sup).is_infinite):
                     domain = Interval(0, period)
 
-    intervals = continuous_domain(f, symbol, domain)
+    intervals = continuous_domain(f, symbol, domain).doit()
     range_int = S.EmptySet
     if isinstance(intervals,(Interval, FiniteSet)):
         interval_iter = (intervals,)
@@ -276,17 +275,13 @@ def function_range(f, symbol, domain):
                     vals += FiniteSet(f.subs(symbol, limit_point))
 
             if vals.inf == S.NegativeInfinity and vals.sup == S.Infinity:
-                range_int += S.Reals
-                continue
+                return S.Reals
 
             critical_points = solveset(f.diff(symbol), symbol, interval)
 
-            if not iterable(critical_points):
+            if not critical_points.is_finite_iterable:
                 raise NotImplementedError(
-                        'Unable to find critical points for {}'.format(f))
-            if isinstance(critical_points, ImageSet):
-                raise NotImplementedError(
-                        'Infinite number of critical points for {}'.format(f))
+                        'Unable to enumerate critical points for {}'.format(f))
 
             for critical_point in critical_points:
                 vals += FiniteSet(f.subs(symbol, critical_point))
@@ -303,6 +298,8 @@ def function_range(f, symbol, domain):
             range_int += Interval(vals.inf, vals.sup, left_open, right_open)
         else:
             raise NotImplementedError("Unable to find range for the given domain.")
+        if range_int is S.Reals:
+            return range_int
 
     excluded = domain - intervals
     if isinstance(excluded, FiniteSet):

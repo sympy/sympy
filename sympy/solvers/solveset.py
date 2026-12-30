@@ -1214,7 +1214,9 @@ def solve_decomposition(f, symbol, domain):
         frange = function_range(g, symbol, domain)
         y_s = Intersection(frange, y_s)
         result = S.EmptySet
-        if isinstance(y_s, FiniteSet):
+        if y_s is S.EmptySet:
+            return S.EmptySet
+        if y_s.is_finite_iterable:
             for y in y_s:
                 solutions = solveset(Eq(g, y), symbol, domain)
                 if not isinstance(solutions, ConditionSet):
@@ -1226,11 +1228,6 @@ def solve_decomposition(f, symbol, domain):
 
             elif isinstance(y_s, Union):
                 iter_iset = y_s.args
-
-            elif y_s is S.EmptySet:
-                # y_s is not in the range of g in g_s, so no solution exists
-                #in the given domain
-                return S.EmptySet
 
             for iset in iter_iset:
                 new_solutions = solveset(Eq(iset.lamda.expr, g), symbol, domain)
@@ -2696,8 +2693,8 @@ def solvify(f, symbol, domain):
     elif isinstance(solution_set, ConditionSet):
         raise NotImplementedError('solveset is unable to solve this equation.')
 
-    elif isinstance(solution_set, FiniteSet):
-        result = list(solution_set)
+    elif solution_set.is_finite_iterable:
+        result = list(FiniteSet(*solution_set))
 
     else:
         period = periodicity(f, symbol)
@@ -2713,22 +2710,16 @@ def solvify(f, symbol, domain):
             for solution in iter_solutions:
                 solutions += solution.intersect(Interval(0, period, False, True))
 
-            if isinstance(solutions, FiniteSet):
-                result = list(solutions)
-
+            if iter_solutions and solutions.is_finite_iterable:
+                result = list(FiniteSet(*solutions))
         else:
             solution = solution_set.intersect(domain)
-            if isinstance(solution, Union):
-                # concerned about only FiniteSet with Union but not about ImageSet
-                # if required could be extend
-                if any(isinstance(i, FiniteSet) for i in solution.args):
-                    result = [sol for soln in solution.args \
-                     for sol in soln.args if isinstance(soln,FiniteSet)]
-                else:
-                    return None
-
-            elif isinstance(solution, FiniteSet):
-                result += solution
+            if solution.is_finite_iterable:
+                result = list(solution)
+            elif isinstance(solution, Union):
+                result = [sol for soln in solution.args
+                          if soln.is_finite_iterable for sol in soln
+                          ] or None
 
     return result
 

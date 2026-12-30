@@ -2205,8 +2205,6 @@ class Lambda(Expr):
     def _eval_evalf(self, prec):
         return self.func(self.args[0], self.args[1].evalf(n=prec_to_dps(prec)))
 
-
-
     def _subs(self, old, new, **hints):
         from .symbol import Dummy
         from .traversal import preorder_traversal
