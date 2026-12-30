@@ -778,7 +778,8 @@ class ComplexRootOf(RootOf):
         if roots is not None:
             return roots[index]
         else:
-            return cls._new(poly, index)
+            coeff, poly = preprocess_roots(poly)
+            return coeff * cls._new(poly, index)
 
     @classmethod
     def _get_roots(cls, method: str, poly: Poly, radicals: bool) -> list[Expr]:

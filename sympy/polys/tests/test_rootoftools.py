@@ -730,3 +730,11 @@ def test_Poly_with_CRootOf():
     r = RootOf(x**3 + x + 1, 0)
     p = Poly(r, x)
     assert p.as_expr() == CRootOf(x**3 + x + 1, 0)
+
+
+def test_CRootOf_composite_preprocess():
+    p = (x**4 - 32*x**2 + 1280)*(4*x**5 - 15*x**4 + 24*x**3 - 6*x**2 + 16*x - 21)
+    for radicals in (True, False):
+        o = rootof(p, 1, radicals=radicals)
+        assert o == 4*CRootOf(x**4 - 2*x**2 + 5, 0)
+        assert o.func(*o.args) == o
