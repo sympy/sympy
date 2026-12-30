@@ -13,6 +13,7 @@ https://docs.sympy.org/dev/contributing/new-contributors-guide/workflow-process.
 from __future__ import unicode_literals
 from __future__ import print_function
 
+import os
 import sys
 if sys.version_info < (3, 8):
     sys.exit("This script requires Python 3.8 or newer")
@@ -236,6 +237,10 @@ def author_name(line):
 def get_authors_from_git():
     git_command = ["git", "log", "--topo-order", "--reverse", "--format=%aN <%aE>"]
     git_people = run(git_command, stdout=PIPE, encoding='utf-8').stdout.strip().split("\n")
+
+    if os.environ.get('GITHUB_EVENT_NAME') == 'pull_request':
+        # GitHub checks out a temporary merge commit for pull request workflows.
+        git_people.pop()
 
     # remove duplicates, keeping the original order
     git_people = list(OrderedDict.fromkeys(git_people))
