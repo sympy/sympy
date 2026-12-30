@@ -440,3 +440,14 @@ def test_rpow_zero_base():
         assert (result.start, result.end) == bounds
         assert result.is_valid is is_valid
     assert (0**interval(-2, -1)).is_valid is False
+
+
+def test_pow_scaled_irrational_and_large_denominator():
+    power = float(1000*pi)
+    assert (interval(-2, -1)**power).is_valid is False
+    assert ((-1)**interval(power, power)).is_valid is False
+
+    # 1/5**9
+    assert (interval(-3, -2)**5.12e-7).is_valid is True
+    result = (-1)**interval(5.12e-7, 5.12e-7)
+    assert (result.start, result.end) == (-1, -1)

@@ -385,8 +385,8 @@ def _pow_zero_base(power):
 
 
 def _as_ratio(power):
-    """Returns (numerator, denominator) if the number ``power`` is close to
-    a simple fraction, otherwise None.
+    """Returns (numerator, denominator) of the fraction that the float
+    ``power`` stands for, or None if there is no plausible one.
 
     This decides whether a power of a negative number is real. It is called
     for every box of a plot, hence it must be fast.
@@ -394,9 +394,15 @@ def _as_ratio(power):
     power = float(power)
     if not isfinite(power):
         return None
+    # a simple fraction such as 1/3, allowing for rounding errors
     ratio = Fraction(power).limit_denominator(10**6)
-    if not isclose(ratio.numerator / ratio.denominator, power, rel_tol=1e-15):
-        return None
+    simple = abs(ratio.numerator)*ratio.denominator <= 10**12
+    if not (simple and isclose(float(ratio), power, rel_tol=1e-15)):
+        # otherwise the decimal number as printed, whose denominator is
+        # almost always even for an irrational number
+        ratio = Fraction(repr(power))
+        if ratio.denominator > 10**8:
+            return None
     return ratio.numerator, ratio.denominator
 
 
