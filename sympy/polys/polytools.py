@@ -4929,6 +4929,7 @@ def _parallel_poly_from_expr(exprs, opt):
         exprs = list(exprs)
 
     if (exprs and all(isinstance(f, Poly) for f in exprs) and
+            opt.extension is not True and
             (not opt.gens or all(set(f.gens) <= set(opt.gens) for f in exprs))):
         polys = [f.__class__._from_poly(f, opt) for f in exprs]
 
@@ -4936,17 +4937,16 @@ def _parallel_poly_from_expr(exprs, opt):
             base = polys[0]
             for p in polys[1:]:
                 base, _ = base.unify(p)
-            gens = opt.gens or base.gens
+            gens = opt.gens or _sort_gens(base.gens, wrt=opt.wrt, sort=opt.sort)
             polys = [
                 p.unify(base)[0].reorder(*gens)
                 if p.gens != gens else p.unify(base)[0]
                 for p in polys
             ]
-        elif opt.gens:
-            polys = [
-                p.reorder(*opt.gens) if p.gens != opt.gens else p
-                for p in polys
-            ]
+        else:
+            gens = opt.gens or _sort_gens(polys[0].gens, wrt=opt.wrt, sort=opt.sort)
+            if polys[0].gens != gens:
+                polys = [polys[0].reorder(*gens)]
 
         opt.gens = polys[0].gens
         opt.domain = polys[0].domain
