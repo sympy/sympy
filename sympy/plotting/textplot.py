@@ -110,7 +110,6 @@ def textplot_str(expr, a, b, W=55, H=21):
                 s[i] = '_'
 
         # Print y values
-               # Print y values
         prefix = labels.get(h, "").rjust(margin)
         s = "".join(s)
         if h == H//2:
