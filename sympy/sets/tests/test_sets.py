@@ -889,6 +889,9 @@ def test_is_subset():
     assert Range(0, 10, 4).is_subset(Range(0, 10, 2)) is True
     assert Range(8, 0, -4).is_subset(Range(8, 0, -2)) is True
     assert Range(0, 10, 2).is_subset(Range(8, -2, -2)) is True
+    assert Range(4, -1, -2).is_subset(Range(0, 10, 2)) is True
+    assert Range(2, 3).is_subset(Range(0, 6, 2)) is True
+    assert Range(0, 5, 2).is_subset(Range(0, 5, 4)) is False
     assert Range(-3, 4, 1).is_subset(FiniteSet(-10, 10)) is False
     assert Range(S(10)**100).is_subset(FiniteSet(0, 1, 2)) is False
     assert Range(6, 0, -2).is_subset(FiniteSet(2, 4, 6)) is True
