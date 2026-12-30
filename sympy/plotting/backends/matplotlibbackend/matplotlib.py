@@ -181,13 +181,17 @@ class MatplotlibBackend(base_backend.Plot):
                     # use contourf or contour depending on whether it is
                     # an inequality or equality.
                     # XXX: ``contour`` plots multiple lines. Should be fixed.
-                    ListedColormap = self.matplotlib.colors.ListedColormap
-                    colormap = ListedColormap(["white", s.line_color])
                     xarray, yarray, zarray, plot_type = points
                     if plot_type == 'contour':
-                        ax.contour(xarray, yarray, zarray, cmap=colormap)
+                        # only the zero level is the solution of the equation
+                        ax.contour(xarray, yarray, zarray, levels=[0],
+                            colors=[s.line_color])
                     else:
-                        ax.contourf(xarray, yarray, zarray, cmap=colormap)
+                        # the inequality holds where the values are positive
+                        # contourf masks infinities, which would hide them
+                        zarray = np.nan_to_num(zarray, nan=np.nan)
+                        ax.contourf(xarray, yarray, zarray,
+                            levels=[0, np.inf], colors=[s.line_color])
             elif s.is_generic:
                 if s.type == "markers":
                     # s.rendering_kw["color"] = s.line_color

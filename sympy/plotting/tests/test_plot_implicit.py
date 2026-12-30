@@ -1,4 +1,5 @@
 from __future__ import annotations
+from unittest.mock import patch
 from sympy.core.numbers import (I, pi)
 from sympy.core.relational import Eq
 from sympy.core.symbol import (Symbol, symbols)
@@ -12,6 +13,7 @@ from tempfile import NamedTemporaryFile, mkdtemp
 from sympy.testing.pytest import skip, warns, XFAIL
 from sympy.external import import_module
 from sympy.testing.tmpfiles import TmpFileManager
+from sympy.functions.elementary.miscellaneous import Max
 
 import os
 
@@ -145,3 +147,38 @@ def test_region_and():
         compare_images(cmp_filename, test_filename, 0.005)
     finally:
         TmpFileManager.cleanup()
+
+
+def test_uniform_mesh_contour_levels():
+    matplotlib = import_module('matplotlib',
+        import_kwargs={'fromlist': ['axes']})
+    if not matplotlib:
+        skip("Matplotlib not the default backend")
+    Axes = matplotlib.axes.Axes
+    x, y = symbols('x y')
+
+    for expr, method, levels in [
+            (y > x**2, 'contourf', [0, float('inf')]),
+            (Eq(x**2 + y**2, 5), 'contour', [0])]:
+        p = plot_implicit(expr, adaptive=False, show=False)
+        with patch.object(Axes, method, autospec=True,
+                side_effect=getattr(Axes, method)) as mock:
+            p.process_series()
+        assert list(mock.call_args[1]['levels']) == levels
+        p.close()
+
+
+def test_uniform_mesh_edge_values():
+    np = import_module('numpy')
+    if not np:
+        skip("NumPy not available")
+    x, y = symbols('x y')
+
+    def values(expr):
+        s = plot_implicit(expr, (x, -5, 5), (y, -5, 5), adaptive=False,
+            n=11, show=False)[0]
+        return s.get_data()[2]
+
+    # both sides are equal for x <= 0
+    assert np.all(values(Max(x, 0) > 0)[:, :6] < 0)
+    assert np.all(values(Max(x, 0) <= 0)[:, :6] > 0)
