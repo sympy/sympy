@@ -1832,6 +1832,8 @@ def test_parallel_poly_from_expr():
     assert groebner(
         [Poly(x - y**2, x, y), Poly(y**3 - 1, x, y), Poly(0, x, y)],
         wrt=y).gens == (y, x)
+    assert resultant(Poly(x + y, y, x), Poly(y + 1, y, x)) == Poly(1 - x, x)
+    assert groebner([Poly(x + sqrt(2))], greedy=False).gens == (x,)
     from sympy.polys.domains import GF
     K = GF(2).poly_ring(t)
     raises(UnificationFailed, lambda: div(
