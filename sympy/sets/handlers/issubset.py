@@ -73,6 +73,12 @@ def _(a, b):
     if a.step == b.step == 1:
         return fuzzy_and([fuzzy_bool(a.start >= b.start),
                           fuzzy_bool(a.stop <= b.stop)])
+    if (all(i.is_Integer for i in a.args) and b.step.is_Integer and
+            all(i.is_Integer or i.is_infinite for i in (b.start, b.stop))):
+        first, last = a[0], a[-1]
+        return fuzzy_and([b.contains(first) == S.true,
+                          b.contains(last) == S.true,
+                          first == last or a.step % b.step == 0])
 
 @is_subset_sets.register(Range, Interval)
 def _(a_range, b_interval):

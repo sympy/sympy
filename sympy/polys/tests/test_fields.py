@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from sympy.polys.fields import field, sfield, FracField, FracElement
 from sympy.polys.rings import ring
-from sympy.polys.domains import ZZ, QQ
+from sympy.polys.domains import ZZ, QQ, GF
 from sympy.polys.orderings import lex
 
-from sympy.testing.pytest import raises, XFAIL
+from sympy.testing.pytest import raises
 from sympy.core import symbols, E
 from sympy.core.numbers import Rational
 from sympy.functions.elementary.exponential import (exp, log)
@@ -316,13 +316,13 @@ def test_FracElement_diff():
 
     assert ((x**2 + y)/(z + 1)).diff(x) == 2*x/(z + 1)
 
-@XFAIL
 def test_FracElement___call__():
     F, x,y,z = field("x,y,z", ZZ)
     f = (x**2 + 3*y)/z
 
     r = f(1, 1, 1)
     assert r == 4 and not isinstance(r, FracElement)
+    assert f(1, 1, 3) == QQ(4, 3)
     raises(ZeroDivisionError, lambda: f(1, 1, 0))
 
 def test_FracElement_evaluate():
@@ -332,6 +332,30 @@ def test_FracElement_evaluate():
 
     assert f.evaluate(x, 0) == 3*Fyz.y/Fyz.z
     raises(ZeroDivisionError, lambda: f.evaluate(z, 0))
+
+    F, x = field('x', QQ)
+    f = (x + 1)/(x + 2)
+    assert f.evaluate(x, 1) == QQ(2, 3)
+    raises(ZeroDivisionError, lambda: f.evaluate(x, -2))
+
+def test_FracElement_evaluate_polynomial_ground():
+    K = QQ.poly_ring('t')
+    F, x, y = field('x,y', K)
+    t = F.ground_new(K.gens[0])
+    f = (t*x + 1)/(t + y)
+    L = K.get_field()
+    T = L.gens[0]
+    result = f(2, 3)
+    assert L.of_type(result)
+    assert result == (2*T + 1)/(T + 3)
+    G, Y = field('y', K)
+    T = G.ground_new(K.gens[0])
+    assert f(2) == (2*T + 1)/(T + Y)
+
+    K = GF(5).poly_ring('t')
+    _, x = field('x', K)
+    assert x(1) == K.get_field().one
+
 
 def test_FracElement_subs():
     F, x,y,z = field("x,y,z", ZZ)
