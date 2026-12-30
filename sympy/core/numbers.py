@@ -1481,7 +1481,15 @@ class Rational(Number):
         if global_parameters.evaluate:
             if isinstance(other, Integer):
                 return Rational.from_coprime_ints(self.p - self.q*other.p, self.q)
-            elif isinstance(other, (Rational, Float)):
+            elif isinstance(other, Rational):
+                g = igcd(self.q, other.q)
+                if g == 1:
+                    return Rational.from_coprime_ints(self.p*other.q - other.p*self.q, self.q*other.q)
+                qs = self.q//g
+                num = other.q//g * self.p - other.p*qs
+                h = igcd(num, g)
+                return Rational.from_coprime_ints(num//h, other.q//h * qs)
+            elif isinstance(other, Float):
                 return -other + self
             else:
                 return Number.__sub__(self, other)
@@ -1491,7 +1499,15 @@ class Rational(Number):
         if global_parameters.evaluate:
             if isinstance(other, Integer):
                 return Rational.from_coprime_ints(self.q*other.p - self.p, self.q)
-            elif isinstance(other, (Rational, Float)):
+            elif isinstance(other, Rational):
+                g = igcd(self.q, other.q)
+                if g == 1:
+                    return Rational.from_coprime_ints(other.p*self.q - self.p*other.q, self.q*other.q)
+                qs = self.q//g
+                num = other.p*qs - other.q//g * self.p
+                h = igcd(num, g)
+                return Rational.from_coprime_ints(num//h, other.q//h * qs)
+            elif isinstance(other, Float):
                 return -self + other
             else:
                 return Number.__rsub__(self, other)
