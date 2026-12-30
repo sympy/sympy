@@ -1,5 +1,6 @@
 from __future__ import annotations
 from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from sympy.core.basic import Basic
 from sympy.core.cache import cacheit
@@ -29,6 +30,9 @@ class CoordSys3D(Basic):
     """
     Represents a coordinate system in 3-D space.
     """
+
+    if TYPE_CHECKING:
+        def __getattr__(self, name: str) -> Any: ...
 
     def __new__(cls, name, transformation=None, parent=None, location=None,
                 rotation_matrix=None, vector_names=None, variable_names=None):
@@ -214,7 +218,7 @@ class CoordSys3D(Basic):
 
         # Initialize the base scalars
 
-        _check_strings('variable_names', vector_names)
+        _check_strings('variable_names', variable_names)
         variable_names = list(variable_names)
         latex_scalars = [(r"\mathbf{{%s}_{%s}}" % (x, name)) for
                          x in variable_names]
