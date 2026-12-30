@@ -1998,30 +1998,34 @@ class RegularPolygon(Polygon):
         return GeometryEntity.rotate(r, angle, pt)
 
     def scale(self, x=1, y=1, pt=None):
-        """Override GeometryEntity.scale since it is the radius that must be
-        scaled (if x == y) or else a new Polygon must be returned.
+        """Scale the polygon about ``pt``, which defaults to the origin.
+
+        Nonzero uniform scaling preserves the vertex traversal direction.
+        A negative uniform factor adds a half-turn about the scaled center.
+        Numerical rotations are reduced modulo ``2*pi/n``, so the starting
+        vertex may change.
+
+        Examples
+        ========
+
+        Uniform scaling returns a RegularPolygon.
 
         >>> from sympy import RegularPolygon
+        >>> RegularPolygon((1, 2), 1, 4).scale(2, 2)
+        RegularPolygon(Point2D(2, 4), 2, 4, 0)
 
-        Symmetric scaling returns a RegularPolygon:
-
-        >>> RegularPolygon((0, 0), 1, 4).scale(2, 2)
-        RegularPolygon(Point2D(0, 0), 2, 4, 0)
-
-        Asymmetric scaling returns a kite as a Polygon:
+        Scaling the axes by different factors can produce an irregular polygon.
 
         >>> RegularPolygon((0, 0), 1, 4).scale(2, 1)
         Polygon(Point2D(2, 0), Point2D(0, 1), Point2D(-2, 0), Point2D(0, -1))
 
         """
-        if pt:
-            pt = Point(pt, dim=2)
-            return self.translate(*(-pt).args).scale(x, y).translate(*pt.args)
         if x != y:
-            return Polygon(*self.vertices).scale(x, y)
+            return Polygon(*self.vertices).scale(x, y, pt)
+        y = x = sympify(x, strict=True)
         c, r, n, rot = self.args
-        r *= x
-        return self.func(c, r, n, rot)
+        rot += Piecewise((pi, x < 0), (0, True))
+        return self.func(c.scale(x, y, pt), r*abs(x), n, rot)
 
     def reflect(self, line):
         """Override GeometryEntity.reflect since this is not made of only

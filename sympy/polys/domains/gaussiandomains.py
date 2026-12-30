@@ -6,6 +6,7 @@ from typing import Generic, TypeVar, Any, TYPE_CHECKING
 from sympy.external.gmpy import MPZ, MPQ
 from sympy.core.numbers import I
 from sympy.polys.polyclasses import DMP
+from sympy.polys.densebasic import _dmp
 from sympy.polys.polyerrors import CoercionFailed, NotReversible
 from sympy.polys.domains.integerring import ZZ, IntegerRing
 from sympy.polys.domains.rationalfield import QQ, RationalField
@@ -471,7 +472,7 @@ class GaussianIntegerRing(GaussianDomain[GaussianInteger, MPZ], Ring[GaussianInt
 
     """
     dom: IntegerRing = ZZ
-    mod = DMP([ZZ.one, ZZ.zero, ZZ.one], ZZ)
+    mod = DMP(_dmp([ZZ.one, ZZ.zero, ZZ.one]), ZZ)
     dtype = GaussianInteger
     zero = dtype(ZZ(0), ZZ(0))
     one = dtype(ZZ(1), ZZ(0))
@@ -692,7 +693,7 @@ class GaussianRationalField(GaussianDomain[GaussianRational, MPQ], Field[Gaussia
     .. _Gaussian rationals: https://en.wikipedia.org/wiki/Gaussian_rational
     """
     dom: RationalField = QQ
-    mod = DMP([QQ.one, QQ.zero, QQ.one], QQ)
+    mod = DMP(_dmp([QQ.one, QQ.zero, QQ.one]), QQ)
     dtype = GaussianRational
     zero = dtype(QQ(0), QQ(0))
     one = dtype(QQ(1), QQ(0))
