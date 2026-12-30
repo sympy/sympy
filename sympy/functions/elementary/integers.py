@@ -605,19 +605,17 @@ class frac(DefinedFunction):
             if other.is_extended_nonpositive:
                 return S.true
             # Check if other >= 1
-            res = self._value_one_or_more(other)
-            if res is not None:
-                return not(res)
+            if self._value_one_or_more(other):
+                return S.false
         return Ge(self, other, evaluate=False)
 
     def __gt__(self, other):
         if self.is_extended_real:
             other = _sympify(other)
-            # Check if other < 0
-            res = self._value_one_or_more(other)
-            if res is not None:
-                return not(res)
             # Check if other >= 1
+            if self._value_one_or_more(other):
+                return S.false
+            # Check if other < 0
             if other.is_extended_negative:
                 return S.true
         return Gt(self, other, evaluate=False)
