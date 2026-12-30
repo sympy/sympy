@@ -17,6 +17,7 @@ from sympy.core.mul import Mul
 from sympy.functions import exp, tan, log, sqrt, besselj, bessely, cbrt, airyai, airybi, Abs
 from sympy.integrals import Integral
 from sympy.polys import Poly
+from sympy.polys.polyerrors import BasePolynomialError
 from sympy.polys.polytools import cancel, factor, factor_list, degree
 from sympy.simplify import collect, simplify, separatevars, logcombine, posify # type: ignore
 from sympy.utilities import numbered_symbols
@@ -2453,22 +2454,68 @@ class NthLinearEulerEqHomogeneous(SingleODESolver):
         x = self.ode_problem.sym
         match = self.ode_problem.get_linear_coefficients(eq, f(x), order)
         self.r = None
+        self._shift = None
         does_match = False
 
-        if order and match:
+        if order and match and match[order] and not match[-1]:
             coeff = match[order]
             factor = x**order / coeff
-            self.r = {i: factor*match[i] for i in match}
-        if self.r and all(_test_term(self.r[i], f(x), i) for i in
-                          self.r if i >= 0):
-            if not self.r[-1]:
+            r = {i: factor*match[i] for i in match}
+            if all(_test_term(r[i], f(x), i) for i in r if i >= 0):
+                self.r = r
                 does_match = True
+            elif order > 1:
+                def _cancel(expr):
+                    if not (expr.free_symbols - {x}) and any(
+                        a.is_irrational for a in expr.atoms() if a.is_number
+                    ):
+                        try:
+                            return cancel(expr, extension=True)
+                        except BasePolynomialError:
+                            pass
+                    return cancel(expr)
+
+                u = None
+                x0 = None
+                for i in range(order - 1, -1, -1):
+                    if match[i]:
+                        d = order - i
+                        ratio = _cancel(coeff / match[i])
+                        if not ratio.is_polynomial(x):
+                            break
+                        p = Poly(ratio, x)
+                        if p.degree() != d:
+                            break
+                        x0 = _cancel(-p.nth(d - 1) / (d * p.LC()))
+                        if not x0.has(x):
+                            if x0.is_rational:
+                                u, _ = (x - x0).together().as_numer_denom()
+                                if Poly(u, x).LC().is_negative:
+                                    u = -u
+                            else:
+                                u = x - x0
+                        break
+                if u is not None and u.diff(x) != 0:
+                    r = {-1: S.Zero, order: x**order}
+                    for i in range(order):
+                        ci = _cancel(match[i] * (x - x0)**(order - i) / coeff)
+                        if not ci.is_rational:
+                            break
+                        r[i] = ci * x**i
+                    else:
+                        self.r = r
+                        if u != x:
+                            self._shift = u
+                        does_match = True
         return does_match
 
     def _get_general_solution(self, *, simplify_flag: bool = True):
         fx = self.ode_problem.func
         eq = self.ode_problem.eq
         homogen_sol = _get_euler_characteristic_eq_sols(eq, fx, self.r)[0]
+        if self._shift is not None:
+            x = self.ode_problem.sym
+            homogen_sol = Eq(fx, homogen_sol.rhs.subs(x, self._shift))
         return [homogen_sol]
 
 
@@ -2748,7 +2795,7 @@ class SecondLinearBessel(SingleODESolver):
                 return False
             # matching with standard form for c3
             coeff2 = factor(_coeff2[a]).match(c4**2*(x)**(2*a4))
-            if coeff2 is None:
+            if coeff2 is None or coeff2[c4] == 0 or coeff2[a4] == 0:
                 return False
 
             if _coeff2[b] == 0:
