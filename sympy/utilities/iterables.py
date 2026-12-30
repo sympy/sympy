@@ -2742,7 +2742,7 @@ def minlex(seq, directed=True, key=None):
     if not directed:
         rseq = seq[::-1]
         rbest = rotate_left(rseq, least_rotation(rseq, key=key))
-        best = min(best, rbest, key=key)
+        best = min(best, rbest, key=lambda rotation: tuple(map(key, rotation)))
 
     # Convert to tuple, unless we started with a string.
     return tuple(best) if not isinstance(seq, str) else best
