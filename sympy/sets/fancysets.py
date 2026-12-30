@@ -640,17 +640,11 @@ class Range(Set):
             dif = stop - start
             n = dif/step
             if n.is_Rational:
-                if dif == 0:
+                n = ceiling(n)
+                if n <= 0:
                     null = True
-                else:  # (x, x + 5, 2) or (x, 3*x, x)
-                    n = floor(n)
+                else:
                     end = start + n*step
-                    if dif.is_Rational:  # (x, x + 5, 2)
-                        if (end - stop).is_negative:
-                            end += step
-                    else:  # (x, 3*x, x)
-                        if (end/stop - 1).is_negative:
-                            end += step
             elif n.is_extended_negative:
                 null = True
             else:
