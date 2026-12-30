@@ -736,6 +736,14 @@ def test_reshape_negative_counts():
 
 
 def test_uniq():
+    mixed = [1, [2], 1, [2], 3]
+    assert list(uniq(mixed)) == [1, [2], 3]
+    assert list(uniq(iter(mixed))) == [1, [2], 3]
+    assert list(uniq([[1], 2, [1], 2])) == [[1], 2]
+    for pair in [(b'a', bytearray(b'a')), (bytearray(b'a'), b'a')]:
+        first, = uniq(pair)
+        assert first is pair[0]
+
     assert list(uniq(p for p in partitions(4))) == \
         [{4: 1}, {1: 1, 3: 1}, {2: 2}, {1: 2, 2: 1}, {1: 4}]
     assert list(uniq(x % 2 for x in range(5))) == [0, 1]
@@ -831,6 +839,8 @@ def test_kbins():
 
 
 def test_has_dups():
+    assert has_dups([1, [2], 1]) is True
+    assert has_dups([1, [2], 3]) is False
     assert has_dups(set()) is False
     assert has_dups(list(range(3))) is False
     assert has_dups([1, 2, 1]) is True

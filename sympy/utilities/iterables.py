@@ -2089,22 +2089,23 @@ def uniq(seq, result=None):
         # an iterator can't be changed
         if n is not None and len(seq) != n:
             raise RuntimeError('sequence changed size during iteration')
-    try:
-        seen = set()
-        result = result or []
-        for i, s in enumerate(seq):
-            if not (s in seen or seen.add(s)):
-                yield s
-                check()
-    except TypeError:
-        if s not in result:
-            yield s
-            check()
-            result.append(s)
-        if hasattr(seq, '__getitem__'):
-            yield from uniq(seq[i + 1:], result)
+    seen = set()
+    unhashable = result or []
+    for s in seq:
+        try:
+            if s in seen:
+                continue
+            seen.add(s)
+        except TypeError:
+            # Equal objects can differ in hashability, e.g. bytes and bytearray.
+            if s in unhashable or any(item == s for item in seen):
+                continue
+            unhashable.append(s)
         else:
-            yield from uniq(seq, result)
+            if unhashable and s in unhashable:
+                continue
+        yield s
+        check()
 
 
 def generate_bell(n):
