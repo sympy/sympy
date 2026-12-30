@@ -65,6 +65,7 @@ from sympy.solvers.polysys import solve_poly_system
 from sympy.utilities import filldedent
 from sympy.utilities.iterables import (numbered_symbols, has_dups,
                                        is_sequence)
+from sympy.calculus.singularities import _lost_singularities
 from sympy.calculus.util import periodicity, continuous_domain, function_range
 
 
@@ -782,7 +783,7 @@ def _solve_as_rational(f, symbol, domain):
         return domain - excluded
     if not h.has(symbol):
         try:
-            return _solve_as_poly(g, symbol, domain)
+            result = _solve_as_poly(g, symbol, domain)
         except NotImplementedError:
             # The polynomial formed from g could end up having
             # coefficients in a ring over which finding roots
@@ -794,7 +795,9 @@ def _solve_as_rational(f, symbol, domain):
     else:
         valid_solns = _solveset(g, symbol, domain)
         invalid_solns = _solveset(h, symbol, domain)
-        return valid_solns - invalid_solns
+        result = valid_solns - invalid_solns
+
+    return _exclude_lost_singularities(original_f, f, symbol, domain, result)
 
 
 class _SolveTrig1Error(Exception):
@@ -2400,6 +2403,21 @@ def _transolve(f, symbol, domain):
     return result
 
 
+def _exclude_lost_singularities(original, f, symbol, domain, result,
+        oldsymbol=None):
+    """Exclude singularities lost during solveset preprocessing."""
+    if (result is S.EmptySet or isinstance(result, ConditionSet)
+            or (oldsymbol is None and f == original)):
+        return result
+    excluded = _lost_singularities(original, f, symbol, domain, oldsymbol)
+    if excluded is S.EmptySet:
+        return result
+    if isinstance(excluded, FiniteSet) and all(
+            result.contains(p) is S.false for p in excluded):
+        return result
+    return result - excluded
+
+
 def solveset(f, symbol=None, domain=S.Complexes):
     r"""Solves a given inequality or equation with set as output
 
@@ -2519,6 +2537,7 @@ def solveset(f, symbol=None, domain=S.Complexes):
     if not isinstance(domain, Set):
         raise ValueError("%s is not a valid domain" %(domain))
 
+    original_f = f
     free_symbols = f.free_symbols
 
     if f.has(Piecewise):
@@ -2556,7 +2575,10 @@ def solveset(f, symbol=None, domain=S.Complexes):
             newsym = Dummy('C', complex=True)
 
     if newsym is not None:
-        rv = solveset(f.xreplace({symbol: newsym}), newsym, domain)
+        new_f = f.xreplace({symbol: newsym})
+        rv = solveset(new_f, newsym, domain)
+        rv = _exclude_lost_singularities(original_f, new_f, newsym, domain,
+                                        rv, oldsymbol=symbol)
         # try to use the original symbol if possible
         try:
             _rv = rv.xreplace({newsym: symbol})
@@ -2580,7 +2602,8 @@ def solveset(f, symbol=None, domain=S.Complexes):
         f = f.xreplace({d: e})
     f = piecewise_fold(f)
 
-    return _solveset(f, symbol, domain, _check=True)
+    result = _solveset(f, symbol, domain, _check=True)
+    return _exclude_lost_singularities(original_f, f, symbol, domain, result)
 
 
 def solveset_real(f, symbol):

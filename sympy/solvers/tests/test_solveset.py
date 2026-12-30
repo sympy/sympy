@@ -5,7 +5,9 @@ from sympy.calculus.util import stationary_points
 from sympy.core.containers import Tuple
 from sympy.core.function import (Function, Lambda, nfloat, diff)
 from sympy.core.mod import Mod
+from sympy.core.mul import Mul
 from sympy.core.numbers import (E, I, Rational, oo, pi, Integer, all_close)
+from sympy.core.power import Pow
 from sympy.core.relational import (Eq, Gt, Ne, Ge)
 from sympy.core.singleton import S
 from sympy.core.sorting import ordered
@@ -15,7 +17,7 @@ from sympy.functions.elementary.complexes import (Abs, arg, im, re, sign, conjug
 from sympy.functions.elementary.exponential import (LambertW, exp, log)
 from sympy.functions.elementary.hyperbolic import (HyperbolicFunction,
     sinh, cosh, tanh, coth, sech, csch, asinh, acosh, atanh, acoth, asech, acsch)
-from sympy.functions.elementary.miscellaneous import sqrt, Min, Max
+from sympy.functions.elementary.miscellaneous import sqrt, Min, Max, real_root
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (
     TrigonometricFunction, acos, acot, acsc, asec, asin, atan, atan2,
@@ -672,6 +674,34 @@ def test_solve_rational():
     assert solveset_real((x**2/(7 - x)).diff(x), x) == \
         FiniteSet(S.Zero, S(14))
 
+    # Normalization can cancel denominators whose zeros must
+    # still be excluded from the solution set.
+    eq = Mul(sin(x), Pow(1/x, -1, evaluate=False),
+        evaluate=False)
+    assert 0 not in solveset_real(eq, x)
+    assert 0 not in solveset(eq, x, S.Complexes)
+    xr = Symbol('x', real=True)
+    eq = Mul(sin(xr), Pow(1/xr, -1, evaluate=False), evaluate=False)
+    assert 0 not in solveset_real(eq, xr)
+    assert dumeq(solveset_real(sin(x)/(1/x), x),
+        solveset_real(sin(x), x))
+    ans = solveset_real(sin(x), x) - FiniteSet(-1, 0)
+    assert dumeq(solveset_real(sin(x)/(1 + 1/x), x), ans)
+    assert dumeq(solveset_real(sin(x)/(x + 1) + sin(x)/(1 + 1/x), x), ans)
+    assert solveset(sin(x)/(1 + 1/x), x, Interval(0, 6*pi)).doit() == \
+        FiniteSet(*(i*pi for i in range(1, 7)))
+    eq = z - log(x) + log(y/(x*(y**2/x**2 - 1)))
+    assert solveset_real(eq, x).subs({y: 1, z: 0}) is S.EmptySet
+
+
+def test_solveset_lost_singularities():
+    for v in (Symbol('v'), Symbol('v', real=True)):
+        eq = Eq(log(v), log(v), evaluate=False)
+        assert solveset_real(eq, v) == S.Reals - FiniteSet(0)
+        eq = Eq(tan(v), tan(v), evaluate=False)
+        domain = Interval(0, pi)
+        assert solveset(eq, v, domain) == domain - FiniteSet(pi/2)
+
 
 def test_issue_23254():
     expr = x/(x - 1) - 1/(x - 1) - 1
@@ -848,6 +878,22 @@ def test_piecewise_solveset():
     g = Piecewise((0, Eq(x, pi)), ((x - pi)/sin(x), True))
     assert solveset(f, x, domain=S.Reals) == FiniteSet(0)
     assert solveset(g) == FiniteSet(pi)
+
+    # issue 25711: rewriting as Piecewise can lose denominator zeros.
+    xr = Symbol('x', real=True)
+    e = -2*xr/(3*real_root(xr**2 - 1, 3)**2) + (
+        2*real_root(xr, 3)**2)/(3*xr)
+    assert solveset(e, xr, S.Reals) == FiniteSet(-sqrt(2)/2, sqrt(2)/2)
+    assert solveset(real_root(x, 3)**2/(3*x) - x/3, x, S.Reals) == \
+        FiniteSet(-1, 1)
+    assert solveset(sign(x)/x, x, S.Reals) is S.EmptySet
+    assert solveset((x**2 - 1)*sign(x)/x, x, S.Reals) == FiniteSet(-1, 1)
+    assert solveset(sign(x)/x <= 0, x, S.Reals) is S.EmptySet
+    # Only exclude denominator zeros in the active branch.
+    assert solveset(Piecewise((0, x >= 0), (sign(x)/x, True)),
+                    x, S.Reals) == Interval(0, oo)
+    assert solveset(Piecewise((sign(x)/x, x >= 0), (0, True)),
+                    x, S.Reals) == Interval.open(-oo, 0)
 
 
 def test_solveset_complex_polynomial():
@@ -3246,7 +3292,7 @@ def test_logarithmic():
     assert solveset_real(eq, x) == \
         Intersection(S.Reals, FiniteSet(-sqrt(y**2 - y*exp(z)),
             sqrt(y**2 - y*exp(z)))) - \
-        Intersection(S.Reals, FiniteSet(-sqrt(y**2), sqrt(y**2)))
+        Intersection(S.Reals, FiniteSet(-sqrt(y**2), sqrt(y**2))) - FiniteSet(0)
     assert solveset_real(
         log(3*x) - log(-x + 1) - log(4*x + 1), x) == FiniteSet(Rational(-1, 2), S.Half)
     assert solveset(log(x**y) - y*log(x), x, S.Reals) == S.Reals
