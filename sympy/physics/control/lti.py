@@ -706,7 +706,7 @@ class TransferFunctionBase(SISOLinearTimeInvariant, ABC):
         if not isinstance(var, Symbol):
             raise TypeError("Variable input must be a Symbol.")
 
-        if den == 0:
+        if den.is_zero:
             raise ValueError("TransferFunction cannot have a zero denominator.")
 
         accepted_istances = (Expr, TransferFunctionBase, Series, Parallel)
@@ -811,7 +811,7 @@ class TransferFunctionBase(SISOLinearTimeInvariant, ABC):
                     Specify it manually.""".format(_free_symbols)))
 
         _num, _den = expr.as_numer_denom()
-        if _den == 0 or _num.has(S.ComplexInfinity):
+        if _den.is_zero or _num.has(S.ComplexInfinity):
             raise ZeroDivisionError("TransferFunction cannot have a zero denominator.")
         return cls(_num, _den, var, *args, **kwargs)
 
