@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, TypeVar, Callable, Any, cast
+from typing import TYPE_CHECKING, TypeVar, Callable, Any, TypeAlias, cast
 from typing import Iterable # noqa: F401
 
 from sympy.core import igcd
@@ -37,7 +37,6 @@ if TYPE_CHECKING:
     from sympy.external.gmpy import MPZ
     from sympy.polys.domains.domain import Domain, Er, Es, Eg
     from sympy.core.expr import Expr
-    from typing import TypeAlias
     from sympy.polys.rings import PolyElement
     from sympy.polys.domains.polynomialring import PolynomialRing
     from sympy.polys.domains.ringextension import (
@@ -76,8 +75,7 @@ if TYPE_CHECKING:
         """Iterable dmp to iterable dup."""
         ...
 
-    # XXX: mypy does not understand this for some reason (likely a bug)
-    def _dmp_ground(p: dmp[_T], /) -> _T: # type: ignore
+    def _dmp_ground(p: dmp[_T], /) -> _T:
         """Convert level -1 dmp to ground type."""
         ...
 
@@ -1406,7 +1404,8 @@ def dmp_raise(f: dmp[Er], l: int, u: int, K: Domain[Er]) -> dmp[Er]:
 
         k = l - 1
 
-        return [dmp_ground(c, k, K) for c in _dup(f)]
+        coeffs: dup[Er] = _dup(f)
+        return [dmp_ground(c, k, K) for c in coeffs]
 
     v = u - 1
 
