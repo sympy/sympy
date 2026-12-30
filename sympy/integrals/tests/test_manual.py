@@ -1,5 +1,6 @@
 from __future__ import annotations
 from sympy.core.function import (Derivative, Function, diff, expand)
+from sympy.core.cache import clear_cache
 from sympy.core.numbers import (I, Rational, pi)
 from sympy.core.relational import Ne, Eq
 from sympy.core.singleton import S
@@ -19,7 +20,8 @@ from sympy.functions.special.zeta_functions import polylog
 from sympy.integrals.integrals import (Integral, integrate)
 from sympy.logic.boolalg import And
 from sympy.integrals.manualintegrate import (manualintegrate, find_substitutions,
-    _parts_rule, bioche_substitution, integral_steps, manual_subs, IntegrationSolver)
+    _parts_rule, bioche_substitution, integral_steps, manual_subs, IntegrationSolver,
+    ArcsinhRule, JacobiRule)
 from sympy.testing.pytest import raises, slow
 from typing import TYPE_CHECKING
 
@@ -889,6 +891,27 @@ def test_manualintegrate_orthogonal_poly():
             new_args = list(p.args)
             new_args[i] = t
             assert isinstance(manualintegrate(p.func(*new_args), t), Integral)
+
+
+def test_manualintegrate_symbol_structural_equality():
+    n, a, b = symbols('n a b')
+    x1 = Symbol('x')
+    clear_cache()
+    x2 = Symbol('x')
+    assert x1 == x2 and x1 is not x2
+
+    polynomial = jacobi(n, a, b, x2)
+    assert isinstance(integral_steps(polynomial, x1), JacobiRule)
+    assert isinstance(integral_steps(polynomial, x2), JacobiRule)
+
+    y1 = Symbol('y')
+    clear_cache()
+    y2 = Symbol('y')
+    assert y1 == y2 and y1 is not y2
+
+    integrand = 1/sqrt(y2**2 + 1)
+    assert isinstance(integral_steps(integrand, y1), ArcsinhRule)
+    assert isinstance(integral_steps(integrand, y2), ArcsinhRule)
 
 
 @slow
