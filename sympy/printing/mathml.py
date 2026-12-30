@@ -3,7 +3,7 @@ A MathML printer.
 """
 
 from __future__ import annotations
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from sympy.core.mul import Mul
 from sympy.core.singleton import S
@@ -21,6 +21,9 @@ class MathMLPrinterBase(Printer):
     """Contains common code required for MathMLContentPrinter and
     MathMLPresentationPrinter.
     """
+
+    if TYPE_CHECKING:
+        def _print(self, expr, **kwargs) -> Any: ...
 
     _default_settings: dict[str, Any] = {
         "order": None,

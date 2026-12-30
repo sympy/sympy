@@ -1,6 +1,6 @@
 from __future__ import annotations
 import math
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from sympy.external import import_module
 from sympy.printing.printer import Printer
@@ -111,6 +111,10 @@ class AesaraPrinter(Printer):
         created only once. Symbols are differentiated only by name and type. The
         format of the cache's contents should be considered opaque to the user.
     """
+
+    if TYPE_CHECKING:
+        def _print(self, expr, **kwargs) -> Any: ...
+
     printmethod = "_aesara"
 
     def __init__(self, *args, **kwargs):

@@ -11,6 +11,7 @@ The main entry point for users is the llvm_callable function.
 This module requires llvmlite (https://github.com/numba/llvmlite).
 '''
 from __future__ import annotations
+from typing import Any, TYPE_CHECKING
 
 import ctypes
 
@@ -52,6 +53,9 @@ class LLVMJitPrinter(Printer):
     func_arg_map : dict
         Mapping from SymPy symbols (or indexed bases) to LLVM values.
     """
+
+    if TYPE_CHECKING:
+        def _print(self, expr, **kwargs) -> Any: ...
 
     def __init__(self, module, builder, fn, *args, **kwargs):
         self.func_arg_map = kwargs.pop("func_arg_map", {})

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 import itertools
 
 from sympy.core import S, UnevaluatedExpr
@@ -30,6 +31,10 @@ pprint_try_use_unicode = pretty_try_use_unicode
 
 class PrettyPrinter(Printer):
     """Printer, which converts an expression into 2D ASCII-art figure."""
+
+    if TYPE_CHECKING:
+        def _print(self, expr, **kwargs) -> prettyForm: ...  # type: ignore[override]
+
     printmethod = "_pretty"
 
     _default_settings = {
