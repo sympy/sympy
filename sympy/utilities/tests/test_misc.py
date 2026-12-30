@@ -66,6 +66,7 @@ def test_rawlines():
         '    \'r\\\'\\\\le"ft\\\'\\n\'\n'
         "    ')'\n"
         ')')
+    assert eval(rawlines('a \nb\n')) == 'a \nb\n'
 
 
 def test_strlines():
@@ -102,6 +103,8 @@ def test_strlines():
         ')')
     q = 'this\nother line'
     assert strlines(q) == rawlines(q)
+    assert eval(strlines('abc', 2)) == 'abc'
+    assert eval(strlines('abcd', 1)) == 'abcd'
 
 
 def test_translate_args():

@@ -81,6 +81,7 @@ def strlines(s, c=64, short=False):
         m = '(\n%s%%s%s\n)' % q
         j = '%s\n%s' % q
         c -= 2
+    c = max(c, 1)
     out = []
     while s:
         out.append(s[:c])
@@ -157,10 +158,9 @@ def rawlines(s):
     if any(li.endswith(' ') for li in lines) or '\\' in s or all(triple):
         rv = []
         # add on the newlines
-        trailing = s.endswith('\n')
         last = len(lines) - 1
         for i, li in enumerate(lines):
-            if i != last or trailing:
+            if i != last:
                 rv.append(repr(li + '\n'))
             else:
                 rv.append(repr(li))
