@@ -422,6 +422,11 @@ def test_IdentityFunction():
     assert Lambda(x, 2*x) is not S.IdentityFunction
     assert Lambda((x, y), x) is not S.IdentityFunction
     assert Lambda(x,x).bound_symbols[0] == x
+    assert Lambda(x, x).is_identity
+    assert not Lambda(x, 2*x).is_identity
+    assert not Lambda((x, y), x).is_identity
+    assert not Lambda(x, Tuple(x)).is_identity
+    assert not Lambda((x, y), Tuple(x, y)).is_identity
 
 
 def test_Lambda_symbols():

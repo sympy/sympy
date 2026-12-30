@@ -81,6 +81,12 @@ def test_applyfunc_matrix():
     assert expr1 != expr2
 
 
+def test_applyfunc_identity():
+    expr = (X * Y).applyfunc(lambda v: v)
+    assert expr.function == Lambda(x, x)
+    assert expr.doit() == X * Y
+
+
 def test_applyfunc_entry():
 
     af = X.applyfunc(sin)
