@@ -4,6 +4,7 @@ Python code printers
 This module contains Python code printers for plain Python as well as NumPy & SciPy enabled code.
 """
 from __future__ import annotations
+import builtins
 from collections import defaultdict
 from itertools import chain
 from sympy.core import S
@@ -69,7 +70,12 @@ _known_constants_math = {
 
 def _print_known_func(self, expr):
     known = self.known_functions[expr.__class__.__name__]
-    return '{name}({args})'.format(name=self._module_format(known),
+    name = (
+        self._qual(known)
+        if '.' not in known and self._use_module_aliases
+        else self._module_format(known)
+    )
+    return '{name}({args})'.format(name=name,
                                    args=', '.join((self._print(arg) for arg in expr.args)))
 
 
@@ -155,6 +161,12 @@ class AbstractPythonCodePrinter(CodePrinter):
         """Return a collision-safe qualified reference for helper *obj_fqn*."""
         mod_path, sep, attr = obj_fqn.rpartition('.')
         if not sep:
+            if (
+                self._use_module_aliases
+                and obj_fqn in self._shadowed_names
+                and hasattr(builtins, obj_fqn)
+            ):
+                return self._qual(f'builtins.{obj_fqn}')
             return self._module_format(obj_fqn)
         root_mod = mod_path.split('.', 1)[0]
         if self._use_module_aliases:
@@ -809,6 +821,8 @@ class CmathPrinter(PythonCodePrinter):
         return self._hprint_Pow(expr, rational=rational, sqrt='cmath.sqrt')
 
     def _print_log2(self, expr):
+        if 'log2' in self.known_functions:
+            return self._print_Function(expr)
         return '({0}({1})/{0}(2))'.format(
             self._qual('cmath.log'), self._print(expr.args[0]))
 
@@ -941,6 +955,8 @@ class MpmathPrinter(PythonCodePrinter):
         return self._print_Rational(e)
 
     def _print_uppergamma(self, e):
+        if e.func.__name__ in self.known_functions:
+            return self._print_Function(e)
         return "{}({}, {}, {})".format(
             self._qual('mpmath.gammainc'),
             self._print(e.args[0]),
@@ -948,16 +964,22 @@ class MpmathPrinter(PythonCodePrinter):
             self._qual('mpmath.inf'))
 
     def _print_lowergamma(self, e):
+        if e.func.__name__ in self.known_functions:
+            return self._print_Function(e)
         return "{}({}, 0, {})".format(
             self._qual('mpmath.gammainc'),
             self._print(e.args[0]),
             self._print(e.args[1]))
 
     def _print_log2(self, e):
+        if e.func.__name__ in self.known_functions:
+            return self._print_Function(e)
         return '({0}({1})/{0}(2))'.format(
             self._qual('mpmath.log'), self._print(e.args[0]))
 
     def _print_log1p(self, e):
+        if e.func.__name__ in self.known_functions:
+            return self._print_Function(e)
         return '{}({})'.format(
             self._qual('mpmath.log1p'), self._print(e.args[0]))
 
@@ -974,12 +996,16 @@ class MpmathPrinter(PythonCodePrinter):
         return f"(({mpf}(1) + {cbrt}(19 + 3*{sqrt}(33)) + {cbrt}(19 - 3*{sqrt}(33)))/{mpf}(3))"
 
     def _print_betainc_regularized(self, expr):
+        if expr.func.__name__ in self.known_functions:
+            return self._print_Function(expr)
         return "{}({}, {}, {}, {}, regularized=True)".format(
             self._qual('mpmath.betainc'),
             *(self._print(arg) for arg in expr.args)
         )
 
     def _print_polygamma(self, expr):
+        if expr.func.__name__ in self.known_functions:
+            return self._print_Function(expr)
         return "{}({}, {})".format(
             self._qual('mpmath.psi'),
             self._print(expr.args[0]),
@@ -987,6 +1013,8 @@ class MpmathPrinter(PythonCodePrinter):
         )
 
     def _print_euler(self, expr):
+        if expr.func.__name__ in self.known_functions:
+            return self._print_Function(expr)
         if len(expr.args) == 1:
             return "{}({})".format(
                 self._qual('mpmath.eulernum'),
@@ -999,6 +1027,8 @@ class MpmathPrinter(PythonCodePrinter):
         )
 
     def _print_bernoulli(self, expr):
+        if expr.func.__name__ in self.known_functions:
+            return self._print_Function(expr)
         if len(expr.args) == 2:
             return "{}({}, {})".format(
                 self._qual('mpmath.bernpoly'),
@@ -1008,6 +1038,8 @@ class MpmathPrinter(PythonCodePrinter):
         return self._print(expr._eval_rewrite_as_zeta(*expr.args))
 
     def _print_laguerre(self, expr):
+        if expr.func.__name__ in self.known_functions:
+            return self._print_Function(expr)
         return "{}({}, 0, {})".format(
             self._qual('mpmath.laguerre'),
             self._print(expr.args[0]),
@@ -1015,6 +1047,8 @@ class MpmathPrinter(PythonCodePrinter):
         )
 
     def _print_harmonic(self, expr):
+        if expr.func.__name__ in self.known_functions:
+            return self._print_Function(expr)
         if len(expr.args) == 1:
             return "{}({})".format(
                 self._qual('mpmath.harmonic'),
@@ -1023,6 +1057,8 @@ class MpmathPrinter(PythonCodePrinter):
         return self._print(expr._eval_rewrite_as_zeta(*expr.args))
 
     def _print_fibonacci(self, expr):
+        if expr.func.__name__ in self.known_functions:
+            return self._print_Function(expr)
         if len(expr.args) == 1:
             return "{}({})".format(
                 self._qual('mpmath.fibonacci'),
@@ -1031,6 +1067,8 @@ class MpmathPrinter(PythonCodePrinter):
         return self._print_not_supported(expr)
 
     def _print_dirichlet_eta(self, expr):
+        if expr.func.__name__ in self.known_functions:
+            return self._print_Function(expr)
         if len(expr.args) == 1:
             return "{}({})".format(
                 self._qual('mpmath.altzeta'),

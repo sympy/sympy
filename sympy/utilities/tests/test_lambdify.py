@@ -1,5 +1,6 @@
 from __future__ import annotations
 from itertools import product
+from math import comb as _math_comb
 import math
 import inspect
 import linecache
@@ -10,13 +11,13 @@ import cmath
 
 from sympy.testing.pytest import raises, warns_deprecated_sympy
 from sympy.concrete.summations import Sum
-from sympy.core.function import (Function, Lambda, Subs, diff)
+from sympy.core.function import (Derivative, Function, Lambda, Subs, diff)
 from sympy.core.numbers import (E, Float, I, Rational, all_close, oo, pi)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
-from sympy.core.symbol import (Dummy, symbols)
-from sympy.functions.combinatorial.factorials import (RisingFactorial, factorial)
-from sympy.functions.combinatorial.numbers import bernoulli, harmonic
+from sympy.core.symbol import (Dummy, Symbol, symbols)
+from sympy.functions.combinatorial.factorials import (FallingFactorial, RisingFactorial, binomial, factorial)
+from sympy.functions.combinatorial.numbers import bernoulli, euler, fibonacci, harmonic, partition
 from sympy.functions.elementary.complexes import Abs, sign
 from sympy.functions.elementary.exponential import exp, log
 from sympy.functions.elementary.hyperbolic import asinh,acosh,atanh
@@ -31,31 +32,33 @@ from sympy.functions.special.beta_functions import (beta, betainc, betainc_regul
 from sympy.functions.special.delta_functions import (Heaviside)
 from sympy.functions.special.error_functions import (Ei, erf, erfc, fresnelc, fresnels, Si, Ci)
 from sympy.functions.special.gamma_functions import (digamma, gamma, loggamma, polygamma)
-from sympy.functions.special.zeta_functions import zeta
+from sympy.functions.special.tensor_functions import KroneckerDelta
+from sympy.functions.special.zeta_functions import dirichlet_eta, zeta
 from sympy.integrals.integrals import Integral
-from sympy.logic.boolalg import (And, false, ITE, Not, Or, true)
+from sympy.logic.boolalg import (And, false, ITE, Not, Or, true, Xor)
 from sympy.matrices.expressions.dotproduct import DotProduct
 from sympy.simplify.cse_main import cse
 from sympy.stats import MultivariateNormal
-from sympy.tensor.array import derive_by_array, Array
-from sympy.tensor.array.expressions import ArraySymbol
+from sympy.tensor.array import Array, derive_by_array, tensordiagonal, tensorproduct
+from sympy.tensor.array.expressions import ArrayContraction, ArrayDiagonal, ArraySymbol, ArrayTensorProduct
 from sympy.tensor.indexed import IndexedBase, Idx
-from sympy.utilities.lambdify import lambdify
+from sympy.utilities.lambdify import _resolve_module, implemented_function, lambdastr, lambdify
 from sympy.utilities.iterables import numbered_symbols
 from sympy.vector import CoordSys3D
 from sympy.core.expr import UnevaluatedExpr
 from sympy.codegen.cfunctions import expm1, log1p, exp2, log2, log10, hypot, isnan, isinf
+from sympy.codegen.cfunctions import log10 as c_log10
 from sympy.codegen.numpy_nodes import logaddexp, logaddexp2, amin, amax, minimum, maximum
 from sympy.codegen.scipy_nodes import cosm1, powm1
 from sympy.functions.elementary.complexes import re, im, arg
 from sympy.functions.special.polynomials import \
     chebyshevt, chebyshevu, legendre, hermite, laguerre, gegenbauer, \
     assoc_legendre, assoc_laguerre, jacobi
-from sympy.matrices import Matrix, MatrixSymbol, SparseMatrix
+from sympy.matrices import BlockDiagMatrix, FunctionMatrix, Identity, Matrix, MatrixSymbol, SparseMatrix
 from sympy.printing.codeprinter import PrintMethodNotImplementedError
 from sympy.printing.lambdarepr import LambdaPrinter
-from sympy.printing.numpy import NumPyPrinter
-from sympy.utilities.lambdify import implemented_function, lambdastr
+from sympy.printing.numpy import NumPyPrinter, SciPyPrinter
+from sympy.printing.pycode import MpmathPrinter
 from sympy.testing.pytest import skip
 from sympy.external.mpmath import conserve_mpmath_dps
 from sympy.utilities.exceptions import ignore_warnings
@@ -2377,13 +2380,6 @@ def test_numpy_broadcasting_logical_and_block_matrices():
     if not numpy:
         skip("numpy not installed.")
 
-    from sympy import (
-        And, Or, Xor, KroneckerDelta, Identity, MatrixSymbol,
-        FunctionMatrix, BlockDiagMatrix, Lambda, Matrix,
-    )
-    from sympy.tensor.array.expressions import ArrayDiagonal, ArrayContraction, ArrayTensorProduct
-    from sympy.tensor.array import Array, tensordiagonal, tensorproduct
-
     i, j = symbols('i j')
     arr = numpy.array([-1.0, 0.5, 2.0])
     assert numpy.array_equal(lambdify((x, y), Piecewise((x, (x > 0) & (y > 0)), (0, True)), 'numpy')(arr, 1.0), [0.0, 0.5, 2.0])
@@ -2436,7 +2432,6 @@ def test_numpy_broadcasting_logical_and_block_matrices():
     T3 = ArraySymbol('T3', (3, 3, 3))
     nested = ArrayDiagonal(ArrayContraction(ArrayTensorProduct(T3, T3), (0, 3)), (0, 2))
     assert lambdify(T3, nested, 'numpy')(numpy.ones((3, 3, 3))).shape == nested.shape
-    from sympy import Function, euler, partition
     _sympy_numpy_fn = Function('_sympy_numpy')
     assert lambdify(
         (i, j, numpy_sym),
@@ -2448,17 +2443,18 @@ def test_numpy_broadcasting_logical_and_block_matrices():
 
 
 def test_mpmath_and_cmath_fixes():
-    from sympy import Abs, Derivative, RisingFactorial, FallingFactorial, Symbol, TribonacciConstant
-    from sympy import binomial, dirichlet_eta, euler, fibonacci, harmonic, laguerre, sqrt, zeta, oo
-    from sympy.codegen.cfunctions import log10 as c_log10
-    from sympy.printing.pycode import MpmathPrinter
-
     assert lambdify(x, x - oo, 'cmath')(1) == float('-inf')
     assert abs(lambdify(x, Abs(x), 'cmath')(3 + 4j) - 5.0) < 1e-12
+    abs_sym, builtins_sym, min_sym = symbols('abs builtins min')
+    assert abs(lambdify(abs_sym, Abs(abs_sym), 'cmath')(3 + 4j) - 5.0) < 1e-12
+    assert abs(lambdify((abs_sym, builtins_sym), Abs(abs_sym) + builtins_sym, 'cmath')(3 + 4j, 1.0) - 6.0) < 1e-12
+    assert lambdify(abs_sym, Abs(abs_sym), 'math')(-5) == 5
+    assert lambdify(min_sym, Min(min_sym, 3), 'math')(10) == 3
     cmath_sym = Symbol('cmath')
     assert abs(lambdify(cmath_sym, c_log10(cmath_sym), 'cmath')(100) - 2.0) < 1e-12
     assert lambdify(cmath_sym, cmath_sym + pi, 'cmath')(1) == 1 + cmath.pi
     assert lambdify(x, c_log10(x), [{'log10': lambda v: v + 5}, 'cmath'])(10) == 15
+    raises(ImportError, lambda: _resolve_module('sympy_missing_optional_module_xyz', {}))
 
     if not mpmath:
         skip("mpmath not installed.")
@@ -2507,10 +2503,13 @@ def test_mpmath_and_cmath_fixes():
         assert lambdify(mpmath_sym, mpmath_sym + I, mpmath)(2) == 2 + mpmath.j
         assert lambdify((mpmath_sym, _sympy_mpmath_sym), mpmath_sym + _sympy_mpmath_sym + I, 'mpmath')(2, 3) == 5 + mpmath.j
         assert lambdify(eulernum_sym, euler(eulernum_sym), 'mpmath')(4) == 5
+        assert lambdify(n, euler(n), [{'euler': lambda v: v * 3}, 'mpmath'])(4) == 12
+        assert lambdify((n, x), euler(n, x), [{'euler': lambda a, b: a + b}, 'mpmath'])(2, 3) == 5
+        assert lambdify(n, fibonacci(n), [{'fibonacci': lambda v: v + 10}, 'mpmath'])(4) == 14
         assert abs(
-            lambdify((mpmath_sym, mpf_sym), mpf_sym * TribonacciConstant + mpmath_sym, 'mpmath')(
+            lambdify((mpmath_sym, mpf_sym), mpf_sym * S.TribonacciConstant + mpmath_sym, 'mpmath')(
                 mpmath.mpf(0), mpmath.mpf(1)
-            ) - mpmath.mpf(str(TribonacciConstant.evalf(30)))
+            ) - mpmath.mpf(str(S.TribonacciConstant.evalf(30)))
         ) < mpmath.mpf('1e-25')
         assert abs(
             lambdify(mpmath_sym, sqrt(mpmath_sym), modules={}, printer=MpmathPrinter({'fully_qualified_modules': False}))(
@@ -2521,8 +2520,6 @@ def test_mpmath_and_cmath_fixes():
         mpmath.mp.dps = prev_dps
 
     if numpy:
-        from math import comb as _math_comb
-        from sympy.printing.numpy import SciPyPrinter
         def _fake_binom(nv, kv):
             def _one(a, b):
                 if isinstance(a, complex) or isinstance(b, complex):

@@ -1,5 +1,10 @@
 from __future__ import annotations
-from sympy import Not
+from math import comb as _math_comb
+from sympy import (
+    Abs, BlockDiagMatrix, FunctionMatrix, Lambda, Not, bernoulli,
+    betainc_regularized, binomial, dirichlet_eta, euler, fibonacci, floor, gamma,
+    harmonic, laguerre, polygamma, zeta,
+)
 from sympy.codegen import Assignment
 from sympy.codegen.ast import none
 from sympy.codegen.cfunctions import expm1, log1p, log2
@@ -18,11 +23,15 @@ from sympy.printing.pycode import (
     MpmathPrinter, CmathPrinter, PythonCodePrinter, pycode, SymPyPrinter
 )
 from sympy.printing.tensorflow import TensorflowPrinter
-from sympy.printing.numpy import NumPyPrinter, SciPyPrinter
+from sympy.printing.numpy import JaxPrinter, NumPyPrinter, SciPyPrinter
 from sympy.testing.pytest import raises, skip
 from sympy.tensor import IndexedBase, Idx
-from sympy.tensor.array.expressions.array_expressions import ArraySymbol, ArrayDiagonal, ArrayContraction, ZeroArray, OneArray
+from sympy.tensor.array.expressions.array_expressions import (
+    ArrayContraction, ArrayDiagonal, ArraySymbol, ArrayTensorProduct, OneArray,
+    ZeroArray,
+)
 from sympy.external import import_module
+from sympy.functions.combinatorial.numbers import partition
 from sympy.functions.special.gamma_functions import loggamma
 from sympy.utilities.lambdify import lambdify
 
@@ -603,15 +612,6 @@ def test_sympyprinter_not():
 
 
 def test_printers_32034_fixes():
-    from sympy import (
-        Abs, Derivative, Identity, MatrixSymbol, FunctionMatrix, BlockDiagMatrix,
-        Lambda, S, betainc_regularized, bernoulli, binomial, dirichlet_eta,
-        euler, floor, fibonacci, gamma, harmonic, laguerre, polygamma, zeta,
-        KroneckerDelta,
-    )
-    from sympy.printing.numpy import NumPyPrinter, SciPyPrinter, JaxPrinter
-    from sympy.tensor.array.expressions import ArrayDiagonal, ArrayContraction, ArrayTensorProduct, ArraySymbol
-
     x, y, a, b, n, k, i, j = symbols('x y a b n k i j')
 
     # CmathPrinter constants, Abs, log10, and PrintMethodNotImplementedError
@@ -670,7 +670,6 @@ def test_printers_32034_fixes():
     assert 'scipy.special.binom' in binom_code
     _np = import_module('numpy')
     if _np is not None:
-        from math import comb as _math_comb
         def _fake_scipy_binom(nv, kv):
             def _one(a, b):
                 ai, bi = float(a), float(b)
@@ -708,5 +707,7 @@ def test_printers_32034_fixes():
     raises(PrintMethodNotImplementedError, lambda: sp_p.doprint(euler(n)))
     mapped_np = NumPyPrinter({'user_functions': {'euler': 'custom_euler', 'partition': 'custom_partition'}})
     assert mapped_np.doprint(euler(n)) == 'custom_euler(n)'
-    from sympy.functions.combinatorial.numbers import partition
     assert mapped_np.doprint(partition(n)) == 'custom_partition(n)'
+    assert CmathPrinter({'user_functions': {'log2': 'custom_log2'}}).doprint(log2(x)) == 'custom_log2(x)'
+    assert MpmathPrinter({'user_functions': {'euler': 'custom_euler', 'dirichlet_eta': 'custom_eta'}}).doprint(euler(n)) == 'custom_euler(n)'
+    assert MpmathPrinter({'user_functions': {'euler': 'custom_euler', 'dirichlet_eta': 'custom_eta'}}).doprint(dirichlet_eta(x)) == 'custom_eta(x)'

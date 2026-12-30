@@ -1,4 +1,6 @@
 from __future__ import annotations
+from sympy.core.function import Function
+from sympy.functions import SingularityFunction, fibonacci
 from sympy.printing.codeprinter import CodePrinter, PrintMethodNotImplementedError
 from sympy.core import symbols
 from sympy.core.symbol import Dummy
@@ -7,6 +9,7 @@ from sympy import cos
 from sympy.utilities.lambdify import lambdify
 from math import cos as math_cos
 from sympy.printing.lambdarepr import LambdaPrinter
+from sympy.printing.pycode import PythonCodePrinter, pycode
 
 
 def setup_test_printer(**kwargs):
@@ -79,10 +82,6 @@ def test_issue_15791():
 
 
 def test_non_changing_rewrite_no_recursion():
-    from sympy.core.function import Function
-    from sympy.functions import SingularityFunction, fibonacci
-    from sympy.printing.pycode import PythonCodePrinter, pycode
-
     x, a, n = symbols('x a n')
     with raises(PrintMethodNotImplementedError):
         pycode(SingularityFunction(x, a, n))

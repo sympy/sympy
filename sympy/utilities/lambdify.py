@@ -7,7 +7,6 @@ from __future__ import annotations
 from typing import Any
 
 import builtins
-import importlib
 import inspect
 import keyword
 import re
@@ -1079,7 +1078,7 @@ def _module_present(modname, modlist):
     return False
 
 def _resolve_module(mod_path: str, orig_namespace: dict[str, Any]) -> Any:
-    """Resolve *mod_path* from caller namespaces before falling back to import."""
+    """Resolve *mod_path* from caller namespaces or SymPy's external loader."""
     if mod_path in orig_namespace:
         return orig_namespace[mod_path]
     parts = mod_path.split('.')
@@ -1091,7 +1090,26 @@ def _resolve_module(mod_path: str, orig_namespace: dict[str, Any]) -> Any:
             obj = getattr(obj, part)
         else:
             return obj
-    return importlib.import_module(mod_path)
+    if len(parts) > 1:
+        mod = import_module(mod_path, import_kwargs={'fromlist': [parts[-1]]})
+        if mod is not None:
+            return mod
+        root = import_module(parts[0])
+        if root is not None:
+            obj = root
+            for part in parts[1:]:
+                if not hasattr(obj, part):
+                    break
+                obj = getattr(obj, part)
+            else:
+                return obj
+    else:
+        mod = import_module(mod_path)
+        if mod is not None:
+            return mod
+    raise ImportError(
+        f"Optional module '{mod_path}' required by lambdify is not available."
+    )
 
 
 def _get_namespace(m):
