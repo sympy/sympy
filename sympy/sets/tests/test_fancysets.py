@@ -237,6 +237,8 @@ def test_Range_set():
     assert Range(-oo, oo).size == oo
     assert Range(oo, -oo, -1).size == oo
     raises(ValueError, lambda: Range(-oo, oo, 2))
+    raises(ValueError, lambda: Range(-oo, 1, oo))
+    raises(ValueError, lambda: Range(oo, -1, -oo))
     raises(ValueError, lambda: Range(x, pi, y))
     raises(ValueError, lambda: Range(x, y, 0))
 

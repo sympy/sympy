@@ -634,6 +634,8 @@ class Range(Set):
     other cases, e.g. use `imageset(i, i/10, Range(3))` to give
     [0, 1/10, 1/5].'''))
         start, stop, step = ok
+        if start.is_infinite and step.is_infinite:
+            raise ValueError("Infinite step requires a finite start")
 
         null = False
         if any(i.has(Symbol) for i in (start, stop, step)):
