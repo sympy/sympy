@@ -33,7 +33,7 @@ Functions that are for internal use:
 
 """
 from __future__ import annotations
-from sympy.core.function import (Derivative, diff)
+from sympy.core.function import (Derivative, diff, expand)
 from sympy.core.mul import Mul
 from sympy.core.numbers import (E, I, Rational, pi)
 from sympy.core.relational import (Eq, Ne)
@@ -719,6 +719,45 @@ def test_2nd_linear_bessel_rejects_euler_case():
         assert classify_ode(eq, f(x)) == ()
         raises(ValueError, lambda: dsolve(eq, f(x), hint='nth_linear_euler_eq_homogeneous'))
         raises(NotImplementedError, lambda: dsolve(eq, f(x)))
+
+    xr = Symbol("x", positive=True, rational=True)
+    eq_bessel_rat = Eq(xr**2*f(xr).diff(xr, 2) + xr*f(xr).diff(xr) - xr**2*f(xr), 0)
+    assert 'nth_linear_euler_eq_homogeneous' not in classify_ode(eq_bessel_rat, f(xr))
+    sol = dsolve(eq_bessel_rat, f(xr))
+    assert checkodesol(eq_bessel_rat, sol) == (True, 0)
+
+    eq_bessel_shift_rat = (xr - 1)**2*f(xr).diff(xr, 2) + (xr - 1)*f(xr).diff(xr) - (xr - 1)**2*f(xr)
+    assert 'nth_linear_euler_eq_homogeneous' not in classify_ode(eq_bessel_shift_rat, f(xr))
+    sol = dsolve(eq_bessel_shift_rat, f(xr))
+    assert checkodesol(eq_bessel_shift_rat, sol) == (True, 0)
+
+    eq_euler_shift_rat = (xr + 1)**2*f(xr).diff(xr, 2) + (xr + 1)*f(xr).diff(xr) - Rational(1, 9)*f(xr)
+    sol = dsolve(eq_euler_shift_rat, f(xr), hint='nth_linear_euler_eq_homogeneous')
+    assert checkodesol(eq_euler_shift_rat, sol) == (True, 0)
+    assert dsolve(eq_euler_shift_rat, f(xr)) == sol
+
+    ar = Symbol("a", positive=True, rational=True)
+    eq_param_rat = (ar*x + 1)**5*f(x).diff(x, 5) - f(x)
+    assert classify_ode(eq_param_rat, f(x)) == ()
+    raises(ValueError, lambda: dsolve(eq_param_rat, f(x), hint='nth_linear_euler_eq_homogeneous'))
+
+    eq_shift_param_rat = (x - ar)**2*f(x).diff(x, 2) + (x - ar)*f(x).diff(x) - 4*f(x)
+    sol = dsolve(eq_shift_param_rat, f(x), hint='nth_linear_euler_eq_homogeneous')
+    assert checkodesol(eq_shift_param_rat, sol) == (True, 0)
+    assert dsolve(eq_shift_param_rat, f(x)) == sol
+
+    for eq in [
+        expand((sqrt(2)*x + 1)**3*f(x).diff(x, 3) + sqrt(2)*(sqrt(2)*x + 1)**2*f(x).diff(x, 2) - 4*(sqrt(2)*x + 1)*f(x).diff(x) + 4*sqrt(2)*f(x)),
+        expand((x + sqrt(2))**2*f(x).diff(x, 2) + (x + sqrt(2))*f(x).diff(x) - f(x)),
+    ]:
+        sol = dsolve(eq, f(x))
+        assert checkodesol(eq, sol) == (True, 0)
+
+    nc = Symbol("nc", commutative=False)
+    raises(ValueError, lambda: dsolve(f(x).diff(x, 2) + nc*f(x), f(x), hint='nth_linear_euler_eq_homogeneous'))
+
+    kz = Symbol("k", zero=True)
+    raises(ValueError, lambda: dsolve(x**2*f(x).diff(x, 2) + x*f(x).diff(x) + (kz*x**2 - 1)*f(x), f(x), hint='2nd_linear_bessel'))
 
 
 @_add_example_keys
