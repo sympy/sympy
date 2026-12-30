@@ -1,7 +1,7 @@
 """Transform a string with Python-like source code into SymPy expression. """
 from __future__ import annotations
 from tokenize import (generate_tokens, untokenize, TokenError,
-    NUMBER, STRING, NAME, OP, ENDMARKER, ERRORTOKEN, NEWLINE)
+    NUMBER, STRING, NAME, OP, ENDMARKER, ERRORTOKEN, NEWLINE, COMMENT, NL)
 
 from keyword import iskeyword
 
@@ -585,6 +585,75 @@ def auto_symbol(tokens: list[TOKEN], local_dict: DICT, global_dict: DICT):
     return result
 
 
+def _convert_lambda_tokens(tokens: list[TOKEN], start: int) -> tuple[list[TOKEN], int]:
+    """Convert a ``lambda`` expression starting at *start* into ``Lambda((...), ...)``.
+
+    Returns the converted token list (or the raw tokens if no parameter-body
+    ``:`` is found) and the index immediately after the lambda expression.
+    """
+    n = len(tokens)
+    depth = 0
+    colon_idx = None
+
+    for idx in range(start + 1, n):
+        tokNum, tokVal = tokens[idx]
+        if tokNum == OP:
+            if tokVal in ('(', '[', '{'):
+                depth += 1
+            elif tokVal in (')', ']', '}'):
+                if depth == 0:
+                    break
+                depth -= 1
+            elif depth == 0 and tokVal == ':':
+                colon_idx = idx
+                break
+            elif depth == 0 and tokVal in ('*', '**'):
+                raise TokenError("Starred arguments in lambda not supported")
+        elif depth == 0 and tokNum in (COMMENT, NL, NEWLINE, ENDMARKER):
+            break
+
+    if colon_idx is None:
+        return [tokens[start]], start + 1
+
+    params = tokens[start + 1:colon_idx]
+    body: list[TOKEN] = []
+    depth = 0
+    idx = colon_idx + 1
+    while idx < n:
+        tokNum, tokVal = tokens[idx]
+        if tokNum == OP:
+            if tokVal in ('(', '[', '{'):
+                depth += 1
+            elif tokVal in (')', ']', '}'):
+                if depth == 0:
+                    break
+                depth -= 1
+            elif depth == 0 and tokVal in (',', ';'):
+                break
+        elif depth == 0 and tokNum in (COMMENT, NL, NEWLINE, ENDMARKER):
+            break
+
+        if tokNum == NAME and tokVal == 'lambda':
+            nested_tokens, idx = _convert_lambda_tokens(tokens, idx)
+            body.extend(nested_tokens)
+            continue
+
+        body.append(tokens[idx])
+        idx += 1
+
+    converted: list[TOKEN] = [
+        (NAME, 'Lambda'),
+        (OP, '('),
+        (OP, '('),
+        *params,
+        (OP, ')'),
+        (OP, ','),
+        *body,
+        (OP, ')'),
+    ]
+    return converted, idx
+
+
 def lambda_notation(tokens: list[TOKEN], local_dict: DICT, global_dict: DICT):
     """Substitutes "lambda" with its SymPy equivalent Lambda().
     However, the conversion does not take place if only "lambda"
@@ -592,35 +661,17 @@ def lambda_notation(tokens: list[TOKEN], local_dict: DICT, global_dict: DICT):
 
     """
     result: list[TOKEN] = []
-    flag = False
-    toknum, tokval = tokens[0]
-    tokLen = len(tokens)
+    idx = 0
+    n = len(tokens)
 
-    if toknum == NAME and tokval == 'lambda':
-        if tokLen == 2 or tokLen == 3 and tokens[1][0] == NEWLINE:
-            # In Python 3.6.7+, inputs without a newline get NEWLINE added to
-            # the tokens
-            result.extend(tokens)
-        elif tokLen > 2:
-            result.extend([
-                (NAME, 'Lambda'),
-                (OP, '('),
-                (OP, '('),
-                (OP, ')'),
-                (OP, ')'),
-            ])
-            for tokNum, tokVal in tokens[1:]:
-                if tokNum == OP and tokVal == ':':
-                    tokVal = ','
-                    flag = True
-                if not flag and tokNum == OP and tokVal in ('*', '**'):
-                    raise TokenError("Starred arguments in lambda not supported")
-                if flag:
-                    result.insert(-1, (tokNum, tokVal))
-                else:
-                    result.insert(-2, (tokNum, tokVal))
-    else:
-        result.extend(tokens)
+    while idx < n:
+        toknum, tokval = tokens[idx]
+        if toknum == NAME and tokval == 'lambda':
+            converted, idx = _convert_lambda_tokens(tokens, idx)
+            result.extend(converted)
+        else:
+            result.append(tokens[idx])
+            idx += 1
 
     return result
 
