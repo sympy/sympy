@@ -54,6 +54,7 @@ from sympy.polys.polyerrors import (
 from sympy.polys.densebasic import (
     _dup,
     _dmp,
+    dup,
     dmp,
     dmp_tup,
     monom,
@@ -449,7 +450,8 @@ class DMP(CantSympify, Generic[Er]):
         if n < 0:
             return [((0,), f.dom.zero)]
         else:
-            return [ ((n - i,), c) for i, c in enumerate(_dup(f.to_list())) ]
+            coeffs: dup[Er] = _dup(f.to_list())
+            return [ ((n - i,), c) for i, c in enumerate(coeffs) ]
 
     def lift(f) -> DMP:
         """Convert algebraic coefficients to rationals. """
@@ -1653,13 +1655,13 @@ class DMP_Python(DMP[Er]):
 
     def _gcdex(f, g: Self) -> tuple[Self, Self, Self]:
         """Extended Euclidean algorithm, if univariate. """
-        s, t, h = dup_gcdex(f._rep, g._rep, cast("Field[Any]", f.dom))
-        return f.per(s), f.per(t), f.per(h)
+        s, t, h = dup_gcdex(_dup(f._rep), _dup(g._rep), cast("Field[Any]", f.dom))
+        return f.per(_dmp(s)), f.per(_dmp(t)), f.per(_dmp(h))
 
     def _invert(f, g: Self) -> Self:
         """Invert ``f`` modulo ``g``, if possible. """
-        s = dup_invert(f._rep, g._rep, cast("Field[Any]", f.dom))
-        return f.per(s)
+        s = dup_invert(_dup(f._rep), _dup(g._rep), cast("Field[Any]", f.dom))
+        return f.per(_dmp(s))
 
     def _revert(f, n: int) -> Self:
         """Compute ``f**(-1)`` mod ``x**n``. """
@@ -1688,7 +1690,7 @@ class DMP_Python(DMP[Er]):
         """Computes discriminant of ``f``. """
         res = dmp_discriminant(f._rep, f.lev, f.dom)
         if f.lev:
-            res = f.new(res, f.dom, f.lev - 1)
+            return f.new(res, f.dom, f.lev - 1) # type: ignore
         return res # type: ignore
 
     def _cofactors(f, g):
@@ -1739,11 +1741,11 @@ class DMP_Python(DMP[Er]):
 
     def _decompose(f) -> list[Self]:
         """Computes functional decomposition of ``f``. """
-        return list(map(f.per, dup_decompose(f._rep, f.dom)))
+        return [f.per(_dmp(g)) for g in dup_decompose(_dup(f._rep), f.dom)]
 
     def _shift(f, a: Er) -> Self:
         """Efficiently compute Taylor shift ``f(x + a)``. """
-        return f.per(dup_shift(f._rep, a, f.dom))
+        return f.per(_dmp(dup_shift(_dup(f._rep), a, f.dom)))
 
     def _shift_list(f, a: list[Er]) -> Self:
         """Efficiently compute Taylor shift ``f(X + A)``. """
@@ -1854,14 +1856,14 @@ class DMP_Python(DMP[Er]):
         from sympy.polys.rootconditions import dup_routh_hurwitz
         if f.lev:
             raise ValueError("Routh-Hurwitz stability is only defined for univariate polynomials.")
-        return dup_routh_hurwitz(f._rep, f.dom)
+        return dup_routh_hurwitz(_dup(f._rep), f.dom)
 
     def schur_conditions(f) -> list[Er]:
         """Computes the Schur conditions of ``f``. """
         from sympy.polys.rootconditions import dup_schur_conditions
         if f.lev:
             raise ValueError("Schur stability is only defined for univariate polynomials.")
-        return dup_schur_conditions(f._rep, f.dom)
+        return dup_schur_conditions(_dup(f._rep), f.dom)
 
     @property
     def is_zero(f) -> bool:
@@ -2031,7 +2033,7 @@ class DUP_Flint(DMP[Er], Generic[Er, _TFlintPoly]):
     def _terms(f, order: MonomialOrder | None = None) -> list[tuple[monom, Er]]:
         """Returns all non-zero terms from ``f`` in lex order. """
         if order is None or order.alias == 'lex':
-            terms = [ ((n,), c) for n, c in enumerate(f._rep.coeffs()) if c ]
+            terms: list[tuple[monom, Er]] = [ ((n,), c) for n, c in enumerate(f._rep.coeffs()) if c ]
             return terms[::-1]
         else:
             # XXX: InverseOrder (ilex) comes here. We could handle that case

@@ -88,14 +88,15 @@ def dup_root_upper_bound(f, K):
         if f[i] >= 0:
             continue
 
-        a, QL = K.log(-f[i], 2), []
+        # The difference of floor log2 values equals the difference of bit lengths.
+        a, QL = (-f[i]).bit_length(), []
 
         for j in range(i + 1, n):
 
             if f[j] <= 0:
                 continue
 
-            q = t[j] + a - K.log(f[j], 2)
+            q = t[j] + a - f[j].bit_length()
             QL.append([q // (j - i), j])
 
         if not QL:

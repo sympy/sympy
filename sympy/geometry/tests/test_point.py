@@ -5,7 +5,9 @@ from sympy.core.parameters import evaluate
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol
 from sympy.core.sympify import sympify
+from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.miscellaneous import sqrt
+from sympy.functions.elementary.trigonometric import sin
 from sympy.geometry import Line, Point, Point2D, Point3D, Line3D, Plane
 from sympy.geometry.entity import rotate, scale, translate, GeometryEntity
 from sympy.matrices import Matrix
@@ -165,6 +167,70 @@ def test_point():
 
     # test affine_rank
     assert Point.affine_rank() == -1
+
+
+def test_affine_rank_exact_rationals():
+    h = Rational(1, 10**7)
+    a = Point(0, 0, 0)
+    b = Point(h, 0, 0)
+    c = Point(0, h, 0)
+    d = Point(0, 0, h)
+    for points in permutations((a, b, c, d)):
+        assert Point.affine_rank(*points) == 3
+        assert not Point.are_coplanar(*points)
+    assert Point.affine_rank(a, b, c, b + c) == 2
+    assert Point.affine_rank(a, Point(h**2, 0, 0)) == 1
+
+
+def test_affine_rank_mixed_exact_coordinates():
+    h = Rational(1, 10**13)
+    r = sqrt(2)
+    points = ((0, 0, 0), (h, 1, 1), (h*r, r, r))
+    for ordering in permutations(points):
+        assert Point.affine_rank(*ordering) == 1
+        assert Point.is_collinear(*ordering)
+
+
+def test_affine_rank_small_exact_coordinates():
+    for h in (pi/10**20, sin(1)/10**20, exp(-100)):
+        assert Point.affine_rank((0, 0), (h, 0)) == 1
+        assert Point.affine_rank((0, 0), (1, 0), (1, h)) == 2
+
+
+def test_affine_rank_near_collinear():
+    h = Rational(1, 10**20)
+    points = ((0, 0), (1, 1), (2, 2 + h))
+    for ordering in permutations(points):
+        assert Point.affine_rank(*ordering) == 2
+        assert not Point.is_collinear(*ordering)
+
+
+def test_affine_rank_symbolic():
+    x = Symbol('x', real=True)
+    assert Point.affine_rank((0, 0), (1, x), (2, 2*x)) == 1
+    assert Point.affine_rank((0, 0), (1, x), (2, 2*x + 1)) == 2
+
+
+def test_affine_rank_float_roundoff():
+    points = [Point(x, 3*x, evaluate=False) for x in (2.0**-54, 0.25, 0.5)]
+    for ordering in permutations(points):
+        assert Point.affine_rank(*ordering) == 1
+        assert Point.is_collinear(*ordering)
+
+
+def test_affine_rank_mixed_float_rational():
+    h = Rational(1, 10**20)
+    points = (Point(0, 0), Point(0.5, 0.5, evaluate=False), Point(1, 1 + h))
+    for ordering in permutations(points):
+        assert Point.affine_rank(*ordering) == 2
+        assert not Point.is_collinear(*ordering)
+
+
+def test_affine_rank_retained_float():
+    a, c = Point(0, 0), Point(1, 3)
+    assert Point.affine_rank(a, Point(0.1, 0.3), c) == 1
+    assert Point.affine_rank(
+        a, Point(0.1, 0.3, evaluate=False), c) == 2
 
 
 def test_point3D():

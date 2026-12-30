@@ -37,7 +37,7 @@ from sympy.polys.polyerrors import (
     DomainError
 )
 
-from math import ceil as _ceil, log2 as _log2, sqrt
+from math import ceil as _ceil, sqrt
 
 from typing import TYPE_CHECKING
 
@@ -1454,7 +1454,9 @@ def dup_revert(f: dup[Er], n: int, K: Domain[Er]) -> dup[Er]:
     g = [K.revert(dup_TC(f, K))]
     h = [K.one, K.zero, K.zero]
 
-    N = int(_ceil(_log2(n)))
+    if n < 1:
+        raise ValueError("n must be positive")
+    N = int(n - 1).bit_length()
 
     for i in range(1, N + 1):
         a = dup_mul_ground(g, K(2), K)

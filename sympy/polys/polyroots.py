@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import overload, Any, Literal, TYPE_CHECKING
 
-import math
 from functools import reduce
 
 from sympy.core import S, I, pi
@@ -480,7 +479,7 @@ def _inv_totient_estimate(m):
         b *= p - 1
 
     L = m
-    U = int(math.ceil(m*(float(a)/b)))
+    U = -(-m*a//b)
 
     P = p = 2
     primes = []
@@ -496,7 +495,7 @@ def _inv_totient_estimate(m):
     for p in primes[:-1]:
         b *= p - 1
 
-    U = int(math.ceil(m*(float(P)/b)))
+    U = -(-m*P//b)
 
     return L, U
 

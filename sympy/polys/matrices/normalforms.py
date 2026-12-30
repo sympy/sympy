@@ -1,12 +1,18 @@
 '''Functions returning normal forms of matrices'''
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
+
 from collections import defaultdict
 
 from .domainmatrix import DomainMatrix
 from .exceptions import DMDomainError, DMShapeError
 from sympy.ntheory.modular import symmetric_residue
 from sympy.polys.domains import QQ, ZZ
+
+if TYPE_CHECKING:
+    from sympy.polys.domains.domain import Domain, Er, RingElement
+    from sympy.polys.rings import PolyElement
 
 
 # TODO (future work):
@@ -122,7 +128,12 @@ def smith_normal_decomp(m):
     return smf, s, t
 
 
-def _smith_normal_decomp(m, domain, shape, full):
+def _smith_normal_decomp(
+    m: list[list[Er]],
+    domain: Domain[Er],
+    shape: tuple[int, int],
+    full: bool,
+):
     '''
     Return the tuple of abelian invariants for a matrix `m`
     (as in the Smith-Normal form). If `full=True` then invertible matrices
@@ -137,7 +148,7 @@ def _smith_normal_decomp(m, domain, shape, full):
     zero = domain.zero
     one = domain.one
 
-    def eye(n):
+    def eye(n: int) -> list[list[Er]]:
         return [[one if i == j else zero for i in range(n)] for j in range(n)]
 
     if 0 in shape:
@@ -150,7 +161,10 @@ def _smith_normal_decomp(m, domain, shape, full):
         s = eye(rows)
         t = eye(cols)
 
-    def add_rows(m, i, j, a, b, c, d):
+    def add_rows(
+        m: list[list[Er]], i: int, j: int,
+        a: Er, b: Er, c: Er, d: Er,
+    ) -> None:
         # replace m[i, :] by a*m[i, :] + b*m[j, :]
         # and m[j, :] by c*m[i, :] + d*m[j, :]
         for k in range(len(m[0])):
@@ -166,9 +180,9 @@ def _smith_normal_decomp(m, domain, shape, full):
                 continue
             d, r = domain.div(m[j][0], pivot)
             if r == zero:
-                add_rows(m, 0, j, 1, 0, -d, 1)
+                add_rows(m, 0, j, one, zero, -d, one)
                 if full:
-                    add_rows(s, 0, j, 1, 0, -d, 1)
+                    add_rows(s, 0, j, one, zero, -d, one)
             else:
                 a, b, g = domain.gcdex(pivot, m[j][0])
                 d_0 = domain.exquo(m[j][0], g)
@@ -186,9 +200,9 @@ def _smith_normal_decomp(m, domain, shape, full):
                 continue
             d, r = domain.div(m[0][j], pivot)
             if r == zero:
-                add_columns(m, 0, j, 1, 0, -d, 1)
+                add_columns(m, 0, j, one, zero, -d, one)
                 if full:
-                    add_columns(t, 0, j, 1, 0, -d, 1)
+                    add_columns(t, 0, j, one, zero, -d, one)
             else:
                 a, b, g = domain.gcdex(pivot, m[0][j])
                 d_0 = domain.exquo(m[0][j], g)
@@ -219,14 +233,17 @@ def _smith_normal_decomp(m, domain, shape, full):
         clear_column()
         clear_row()
 
-    def to_domain_matrix(m):
+    def to_domain_matrix(m: list[list[Er]]) -> DomainMatrix[Er]:
         return DomainMatrix(m, shape=(len(m), len(m[0])), domain=domain)
 
     if m[0][0] != zero:
+        c: Er
         if domain.is_Field:
-            c = one / m[0][0]
+            c = domain.exquo(one, m[0][0])
         elif domain.is_PolynomialRing:
-            c = one.quo_ground(m[0][0].LC)
+            one_poly = cast('PolyElement[RingElement]', one)
+            pivot = cast('PolyElement[RingElement]', m[0][0])
+            c = cast('Er', one_poly.quo_ground(pivot.LC))
         else:
             c = domain.canonical_unit(m[0][0])
         if c != domain.one:
@@ -241,14 +258,14 @@ def _smith_normal_decomp(m, domain, shape, full):
         ret = _smith_normal_decomp(lower_right, domain,
                 shape=(rows - 1, cols - 1), full=full)
         if full:
+            s_small: list[list[Er]]
+            t_small: list[list[Er]]
             invs, s_small, t_small = ret
             s2 = [[one] + [zero]*(rows-1)] + [[zero] + row for row in s_small]
             t2 = [[one] + [zero]*(cols-1)] + [[zero] + row for row in t_small]
-            s, s2, t, t2 = list(map(to_domain_matrix, [s, s2, t, t2]))
-            s = s2 * s
-            t = t * t2
-            s = s.to_list()
-            t = t.to_list()
+            s_dm, s2_dm, t_dm, t2_dm = map(to_domain_matrix, (s, s2, t, t2))
+            s = (s2_dm * s_dm).to_list()
+            t = (t_dm * t2_dm).to_list()
         else:
             invs = ret
 
@@ -267,11 +284,11 @@ def _smith_normal_decomp(m, domain, shape, full):
                 alpha = domain.div(a, d)[0]
                 if full:
                     beta = domain.div(b, d)[0]
-                    add_rows(s, i, i + 1, 1, 0, x, 1)
-                    add_columns(t, i, i + 1, 1, y, 0, 1)
-                    add_rows(s, i, i + 1, 1, -alpha, 0, 1)
-                    add_columns(t, i, i + 1, 1, 0, -beta, 1)
-                    add_rows(s, i, i + 1, 0, 1, -1, 0)
+                    add_rows(s, i, i + 1, one, zero, x, one)
+                    add_columns(t, i, i + 1, one, y, zero, one)
+                    add_rows(s, i, i + 1, one, -alpha, zero, one)
+                    add_columns(t, i, i + 1, one, zero, -beta, one)
+                    add_rows(s, i, i + 1, zero, one, -one, zero)
 
                 result[i+1] = b * alpha
                 result[i] = d
@@ -283,7 +300,7 @@ def _smith_normal_decomp(m, domain, shape, full):
                 s = s[1:] + [s[0]]
             if cols > 1:
                 t = [row[1:] + [row[0]] for row in t]
-        result = invs + (m[0][0],)
+        result = [*invs, m[0][0]]
 
     if full:
         return tuple(result), s, t

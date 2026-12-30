@@ -1632,6 +1632,9 @@ def test_args_cnc():
     raises(ValueError, lambda: Mul(x, x, evaluate=False).args_cnc(cset=True))
     assert Mul(x, y, x, evaluate=False).args_cnc() == \
         [[x, y, x], []]
+    B = symbols('B', commutative=False)
+    assert Mul(B, y, A, x, evaluate=False).args_cnc() == [[y, x], [B, A]]
+    raises(ValueError, lambda: Mul(A, x, x, evaluate=False).args_cnc(cset=True))
     # always split -1 from leading number
     assert (-1.*x).args_cnc() == [[-1, 1.0, x], []]
 
@@ -1942,6 +1945,8 @@ def test_is_constant():
     assert x.is_constant() is False
     assert x.is_constant(y) is True
     assert log(x/y).is_constant() is False
+    assert ((1.0*x - y)**2.0 - (x - y)**2.0).is_constant() is True
+    assert ((1.0001*x - y)**2.0 - (x - y)**2.0).is_constant() is False
 
     assert checksol(x, x, Sum(x, (x, 1, n))) is False
     assert checksol(x, x, Sum(x, (x, 1, n))) is False
