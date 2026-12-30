@@ -39,9 +39,9 @@ if TYPE_CHECKING:
     SymbolLimits = (
         Expr
         | tuple[Expr]
-        | tuple[Expr, Expr | complex | None]
-        | tuple[Expr, Expr | complex | None, Expr | complex | None]
-        | list[Expr | complex | None]
+        | tuple[Expr, Expr | complex]
+        | tuple[Expr, Expr | complex, Expr | complex]
+        | list[Expr | complex]
     )
 
 
