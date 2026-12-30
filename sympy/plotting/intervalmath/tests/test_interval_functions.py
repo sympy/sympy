@@ -1,4 +1,5 @@
 from __future__ import annotations
+from sympy.core.numbers import (E, pi)
 from sympy.external import import_module
 from sympy.plotting.intervalmath import (
     Abs, acos, acosh, And, asin, asinh, atan, atanh, ceil, cos, cosh,
@@ -414,3 +415,18 @@ def test_Or():
     assert Or(*args) == (True, True)
     args = [(None, None), (False, None), (False, False)]
     assert Or(*args) == (None, None)
+
+
+def test_pow_irrational_exponent():
+    for power in [float(E), float(pi), 2**0.5]:
+        assert (interval(-3, -2)**power).is_valid is False
+        assert (interval(-1, 2)**power).is_valid is None
+        assert (interval(2, 3)**power).is_valid is True
+        assert ((-2)**interval(power, power)).is_valid is False
+
+
+def test_rpow_negative_base_parity():
+    for base, power, value in [(-2, 2, 4), (-1, -2, 1), (-0.5, 0, 1),
+                               (-2, 3, -8)]:
+        result = base**interval(power, power)
+        assert (result.start, result.end) == (value, value)
