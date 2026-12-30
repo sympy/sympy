@@ -8,6 +8,7 @@ from collections import defaultdict, OrderedDict
 from collections.abc import MutableMapping
 import math
 
+from sympy.core.cache import CACHE
 from sympy.core.containers import Dict
 from sympy.core.mul import Mul
 from sympy.core.numbers import Rational, Integer
@@ -773,6 +774,7 @@ class FactorCache(MutableMapping):
 
 
 factor_cache = FactorCache(maxsize=1000)
+CACHE.append(factor_cache)
 
 
 def pollard_rho(n, s=2, a=1, retries=5, seed=1234, max_steps=None, F=None):

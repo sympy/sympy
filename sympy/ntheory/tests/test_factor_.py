@@ -1,5 +1,6 @@
 from __future__ import annotations
 import pytest
+from sympy.core.cache import clear_cache
 from sympy.core.containers import Dict
 from sympy.core.mul import Mul
 from sympy.core.power import Pow
@@ -250,6 +251,13 @@ def test_factor_cache():
     for n in [1000000007, 10000019*20000003]:
         factorint(n)
         assert n in factor_cache
+
+    n = 2003*3511
+    assert factorint(n) == {2003: 1, 3511: 1}
+    assert n in factor_cache
+    clear_cache()
+    assert len(factor_cache) == 0
+    assert factorint(n, limit=100) == {n: 1}
 
     # Restore the initial state
     factor_cache.cache_clear()

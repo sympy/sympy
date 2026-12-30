@@ -1,6 +1,13 @@
 from __future__ import annotations
+from contextlib import redirect_stdout
+from functools import wraps
+import io
 import sys
-from sympy.core.cache import cacheit, cached_property, lazy_function
+import pytest
+from sympy.core.cache import (
+    CACHE, SYMPY_CACHE_SIZE, USE_CACHE, cacheit, cached_property, clear_cache,
+    lazy_function, print_cache,
+)
 from sympy.core.coreerrors import LazyExceptionMessage
 from sympy.testing.pytest import raises
 
@@ -116,3 +123,64 @@ def test_lazy_function():
     assert function_name in repr_lazy
 
     lazy = lazy_function('sympy.core.cache', 'cheap')
+
+
+@pytest.mark.thread_unsafe(reason="mutates the process-global CACHE registry")
+def test_clear_cache():
+    class CustomCache:
+        def __init__(self):
+            self.data = {1: 2}
+
+        def cache_clear(self):
+            self.data.clear()
+
+    custom = CustomCache()
+    inner = CustomCache()
+
+    @wraps(inner)
+    def wrapped():
+        pass
+
+    CACHE.append(custom)
+    CACHE.append(wrapped)
+    try:
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            print_cache()
+        assert "CustomCache None" in buf.getvalue()
+
+        clear_cache()
+        assert custom.data == {}
+        assert inner.data == {}
+    finally:
+        CACHE.remove(wrapped)
+        CACHE.remove(custom)
+
+    calls = []
+
+    @cacheit
+    def f(x):
+        calls.append(x)
+        return x + 1
+
+    try:
+        assert f(1) == 2
+        assert f(1) == 2
+        if USE_CACHE == 'no' or SYMPY_CACHE_SIZE == 0:
+            assert len(calls) == 2
+            clear_cache()
+            assert f(1) == 2
+            assert len(calls) == 3
+        elif USE_CACHE == 'yes':
+            assert len(calls) == 1
+            clear_cache()
+            assert f(1) == 2
+            assert len(calls) == 2
+        elif USE_CACHE == 'debug':
+            assert len(calls) == 3
+            clear_cache()
+            assert f(1) == 2
+            assert len(calls) == 5
+    finally:
+        if f in CACHE:
+            CACHE.remove(f)
