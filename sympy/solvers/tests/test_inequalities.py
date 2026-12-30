@@ -530,3 +530,50 @@ def test_solve_univariate_inequality_random_symbol():
 
     assert solve_univariate_inequality(Z > 1, Z, relational=False) == expected
     assert (Z > 1).as_set() == expected
+
+
+def test_issue_32063_reduce_abs_poles():
+    r = Symbol('r', real=True)
+
+    # Poles cancelled when expanding Abs sign branches must remain excluded
+    assert reduce_inequalities(Abs(r)/r >= 1, r) == (S.Zero < r)
+    assert reduce_inequalities(r/Abs(r) <= 1, r) == Ne(r, 0)
+    assert reduce_inequalities(r**2/Abs(r) < 1, r) == (
+        (r > -1) & (r < 1) & Ne(r, 0))
+    assert reduce_inequalities(Abs(r - 1)/(r - 1) + Abs(r)/r >= 2, r) == (
+        S.One < r)
+    assert solve([Abs(r + 1)/(r + 1) >= 0, Abs(r - 2)/(r - 2) < r], r) == (
+        (r > -1) & Ne(r, 2))
+    assert reduce_abs_inequality(Abs(r)/r - 1, '>=', r) == (S.Zero < r)
+    assert reduce_inequalities(Abs(x)/x >= 1, x) == ((S.Zero < x) & (x < oo))
+    assert reduce_inequalities(Abs(r - 0.1)/(r - 0.1) >= 1, r) == (S(0.1) < r)
+
+    # Cancellation across Add, Mul, nested Abs, negative powers, Eq/Ne
+    assert reduce_inequalities(1/Abs(r) >= 1/r, r) == Ne(r, 0)
+    assert reduce_inequalities(Abs(Abs(r)/r - 1) <= 0, r) == (S.Zero < r)
+    assert reduce_inequalities(Abs(1/r)*r >= 1, r) == (S.Zero < r)
+    assert reduce_inequalities((r**2 - 1)/(Abs(r) - 1) >= 0, r) == (
+        (S.One < r) | (r < -1) | ((S.NegativeOne < r) & (r < 1)))
+    assert reduce_inequalities(1/(1/Abs(r) - 1)*(1/r - 1) >= 1, r) == (
+        (S.One < r) | (r < -1) | ((S.Zero < r) & (r < 1)))
+    assert reduce_inequalities(Eq(Abs(r)/r, 1), r) == (S.Zero < r)
+    assert reduce_inequalities(Ne(Abs(r)/r, 1), r) == (r < 0)
+
+    # Denominator collapsing identically to 0 on a sign branch
+    assert reduce_inequalities(1/(Abs(r) - r) >= 0, r) == (r < 0)
+    assert reduce_inequalities(1/(Abs(r) - r) + 1 >= 0, r) == (r < 0)
+    assert reduce_inequalities(r/(Abs(r) - r) >= 0, r) is S.false
+    assert reduce_inequalities(r/(Abs(r) - r) <= 0, r) == (r < 0)
+    assert reduce_inequalities(1/(Abs(r) - r) + 1/(Abs(r) + r) >= 0, r) is S.false
+    assert reduce_inequalities(Ne(1/(Abs(r) - r), 1), r) == (
+        (r < 0) & Ne(r, -S.Half))
+
+    # Irrational poles and unexpanded zero denominators on an Abs sign branch
+    assert reduce_inequalities(Abs(r - pi)/(r - pi) >= 1, r) == (pi < r)
+    assert reduce_inequalities(Abs(r)/(r - pi) - pi/(r - pi) > 0, r) == (
+        Ne(r, pi) & (r > -pi))
+    assert reduce_inequalities(Abs(r**2 - pi**2)/(r - pi) >= 0, r) == (
+        (pi < r) | Eq(r, -pi))
+    assert reduce_inequalities(
+        pi/(Abs(r**2 - pi**2) - (r - pi)*(r + pi)) >= 0, r) == (
+        (-pi < r) & (r < pi))
