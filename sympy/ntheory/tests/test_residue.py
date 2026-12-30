@@ -11,8 +11,9 @@ from sympy.ntheory import n_order, is_primitive_root, is_quad_residue, \
     polynomial_congruence, sieve
 from sympy.ntheory.residue_ntheory import _primitive_root_prime_iter, \
     _primitive_root_prime_power_iter, _primitive_root_prime_power2_iter, \
-    _nthroot_mod_prime_power, _discrete_log_trial_mul, _discrete_log_shanks_steps, \
-    _discrete_log_pollard_rho, _discrete_log_index_calculus, _discrete_log_pohlig_hellman, \
+    _nthroot_mod1, _nthroot_mod_prime_power, _discrete_log_trial_mul, \
+    _discrete_log_shanks_steps, _discrete_log_pollard_rho, \
+    _discrete_log_index_calculus, _discrete_log_pohlig_hellman, \
     _binomial_mod_prime_power, binomial_mod
 from sympy.polys.domains import ZZ
 from sympy.testing.pytest import raises, slow
@@ -359,3 +360,55 @@ def test_deprecated_ntheory_symbolic_functions():
         assert legendre_symbol(2, 3) == -1
     with warns_deprecated_sympy():
         assert jacobi_symbol(2, 3) == -1
+
+
+def test_nthroot_mod_large_prime():
+    # 192-bit prime p1 = 30 * q1 * q2 + 1 with well-separated 94-bit primes q1, q2
+    q1 = (9 << 90) + 7
+    q2 = (15 << 90) + 299
+    p1 = 30 * q1 * q2 + 1
+    assert p1.bit_length() == 192
+
+    x0 = 1234567890123456789
+    for n, expected_count in [(3, 3), (5, 5), (6, 6), (15, 15), (18, 6)]:
+        a = pow(x0, n, p1)
+        roots = nthroot_mod(a, n, p1, True)
+        assert len(roots) == expected_count
+        assert roots == sorted(set(roots))
+        assert x0 in roots
+        assert all(isinstance(r, int) and pow(r, n, p1) == a for r in roots)
+        r_min = nthroot_mod(a, n, p1, False)
+        assert isinstance(r_min, int) and r_min == roots[0]
+
+    # Non-residues modulo p1
+    for n in (3, 5, 6, 15):
+        for z in (2, 3, 5, 7, 11):
+            if pow(z, (p1 - 1) // n, p1) != 1:
+                assert nthroot_mod(z, n, p1, False) is None
+                assert nthroot_mod(z, n, p1, True) == []
+                break
+
+    # Prime p2 with higher Sylow valuations (v > ex, v == ex, composite q, odd BSGS qx=101)
+    q4 = (15 << 90) + 3403
+    p2 = 16 * 27 * 25 * 101**3 * q1 * q4 + 1
+    for n, expected_count in [(3, 3), (4, 4), (9, 9), (12, 12), (27, 27), (54, 54), (101, 101)]:
+        a = pow(x0, n, p2)
+        roots = nthroot_mod(a, n, p2, True)
+        assert len(roots) == expected_count
+        assert roots == sorted(set(roots))
+        assert x0 in roots
+        assert all(pow(r, n, p2) == a for r in roots)
+        assert nthroot_mod(a, n, p2, False) == roots[0]
+
+    for n in (3, 4, 12, 101):
+        for z in (2, 3, 5, 7, 11, 13):
+            if pow(z, (p2 - 1) // n, p2) != 1:
+                assert nthroot_mod(z, n, p2, False) is None
+                assert nthroot_mod(z, n, p2, True) == []
+                break
+
+    # Edge cases for _nthroot_mod1 (t == 1 when q == p - 1, and zero residue)
+    assert _nthroot_mod1(1, 16, 17, True) == list(range(1, 17))
+    assert _nthroot_mod1(1, 16, 17, False) == 1
+    assert _nthroot_mod1(0, 3, 13, False) == 0
+    assert _nthroot_mod1(0, 3, 13, True) == [0]

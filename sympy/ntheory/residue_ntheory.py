@@ -897,29 +897,85 @@ def _nthroot_mod1(s, q, p, all_roots):
     References
     ==========
 
-    .. [1] A. M. Johnston, A Generalized qth Root Algorithm,
+    .. [1] L. Adleman, K. Manders, G. Miller, "On taking roots in finite
+           fields", 18th IEEE Symposium on Foundations of Computer Science
+           (FOCS), 1977, pp. 175-178
+    .. [2] E. Bach, "Explicit bounds for primality testing and related
+           problems", Mathematics of Computation 55(191), 1990, pp. 355-380
+    .. [3] A. M. Johnston, "A Generalized qth Root Algorithm",
            ACM-SIAM Symposium on Discrete Algorithms (1999), pp. 929-930
 
     """
-    g = next(_primitive_root_prime_iter(p))
-    r = s
+    s, q, p = as_int(s), as_int(q), as_int(p)
+    r = s % p
+    if not r:
+        return [0] if all_roots else 0
+    h = 1
     for qx, ex in factorint(q).items():
-        f = (p - 1) // qx**ex
-        while f % qx == 0:
-            f //= qx
-        z = f*invert(-f, qx)
-        x = (1 + z) // qx
-        t = discrete_log(p, pow(r, f, p), pow(g, f*qx, p))
-        for _ in range(ex):
-            # assert t == discrete_log(p, pow(r, f, p), pow(g, f*qx, p))
-            r = pow(r, x, p)*pow(g, -z*t % (p - 1), p) % p
+        t = p - 1
+        v = 0
+        while t % qx == 0:
             t //= qx
+            v += 1
+        exp = (p - 1) // qx
+        for z in primerange(2, p):
+            if pow(z, exp, p) != 1:
+                break
+        c = pow(z, t, p)
+        Q = qx**ex
+        qv = qx**v
+        hq = pow(c, qv // Q, p)
+        h = h * hq % p
+        if v == ex:
+            r = pow(r, pow(Q, -1, t), p)
+            continue
+        alpha = pow(-t, -1, Q)
+        m = (1 + alpha * t) // Q
+        omega = pow(hq, Q // qx, p)
+        b_inv = pow(c, qv - Q, p)
+        cur = pow(r, t, p)
+        k = 0
+        qx_pow = 1
+        q_exp = qx**(v - ex - 1)
+        table = None
+        for _ in range(v - ex):
+            if cur == 1:
+                break
+            target = cur if q_exp == 1 else pow(cur, q_exp, p)
+            if target == 1:
+                ki = 0
+            elif qx == 2:
+                ki = 1
+            else:
+                if table is None:
+                    step = int(sqrt(qx)) + 1
+                    table = {}
+                    x = 1
+                    for u in range(step):
+                        table[x] = u
+                        x = x * omega % p
+                    giant = pow(omega, -step % qx, p)
+                val = target
+                for u in range(step):
+                    if val in table:
+                        ki = u * step + table[val]
+                        break
+                    val = val * giant % p
+                else:
+                    raise ValueError("Log does not exist")
+            if ki:
+                k += ki * qx_pow
+                if q_exp > 1:
+                    cur = cur * pow(b_inv, ki, p) % p
+            if q_exp > 1:
+                b_inv = pow(b_inv, qx, p)
+                qx_pow *= qx
+                q_exp //= qx
+        r = pow(r, m, p) * pow(c, -alpha * k % qv, p) % p
     res = [r]
-    h = pow(g, (p - 1) // q, p)
-    #assert pow(h, q, p) == 1
     hx = r
     for _ in range(q - 1):
-        hx = (hx*h) % p
+        hx = (hx * h) % p
         res.append(hx)
     if all_roots:
         res.sort()
