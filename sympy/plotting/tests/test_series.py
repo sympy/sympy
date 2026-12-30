@@ -2,7 +2,7 @@ from __future__ import annotations
 from sympy import (
     latex, exp, symbols, I, pi, sin, cos, tan, log, sqrt,
     re, im, arg, frac, Sum, S, Abs, lambdify,
-    Function, dsolve, Eq, floor, Tuple
+    Function, dsolve, Eq, Ne, floor, Tuple
 )
 from sympy.external import import_module
 from sympy.plotting.series import (
@@ -42,6 +42,26 @@ def test_adaptive():
         adaptive=True)
     x3, _, _ = s3.get_data()
     assert len(x1) < len(x2) < len(x3)
+
+
+def test_implicit_mixed_boundaries():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("x y")
+
+    def covered(expr, points):
+        series = ImplicitSeries(expr, (x, -4, 5), (y, -1, 1), adaptive=True)
+        rectangles, mode = series.get_data()
+        assert mode == "fill"
+        return [any(a.start <= p <= a.end for a, _ in rectangles)
+                for p in points]
+
+    # An inclusive bound must not fill holes excluded by another condition.
+    assert covered(Ne(x**2, 1) & (x <= 3), [-1, 0, 1, 3, 4]) == [
+        False, True, False, True, False]
+    assert covered((x < 1) | (x >= 3), [1, 2, 3]) == [False, False, True]
+    assert covered((x > 0) & Eq(x, 2), [0, 2]) == [False, True]
 
 
 def test_detect_poles():

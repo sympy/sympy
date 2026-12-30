@@ -11,7 +11,7 @@ from sympy.core.sorting import default_sort_key
 from sympy.core.symbol import Symbol
 from sympy.functions import atan2, zeta, frac, ceiling, floor, im
 from sympy.core.relational import (Equality, GreaterThan,
-    LessThan, Relational, Ne)
+    LessThan, Relational, Ne, StrictGreaterThan, StrictLessThan)
 from sympy.core.sympify import sympify
 from sympy.external import import_module
 from sympy.logic.boolalg import BooleanFunction
@@ -24,6 +24,7 @@ from sympy.simplify.simplify import nsimplify
 from sympy.utilities.exceptions import sympy_deprecation_warning
 from sympy.utilities.lambdify import lambdify
 from .intervalmath import interval
+from .intervalmath.interval_membership import intervalMembership
 import warnings
 
 
@@ -41,6 +42,16 @@ class IntervalMathPrinter(PythonCodePrinter):
         PREC = precedence(expr)
         return " | ".join(self.parenthesize(a, PREC)
                 for a in sorted(expr.args, key=default_sort_key))
+
+
+class _BoundaryPrinter(IntervalMathPrinter):
+    """Resolve strict comparisons before combining the final pixel conditions."""
+
+    def _print_Relational(self, expr):
+        comparison = super()._print_Relational(expr)
+        if isinstance(expr, (Ne, StrictLessThan, StrictGreaterThan)):
+            return f"_strict({comparison})"
+        return comparison
 
 
 def _uniform_eval(f1, f2, *args, modules=None,
@@ -2250,19 +2261,28 @@ class ImplicitSeries(BaseSeries):
         import sympy.plotting.intervalmath.lib_interval as li
 
         user_functions = {}
-        printer = IntervalMathPrinter({
+        settings = {
             'fully_qualified_modules': False, 'inline': True,
             'allow_unknown_functions': True,
-            'user_functions': user_functions})
+            'user_functions': user_functions}
 
         keys = [t for t in dir(li) if ("__" not in t) and (t not in ["import_module", "interval"])]
         vals = [getattr(li, k) for k in keys]
         d = dict(zip(keys, vals))
-        func = lambdify((self.var_x, self.var_y), self.expr, modules=[d], printer=printer)
+        variables = (self.var_x, self.var_y)
+        func = lambdify(variables, self.expr, modules=[d],
+                        printer=IntervalMathPrinter(settings))
+        boundary = func
+        if self.has_equality and self.expr.has(Ne, StrictLessThan, StrictGreaterThan):
+            def _strict(result):
+                return intervalMembership(result[0] is True, result[1])
+
+            boundary = lambdify(variables, self.expr, modules=[{'_strict': _strict}, d],
+                                printer=_BoundaryPrinter(settings), dummify=True)
         data = None
 
         try:
-            data = self._get_raster_interval(func)
+            data = self._get_raster_interval(func, boundary)
         except NameError as err:
             warnings.warn(
                 "Adaptive meshing could not be applied to the"
@@ -2280,7 +2300,7 @@ class ImplicitSeries(BaseSeries):
 
         return data
 
-    def _get_raster_interval(self, func):
+    def _get_raster_interval(self, func, boundary):
         """Uses interval math to adaptively mesh and obtain the plot"""
         np = import_module('numpy')
 
@@ -2350,15 +2370,12 @@ class ImplicitSeries(BaseSeries):
             interval_list, plot_list_temp = refine_pixels(interval_list)
             plot_list.extend(plot_list_temp)
             k = k - 1
-        # Check whether the expression represents an equality
-        # If it represents an equality, then none of the intervals
-        # would have satisfied the expression due to floating point
-        # differences. Add all the undecided values to the plot.
+        # Only inclusive comparisons may contribute undecided boundary pixels.
         if self.has_equality:
             for intervals in interval_list:
                 intervalx = intervals[0]
                 intervaly = intervals[1]
-                func_eval = func(intervalx, intervaly)
+                func_eval = boundary(intervalx, intervaly)
                 if func_eval[1] and func_eval[0] is not False:
                     plot_list.append([intervalx, intervaly])
         return plot_list, "fill"
