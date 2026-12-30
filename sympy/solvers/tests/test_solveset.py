@@ -2435,6 +2435,9 @@ def test_issue_16643():
     n = Dummy('n')
     assert solveset(x**2*sin(x), x).dummy_eq(Union(ImageSet(Lambda(n, 2*n*pi + pi), S.Integers),
                                                    ImageSet(Lambda(n, 2*n*pi), S.Integers)))
+    assert solveset((x**2 + 1)*sin(x)*sqrt(x), x, S.Reals).dummy_eq(
+        Union(ImageSet(Lambda(n, 2*n*pi), S.Integers),
+              ImageSet(Lambda(n, 2*n*pi + pi), S.Integers)))
 
 
 def test_issue_19587():
