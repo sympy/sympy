@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import Any
 
 from functools import wraps
+import inspect
 
 from sympy.core import Add, Mul, S, sympify, Float
 from sympy.core.basic import Basic
@@ -456,10 +457,16 @@ class CodePrinter(StrPrinter):
             # Simple rewrite to supported function possible
             target_f, required_fs = self._rewriteable_functions[expr.func.__name__]
             if self._can_print(target_f) and all(self._can_print(f) for f in required_fs):
-                try:
+                hook = getattr(expr, f"_eval_rewrite_as_{target_f}", None)
+                if hook is None:
                     rewritten = expr.rewrite(target_f)
-                except TypeError:
-                    rewritten = expr
+                else:
+                    try:
+                        inspect.signature(hook).bind(*expr.args)
+                    except TypeError:
+                        rewritten = expr
+                    else:
+                        rewritten = expr.rewrite(target_f)
                 if rewritten != expr:
                     return '(' + self._print(rewritten) + ')'
 
@@ -493,7 +500,21 @@ class CodePrinter(StrPrinter):
         ):
             return self._print(S.Zero)
         seq_orders = [orders.get(arg, 0) for arg in obj.args]
-        return pmeth(obj.args, seq_orders)
+        res = pmeth(obj.args, seq_orders)
+        if res is None:
+            if self._settings.get('strict', False):
+                raise PrintMethodNotImplementedError(
+                    f"Unsupported by {type(self)}: {type(expr)}" +
+                    f"\nPrinter method did not handle derivative: {meth_name}" +
+                    "\nSet the printer option 'strict' to False in order to generate partially printed code."
+                )
+            return self._print_not_supported(expr)
+        return res
+
+    def _print_not_supported_unless_known(self, expr):
+        if expr.func.__name__ in self.known_functions:
+            return self._print_Function(expr)
+        return self._print_not_supported(expr)
 
     # Don't inherit the str-printer method for Heaviside to the code printers
     _print_Heaviside = None # type: ignore

@@ -819,6 +819,7 @@ def lambdify(args, expr, modules=None, printer=None, use_imps=True,
     """
     from sympy.core.symbol import Symbol
     from sympy.core.expr import Expr
+    from sympy.core.function import Application
 
     # If the user hasn't specified any modules, use what is available.
     if modules is None:
@@ -949,6 +950,12 @@ or tuple for the function arguments.
         cses, _expr = (), expr
 
     _shadowed_names = set()
+    _blocked_aliases = (
+        set(orig_namespace)
+        | set(namespace)
+        | set(getattr(printer, 'known_functions', {}) or {})
+        | set(getattr(printer, 'known_constants', {}) or {})
+    )
     for a in flatten(iterable_args):
         if isinstance(a, str):
             _shadowed_names.update(re.findall(r'[A-Za-z_]\w*', a))
@@ -959,16 +966,23 @@ or tuple for the function arguments.
     for _ex in (expr, _expr):
         if hasattr(_ex, "atoms"):
             _shadowed_names.update(s.name for s in _ex.atoms(Symbol))
+            _blocked_aliases.update(
+                fn.func.__name__
+                for fn in _ex.atoms(Application)
+                if getattr(fn.func, '__name__', None)
+            )
 
     _printer_aliases = {}
     _printer_required = set()
     if hasattr(printer, '_use_module_aliases'):
         _prev_use_aliases = printer._use_module_aliases
         _prev_shadowed = printer._shadowed_names
+        _prev_blocked = getattr(printer, '_blocked_aliases', set())
         _prev_aliases = printer._module_aliases
         _prev_required = printer._required_modules
         printer._use_module_aliases = True
         printer._shadowed_names = _shadowed_names
+        printer._blocked_aliases = _blocked_aliases
         printer._module_aliases = {}
         printer._required_modules = set()
     try:
@@ -979,6 +993,7 @@ or tuple for the function arguments.
             _printer_required = set(printer._required_modules)
             printer._use_module_aliases = _prev_use_aliases
             printer._shadowed_names = _prev_shadowed
+            printer._blocked_aliases = _prev_blocked
             printer._module_aliases = _prev_aliases
             printer._required_modules = _prev_required
 

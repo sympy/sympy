@@ -2436,14 +2436,29 @@ def test_numpy_broadcasting_logical_and_block_matrices():
     T3 = ArraySymbol('T3', (3, 3, 3))
     nested = ArrayDiagonal(ArrayContraction(ArrayTensorProduct(T3, T3), (0, 3)), (0, 2))
     assert lambdify(T3, nested, 'numpy')(numpy.ones((3, 3, 3))).shape == nested.shape
+    from sympy import Function, euler, partition
+    _sympy_numpy_fn = Function('_sympy_numpy')
+    assert lambdify(
+        (i, j, numpy_sym),
+        KroneckerDelta(i, j) + _sympy_numpy_fn(i),
+        [{'_sympy_numpy': lambda v: v + 10}, 'numpy'],
+    )(1, 1, 5) == 12
+    assert lambdify(i, euler(i), [{'euler': lambda v: v * 3}, 'numpy'])(4) == 12
+    assert lambdify(i, partition(i), [{'partition': lambda v: v + 7}, 'numpy'])(4) == 11
 
 
 def test_mpmath_and_cmath_fixes():
-    from sympy import Abs, Derivative, RisingFactorial, FallingFactorial, TribonacciConstant
-    from sympy import binomial, dirichlet_eta, euler, fibonacci, harmonic, laguerre, zeta, oo
+    from sympy import Abs, Derivative, RisingFactorial, FallingFactorial, Symbol, TribonacciConstant
+    from sympy import binomial, dirichlet_eta, euler, fibonacci, harmonic, laguerre, sqrt, zeta, oo
+    from sympy.codegen.cfunctions import log10 as c_log10
+    from sympy.printing.pycode import MpmathPrinter
 
     assert lambdify(x, x - oo, 'cmath')(1) == float('-inf')
     assert abs(lambdify(x, Abs(x), 'cmath')(3 + 4j) - 5.0) < 1e-12
+    cmath_sym = Symbol('cmath')
+    assert abs(lambdify(cmath_sym, c_log10(cmath_sym), 'cmath')(100) - 2.0) < 1e-12
+    assert lambdify(cmath_sym, cmath_sym + pi, 'cmath')(1) == 1 + cmath.pi
+    assert lambdify(x, c_log10(x), [{'log10': lambda v: v + 5}, 'cmath'])(10) == 15
 
     if not mpmath:
         skip("mpmath not installed.")
@@ -2497,6 +2512,11 @@ def test_mpmath_and_cmath_fixes():
                 mpmath.mpf(0), mpmath.mpf(1)
             ) - mpmath.mpf(str(TribonacciConstant.evalf(30)))
         ) < mpmath.mpf('1e-25')
+        assert abs(
+            lambdify(mpmath_sym, sqrt(mpmath_sym), modules={}, printer=MpmathPrinter({'fully_qualified_modules': False}))(
+                mpmath.mpf(9)
+            ) - mpmath.mpf(3)
+        ) < mpmath.mpf('1e-25')
     finally:
         mpmath.mp.dps = prev_dps
 
@@ -2505,6 +2525,8 @@ def test_mpmath_and_cmath_fixes():
         from sympy.printing.numpy import SciPyPrinter
         def _fake_binom(nv, kv):
             def _one(a, b):
+                if isinstance(a, complex) or isinstance(b, complex):
+                    raise TypeError("binom does not accept complex")
                 ai, bi = float(a), float(b)
                 if bi < 0:
                     return 0.0
@@ -2512,7 +2534,9 @@ def test_mpmath_and_cmath_fixes():
                     return float(_math_comb(int(ai), int(bi)))
                 return float('nan')
             return numpy.vectorize(_one, otypes=[float])(nv, kv)
-        _fake_sp = type('S', (), {'special': type('SP', (), {'binom': staticmethod(_fake_binom)})()})()
+        def _fake_gamma(z):
+            return numpy.vectorize(lambda v: complex(mpmath.gamma(complex(v))), otypes=[complex])(z)
+        _fake_sp = type('S', (), {'special': type('SP', (), {'binom': staticmethod(_fake_binom), 'gamma': staticmethod(_fake_gamma)})()})()
         where_sym, binom_sym, numpy_sym, scipy_sym = symbols('where binom numpy scipy')
         fn_fake_shadow = lambdify(
             (n, k, where_sym, binom_sym, numpy_sym, scipy_sym),
@@ -2521,6 +2545,8 @@ def test_mpmath_and_cmath_fixes():
             printer=SciPyPrinter,
         )
         assert float(fn_fake_shadow(-3, 2, 10.0, 5.0, 1.0, 2.0)) == 24.0
+        fn_fake = lambdify((n, k), binomial(n, k), {'numpy': numpy, 'scipy': _fake_sp}, printer=SciPyPrinter)
+        assert abs(fn_fake(2 + 1j, 2) - (0.5 + 1.5j)) < 1e-12
 
     if scipy:
         where_sym, binom_sym, numpy_sym, scipy_sym = symbols('where binom numpy scipy')
@@ -2530,6 +2556,7 @@ def test_mpmath_and_cmath_fixes():
             assert fn(-3, 3) == -10.0
             assert fn(-3, -1) == 0.0
             assert fn(5, 7) == 0.0
+            assert abs(fn(2 + 1j, 2) - (0.5 + 1.5j)) < 1e-12
             assert numpy.allclose(fn(numpy.array([-3, 5, -3]), numpy.array([2, 7, -1])), [6.0, 0.0, 0.0])
             fn_shadow = lambdify(
                 (n, k, where_sym, binom_sym, numpy_sym, scipy_sym),

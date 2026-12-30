@@ -79,11 +79,21 @@ def test_issue_15791():
 
 
 def test_non_changing_rewrite_no_recursion():
+    from sympy.core.function import Function
     from sympy.functions import SingularityFunction, fibonacci
-    from sympy.printing.pycode import pycode
+    from sympy.printing.pycode import PythonCodePrinter, pycode
 
     x, a, n = symbols('x a n')
     with raises(PrintMethodNotImplementedError):
         pycode(SingularityFunction(x, a, n))
     with raises(PrintMethodNotImplementedError):
         pycode(fibonacci(n, x))
+
+    class BrokenRewrite(Function):
+        def _eval_rewrite_as_sin(self, arg):
+            raise TypeError("internal rewrite bug")
+
+    p = PythonCodePrinter()
+    p._rewriteable_functions = dict(p._rewriteable_functions, BrokenRewrite=('sin', []))
+    with raises(TypeError):
+        p._print(BrokenRewrite(x))

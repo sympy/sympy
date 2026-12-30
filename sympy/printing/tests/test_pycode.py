@@ -640,6 +640,8 @@ def test_printers_32034_fixes():
     assert mp_p.doprint(Derivative(zeta(x, y), a, evaluate=False)) == '0'
     assert mp_p.doprint(Derivative(zeta(x), x, y, evaluate=False)) == '0'
     raises(PrintMethodNotImplementedError, lambda: mp_p.doprint(Derivative(zeta(x, y), y)))
+    non_strict_mp = MpmathPrinter({'strict': False, 'human': False})
+    assert 'Derivative(zeta(x, y), y)' in non_strict_mp.doprint(Derivative(zeta(x, y), y))
     assert mp_p.doprint(S.ImaginaryUnit) == 'mpmath.mpc(0, 1)'
 
     # ArrayPrinter diagonal axis ordering and nested ArrayDiagonal
@@ -682,7 +684,10 @@ def test_printers_32034_fixes():
             return _np.vectorize(_one, otypes=[float])(nv, kv)
         _ns = {
             'numpy': _np,
-            'scipy': type('S', (), {'special': type('SP', (), {'binom': staticmethod(_fake_scipy_binom)})()})(),
+            'scipy': type('S', (), {'special': type('SP', (), {
+                'binom': staticmethod(_fake_scipy_binom),
+                'gamma': staticmethod(lambda z: z),
+            })()})(),
         }
         _fn = eval(f'lambda n, k: {binom_code}', _ns)
         assert float(_fn(-3, 2)) == 6.0
@@ -701,3 +706,7 @@ def test_printers_32034_fixes():
         _fn_shadow = eval(f'lambda n, k, where=99, binom=88: ({shadow_code}) + where + binom', _ns)
         assert float(_fn_shadow(-3, 2, 10, 5)) == 21.0
     raises(PrintMethodNotImplementedError, lambda: sp_p.doprint(euler(n)))
+    mapped_np = NumPyPrinter({'user_functions': {'euler': 'custom_euler', 'partition': 'custom_partition'}})
+    assert mapped_np.doprint(euler(n)) == 'custom_euler(n)'
+    from sympy.functions.combinatorial.numbers import partition
+    assert mapped_np.doprint(partition(n)) == 'custom_partition(n)'

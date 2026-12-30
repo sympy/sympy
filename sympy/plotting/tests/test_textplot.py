@@ -1,12 +1,15 @@
 from __future__ import annotations
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol
+from sympy.external import import_module
 from sympy.functions.elementary.exponential import log
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import sin
-from sympy.plotting.textplot import textplot_str
+from sympy.plotting.textplot import textplot_str, is_valid
 
 from sympy.utilities.exceptions import ignore_warnings
+
+mpmath = import_module('mpmath')
 
 
 def test_axes_alignment():
@@ -203,7 +206,6 @@ def test_imaginary():
     ]
     assert list(textplot_str(S.ImaginaryUnit, -1, 1)) == lines
 
-    import mpmath
-    from sympy.plotting.textplot import is_valid
-    assert is_valid(mpmath.mpc(0, 1)) is False
-    assert is_valid(mpmath.mpf('1.0')) is True
+    if mpmath is not None:
+        assert is_valid(mpmath.mpc(0, 1)) is False
+        assert is_valid(mpmath.mpf('1.0')) is True

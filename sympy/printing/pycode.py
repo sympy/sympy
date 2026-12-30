@@ -115,6 +115,7 @@ class AbstractPythonCodePrinter(CodePrinter):
         self.module_imports = defaultdict(set)
         self._module_aliases = {}
         self._shadowed_names = set()
+        self._blocked_aliases = set()
         self._required_modules = set()
         self._use_module_aliases = False
 
@@ -144,7 +145,7 @@ class AbstractPythonCodePrinter(CodePrinter):
         alias_base = '_sympy_' + mod_path.replace('.', '_')
         alias = alias_base
         i = 0
-        while alias in self._shadowed_names:
+        while alias in self._shadowed_names or alias in self._blocked_aliases:
             i += 1
             alias = f'{alias_base}_{i}'
         self._module_aliases[mod_path] = alias
@@ -456,13 +457,13 @@ class AbstractPythonCodePrinter(CodePrinter):
         PREC = precedence(expr)
 
         if expr.exp == S.Half and not rational:
-            func = self._module_format(sqrt)
+            func = self._qual(sqrt)
             arg = self._print(expr.base)
             return '{func}({arg})'.format(func=func, arg=arg)
 
         if expr.is_commutative and not rational:
             if -expr.exp is S.Half:
-                func = self._module_format(sqrt)
+                func = self._qual(sqrt)
                 num = self._print(S.One)
                 arg = self._print(expr.base)
                 return f"{num}/{func}({arg})"
@@ -815,15 +816,16 @@ class CmathPrinter(PythonCodePrinter):
         return '-' + self._print(S.Infinity)
 
     def _print_known_func(self, expr):
-        func_name = expr.func.__name__
-        if func_name in _known_functions_cmath:
-            return f"cmath.{_known_functions_cmath[func_name]}({', '.join(map(self._print, expr.args))})"
-        if func_name in self._kf:
-            return f"{self._kf[func_name]}({', '.join(map(self._print, expr.args))})"
-        return super()._print_Function(expr)
+        known = self.known_functions[expr.func.__name__]
+        if not self._use_module_aliases and '.' in known:
+            return f"{known}({', '.join(map(self._print, expr.args))})"
+        return f"{self._qual(known)}({', '.join(map(self._print, expr.args))})"
 
     def _print_known_const(self, expr):
-        return self._kc[expr.__class__.__name__]
+        known = self.known_constants[expr.__class__.__name__]
+        if not self._use_module_aliases and '.' in known:
+            return known
+        return self._qual(known)
 
     def _print_re(self, expr):
         """Prints `re(z)` as `z.real`"""
@@ -960,7 +962,7 @@ class MpmathPrinter(PythonCodePrinter):
             self._qual('mpmath.log1p'), self._print(e.args[0]))
 
     def _print_Pow(self, expr, rational=False):
-        return self._hprint_Pow(expr, rational=rational, sqrt=self._qual('mpmath.sqrt'))
+        return self._hprint_Pow(expr, rational=rational, sqrt='mpmath.sqrt')
 
     def _print_ImaginaryUnit(self, expr):
         return f"{self._qual('mpmath.mpc')}(0, 1)"
@@ -1057,7 +1059,7 @@ class MpmathPrinter(PythonCodePrinter):
                 self._qual('mpmath.zeta'),
                 self._print(args[0]), self._print(args[1]), seq_orders[0]
             )
-        return self._print_not_supported(args)
+        return None
 
 
 for k in MpmathPrinter._kf:

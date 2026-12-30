@@ -352,12 +352,12 @@ class NumPyPrinter(ArrayPrinter, PythonCodePrinter):
     _ones = "ones"
     _zeros = "zeros"
 
-    _print_lowergamma = CodePrinter._print_not_supported
-    _print_uppergamma = CodePrinter._print_not_supported
-    _print_fresnelc = CodePrinter._print_not_supported
-    _print_fresnels = CodePrinter._print_not_supported
-    _print_euler = CodePrinter._print_not_supported
-    _print_partition = CodePrinter._print_not_supported
+    _print_lowergamma = CodePrinter._print_not_supported_unless_known
+    _print_uppergamma = CodePrinter._print_not_supported_unless_known
+    _print_fresnelc = CodePrinter._print_not_supported_unless_known
+    _print_fresnels = CodePrinter._print_not_supported_unless_known
+    _print_euler = CodePrinter._print_not_supported_unless_known
+    _print_partition = CodePrinter._print_not_supported_unless_known
 
 for func in _numpy_known_functions:
     setattr(NumPyPrinter, f'_print_{func}', _print_known_func)
@@ -533,11 +533,15 @@ class SciPyPrinter(NumPyPrinter):
                 self._print(expr.args[0]))
 
     def _print_binomial(self, expr):
-        """Print pole-safe binomial coefficient using scipy.special.binom."""
+        """Print pole-safe binomial coefficient supporting real and complex inputs."""
+        if 'binomial' in self.known_functions:
+            return self._print_Function(expr)
         n, k = expr.args
         sn = self._print(n)
         sk = self._print(k)
         binom = self._qual('scipy.special.binom')
+        gamma = self._qual('scipy.special.gamma')
+        iscomplexobj = self._qual(f'{self._module}.iscomplexobj')
         where = self._qual(f'{self._module}.where')
         logical_and = self._qual(f'{self._module}.logical_and')
         less = self._qual(f'{self._module}.less')
@@ -550,10 +554,15 @@ class SciPyPrinter(NumPyPrinter):
         neg_int_n = f"{logical_and}({less}({sn}, 0), {n_is_int})"
         nonneg_int_k = f"{logical_and}({ge}({sk}, 0), {k_is_int})"
         refl = f"(1 - 2*{mod}({sk}, 2))*{binom}({self._print(k - n - 1)}, {sk})"
-        return (
+        gamma_ratio = f"({gamma}({sn} + 1)/({gamma}({sk} + 1)*{gamma}({sn} - {sk} + 1)))"
+        real_expr = (
             f"{where}({neg_int_k}, 0.0, "
             f"{where}({logical_and}({neg_int_n}, {nonneg_int_k}), {refl}, "
             f"{binom}({sn}, {sk})))"
+        )
+        return (
+            f"({gamma_ratio} if ({iscomplexobj}({sn}) or {iscomplexobj}({sk})) else "
+            f"{real_expr})"
         )
 
 for func in _scipy_known_functions:
