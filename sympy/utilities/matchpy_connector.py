@@ -270,8 +270,9 @@ class Replacer:
         self._wildcards: dict[str, Wildcard] = {}
 
     def _get_lambda(self, lambda_str: str) -> Callable[..., Expr]:
-        exec("from sympy import *")
-        return eval(lambda_str, locals())
+        namespace: dict[str, Any] = {}
+        exec("from sympy import *", namespace)
+        return eval(lambda_str, namespace)
 
     def _get_custom_constraint(self, constraint_expr: Expr, condition_template: str) -> Callable[..., Expr]:
         wilds = [x.name for x in constraint_expr.atoms(_WildAbstract)]
