@@ -1175,7 +1175,7 @@ class periodic_argument(DefinedFunction):
     Examples
     ========
 
-    >>> from sympy import exp_polar, I, pi
+    >>> from sympy import exp_polar, I, oo, pi
     >>> from sympy.functions.elementary.complexes import periodic_argument
     >>> periodic_argument(exp_polar(10*I*pi), 2*pi)
     0
@@ -1185,12 +1185,20 @@ class periodic_argument(DefinedFunction):
     pi
     >>> periodic_argument(exp_polar(5*I*pi), 3*pi)
     -pi
+    >>> periodic_argument(exp_polar(-I*pi), 2*pi)
+    pi
+    >>> periodic_argument(exp_polar(I*pi), 2*pi)
+    pi
+    >>> periodic_argument(exp_polar(5*I*pi), oo)
+    5*pi
 
     See Also
     ========
 
+    arg : Principal argument of a complex number
     polar_lift : Lift argument to the Riemann surface of the logarithm
     principal_branch : Return the principal branch of a function
+    unbranched_argument : Unbranched argument of a polar number
 
     """
 
