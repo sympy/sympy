@@ -1612,7 +1612,7 @@ def _real_to_rational(expr, tolerance=None, rational_conversion='base10'):
     p = expr
     reps = {}
     reduce_num = None
-    if tolerance is not None and tolerance < 1:
+    if tolerance is not None and 0 < tolerance < 1:
         reduce_num = ceiling(1/tolerance)
     for fl in p.atoms(Float):
         key = fl
