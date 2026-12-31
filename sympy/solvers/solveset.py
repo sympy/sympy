@@ -2030,6 +2030,8 @@ def _solve_logarithm(lhs, rhs, symbol, domain):
     to exponents.
     """
     new_lhs = logcombine(lhs, force=True)
+    if new_lhs == lhs:
+        return ConditionSet(symbol, Eq(lhs - rhs, 0), domain)
     new_f = new_lhs - rhs
 
     return _solveset(new_f, symbol, domain)
