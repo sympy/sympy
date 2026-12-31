@@ -2021,6 +2021,11 @@ def test_comp1():
     raises(ValueError, lambda: comp(t, 1))
     assert comp(0, 0.0)
     assert comp(.5, S.Half)
+    assert comp(1, 1.5) is False
+    assert comp(10, 10.5) is False
+    assert comp(Rational(1, 2), 1.0) is False
+    assert comp(1.4, 1) is False
+    assert comp(Integer(1), Float(1.0)) is True
     assert comp(2 + sqrt(2), 2.0 + sqrt(2))
     assert not comp(0, 1)
     assert not comp(2, sqrt(2))

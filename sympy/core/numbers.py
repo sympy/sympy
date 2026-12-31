@@ -178,7 +178,10 @@ def comp(z1, z2, tol=None):
                 cb = pure_complex(b, or_real=True)
             if ca and cb and (ca[1] or cb[1]):
                 return all(comp(i, j) for i, j in zip(ca, cb))
-            tol = 10**prec_to_dps(min(a._prec, getattr(b, '_prec', a._prec)))
+            precs = [p for p in (a._prec, getattr(b, '_prec', -1)) if p > 0]
+            if not precs:
+                return a == b
+            tol = 10**prec_to_dps(min(precs))
             return int(abs(a - b)*tol) <= 5
     diff = abs(z1 - z2)
     az1 = abs(z1)
