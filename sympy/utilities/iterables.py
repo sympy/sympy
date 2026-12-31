@@ -3053,7 +3053,26 @@ def signed_permutations(t):
     (-1, -2, 0), (2, 0, 1), (-2, 0, 1), (2, 0, -1), (-2, 0, -1),
     (2, 1, 0), (-2, 1, 0), (2, -1, 0), (-2, -1, 0)]
     """
-    return (type(t)(i) for j in multiset_permutations(t)
+    seen = set()
+    result = []
+
+    for val in t:
+        opposite = val * -1
+        if seen is not None:
+            try:
+                if opposite in seen:
+                    val = opposite
+                else:
+                    seen.add(val)
+            except TypeError:
+                seen = None
+
+        if seen is None and opposite in result:
+            val = opposite
+
+        result.append(val)
+
+    return (type(t)(i) for j in multiset_permutations(result)
         for i in permute_signs(j))
 
 
