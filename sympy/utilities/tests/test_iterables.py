@@ -761,6 +761,7 @@ def test_kbins():
 
     assert list(kbins([0, 1], 2, ordered=1)) == [[[0], [1]]]
     assert list(kbins([0, 0], 2, ordered=1)) == [[[0], [0]]]
+    assert list(kbins([0]*1000, 1, ordered=1)) == [[[0]*1000]]
     assert list(kbins([0, 1, 2], 3, ordered=1)) == [[[0], [1], [2]]]
     assert list(kbins([[1], [2]], 2, ordered=1)) == [[[[1]], [[2]]]]
 

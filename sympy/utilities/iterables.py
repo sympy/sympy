@@ -3051,6 +3051,10 @@ def kbins(l, k, ordered=None):
                     elements.append(item)
                     counts.append(count)
             size_groups = sorted(p.items())
+            if len(elements) == 1:
+                elem = elements[0]
+                yield [[elem]*size for size, mult in size_groups for _ in range(mult)]
+                continue
             yield from _fill_bins(
                 size_groups, 0, size_groups[0][1] if size_groups else 0, None
             )
