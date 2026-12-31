@@ -256,6 +256,19 @@ def test_coset_rank():
     assert G.coset_unrank(G.coset_rank(gens[0])) == gens[0]
 
 
+def test_coset_rank_trivial_group():
+    # the identity is the only element of a group with an empty base, and it
+    # is the first element of the coset listing, so its rank is 0
+    T = PermutationGroup([Permutation(2)])
+    assert T.base == []
+    assert T.order() == 1
+    assert T.coset_rank(T.identity) == 0
+    assert T.coset_unrank(0) == T.identity
+    assert T.coset_unrank(T.coset_rank(T.identity)) == T.identity
+    # elements that are not in the trivial group still have no rank
+    assert T.coset_rank(Permutation([1, 0, 2])) is None
+
+
 def test_coset_factor():
     a = Permutation([0, 2, 1])
     G = PermutationGroup([a])
