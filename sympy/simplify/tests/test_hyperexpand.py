@@ -38,8 +38,8 @@ def test_branch_bug():
         -z**S('1/3')*lowergamma(exp_polar(I*pi)/3, z)/5 \
         + sqrt(pi)*erf(sqrt(z))/(5*sqrt(z))
     assert hyperexpand(meijerg([Rational(7, 6), 1], [], [Rational(2, 3)], [Rational(1, 6), 0], z)) == \
-        2*z**S('2/3')*(2*sqrt(pi)*erf(sqrt(z))/sqrt(z) - 2*lowergamma(
-                       Rational(2, 3), z)/z**S('2/3'))*gamma(Rational(2, 3))/gamma(Rational(5, 3))
+        z**S('2/3')*(6*sqrt(pi)*erf(sqrt(z))/sqrt(z) - 6*lowergamma(
+                     Rational(2, 3), z)/z**S('2/3'))
 
 
 def test_hyperexpand():
@@ -419,6 +419,21 @@ def test_meijerg_expand():
     # Test that hyper is returned
     assert hyperexpand(meijerg([1], [], [a], [0, 0], z)) == hyper(
         (a,), (a + 1, a + 1), z*exp_polar(I*pi))*z**a*gamma(a)/gamma(a + 1)**2
+
+    # Lone gamma prefactor with large symbolic shift should not expand
+    assert hyperexpand(meijerg([-a - 1000], [], [0], [], z)) == \
+        (z + 1)**(-a - 1001)*gamma(a + 1001)
+
+    # Large rational shift in gamma ratio should stay unexpanded
+    c, d = symbols('c d')
+    assert hyperexpand(
+        meijerg([Rational(2, 3)], [10**6 + Rational(1, 3)], [0], [c, d], z),
+        allow_hyper=True
+    ) == (
+        gamma(Rational(1, 3))
+        * hyper((Rational(2, 3) - 10**6, Rational(1, 3)), (1 - c, 1 - d), z)
+        / (gamma(10**6 + Rational(1, 3))*gamma(1 - c)*gamma(1 - d))
+    )
 
     # Test place option
     f = meijerg(((0, 1), ()), ((S.Half,), (0,)), z**2)

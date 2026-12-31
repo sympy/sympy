@@ -18,7 +18,7 @@ from sympy.functions.elementary.miscellaneous import (Max, Min, sqrt)
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (acos, asin, atan, cos, cot, sin, sinc, tan, sec)
 from sympy.functions.special.delta_functions import DiracDelta, Heaviside
-from sympy.functions.special.error_functions import (Ci, Ei, Si, erf, erfc, erfi, fresnelc, li, expint)
+from sympy.functions.special.error_functions import (Ci, Ei, Si, erf, erfc, erfi, fresnelc, fresnels, li, expint)
 from sympy.functions.special.gamma_functions import (gamma, polygamma)
 from sympy.functions.special.hyper import (hyper, meijerg)
 from sympy.functions.special.singularity_functions import SingularityFunction
@@ -1953,7 +1953,7 @@ def test_issue_5547():
 
     w = 2*pi*z/L
 
-    sol = sqrt(2)*sqrt(L)*r0**2*fresnelc(sqrt(2)*sqrt(L))*gamma(S.One/4)/(16*gamma(S(5)/4)) + L*r0**2/2
+    sol = sqrt(2)*sqrt(L)*r0**2*fresnelc(sqrt(2)*sqrt(L))/4 + L*r0**2/2
 
     assert integrate(r0**2*cos(w*z)**2, (z, -L/2, L/2)) == sol
 
@@ -2475,3 +2475,18 @@ def test_piecewise_condition_with_Ne_not_restricted_to_reals():
     assert r.subs(y, I) == -I*exp(I*z) + I
     r = integrate(Piecewise((x, Eq(y, I)), (2*x, True)), (x, 0, 1))
     assert r == Piecewise((S.Half, Eq(y, I)), (1, True))
+
+
+def test_issue_22487_indefinite():
+    expr = (cos(x**2) - cos(x))/x**2
+    assert integrate(expr, x) == (
+        -sqrt(2)*sqrt(pi)*fresnels(sqrt(2)*x/sqrt(pi))
+        + Si(x) + cos(x)/x - cos(x**2)/x
+    )
+
+
+@slow
+def test_issue_22487():
+    expr = (cos(x**2) - cos(x))/x**2
+    assert Integral(expr, (x, -oo, oo)).doit() == pi - sqrt(2)*sqrt(pi)
+    assert Integral(expr, (x, 0, oo)).doit() == pi/2 - sqrt(2)*sqrt(pi)/2

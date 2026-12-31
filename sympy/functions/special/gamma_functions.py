@@ -152,10 +152,10 @@ class gamma(DefinedFunction):
 
     def _eval_expand_func(self, **hints):
         arg = self.args[0]
-        if arg.is_Rational:
-            if abs(arg.p) > arg.q:
+        if arg.is_Rational and not arg.is_Integer:
+            n = arg.p // arg.q
+            if n:
                 x = Dummy('x')
-                n = arg.p // arg.q
                 p = arg.p - n*arg.q
                 return self.func(x + n)._eval_expand_func().subs(x, Rational(p, arg.q))
 

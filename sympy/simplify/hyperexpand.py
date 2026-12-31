@@ -2222,6 +2222,48 @@ def devise_plan_meijer(fro, to, z):
 _meijercollection = None
 
 
+def _cancel_gamma_factors(numer, denom):
+    """Evaluate Mul(gamma(a) for a in numer) / Mul(gamma(b) for b in denom),
+    cancelling matching concrete rational pairs whose arguments differ by a
+    small integer."""
+    numer = list(numer)
+    denom = list(denom)
+    fac = S.One
+    while numer and denom:
+        best = None
+        for i, a in enumerate(numer):
+            if not a.is_Rational or (a.is_Integer and a <= 0):
+                continue
+            for j, b in enumerate(denom):
+                if not b.is_Rational or (b.is_Integer and b <= 0):
+                    continue
+                d = a - b
+                if d.is_Integer:
+                    ad = abs(int(d))
+                    if ad > 20:
+                        continue
+                    if best is None or ad < best[0]:
+                        best = (ad, int(d), i, j)
+                        if ad == 0:
+                            break
+            if best is not None and best[0] == 0:
+                break
+        if best is None:
+            break
+        _, d, i, j = best
+        a = numer.pop(i)
+        b = denom.pop(j)
+        if d > 0:
+            fac *= rf(b, d)
+        elif d < 0:
+            fac /= rf(a, -d)
+    for a in numer:
+        fac *= gamma(a)
+    for b in denom:
+        fac /= gamma(b)
+    return fac
+
+
 def _meijergexpand(func, z0, allow_hyper=False, rewrite='default',
                    place=None):
     """
@@ -2305,17 +2347,11 @@ def _meijergexpand(func, z0, allow_hyper=False, rewrite='default',
         for m in pbm:
             if len(pbm[m]) == 1:
                 bh = pbm[m][0]
-                fac = 1
                 bo = list(bm)
                 bo.remove(bh)
-                for bj in bo:
-                    fac *= gamma(bj - bh)
-                for aj in an:
-                    fac *= gamma(1 + bh - aj)
-                for bj in bq:
-                    fac /= gamma(1 + bh - bj)
-                for aj in ap:
-                    fac /= gamma(aj - bh)
+                numer_g = [bj - bh for bj in bo] + [1 + bh - aj for aj in an]
+                denom_g = [1 + bh - bj for bj in bq] + [aj - bh for aj in ap]
+                fac = _cancel_gamma_factors(numer_g, denom_g)
                 nap = [1 + bh - a for a in list(an) + list(ap)]
                 nbq = [1 + bh - b for b in list(bo) + list(bq)]
 
@@ -2381,14 +2417,9 @@ def _meijergexpand(func, z0, allow_hyper=False, rewrite='default',
                 C = S.NegativeOne**(lu)/factorial(lu)
                 for i in range(u):
                     C *= S.NegativeOne**di[i]/rf(lu - li[i] + 1, di[i])
-                for a in an:
-                    C *= gamma(1 - a + au)
-                for b in bo:
-                    C *= gamma(b - au)
-                for a in ao:
-                    C /= gamma(a - au)
-                for b in bq:
-                    C /= gamma(1 - b + au)
+                numer_g = [1 - a + au for a in an] + [b - au for b in bo]
+                denom_g = [a - au for a in ao] + [1 - b + au for b in bq]
+                C *= _cancel_gamma_factors(numer_g, denom_g)
 
                 res += C*hyp
 
