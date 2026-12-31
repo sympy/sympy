@@ -765,3 +765,98 @@ def test_issue_22462():
     pattern = -Q*f(x)**n
     eq = 5*f(x)**2
     assert pattern.matches(eq) == {n: 2, Q: -5}
+
+
+def test_match_relational():
+    from sympy.core.relational import Eq, Ge, Gt, Le, Lt, Ne
+
+    x, y, z = symbols('x y z')
+    pos = Symbol('pos', positive=True)
+    neg = Symbol('neg', negative=True)
+    p = Wild('X')
+    q = Wild('Y')
+
+    # Both orientations for strict inequalities (issue #19392).
+    assert (x < y).match(x < p) == {p: y}
+    assert (y > x).match(p > x) == {p: y}
+    assert (x < y).match(p > x) == {p: y}
+    assert (y > x).match(x < p) == {p: y}
+    assert (x < y).match(Lt(x, p)) == {p: y}
+    assert (y > x).match(Lt(x, p)) == {p: y}
+    assert (x < y).match(Gt(p, x)) == {p: y}
+    assert (y > x).match(Gt(p, x)) == {p: y}
+    assert (x < y).match(p > q) == {p: y, q: x}
+    assert (y > x).match(Lt(q, p)) == {q: x, p: y}
+    assert (x < 0).match(0 > x) == {}
+
+    # Both orientations for inclusive inequalities.
+    assert (x <= y).match(x <= p) == {p: y}
+    assert (y >= x).match(p >= x) == {p: y}
+    assert (x <= y).match(p >= x) == {p: y}
+    assert (y >= x).match(x <= p) == {p: y}
+    assert (x <= y).match(Le(x, p)) == {p: y}
+    assert (y >= x).match(Le(x, p)) == {p: y}
+    assert (x <= y).match(Ge(p, x)) == {p: y}
+    assert (y >= x).match(Ge(p, x)) == {p: y}
+    assert (x <= 0).match(0 >= x) == {}
+
+    # Symmetric matching for Eq and Ne.
+    assert Eq(x, y).match(Eq(x, p)) == {p: y}
+    assert Eq(x, y).match(Eq(p, x)) == {p: y}
+    assert Eq(1, x).match(Eq(p, 1)) == {p: x}
+    assert Eq(x, y).match(Eq(y, x)) == {}
+    assert Ne(x, y).match(Ne(x, p)) == {p: y}
+    assert Ne(x, y).match(Ne(p, x)) == {p: y}
+    assert Eq(x, y).match(Eq(p, q)) == {p: x, q: y}
+
+    # Patterns that must fail.
+    assert (x < y).match(x <= p) is None
+    assert (x <= y).match(x < p) is None
+    assert (x < y).match(p >= x) is None
+    assert (x <= y).match(p > x) is None
+    assert (x < y).match(p < x) is None
+    assert (x <= y).match(p <= x) is None
+    assert (x < y).match(y < p) is None
+    assert (x <= y).match(y <= p) is None
+    assert (y > x).match(p > y) is None
+    assert (y >= x).match(p >= y) is None
+    assert (x < y).match(Eq(x, p)) is None
+    assert (x < y).match(Ne(x, p)) is None
+    assert Eq(x, y).match(Ne(x, p)) is None
+    assert Eq(x, y).match(x <= p) is None
+    assert (x + y).match(x < p) is None
+    assert S.true.match(x < p) is None
+
+    # Wildcard restrictions must still be enforced.
+    p_excl = Wild('X', exclude=[y])
+    p_pos = Wild('X', properties=[lambda k: k.is_positive])
+    assert (x < y).match(x < p_excl) is None
+    assert (x < pos).match(x < p_pos) == {p_pos: pos}
+    assert (x < neg).match(x < p_pos) is None
+    assert (x <= y).match(x <= p_excl) is None
+    assert Eq(x, y).match(Eq(p_excl, x)) is None
+
+    # Existing bindings must be respected without mutating repl_dict.
+    existing_conflict = {p: z}
+    assert (x < p).matches(x < y, existing_conflict) is None
+    assert existing_conflict == {p: z}
+    existing_same = {p: y}
+    assert (x < p).matches(x < y, existing_same) == {p: y}
+    existing_other = {q: x}
+    assert (q < p).matches(y > x, existing_other) == {q: x, p: y}
+    assert existing_other == {q: x}
+
+    # Repeated wildcards and nested relationals.
+    assert (x < y).match(p > p) is None
+    assert Lt(x, x, evaluate=False).match(p > p) == {p: x}
+    assert (x < x + 1).match(p > p - 1) == {p: x + 1}
+    assert Eq(x < y, z).match(Eq(x < p, z)) == {p: y}
+    assert Eq(z, x < y).match(Eq(x < p, z)) == {p: y}
+
+    # old=True, replace(), and unevaluated/non-real comparisons.
+    assert (x < y).match(x < p, old=True) == {p: y}
+    assert (x < y + 1).match(x < p + 1, old=True) == {p: y}
+    assert (x < y).replace(x < p, p) == y
+    assert Lt(1, 2, evaluate=False).match(Gt(2, 1, evaluate=False)) == {}
+    assert Lt(I, 0, evaluate=False).match(Gt(0, p)) == {p: I}
+    assert Eq(1, 2, evaluate=False).match(Eq(p, 1)) == {p: 2}
