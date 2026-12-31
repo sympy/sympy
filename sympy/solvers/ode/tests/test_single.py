@@ -33,7 +33,7 @@ Functions that are for internal use:
 
 """
 from __future__ import annotations
-from sympy.core.function import (Derivative, diff)
+from sympy.core.function import (Derivative, diff, expand)
 from sympy.core.mul import Mul
 from sympy.core.numbers import (E, I, Rational, pi)
 from sympy.core.relational import (Eq, Ne)
@@ -658,6 +658,106 @@ def test_2nd_linear_bessel_transform_rejects_euler_case():
     hints = classify_ode(eq, f(x))
 
     assert '2nd_linear_bessel_transform' not in hints
+
+
+def test_2nd_linear_bessel_rejects_euler_case():
+    for eq in [
+        x**2*f(x).diff(x, 2) + x*f(x).diff(x) - Rational(1, 9)*f(x),
+        x**2*f(x).diff(x, 2) + x*f(x).diff(x) + f(x),
+        (x + 1)**2*f(x).diff(x, 2) - 2*f(x),
+    ]:
+        hints = classify_ode(eq, f(x))
+        assert '2nd_linear_bessel' not in hints
+        assert 'nth_linear_euler_eq_homogeneous' in hints
+        raises(ValueError, lambda: dsolve(eq, f(x), hint='2nd_linear_bessel'))
+        sol = dsolve(eq, f(x))
+        assert checkodesol(eq, sol) == (True, 0)
+
+    for eq in [
+        (1 + x)**2*f(x).diff(x, 2) + (1 + x)*f(x).diff(x),
+        (1 + x)**2*f(x).diff(x, 2) + (1 + x)*f(x).diff(x) - Rational(1, 9)*f(x),
+        (1 + x)**2*f(x).diff(x, 2) + (1 + x)*f(x).diff(x) + Rational(1, 9)*f(x),
+        (1 + x)**2*f(x).diff(x, 2) + (1 + x)*f(x).diff(x) - 4*f(x),
+        (2*x - 3)**2*f(x).diff(x, 2) + (2*x - 3)*f(x).diff(x) - 4*f(x),
+        (x - 2)**2*f(x).diff(x, 2) + 3*(x - 2)*f(x).diff(x) + f(x),
+        (x - a)**2*f(x).diff(x, 2) + (x - a)*f(x).diff(x) - 4*f(x),
+        (x - I)**2*f(x).diff(x, 2) + (x - I)*f(x).diff(x) - 4*f(x),
+        (2*x - 3)**3*f(x).diff(x, 3) + 2*(2*x - 3)**2*f(x).diff(x, 2) - 8*(2*x - 3)*f(x).diff(x) + 16*f(x),
+        (sqrt(2)*x + 1)**3*f(x).diff(x, 3) + sqrt(2)*(sqrt(2)*x + 1)**2*f(x).diff(x, 2) - 4*(sqrt(2)*x + 1)*f(x).diff(x) + 4*sqrt(2)*f(x),
+    ]:
+        raises(ValueError, lambda: dsolve(eq, f(x), hint='2nd_linear_bessel'))
+        sol = dsolve(eq, f(x))
+        assert checkodesol(eq, sol) == (True, 0)
+
+    r0, r1, r2 = [rootof(x**3 - 3*x**2 + 2*x - 1, k) for k in range(3)]
+    reps = {r: r.evalf(30) for r in (r0, r1, r2)} | {C1: 1, C2: 2, C3: -1}
+    for eq, u in [
+        ((2*x - 3)**3*f(x).diff(x, 3) - 8*f(x), 2*x - 3),
+        ((sqrt(2)*x + 1)**3*f(x).diff(x, 3) - 2*sqrt(2)*f(x), x + sqrt(2)/2),
+    ]:
+        sol = dsolve(eq, f(x))
+        assert sol == Eq(f(x), C1*u**r0 + C2*u**r1 + C3*u**r2)
+        res = eq.subs(f(x), sol.rhs.xreplace(reps)).doit().subs(x, Rational(5, 2)).evalf(25)
+        assert abs(res) < 1e-20
+
+    eq_imag = (x - 1)**2*f(x).diff(x, 2) + I*f(x)
+    assert 'nth_linear_euler_eq_homogeneous' not in classify_ode(eq_imag, f(x))
+    assert '2nd_linear_bessel' not in classify_ode(eq_imag, f(x))
+
+    for eq in [
+        (I*x + 1)**2*f(x).diff(x, 2) + (I*x + 1)*f(x).diff(x) - 4*f(x),
+        (x - 1)**2*f(x).diff(x, 2) + (x - 1)*f(x).diff(x) + I*f(x),
+    ]:
+        raises(ValueError, lambda: dsolve(eq, f(x), hint='nth_linear_euler_eq_homogeneous'))
+        raises(ValueError, lambda: dsolve(eq, f(x), hint='2nd_linear_bessel'))
+
+    for eq in [
+        (a*x + b)**5*f(x).diff(x, 5) - f(x),
+        (I*x + 1)**5*f(x).diff(x, 5) - f(x),
+        (x - 1)**5*f(x).diff(x, 5) - sqrt(2)*f(x),
+    ]:
+        assert classify_ode(eq, f(x)) == ()
+        raises(ValueError, lambda: dsolve(eq, f(x), hint='nth_linear_euler_eq_homogeneous'))
+        raises(NotImplementedError, lambda: dsolve(eq, f(x)))
+
+    xr = Symbol("x", positive=True, rational=True)
+    eq_bessel_rat = Eq(xr**2*f(xr).diff(xr, 2) + xr*f(xr).diff(xr) - xr**2*f(xr), 0)
+    assert 'nth_linear_euler_eq_homogeneous' not in classify_ode(eq_bessel_rat, f(xr))
+    sol = dsolve(eq_bessel_rat, f(xr))
+    assert checkodesol(eq_bessel_rat, sol) == (True, 0)
+
+    eq_bessel_shift_rat = (xr - 1)**2*f(xr).diff(xr, 2) + (xr - 1)*f(xr).diff(xr) - (xr - 1)**2*f(xr)
+    assert 'nth_linear_euler_eq_homogeneous' not in classify_ode(eq_bessel_shift_rat, f(xr))
+    sol = dsolve(eq_bessel_shift_rat, f(xr))
+    assert checkodesol(eq_bessel_shift_rat, sol) == (True, 0)
+
+    eq_euler_shift_rat = (xr + 1)**2*f(xr).diff(xr, 2) + (xr + 1)*f(xr).diff(xr) - Rational(1, 9)*f(xr)
+    sol = dsolve(eq_euler_shift_rat, f(xr), hint='nth_linear_euler_eq_homogeneous')
+    assert checkodesol(eq_euler_shift_rat, sol) == (True, 0)
+    assert dsolve(eq_euler_shift_rat, f(xr)) == sol
+
+    ar = Symbol("a", positive=True, rational=True)
+    eq_param_rat = (ar*x + 1)**5*f(x).diff(x, 5) - f(x)
+    assert classify_ode(eq_param_rat, f(x)) == ()
+    raises(ValueError, lambda: dsolve(eq_param_rat, f(x), hint='nth_linear_euler_eq_homogeneous'))
+
+    eq_shift_param_rat = (x - ar)**2*f(x).diff(x, 2) + (x - ar)*f(x).diff(x) - 4*f(x)
+    sol = dsolve(eq_shift_param_rat, f(x), hint='nth_linear_euler_eq_homogeneous')
+    assert checkodesol(eq_shift_param_rat, sol) == (True, 0)
+    assert dsolve(eq_shift_param_rat, f(x)) == sol
+
+    for eq in [
+        expand((sqrt(2)*x + 1)**3*f(x).diff(x, 3) + sqrt(2)*(sqrt(2)*x + 1)**2*f(x).diff(x, 2) - 4*(sqrt(2)*x + 1)*f(x).diff(x) + 4*sqrt(2)*f(x)),
+        expand((x + sqrt(2))**2*f(x).diff(x, 2) + (x + sqrt(2))*f(x).diff(x) - f(x)),
+    ]:
+        sol = dsolve(eq, f(x))
+        assert checkodesol(eq, sol) == (True, 0)
+
+    nc = Symbol("nc", commutative=False)
+    raises(ValueError, lambda: dsolve(f(x).diff(x, 2) + nc*f(x), f(x), hint='nth_linear_euler_eq_homogeneous'))
+
+    kz = Symbol("k", zero=True)
+    raises(ValueError, lambda: dsolve(x**2*f(x).diff(x, 2) + x*f(x).diff(x) + (kz*x**2 - 1)*f(x), f(x), hint='2nd_linear_bessel'))
 
 
 @_add_example_keys

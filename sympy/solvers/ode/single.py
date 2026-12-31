@@ -19,6 +19,7 @@ from sympy.integrals import Integral
 from sympy.polys import Poly
 from sympy.polys.polytools import cancel, factor, factor_list, degree
 from sympy.simplify import collect, simplify, separatevars, logcombine, posify # type: ignore
+from sympy.simplify.radsimp import fraction
 from sympy.utilities import numbered_symbols
 from sympy.solvers.solvers import solve
 from sympy.solvers.deutils import ode_order, _preprocess
@@ -2376,6 +2377,43 @@ class NthLinearConstantCoeffUndeterminedCoefficients(SingleODESolver):
         return [gsol]
 
 
+def _exceeds_degree_bound(expr, sym, limit):
+    def _bound(e):
+        if not e.has(sym):
+            return 0
+        if e == sym:
+            return 1
+        if e.is_Add:
+            m = 0
+            for arg in e.args:
+                b = _bound(arg)
+                if b > limit:
+                    return b
+                if b > m:
+                    m = b
+            return m
+        if e.is_Mul:
+            total = 0
+            for arg in e.args:
+                total += _bound(arg)
+                if total > limit:
+                    return total
+            return total
+        if e.is_Pow and e.exp.is_Rational:
+            b = _bound(e.base)
+            return b * abs(e.exp) if b else 0
+        m = 0
+        for arg in e.args:
+            b = _bound(arg)
+            if b > limit:
+                return b
+            if b > m:
+                m = b
+        return m
+
+    return _bound(expr) > limit
+
+
 class NthLinearEulerEqHomogeneous(SingleODESolver):
     r"""
     Solves an `n`\th order linear homogeneous variable-coefficient
@@ -2453,22 +2491,108 @@ class NthLinearEulerEqHomogeneous(SingleODESolver):
         x = self.ode_problem.sym
         match = self.ode_problem.get_linear_coefficients(eq, f(x), order)
         self.r = None
-        does_match = False
+        self._shift = None
 
-        if order and match:
+        if order and match and match[order] and not match[-1]:
             coeff = match[order]
             factor = x**order / coeff
-            self.r = {i: factor*match[i] for i in match}
-        if self.r and all(_test_term(self.r[i], f(x), i) for i in
-                          self.r if i >= 0):
-            if not self.r[-1]:
-                does_match = True
-        return does_match
+            r = {i: factor*match[i] for i in match}
+            if all(_test_term(r[i], f(x), i) for i in r if i >= 0):
+                self.r = r
+                return True
+            if order > 1:
+                return self._match_shifted_euler(match, order, x)
+        return False
+
+    def _match_shifted_euler(self, match, order, x):
+        coeff = match[order]
+        if (not coeff.is_commutative
+                or coeff.has(S.Infinity, S.NegativeInfinity, zoo, S.NaN)):
+            return False
+        x0 = None
+        pow_limit = max(order, 20)
+        for i in range(order - 1, -1, -1):
+            mi = match[i]
+            if mi:
+                if (not mi.is_commutative
+                        or mi.has(S.Infinity, S.NegativeInfinity, zoo, S.NaN)):
+                    return False
+                d = order - i
+                P, Q = fraction(coeff / mi)
+                if not (P.is_commutative and Q.is_commutative):
+                    return False
+                dP = diff(P, x) / P
+                dQ = diff(Q, x) / Q
+                dl = S.Zero
+                if (not _exceeds_degree_bound(dP, x, pow_limit)
+                        and not _exceeds_degree_bound(dQ, x, pow_limit)):
+                    dl = cancel(dP - dQ)
+                if dl:
+                    cand = cancel(x - cancel(d / dl))
+                    if not cand.has(x) and (x - cand).diff(x) == 1:
+                        x0 = cand
+                    elif (not _exceeds_degree_bound(P, x, order)
+                            and not _exceeds_degree_bound(Q, x, order)):
+                        num = expand(diff(P, x)*Q - P*diff(Q, x))
+                        dl2 = cancel(num / P) / Q
+                        if dl2:
+                            cand = cancel(x - cancel(d / dl2))
+                            if not cand.has(x) and (x - cand).diff(x) == 1:
+                                x0 = cand
+                if (x0 is None and P.is_polynomial(x)
+                        and not _exceeds_degree_bound(P, x, order)):
+                    if not Q.has(x):
+                        p = Poly(P, x)
+                        if p.degree() == d:
+                            cand = cancel(-p.nth(d - 1) / (d * p.LC()))
+                            if not cand.has(x) and (x - cand).diff(x) == 1:
+                                x0 = cand
+                    elif (coeff.is_polynomial(x)
+                            and not _exceeds_degree_bound(coeff, x, order)):
+                        p = Poly(coeff, x)
+                        if p.degree() == order:
+                            cand = cancel(-p.nth(order - 1) / (order * p.LC()))
+                            if not cand.has(x) and (x - cand).diff(x) == 1:
+                                x0 = cand
+                break
+        if x0 is None:
+            return False
+        u = x0.q*x - x0.p if x0.is_Rational else x - x0
+        r = {-1: S.Zero, order: x**order}
+        for i in range(order):
+            mi = match[i]
+            if not mi:
+                r[i] = S.Zero
+                continue
+            if (not mi.is_commutative
+                    or mi.has(S.Infinity, S.NegativeInfinity, zoo, S.NaN)):
+                return False
+            P, Q = fraction(mi / coeff)
+            if not (P.is_commutative and Q.is_commutative):
+                return False
+            raw = P * (x - x0)**(order - i) / Q
+            if _exceeds_degree_bound(raw, x, pow_limit):
+                return False
+            ci = cancel(raw)
+            if (not ci.is_Rational and ci.has(x)
+                    and not _exceeds_degree_bound(P, x, order)
+                    and not _exceeds_degree_bound(Q, x, order)):
+                ci = cancel(expand(P * (x - x0)**(order - i)) / expand(Q))
+            if not ci.is_Rational:
+                return False
+            r[i] = ci * x**i
+        self.r = r
+        if u != x:
+            self._shift = u
+        return True
 
     def _get_general_solution(self, *, simplify_flag: bool = True):
         fx = self.ode_problem.func
         eq = self.ode_problem.eq
         homogen_sol = _get_euler_characteristic_eq_sols(eq, fx, self.r)[0]
+        if self._shift is not None:
+            x = self.ode_problem.sym
+            homogen_sol = Eq(fx, homogen_sol.rhs.subs(x, self._shift))
         return [homogen_sol]
 
 
@@ -2748,7 +2872,7 @@ class SecondLinearBessel(SingleODESolver):
                 return False
             # matching with standard form for c3
             coeff2 = factor(_coeff2[a]).match(c4**2*(x)**(2*a4))
-            if coeff2 is None:
+            if coeff2 is None or coeff2[c4].is_zero or coeff2[a4].is_zero:
                 return False
 
             if _coeff2[b] == 0:
