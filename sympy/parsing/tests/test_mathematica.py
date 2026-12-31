@@ -452,8 +452,11 @@ def test_parser_mathematica_tokenizer():
     raises(SyntaxError, lambda: parse_mathematica(r"\[Gamma[y"))
     raises(SyntaxError, lambda: parse_mathematica(r"\[Gamma\[Alpha]]"))
     raises(SyntaxError, lambda: parse_mathematica(r"]Gamma\["))
-    raises(IndexError, lambda: parse_mathematica(r"]c"))
-    raises(IndexError, lambda: parse_mathematica(r"]\[Gamma]"))
+    raises(SyntaxError, lambda: parse_mathematica(r"]c"))
+    raises(SyntaxError, lambda: parse_mathematica(r"]\[Gamma]"))
+    raises(SyntaxError, lambda: parse_mathematica("]]"))
+    raises(SyntaxError, lambda: parse_mathematica("f[]]"))
+    raises(SyntaxError, lambda: parse_mathematica("f[[a[b]]"))
 
 
 def test_parser_mathematica_exp_alt():
