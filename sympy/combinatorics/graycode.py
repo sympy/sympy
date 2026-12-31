@@ -88,6 +88,7 @@ class GrayCode(Basic):
                 'Gray code dimension must be a positive integer, not %i' % n)
         n = Integer(n)
         rank = 0
+        start: str | None = None
         if args:
             if len(args) > 1 or int(args[0]) != args[0]:
                 raise ValueError('Gray code rank must be a positive integer, '
@@ -107,7 +108,10 @@ class GrayCode(Basic):
         obj_args: tuple[Integer, ...] = (n, Integer(rank)) if rank else (n,)
         obj = Basic.__new__(cls, *obj_args)
         obj._rank = rank
-        obj._current = obj.unrank(n, rank) if rank else 0
+        if start is not None:
+            obj._current = start
+        else:
+            obj._current = obj.unrank(n, rank) if rank else 0
         return obj
 
     def next(self, delta: int = 1) -> GrayCode:
@@ -192,28 +196,21 @@ class GrayCode(Basic):
             start = hints["start"]
         elif "rank" in hints:
             start = GrayCode.unrank(self.n, hints["rank"])
-        if start is not None:
-            self._current = start
-            self._rank = None
-        current = self.current
+        current = start if start is not None else self.current
         graycode_bin = gray_to_bin(current)
         if len(graycode_bin) > self.n:
             raise ValueError('Gray code start has length %i but should '
             'not be greater than %i' % (len(graycode_bin), bits))
-        self._current = int(current, 2)
-        self._rank = None
+        current_int = int(current, 2)
         graycode_int = int(''.join(graycode_bin), 2)
         for i in range(graycode_int, 1 << bits):
             if self._skip:
                 self._skip = False
             else:
-                yield self.current
+                yield f'{current_int:b}'.rjust(bits, '0')
             bbtc = (i ^ (i + 1))
             gbtc = (bbtc ^ (bbtc >> 1))
-            self._current = (self._current ^ gbtc)
-            self._rank = None
-        self._current = 0
-        self._rank = None
+            current_int = (current_int ^ gbtc)
 
     def skip(self):
         """
