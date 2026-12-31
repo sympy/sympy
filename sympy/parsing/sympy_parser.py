@@ -725,7 +725,7 @@ def repeated_decimals(tokens: list[TOKEN], local_dict: DICT, global_dict: DICT):
 
             a = pre or '0'
             b, c = post or '0', '1' + zeros
-            d, e = repetends, ('9'*len(repetend)) + zeros
+            d, e = repetends or '0', ('9'*len(repetend)) + zeros
 
             seq = [
                 (OP, '('),
