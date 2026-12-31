@@ -156,7 +156,7 @@ def multinomial_coefficients_iterator(
     """
     m = as_int(m)
     n = as_int(n)
-    if m < 2*n or n == 1:
+    if m < 2*n or n <= 1:
         mc = multinomial_coefficients(m, n)
         yield from mc.items()
     else:

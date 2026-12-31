@@ -24,6 +24,8 @@ def test_multinomial_coefficients():
     assert multinomial_coefficients(1, 1) == {(1,): 1}
     assert multinomial_coefficients(1, 2) == {(2,): 1}
     assert multinomial_coefficients(1, 3) == {(3,): 1}
+    assert list(multinomial_coefficients_iterator(0, 0)) == [((), 1)]
+    assert list(multinomial_coefficients_iterator(0, 1)) == []
     assert multinomial_coefficients(2, 0) == {(0, 0): 1}
     assert multinomial_coefficients(2, 1) == {(0, 1): 1, (1, 0): 1}
     assert multinomial_coefficients(2, 2) == {(2, 0): 1, (0, 2): 1, (1, 1): 2}
