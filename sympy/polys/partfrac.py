@@ -123,6 +123,9 @@ def apart(f, x=None, full=False, **options):
         raise NotImplementedError(
             "multivariate partial fraction decomposition")
 
+    if Q.is_one:
+        return P.as_expr()
+
     common, P, Q = P.cancel(Q)
 
     poly, P = P.div(Q, auto=True)
