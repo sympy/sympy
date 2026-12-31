@@ -1,6 +1,7 @@
 from __future__ import annotations
 from sympy.concrete.products import Product
 from sympy.concrete.summations import Sum
+from sympy.core.containers import Tuple
 from sympy.core.numbers import (Rational, oo, pi)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
@@ -14,6 +15,7 @@ from sympy.functions.special.bessel import besselk
 from sympy.functions.special.gamma_functions import gamma
 from sympy.matrices.dense import eye
 from sympy.matrices.expressions.determinant import Determinant
+from sympy.sets.conditionset import ConditionSet
 from sympy.sets.fancysets import Range
 from sympy.sets.sets import (Interval, ProductSet)
 from sympy.simplify.simplify import simplify
@@ -22,7 +24,7 @@ from sympy.core.numbers import comp
 from sympy.integrals.integrals import integrate
 from sympy.matrices import Matrix, MatrixSymbol
 from sympy.matrices.expressions.matexpr import MatrixElement
-from sympy.stats import density, median, marginal_distribution, Normal, Laplace, E, sample
+from sympy.stats import density, median, marginal_distribution, Normal, Laplace, E, variance, covariance, sample
 from sympy.stats.joint_rv_types import (JointRV, MultivariateNormalDistribution,
                 JointDistributionHandmade, MultivariateT, NormalGamma,
                 GeneralizedMultivariateLogGammaOmega as GMVLGO, MultivariateBeta,
@@ -195,13 +197,36 @@ def test_MultivariateBeta():
     mb_c = MultivariateBeta('C', a1, a2)
     assert density(mb)(1, 2) == S(2)**(a2 - 1)*gamma(a1 + a2)/\
                                 (gamma(a1)*gamma(a2))
-    assert marginal_distribution(mb_c, 0)(3) == S(3)**(a1 - 1)*gamma(a1 + a2)/\
-                                                (a2*gamma(a1)*gamma(a2))
+    assert marginal_distribution(mb_c, 0)(x) == x**(a1 - 1)*(1 - x)**(a2 - 1)*\
+                                                gamma(a1 + a2)/(gamma(a1)*gamma(a2))
+    assert simplify(E(mb[0])) == a1/(a1 + a2)
     raises(ValueError, lambda: MultivariateBeta('b1', [a1_f, a2]))
     raises(ValueError, lambda: MultivariateBeta('b2', [a1, a2_f]))
     raises(ValueError, lambda: MultivariateBeta('b3', [0, 0]))
     raises(ValueError, lambda: MultivariateBeta('b4', [a1_f, a2_f]))
-    assert mb.pspace.distribution.set == ProductSet(Interval(0, 1), Interval(0, 1))
+    x_0, x_1 = symbols('x_0 x_1')
+    assert mb.pspace.distribution.set == ConditionSet(
+        Tuple(x_0, x_1), Eq(x_0 + x_1, 1), ProductSet(Interval(0, 1), Interval(0, 1)))
+    assert (Rational(1, 3), Rational(2, 3)) in mb.pspace.distribution.set
+    assert (Rational(1, 2), Rational(1, 3)) not in mb.pspace.distribution.set
+
+    # issue #26470: simplex support for expectations, variance, covariance, marginals
+    X = MultivariateBeta('X', [1, 1, 1])
+    assert E(X[0]) == Rational(1, 3)
+    assert E(X[2]) == Rational(1, 3)
+    assert E(X[0] + X[1] + X[2]) == 1
+    assert variance(X[0]) == Rational(1, 18)
+    assert variance(X[0] + X[1] + X[2]) == 0
+    assert covariance(X[0], X[1]) == Rational(-1, 36)
+    assert marginal_distribution(X, 0)(x) == 2 - 2*x
+    assert integrate(marginal_distribution(X, 0)(x), (x, 0, 1)) == 1
+
+    Y = MultivariateBeta('Y', [2, 3, 5])
+    assert E(Y[0]) == Rational(1, 5)
+    assert E(Y[1]) == Rational(3, 10)
+    assert E(Y[2]) == Rational(1, 2)
+    assert variance(Y[0]) == Rational(4, 275)
+    assert covariance(Y[0], Y[1]) == Rational(-3, 550)
 
 
 def test_MultivariateEwens():
@@ -318,7 +343,11 @@ def test_sample_numpy():
         for X in distribs_numpy:
             samps = sample(X, size=size, library='numpy')
             for sam in samps:
-                assert tuple(sam) in X.pspace.distribution.set
+                if isinstance(X.pspace.distribution.set, ConditionSet):
+                    assert tuple(sam) in X.pspace.distribution.set.base_set
+                    assert comp(sum(sam), 1, 1e-12)
+                else:
+                    assert tuple(sam) in X.pspace.distribution.set
         N_c = NegativeMultinomial('N', 3, 0.1, 0.1, 0.1)
         raises(NotImplementedError, lambda: sample(N_c, library='numpy'))
 
@@ -339,10 +368,18 @@ def test_sample_scipy():
             samps = sample(X, size=size)
             samps2 = sample(X, size=(2, 2))
             for sam in samps:
-                assert tuple(sam) in X.pspace.distribution.set
+                if isinstance(X.pspace.distribution.set, ConditionSet):
+                    assert tuple(sam) in X.pspace.distribution.set.base_set
+                    assert comp(sum(sam), 1, 1e-12)
+                else:
+                    assert tuple(sam) in X.pspace.distribution.set
             for i in range(2):
                 for j in range(2):
-                    assert tuple(samps2[i][j]) in X.pspace.distribution.set
+                    if isinstance(X.pspace.distribution.set, ConditionSet):
+                        assert tuple(samps2[i][j]) in X.pspace.distribution.set.base_set
+                        assert comp(sum(samps2[i][j]), 1, 1e-12)
+                    else:
+                        assert tuple(samps2[i][j]) in X.pspace.distribution.set
         N_c = NegativeMultinomial('N', 3, 0.1, 0.1, 0.1)
         raises(NotImplementedError, lambda: sample(N_c))
 
@@ -361,7 +398,12 @@ def test_sample_pymc():
         for X in distribs_pymc:
             samps = sample(X, size=size, library='pymc')
             for sam in samps:
-                assert tuple(sam.flatten()) in X.pspace.distribution.set
+                flat = tuple(sam.flatten())
+                if isinstance(X.pspace.distribution.set, ConditionSet):
+                    assert flat in X.pspace.distribution.set.base_set
+                    assert comp(sum(flat), 1, 1e-12)
+                else:
+                    assert flat in X.pspace.distribution.set
         N_c = NegativeMultinomial('N', 3, 0.1, 0.1, 0.1)
         raises(NotImplementedError, lambda: sample(N_c, library='pymc'))
 

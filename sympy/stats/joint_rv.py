@@ -11,12 +11,15 @@ sympy.stats.drv
 from __future__ import annotations
 from math import prod
 
+from sympy.core.add import Add
 from sympy.core.basic import Basic
 from sympy.core.function import Lambda
+from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol)
 from sympy.core.sympify import sympify
-from sympy.sets.sets import ProductSet
+from sympy.sets.conditionset import ConditionSet
+from sympy.sets.sets import Interval, ProductSet
 from sympy.tensor.indexed import Indexed
 from sympy.concrete.products import Product
 from sympy.concrete.summations import Sum, summation
@@ -33,6 +36,32 @@ from sympy.utilities.misc import filldedent
 from sympy.external import import_module
 
 # __all__ = ['marginal_distribution']
+
+def _simplex_total(_set):
+    """If ``_set`` is a simplex ConditionSet ``{x in [0, c]^k : sum(x) == c}``,
+    return ``c``; otherwise return ``None``."""
+    if not isinstance(_set, ConditionSet):
+        return None
+    if not (isinstance(_set.sym, Tuple) and isinstance(_set.base_set, ProductSet)):
+        return None
+    syms = _set.sym
+    base_sets = _set.base_set.args
+    if len(syms) < 2 or len(syms) != len(base_sets):
+        return None
+    cond = _set.condition
+    if not isinstance(cond, Eq):
+        return None
+    sym_sum = Add(*syms)
+    if cond.lhs == sym_sum:
+        total = cond.rhs
+    elif cond.rhs == sym_sum:
+        total = cond.lhs
+    else:
+        return None
+    if all(s == Interval(S.Zero, total) for s in base_sets):
+        return total
+    return None
+
 
 class JointPSpace(ProductPSpace):
     """
@@ -66,6 +95,8 @@ class JointPSpace(ProductPSpace):
     @property
     def component_count(self):
         _set = self.distribution.set
+        if isinstance(_set, ConditionSet):
+            _set = _set.base_set
         if isinstance(_set, ProductSet):
             return S(len(_set.args))
         elif isinstance(_set, Product):
@@ -85,7 +116,10 @@ class JointPSpace(ProductPSpace):
         return ProductDomain(*[rv.pspace.domain for rv in rvs])
 
     def component_domain(self, index):
-        return self.set.args[index]
+        _set = self.set
+        if isinstance(_set, ConditionSet):
+            _set = _set.base_set
+        return _set.args[index]
 
     def marginal_distribution(self, *indices):
         count = self.component_count
@@ -96,11 +130,41 @@ class JointPSpace(ProductPSpace):
         all_syms = [Symbol(str(i)) for i in orig]
         replace_dict = dict(zip(all_syms, orig))
         sym = tuple(Symbol(str(Indexed(self.symbol, i))) for i in indices)
+        _set = self.distribution.set
+        if isinstance(_set, ConditionSet):
+            total = _simplex_total(_set)
+            if total is None or not self.distribution.is_Continuous:
+                raise NotImplementedError(
+                    "Marginal distributions for this constrained domain "
+                    "are not implemented yet."
+                )
+            kept = set(indices)
+            marg_indices = [i for i in range(count) if i not in kept]
+            expr = self.distribution(*all_syms)
+            if marg_indices:
+                elim = marg_indices[-1]
+                int_indices = marg_indices[:-1]
+                expr = expr.xreplace({
+                    all_syms[elim]: total - Add(*(all_syms[i] for i in range(count) if i != elim))
+                })
+                if int_indices:
+                    kept_sum = Add(*(all_syms[i] for i in kept))
+                    limits = [
+                        (
+                            all_syms[int_indices[pos]],
+                            S.Zero,
+                            total - kept_sum - Add(*(all_syms[int_indices[j]] for j in range(pos))),
+                        )
+                        for pos in range(len(int_indices) - 1, -1, -1)
+                    ]
+                    expr = integrate(expr, *limits)
+            f = Lambda(sym, expr)
+            return f.xreplace(replace_dict)
         limits = [[i,] for i in all_syms if i not in sym]
         index = 0
         for i in range(count):
             if i not in indices:
-                limits[index].append(self.distribution.set.args[i])
+                limits[index].append(_set.args[i])
                 limits[index] = tuple(limits[index])
                 index += 1
         if self.distribution.is_Continuous:
@@ -124,8 +188,23 @@ class JointPSpace(ProductPSpace):
             raise NotImplementedError(filldedent('''
             Expectations of expression with unindexed joint random symbols
             cannot be calculated yet.'''))
+        _set = self.distribution.set
+        if isinstance(_set, ConditionSet):
+            total = _simplex_total(_set)
+            if total is None or not self.distribution.is_Continuous:
+                raise NotImplementedError(
+                    "Expectations for this constrained domain are not "
+                    "implemented yet."
+                )
+            var_syms = tuple(Indexed(str(rv.base), rv.args[1]) for rv in syms)
+            expr = expr.xreplace({var_syms[-1]: total - Add(*var_syms[:-1])})
+            limits = tuple(
+                (var_syms[i], S.Zero, total - Add(*var_syms[:i]))
+                for i in range(len(var_syms) - 2, -1, -1)
+            )
+            return Integral(expr, *limits)
         limits = tuple((Indexed(str(rv.base),rv.args[1]),
-            self.distribution.set.args[rv.args[1]]) for rv in syms)
+            _set.args[rv.args[1]]) for rv in syms)
         return Integral(expr, *limits)
 
     def where(self, condition):

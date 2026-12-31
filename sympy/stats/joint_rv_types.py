@@ -2,6 +2,7 @@ from __future__ import annotations
 from sympy.concrete.products import Product
 from sympy.concrete.summations import Sum
 from sympy.core.add import Add
+from sympy.core.containers import Tuple
 from sympy.core.function import Lambda
 from sympy.core.mul import Mul
 from sympy.core.numbers import (Integer, Rational, pi)
@@ -17,6 +18,7 @@ from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.special.bessel import besselk
 from sympy.functions.special.gamma_functions import gamma
 from sympy.matrices.dense import (Matrix, ones)
+from sympy.sets.conditionset import ConditionSet
 from sympy.sets.fancysets import Range
 from sympy.sets.sets import (Intersection, Interval)
 from sympy.tensor.indexed import (Indexed, IndexedBase)
@@ -497,7 +499,8 @@ class MultivariateBetaDistribution(JointDistribution):
     @property
     def set(self):
         k = len(self.alpha)
-        return Interval(0, 1)**k
+        syms = Tuple(*(Symbol(f'x_{i}') for i in range(k)))
+        return ConditionSet(syms, Eq(Add(*syms), S.One), Interval(0, 1)**k)
 
     def pdf(self, *syms):
         alpha = self.alpha
@@ -536,7 +539,7 @@ def MultivariateBeta(syms, *alpha):
     >>> density(B)(x, y)
     x**(a1 - 1)*y**(a2 - 1)*gamma(a1 + a2)/(gamma(a1)*gamma(a2))
     >>> marginal_distribution(C, C[0])(x)
-    x**(a1 - 1)*gamma(a1 + a2)/(a2*gamma(a1)*gamma(a2))
+    x**(a1 - 1)*(1 - x)**(a2 - 1)*gamma(a1 + a2)/(gamma(a1)*gamma(a2))
 
     References
     ==========
