@@ -931,6 +931,13 @@ def _solve_trig1(f, symbol, domain):
     if isinstance(solns, FiniteSet):
         if any(isinstance(s, RootOf) for s in solns):
             raise _SolveTrig1Error("polynomial results in RootOf object")
+
+        # For real arguments, exp(I*x) lies on the unit circle.
+        # Discard roots that are provably outside the unit circle.
+        if (cov == exp(I*x) and domain.is_subset(S.Reals)
+                and mu.is_real):
+            solns = FiniteSet(*(s for s in solns
+                                if (Abs(s) - 1).is_zero is not False))
         # revert the change of variable
         cov = cov.subs(x, symbol/mu)
         result = Union(*[inverter(cov, s, symbol)[1] for s in solns])
