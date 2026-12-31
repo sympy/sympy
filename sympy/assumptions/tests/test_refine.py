@@ -200,6 +200,12 @@ def test_arg():
     assert refine(arg(x), Q.positive(x)) == 0
     assert refine(arg(x), Q.negative(x)) == pi
 
+    x = Symbol('x', real=True)
+    assert refine(arg(I*x), Q.positive(x)) == pi/2
+    assert refine(arg(I*x), Q.negative(x)) == -pi/2
+    assert refine(arg(-I*x), Q.positive(x)) == -pi/2
+    assert refine(arg(-I*x), Q.negative(x)) == pi/2
+
 def test_func_args():
     class MyClass(Expr):
         # A class with nontrivial .func
