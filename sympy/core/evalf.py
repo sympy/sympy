@@ -452,7 +452,9 @@ def get_integer_part(expr: Expr, no: int, options: OPT_DICT, return_ints=False) 
                 check_target(re_im, (x, None, x_acc, None), 3)
             except PrecisionExhausted:
                 if not re_im.equals(0):
-                    raise PrecisionExhausted
+                    from sympy.functions.elementary.complexes import unpolarify
+                    if not unpolarify(re_im).equals(0):
+                        raise PrecisionExhausted
                 x = fzero
             nint += int(no*(mpf_cmp(x or fzero, fzero) == no))
         nint = from_int(nint)
