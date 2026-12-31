@@ -746,16 +746,17 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
 
         B = _symbols('B', len(irreducibles))
         C = _symbols('C', len(atans))
+        coeffs = list(poly_coeffs)
 
         # Note: the ordering matters here
         for poly, b in reversed(list(zip(ordered(irreducibles), B))):
             if poly.has(*active) and not (inactive and poly.has(*inactive)):
-                poly_coeffs.append(b)
+                coeffs.append(b)
                 log_part.append(b * log(poly))
 
         for poly, c in reversed(list(zip(ordered(atans), C))):
             if poly.has(*active) and not (inactive and poly.has(*inactive)):
-                poly_coeffs.append(c)
+                coeffs.append(c)
                 atan_part.append(c * poly)
 
         # TODO: Currently it's better to use symbolic expressions here instead
@@ -771,7 +772,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
         # that we have to determine. We can't use simply atoms() because log(3),
         # sqrt(y) and similar expressions can appear, leading to non-trivial
         # domains.
-        syms = set(poly_coeffs) | set(V)
+        syms = set(coeffs) | set(V)
         non_syms = set()
 
         def find_non_syms(expr):
@@ -792,15 +793,15 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
         except PolynomialError:
             return None
 
-        coeffs = list(non_syms)
-        extension = True if _use_algebraic_field(coeffs) else None
-        ground, elements = construct_domain(coeffs, field=True, extension=extension)
-        coeff_ring = PolyRing(poly_coeffs, ground)
+        constants = list(non_syms)
+        extension = True if _use_algebraic_field(constants) else None
+        ground, elements = construct_domain(constants, field=True, extension=extension)
+        coeff_ring = PolyRing(coeffs, ground)
         # Inactive generators still constrain the coefficient equations.
         ring = PolyRing(V, coeff_ring)
         # Lift the converted coefficients from K to K[coeffs][V] once.
         poly_mapping = dict(zip(V, ring.gens))
-        for expr, elem in zip(coeffs, elements):
+        for expr, elem in zip(constants, elements):
             poly_mapping[expr] = ring.ground_new(coeff_ring.ground_new(elem))
         try:
             numer = ring._rebuild_expr(raw_numer, poly_mapping)
@@ -812,7 +813,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
             return None
         else:
             return candidate.xreplace(solution).xreplace(
-                dict(zip(poly_coeffs, [S.Zero]*len(poly_coeffs))))
+                dict(zip(coeffs, [S.Zero]*len(coeffs))))
 
     if all(isinstance(_, Symbol) for _ in V):
         more_free = F.free_symbols - set(V)

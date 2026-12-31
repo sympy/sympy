@@ -19,6 +19,7 @@ from sympy.simplify.ratsimp import ratsimp
 from sympy.simplify.simplify import simplify
 from sympy.integrals.heurisch import (
     _use_algebraic_field, components, heurisch, heurisch_wrapper)
+from sympy.integrals import heurisch as hmod
 from sympy.testing.pytest import slow
 from sympy.integrals.integrals import integrate
 from sympy import S
@@ -457,3 +458,21 @@ def test_heurisch_function_products():
 
 def test_nonrational_derivatives():
     assert heurisch(Ci(x)*besselj(0, 2*sqrt(7*x)), x) is None
+
+
+def test_heurisch_issue_31902():
+    orig_solve = hmod.solve_lin_sys
+    seen_gens = []
+
+    def spy_solve(eqs, ring, _raw=True):
+        seen_gens.append(tuple(ring.symbols))
+        return orig_solve(eqs, ring, _raw=_raw)
+
+    hmod.solve_lin_sys = spy_solve
+    try:
+        res = hmod.heurisch(1/(x**2 - 2), x)
+    finally:
+        hmod.solve_lin_sys = orig_solve
+
+    assert res == sqrt(2)*log(x - sqrt(2))/4 - sqrt(2)*log(x + sqrt(2))/4
+    assert all(len(gens) == len(set(gens)) for gens in seen_gens)
