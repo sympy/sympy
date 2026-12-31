@@ -7,7 +7,7 @@ from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.integers import (ceiling, floor, frac)
-from sympy.functions.elementary.miscellaneous import sqrt
+from sympy.functions.elementary.miscellaneous import Max, Min, sqrt
 from sympy.functions.elementary.trigonometric import sin, cos, tan, asin
 from sympy.polys.rootoftools import RootOf, CRootOf
 from sympy import Integers
@@ -436,6 +436,8 @@ def test_frac():
     assert frac(oo) == AccumBounds(0, 1)
     assert frac(-oo) == AccumBounds(0, 1)
     assert frac(zoo) is nan
+    assert Max(frac(y), 1) == 1
+    assert Min(frac(y), 1) == frac(y)
 
     assert frac(n) == 0
     assert frac(nan) is nan
