@@ -131,7 +131,7 @@ class Ideal(IntegerPowerable):
 
     def subset(self, other):
         """
-        Returns True if ``other`` is is a subset of ``self``.
+        Returns True if ``other`` is a subset of ``self``.
 
         Here ``other`` may be an ideal.
 

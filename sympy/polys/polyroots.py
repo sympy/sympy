@@ -971,7 +971,7 @@ def roots(f, *gens,
     the polynomial. If strict=True, UnsolvableFactorError will be
     raised if the result is incomplete.
 
-    The result can be be checked for completeness as follows:
+    The result can be checked for completeness as follows:
 
     >>> f = x**3-2*x**2+1
     >>> sum(roots(f, x).values()) == degree(f, x)

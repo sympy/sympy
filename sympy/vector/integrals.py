@@ -145,7 +145,7 @@ class ParametricIntegral(Basic):
 def vector_integrate(field, *region):
     """
     Compute the integral of a vector/scalar field
-    over a a region or a set of parameters.
+    over a region or a set of parameters.
 
     Examples
     ========

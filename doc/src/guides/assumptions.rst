@@ -842,7 +842,7 @@ We are left with very little that we can say about what such an expression
 Other is_* properties
 =====================
 
-There are many properties and attributes in SymPy that that have names
+There are many properties and attributes in SymPy that have names
 beginning with ``is_`` that look similar to the properties used in the
 (old) assumptions system but are not in fact part of the assumptions system.
 Some of these have a similar meaning and usage as those of the assumptions

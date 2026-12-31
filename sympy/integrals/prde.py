@@ -630,7 +630,7 @@ def param_poly_rischDE(a, b, q, n, DE):
     #
     g, B = param_poly_rischDE(a.quo(d), b.quo(d), r, n, DE)
 
-    # g = [g1, ..., gv] in k[t]^v and and B is a matrix with u + v
+    # g = [g1, ..., gv] in k[t]^v and B is a matrix with u + v
     # columns and entries in Const(k) such that
     # (a/d)*Dp + (b/d)*p = Sum(dj*rj) has a solution p of degree <= n
     # in k[t] if and only if p = Sum(ek*gk) where e1, ..., ev are in
@@ -744,7 +744,7 @@ def param_rischDE(fa, fd, G, DE):
 
     h, B = param_poly_rischDE(a, b, r, n, DE)
 
-    # h = [h1, ..., hv] in k[t]^v and and B is a matrix with u + v
+    # h = [h1, ..., hv] in k[t]^v and B is a matrix with u + v
     # columns and entries in Const(k) such that
     # a*Dp + b*p = Sum(dj*rj) has a solution p of degree <= n
     # in k[t] if and only if p = Sum(ek*hk) where e1, ..., ev are in

@@ -880,7 +880,7 @@ class CosetTable(DefaultPrinting):
 
     def modified_define(self, alpha, x):
         r"""
-        Define a function p_p from from [1..n] to A* as
+        Define a function p_p from [1..n] to A* as
         an additional component of the modified coset table.
 
         Parameters
