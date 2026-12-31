@@ -576,7 +576,6 @@ def test_issue_31799():
 
 
 def test_real_field_preserved_in_arithmetic():
-    from sympy import integrate, simplify
     x = Symbol('x')
 
     q = Quaternion(1 + I, 2, 0, 1, real_field=False)
@@ -594,3 +593,11 @@ def test_real_field_preserved_in_arithmetic():
     assert ((q2 * q2) * I).args == (q2 * (q2 * I)).args
     assert (q2 * I).args == ((q2 + 0) * I).args
     assert ((-q2) * I).args == (-(q2 * I)).args
+
+    # q.conjugate() must preserve real_field without cross-contaminating cache
+    qc_complex = Quaternion(1, 2, 3, 4, real_field=False).conjugate()
+    qc_real = Quaternion(1, 2, 3, 4, real_field=True).conjugate()
+    assert qc_complex.real_field is False
+    assert qc_real.real_field is True
+    assert (qc_real * I).args == (2, 1, -4, 3)
+    assert (qc_complex * I).args == (I, -2 * I, -3 * I, -4 * I)

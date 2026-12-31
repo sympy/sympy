@@ -933,6 +933,10 @@ class Quaternion(Expr):
         else:
             return q1 * q2
 
+    def conjugate(self) -> Quaternion:
+        """Returns the conjugate of the quaternion."""
+        return self._eval_conjugate()
+
     def _eval_conjugate(self) -> Quaternion:
         """Returns the conjugate of the quaternion."""
         q = self
