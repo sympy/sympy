@@ -507,8 +507,9 @@ class Relational(Boolean, EvalfMixin):
         Tries a direct structural match first and falls back to matching
         against the reversed relation (for example ``x < y`` against
         ``p > x``, or ``Eq(x, y)`` against ``Eq(p, x)``). Unlike
-        :meth:`Basic.match`, a successful match may substitute to
-        ``expr.reversed`` rather than structurally equal ``expr``.
+        :meth:`~sympy.core.basic.Basic.match`, a successful match may
+        substitute to ``expr.reversed`` rather than structurally equal
+        ``expr``.
 
         Examples
         ========

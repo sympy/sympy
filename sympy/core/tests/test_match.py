@@ -5,6 +5,7 @@ from sympy.core.add import Add
 from sympy.core.function import (Derivative, Function, diff)
 from sympy.core.mul import Mul
 from sympy.core.numbers import (Float, I, Integer, Rational, oo, pi)
+from sympy.core.relational import Eq, Ge, Gt, Le, Lt, Ne
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, Wild, symbols)
 from sympy.functions.elementary.exponential import (exp, log)
@@ -768,8 +769,6 @@ def test_issue_22462():
 
 
 def test_match_relational():
-    from sympy.core.relational import Eq, Ge, Gt, Le, Lt, Ne
-
     x, y, z = symbols('x y z')
     pos = Symbol('pos', positive=True)
     neg = Symbol('neg', negative=True)
