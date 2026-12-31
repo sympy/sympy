@@ -1,5 +1,4 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
 import itertools
 
 from sympy.core import S, UnevaluatedExpr
@@ -29,11 +28,8 @@ pprint_use_unicode = pretty_use_unicode
 pprint_try_use_unicode = pretty_try_use_unicode
 
 
-class PrettyPrinter(Printer):
+class PrettyPrinter(Printer[prettyForm]):
     """Printer, which converts an expression into 2D ASCII-art figure."""
-
-    if TYPE_CHECKING:
-        def _print(self, expr, **kwargs) -> prettyForm: ...  # type: ignore[override]
 
     printmethod = "_pretty"
 
@@ -51,14 +47,14 @@ class PrettyPrinter(Printer):
     }
 
     def __init__(self, settings=None):
-        Printer.__init__(self, settings)
+        super().__init__(settings)
 
         if not isinstance(self._settings['imaginary_unit'], str):
             raise TypeError("'imaginary_unit' must a string, not {}".format(self._settings['imaginary_unit']))
         elif self._settings['imaginary_unit'] not in ("i", "j"):
             raise ValueError("'imaginary_unit' must be either 'i' or 'j', not '{}'".format(self._settings['imaginary_unit']))
 
-    def emptyPrinter(self, expr):
+    def emptyPrinter(self, expr) -> prettyForm:
         return prettyForm(str(expr))
 
     @property
@@ -68,7 +64,7 @@ class PrettyPrinter(Printer):
         else:
             return pretty_use_unicode()
 
-    def doprint(self, expr):
+    def doprint(self, expr) -> str:
         return self._print(expr).render(**self._settings)
 
     def _print_basestring(self, e):

@@ -23,7 +23,7 @@ _rootof_x = Symbol('x')
 _rootsum_w = Symbol('w')
 
 
-class StrPrinter(Printer):
+class StrPrinter(Printer[str]):
     printmethod = "_sympystr"
 
     _mod_precedence = PRECEDENCE["Func"]
@@ -106,7 +106,7 @@ class StrPrinter(Printer):
                     return "(%s)" % rendered
         return rendered
 
-    def emptyPrinter(self, expr):
+    def emptyPrinter(self, expr) -> str:
         if isinstance(expr, str):
             return expr
         elif isinstance(expr, Basic):

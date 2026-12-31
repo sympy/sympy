@@ -27,7 +27,7 @@ if typing.TYPE_CHECKING:
     from sympy.assumptions.assume import AppliedPredicate
 
 
-class SMTLibPrinter(Printer):
+class SMTLibPrinter(Printer[str]):
     printmethod = "_smtlib"
 
     # based on dReal, an automated reasoning tool for solving problems that can be encoded as first-order logic formulas over the real numbers.
@@ -90,7 +90,7 @@ class SMTLibPrinter(Printer):
                  symbol_table=None):
         settings = settings or {}
         self.symbol_table = symbol_table or {}
-        Printer.__init__(self, settings)
+        super().__init__(settings)
         self._precision = self._settings['precision']
         self._known_types = dict(self._settings['known_types'])
         self._known_constants = dict(self._settings['known_constants'])
@@ -265,7 +265,7 @@ class SMTLibPrinter(Printer):
             self._print_NumberSymbol(x)
         )
 
-    def emptyPrinter(self, expr):
+    def emptyPrinter(self, expr) -> typing.NoReturn:
         raise NotImplementedError(f'Cannot convert `{repr(expr)}` of type `{type(expr)}` to SMT.')
 
 
