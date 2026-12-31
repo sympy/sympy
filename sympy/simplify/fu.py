@@ -160,8 +160,7 @@ def TR2i(rv, half=False):
                         newk.append((k, knew))
             if newk:
                 for i, (k, knew) in enumerate(newk):
-                    del d[k]
-                    newk[i] = knew
+                    newk[i] = knew**d.pop(k)
                 newk = Mul(*newk).as_powers_dict()
                 for k in newk:
                     v = d[k] + newk[k]
