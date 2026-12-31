@@ -1385,6 +1385,13 @@ def test_1st_autonomous_explicit_dep_symbolic_lambertw_ics():
     s_mixed.get_general_solution()
     assert s_mixed._solve_ics({f(0): a_nz**3 + a_nz}) is None
 
+    s_num_p0_sym = FirstAutonomousExplicitDep(
+        SingleODEProblem((f(x) - a_nz*(p**3 + p**2))*(f(x) - 2*a_nz), f(x), x)
+    )
+    assert s_num_p0_sym.matches()
+    s_num_p0_sym.get_general_solution()
+    assert s_num_p0_sym._solve_ics({f(0): 2*a_nz}) is None
+
     a_pos = Symbol('a', positive=True)
     s1p = FirstAutonomousExplicitDep(SingleODEProblem(p**3 + p - f(x), f(x), x))
     assert s1p.matches()
@@ -1413,3 +1420,9 @@ def test_1st_autonomous_explicit_dep_float_lambertw_ics():
     assert len(sol_f) == 2
     assert any(s.has(LambertW) and any(w.args[-1] == S.NegativeOne for w in s.atoms(LambertW) if len(w.args) == 2) for s in sol_f)
     assert all(abs((s.rhs.subs(x, 0) - 2.0).evalf()) < 1e-12 for s in sol_f)
+
+    sol_q = dsolve(
+        p**4 + p - f(x), f(x), hint='1st_autonomous_explicit_dep', ics={f(0): 2.0}, simplify=False
+    )
+    assert len(sol_q) == 2
+    assert all(abs((s.rhs.subs(x, 0) - 2.0).evalf()) < 1e-12 for s in sol_q)

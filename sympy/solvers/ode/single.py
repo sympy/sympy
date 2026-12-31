@@ -3246,7 +3246,25 @@ class FirstAutonomousExplicitDep(SingleODESolver):
         return solutions
 
     @staticmethod
-    def _matches_lambertw_ic(ps_cand, x, x0, C_sym, C1_val, p0):
+    def _is_zero_with_float_prec(diff_expr, ref_exprs, rel_scale=S.One):
+        if diff_expr.is_zero:
+            return True
+        floats = set()
+        for expr in ref_exprs:
+            floats.update(expr.atoms(Float))
+        if floats and diff_expr.is_number:
+            prec = min(fl._prec for fl in floats)
+            dps = int(prec * 0.30103) + 5
+            val = diff_expr.evalf(dps)
+            scale = rel_scale.evalf(dps) if rel_scale != S.One else S.One
+            if val.is_number and scale.is_number and val.is_finite and scale.is_finite:
+                tol_scale = abs(scale) if not scale.is_zero else S.One
+                return bool(abs(val) <= tol_scale * Float(2, dps)**(8 - prec))
+            return False
+        return bool(diff_expr.is_zero is None and simplify(diff_expr).is_zero)
+
+    @classmethod
+    def _matches_lambertw_ic(cls, ps_cand, x, x0, C_sym, C1_val, p0):
         w_nodes = list(ps_cand.atoms(LambertW))
         if len(w_nodes) != 1:
             return False
@@ -3264,7 +3282,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             if w0.has(w_sym):
                 continue
             p_check = ps_in_w.subs(w_sym, w0) - p0
-            if not (p_check.is_zero or (p_check.is_zero is None and simplify(p_check).is_zero)):
+            if not cls._is_zero_with_float_prec(p_check, (w0, p0), rel_scale=p0):
                 continue
             if w0.is_zero:
                 if arg_val.is_zero and k_cur == S.Zero:
@@ -3272,19 +3290,13 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 continue
             if arg_val.is_zero:
                 continue
-            ratio = w0*exp(w0) / arg_val - 1
-            if (w0*exp(w0) - arg_val).is_zero or ratio.is_zero:
+            if (w0*exp(w0) - arg_val).is_zero:
                 arg_ok = True
             else:
-                floats = w0.atoms(Float) | arg_val.atoms(Float)
-                if floats and ratio.is_number:
-                    prec = min(fl._prec for fl in floats)
-                    dps = int(prec * 0.30103) + 5
-                    ratio_val = ratio.evalf(dps)
-                    arg_ok = bool(ratio_val.is_number and abs(ratio_val) <= Float(2, dps)**(8 - prec))
-                else:
-                    ratio_s = simplify(ratio) if ratio.is_zero is None else ratio
-                    arg_ok = ratio_s.is_zero is True
+                ratio = w0*exp(w0) / arg_val - 1
+                arg_ok = cls._is_zero_with_float_prec(
+                    ratio, (w0, arg_val), rel_scale=S.One + abs(w0)
+                )
             if not arg_ok:
                 continue
             if w0.is_real is True:
@@ -3347,6 +3359,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
 
                 c1_by_ip = {}
                 p0_matched = False
+                saw_symbolic_cand = False
                 for ps, Ip_branch, power in p_sol_entries:
                     if Ip_branch not in c1_by_ip:
                         C1_val = x0 - Ip_branch.subs(p_sym, p0)
@@ -3356,6 +3369,8 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                     C1_val = c1_by_ip[Ip_branch]
                     if C1_val is None:
                         continue
+                    if not C1_val.is_number:
+                        saw_symbolic_cand = True
                     ps_cands = [ps]
                     if ps.has(LambertW):
                         ps_neg_branch = ps.replace(
@@ -3373,6 +3388,8 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                     for ps_cand in ps_cands:
                         p_at_x0 = ps_cand.subs({x: x0, C_sym: C1_val})
                         diff_p = p_at_x0 - p0
+                        if not diff_p.is_number:
+                            saw_symbolic_cand = True
                         matched = False
                         y_rhs = F.subs(p_sym, ps_cand).subs(C_sym, C1_val)
                         if ps_cand.has(LambertW):
@@ -3387,7 +3404,7 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                             if isinstance(cand, Equality) and cand not in results:
                                 results.append(cand)
                             break
-                if not p0_matched and not p0.is_zero and not p0.is_number:
+                if not p0_matched and not p0.is_zero and (not p0.is_number or saw_symbolic_cand):
                     has_unresolved_p0 = True
 
         for F, branch_fallback_sols, C1 in self._branch_fallback_data:
@@ -3420,9 +3437,9 @@ class FirstAutonomousExplicitDep(SingleODESolver):
                 if isinstance(cand, Equality) and cand not in results:
                     results.append(cand)
 
-        if has_unresolved_p0:
+        if has_unresolved_p0 or (results and solve_err is not None):
             return None
-        if not results and solve_err is not None:
+        if solve_err is not None:
             raise solve_err
         return results or None
 
