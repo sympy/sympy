@@ -11,7 +11,7 @@ from sympy.core.cache import cached_property
 from sympy.core.exprtools import factor_terms
 from sympy.core.function import AppliedUndef, Derivative, diff, DefinedFunction, Function, expand, Subs, _mexpand
 from sympy.core.intfunc import igcd, ilcm
-from sympy.core.numbers import I, nan, oo, pi, zoo
+from sympy.core.numbers import Float, I, nan, oo, pi, zoo
 from sympy.core.relational import Equality, Eq
 from sympy.core.symbol import Symbol, Dummy, Wild
 from sympy.core.mul import Mul
@@ -3276,8 +3276,15 @@ class FirstAutonomousExplicitDep(SingleODESolver):
             if (w0*exp(w0) - arg_val).is_zero or ratio.is_zero:
                 arg_ok = True
             else:
-                ratio_s = simplify(ratio) if ratio.is_zero is None else ratio
-                arg_ok = ratio_s.is_zero is True
+                floats = w0.atoms(Float) | arg_val.atoms(Float)
+                if floats and ratio.is_number:
+                    prec = min(fl._prec for fl in floats)
+                    dps = int(prec * 0.30103) + 5
+                    ratio_val = ratio.evalf(dps)
+                    arg_ok = bool(ratio_val.is_number and abs(ratio_val) <= Float(2, dps)**(8 - prec))
+                else:
+                    ratio_s = simplify(ratio) if ratio.is_zero is None else ratio
+                    arg_ok = ratio_s.is_zero is True
             if not arg_ok:
                 continue
             if w0.is_real is True:

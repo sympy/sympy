@@ -1403,3 +1403,13 @@ def test_1st_autonomous_explicit_dep_symbolic_lambertw_ics():
     assert s6.matches()
     s6.get_general_solution()
     raises(NotImplementedError, lambda: s6._solve_ics({f(0): a_pos**6 + a_pos}))
+
+
+def test_1st_autonomous_explicit_dep_float_lambertw_ics():
+    p = f(x).diff(x)
+    sol_f = dsolve(
+        p**2 + p - f(x), f(x), hint='1st_autonomous_explicit_dep', ics={f(0): 2.0}, simplify=False
+    )
+    assert len(sol_f) == 2
+    assert any(s.has(LambertW) and any(w.args[-1] == S.NegativeOne for w in s.atoms(LambertW) if len(w.args) == 2) for s in sol_f)
+    assert all(abs((s.rhs.subs(x, 0) - 2.0).evalf()) < 1e-12 for s in sol_f)
