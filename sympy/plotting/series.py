@@ -14,7 +14,7 @@ from sympy.core.relational import (Equality, GreaterThan,
     LessThan, Relational, Ne, StrictGreaterThan, StrictLessThan)
 from sympy.core.sympify import sympify
 from sympy.external import import_module
-from sympy.logic.boolalg import BooleanFunction
+from sympy.logic.boolalg import And, BooleanFunction, Or
 from sympy.plotting.utils import _get_free_symbols, extract_solution
 from sympy.printing.latex import latex
 from sympy.printing.pycode import PythonCodePrinter
@@ -46,13 +46,33 @@ class IntervalMathPrinter(PythonCodePrinter):
 class _BoundaryPrinter(IntervalMathPrinter):
     """Resolve strict comparisons before combining the final pixel conditions."""
 
+    def _equality_part(self, expr):
+        """Select the branches that require an equality without expanding to DNF."""
+        if isinstance(expr, Equality):
+            return expr
+        if isinstance(expr, Or):
+            return Or(*(self._equality_part(arg) for arg in expr.args))
+        if isinstance(expr, And):
+            parts = []
+            for arg in expr.args:
+                part = self._equality_part(arg)
+                if part == arg:
+                    return expr
+                parts.append(part)
+            return expr & Or(*parts)
+        return False
+
     def _print_And(self, expr):
         # A strict bound may hold along a curve without holding everywhere
         # in the pixel containing it. Keep the interval result for this branch.
-        if any(isinstance(arg, Equality) for arg in expr.args):
+        if expr.has(Equality):
+            curves = self._equality_part(expr)
             printer = IntervalMathPrinter(self._settings)
             printer.module_imports = self.module_imports
-            return printer.doprint(expr)
+            if curves == expr:
+                return printer.doprint(expr)
+            if curves:
+                return f"({printer.doprint(curves)}) | ({super()._print_And(expr)})"
         return super()._print_And(expr)
 
     def _print_Relational(self, expr):

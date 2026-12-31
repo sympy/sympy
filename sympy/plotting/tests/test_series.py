@@ -78,6 +78,26 @@ def test_implicit_equality_with_close_strict_bound():
                    for a, b in rectangles)
 
 
+def test_implicit_nested_equality_boundaries():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("x y")
+    for alternative in (Eq(x, -y), y >= 0):
+        expr = (Eq(x, y) | alternative) & (x < y + 1e-12)
+        series = ImplicitSeries(expr, (x, -1, 1), (y, -1, 1), adaptive=True)
+        rectangles, mode = series.get_data()
+        assert mode == "fill"
+        assert any(a.start <= -0.5 <= a.end and b.start <= -0.5 <= b.end
+                   for a, b in rectangles)
+
+    expr = (Eq(x, y) | (y >= 0)) & (x < 0)
+    series = ImplicitSeries(expr, (x, -1, 1), (y, -1, 1), adaptive=True)
+    rectangles, _ = series.get_data()
+    assert not any(a.start <= 0 <= a.end and b.start <= 0.5 <= b.end
+                   for a, b in rectangles)
+
+
 def test_implicit_equality_boundary_imports():
     if not np:
         skip("numpy not installed.")
