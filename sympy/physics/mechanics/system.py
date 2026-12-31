@@ -549,14 +549,13 @@ class System(MethodBase):
             raise ValueError(f'{obj_name} {duplicates} have already been added '
                              f'to the system.')
 
-    def _parse_coordinates(self, new_coords, independent, old_coords_ind,
-                           old_coords_dep, coord_type='coordinates'):
+    def _parse_coordinates(self, new_coords, independent, old_coords_ind, old_coords_dep, coord_type="coordinates"):
         """Helper to parse coordinates and speeds."""
         # Construct lists of the independent and dependent coordinates
         coords_ind, coords_dep = old_coords_ind[:], old_coords_dep[:]
         if not iterable(independent):
             independent = [independent] * len(new_coords)
-        for coord, indep in zip(new_coords, independent):
+        for coord, indep in zip(new_coords, independent, strict=True):
             if indep:
                 coords_ind.append(coord)
             else:

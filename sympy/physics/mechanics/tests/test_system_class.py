@@ -176,15 +176,29 @@ class TestSystem(TestSystemBase):
         assert self.system.q[:] == exp_q
         self._empty_system_check(exclude=('q_ind', 'q_dep', 'q'))
 
-    @pytest.mark.parametrize('func', ['add_coordinates', 'add_speeds'])
-    @pytest.mark.parametrize('args, kwargs', [
-        ((q[0], q[5]), {}),
-        ((u[0], u[5]), {}),
-        ((q[0],), {'independent': False}),
-        ((u[0],), {'independent': False}),
-        ((u[0], q[5]), {}),
-        ((symbols('a'), q[5]), {}),
-    ])
+    def test_coordinates_with_iterator(self, _empty_system_setup):
+        q1, q2 = dynamicsymbols("q1 q2")
+
+        self.system.add_coordinates(q1, q2, independent=iter([True, False]))
+
+        assert self.system.q_ind[:] == [q1]
+        assert self.system.q_dep[:] == [q2]
+
+    @pytest.mark.parametrize("func", ["add_coordinates", "add_speeds"])
+    @pytest.mark.parametrize(
+        "args, kwargs",
+        [
+            ((q[0], q[5]), {}),
+            ((u[0], u[5]), {}),
+            ((q[0],), {"independent": False}),
+            ((q[4], q[5]), {"independent": [True]}),
+            ((q[4],), {"independent": [True, False]}),
+            ((u[0],), {"independent": False}),
+            ((u[0], q[5]), {}),
+            ((symbols("a"), q[5]), {}),
+        ],
+    )
+
     def test_coordinates_speeds_invalid(self, _filled_system_setup, func, args,
                                         kwargs):
         with pytest.raises(ValueError):
