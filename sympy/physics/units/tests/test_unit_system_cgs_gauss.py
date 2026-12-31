@@ -33,6 +33,11 @@ def test_conversion_to_from_si():
     assert convert_to(newton, dyne, cgs_gauss) == 10**5*dyne
 
 
+def test_statvolt_dimension():
+    assert convert_to(statvolt, erg/statcoulomb, cgs_gauss) == erg/statcoulomb
+    assert convert_to(statvolt, [gram, centimeter, second], cgs_gauss) == sqrt(gram)*sqrt(centimeter)/second
+
+
 def test_cgs_gauss_convert_constants():
 
     assert convert_to(speed_of_light, centimeter/second, cgs_gauss) == 29979245800*centimeter/second
