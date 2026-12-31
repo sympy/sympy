@@ -205,16 +205,17 @@ def powsimp(expr, deep=False, combine='all', force=False, measure=count_ops):
         _n = S.NegativeOne
         for b, e in be:
             if (b.is_Symbol or b.is_Add) and -b in c_powers and b in c_powers:
-                if (b.is_positive is not None or e.is_integer):
-                    if e.is_integer or b.is_negative:
-                        c_powers[-b] += c_powers.pop(b)
-                    else:  # (-b).is_positive so use its e
-                        e = c_powers.pop(-b)
-                        c_powers[b] += e
-                    if _n in c_powers:
-                        c_powers[_n] += e
-                    else:
-                        c_powers[_n] = e
+                if e.is_integer or b.is_negative:
+                    c_powers[-b] += c_powers.pop(b)
+                elif b.is_positive:
+                    e = c_powers.pop(-b)
+                    c_powers[b] += e
+                else:
+                    continue
+                if _n in c_powers:
+                    c_powers[_n] += e
+                else:
+                    c_powers[_n] = e
 
         # filter c_powers and convert to a list
         c_powers = [(b, e) for b, e in c_powers.items() if e]
