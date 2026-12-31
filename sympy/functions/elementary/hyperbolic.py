@@ -8,7 +8,7 @@ from sympy.core.numbers import I, pi, Rational
 from sympy.core.symbol import Dummy
 from sympy.functions.combinatorial.factorials import (binomial, factorial,
                                                       RisingFactorial)
-from sympy.functions.combinatorial.numbers import bernoulli, euler, nC
+from sympy.functions.combinatorial.numbers import bernoulli, euler
 from sympy.functions.elementary.complexes import Abs, im, re
 from sympy.functions.elementary.exponential import exp, log, match_real_imag
 from sympy.functions.elementary.integers import floor
@@ -124,6 +124,8 @@ class HyperbolicFunction(DefinedFunction):
     """
 
     unbranched = True
+    def _eval_conjugate(self):
+        return self.func(self.args[0].conjugate())
 
 
 def _peeloff_ipi(arg):
@@ -263,9 +265,6 @@ class sinh(HyperbolicFunction):
             else:
                 return x**(n) / factorial(n)
 
-    def _eval_conjugate(self):
-        return self.func(self.args[0].conjugate())
-
     def as_real_imag(self, deep=True, **hints):
         """
         Returns this function as a complex coordinate.
@@ -303,11 +302,10 @@ class sinh(HyperbolicFunction):
             return (sinh(x)*cosh(y) + sinh(y)*cosh(x)).expand(trig=True)
         return sinh(arg)
 
-    def _eval_rewrite_as_tractable(self, arg, limitvar=None, **kwargs):
-        return (exp(arg) - exp(-arg)) / 2
-
     def _eval_rewrite_as_exp(self, arg, **kwargs):
         return (exp(arg) - exp(-arg)) / 2
+
+    _eval_rewrite_as_tractable = _eval_rewrite_as_exp
 
     def _eval_rewrite_as_sin(self, arg, **kwargs):
         return -I * sin(I * arg)
@@ -413,7 +411,6 @@ class cosh(HyperbolicFunction):
 
     @classmethod
     def eval(cls, arg):
-        from sympy.functions.elementary.trigonometric import cos
         if arg.is_Number:
             if arg is S.NaN:
                 return S.NaN
@@ -471,9 +468,6 @@ class cosh(HyperbolicFunction):
             else:
                 return x**(n)/factorial(n)
 
-    def _eval_conjugate(self):
-        return self.func(self.args[0].conjugate())
-
     def as_real_imag(self, deep=True, **hints):
         if self.args[0].is_extended_real:
             if deep:
@@ -509,11 +503,10 @@ class cosh(HyperbolicFunction):
             return (cosh(x)*cosh(y) + sinh(x)*sinh(y)).expand(trig=True)
         return cosh(arg)
 
-    def _eval_rewrite_as_tractable(self, arg, limitvar=None, **kwargs):
-        return (exp(arg) + exp(-arg)) / 2
-
     def _eval_rewrite_as_exp(self, arg, **kwargs):
         return (exp(arg) + exp(-arg)) / 2
+
+    _eval_rewrite_as_tractable = _eval_rewrite_as_exp
 
     def _eval_rewrite_as_cos(self, arg, **kwargs):
         return cos(I * arg, evaluate=False)
@@ -740,9 +733,6 @@ class tanh(HyperbolicFunction):
 
             return a*(a - 1) * B/F * x**n
 
-    def _eval_conjugate(self):
-        return self.func(self.args[0].conjugate())
-
     def as_real_imag(self, deep=True, **hints):
         if self.args[0].is_extended_real:
             if deep:
@@ -771,18 +761,16 @@ class tanh(HyperbolicFunction):
             coeff, terms = arg.as_coeff_Mul()
             if coeff.is_Integer and coeff > 1:
                 T = tanh(terms)
-                n = [nC(range(coeff), k)*T**k for k in range(1, coeff + 1, 2)]
-                d = [nC(range(coeff), k)*T**k for k in range(0, coeff + 1, 2)]
+                n = [binomial(coeff, k)*T**k for k in range(1, coeff + 1, 2)]
+                d = [binomial(coeff, k)*T**k for k in range(0, coeff + 1, 2)]
                 return Add(*n)/Add(*d)
         return tanh(arg)
-
-    def _eval_rewrite_as_tractable(self, arg, limitvar=None, **kwargs):
-        neg_exp, pos_exp = exp(-arg), exp(arg)
-        return (pos_exp - neg_exp)/(pos_exp + neg_exp)
 
     def _eval_rewrite_as_exp(self, arg, **kwargs):
         neg_exp, pos_exp = exp(-arg), exp(arg)
         return (pos_exp - neg_exp)/(pos_exp + neg_exp)
+
+    _eval_rewrite_as_tractable = _eval_rewrite_as_exp
 
     def _eval_rewrite_as_tan(self, arg, **kwargs):
         return -I * tan(I * arg, evaluate=False)
@@ -837,14 +825,14 @@ class tanh(HyperbolicFunction):
 
     def _eval_is_finite(self):
         arg = self.args[0]
+        if arg.is_extended_real:
+            return True
 
         re, im = arg.as_real_imag()
         denom = cos(im)**2 + sinh(re)**2
         if denom == 0:
             return False
         elif denom.is_number:
-            return True
-        if arg.is_extended_real:
             return True
 
     def _eval_is_zero(self):
@@ -955,11 +943,7 @@ class coth(HyperbolicFunction):
 
             return 2**(n + 1) * B/F * x**n
 
-    def _eval_conjugate(self):
-        return self.func(self.args[0].conjugate())
-
     def as_real_imag(self, deep=True, **hints):
-        from sympy.functions.elementary.trigonometric import (cos, sin)
         if self.args[0].is_extended_real:
             if deep:
                 hints['complex'] = False
@@ -973,13 +957,11 @@ class coth(HyperbolicFunction):
         denom = sinh(re)**2 + sin(im)**2
         return (sinh(re)*cosh(re)/denom, -sin(im)*cos(im)/denom)
 
-    def _eval_rewrite_as_tractable(self, arg, limitvar=None, **kwargs):
-        neg_exp, pos_exp = exp(-arg), exp(arg)
-        return (pos_exp + neg_exp)/(pos_exp - neg_exp)
-
     def _eval_rewrite_as_exp(self, arg, **kwargs):
         neg_exp, pos_exp = exp(-arg), exp(arg)
         return (pos_exp + neg_exp)/(pos_exp - neg_exp)
+
+    _eval_rewrite_as_tractable = _eval_rewrite_as_exp
 
     def _eval_rewrite_as_sinh(self, arg, **kwargs):
         return -I*sinh(pi*I/2 - arg, evaluate=False)/sinh(arg)
@@ -1043,14 +1025,14 @@ class ReciprocalHyperbolicFunction(HyperbolicFunction):
             if cls._is_odd:
                 return -cls(-arg)
 
-        t = cls._reciprocal_of.eval(arg)
         if hasattr(arg, 'inverse') and arg.inverse() == cls:
             return arg.args[0]
+        t = cls._reciprocal_of.eval(arg)
         return 1/t if t is not None else t
 
     def _call_reciprocal(self, method_name, *args, **kwargs):
         # Calls method_name on _reciprocal_of
-        o = self._reciprocal_of(self.args[0])
+        o = self._reciprocal_of(self.args[0], evaluate=False)
         return getattr(o, method_name)(*args, **kwargs)
 
     def _calculate_reciprocal(self, method_name, *args, **kwargs):
@@ -1080,9 +1062,6 @@ class ReciprocalHyperbolicFunction(HyperbolicFunction):
 
     def as_real_imag(self, deep = True, **hints):
         return (1 / self._reciprocal_of(self.args[0])).as_real_imag(deep, **hints)
-
-    def _eval_conjugate(self):
-        return self.func(self.args[0].conjugate())
 
     def _eval_expand_complex(self, deep=True, **hints):
         re_part, im_part = self.as_real_imag(deep=True, **hints)
