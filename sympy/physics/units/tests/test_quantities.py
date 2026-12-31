@@ -649,3 +649,26 @@ def test_si_scale_factor_dimension_check_uses_instance_method():
     assert ds.equivalent_dims(Dimension('voltage'), Dimension('current')) is False
     raises(TypeError, lambda: DimensionSystem.equivalent_dims(
         Dimension('voltage'), Dimension('current')))
+
+
+def test_collect_factor_and_dimension_derivative_with_symbol():
+    from sympy import Derivative, Function
+    x = Symbol('x')
+    f = Function('f')
+    assert SI._collect_factor_and_dimension(Derivative(f(x) * km, x)) == (
+        1000 * Derivative(f(x), x),
+        length,
+    )
+    assert SI._collect_factor_and_dimension(Derivative(f(x), x) * km) == (
+        1000 * Derivative(f(x), x),
+        length,
+    )
+    assert SI._collect_factor_and_dimension(Derivative(x**2 * km, x)) == (
+        2000 * x,
+        length,
+    )
+    assert SI._collect_factor_and_dimension(Derivative(km, x)) == (0, length)
+    assert SI._collect_factor_and_dimension(Derivative(f(x) * km, (x, 2))) == (
+        1000 * Derivative(f(x), (x, 2)),
+        length,
+    )

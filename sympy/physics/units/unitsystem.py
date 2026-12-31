@@ -189,7 +189,10 @@ class UnitSystem(_QuantityMapper):
             factor, dim = self._collect_factor_and_dimension(expr.args[0])
             for independent, count in expr.variable_count:
                 ifactor, idim = self._collect_factor_and_dimension(independent)
-                factor /= ifactor**count
+                if isinstance(independent, Quantity):
+                    factor /= ifactor**count
+                else:
+                    factor = factor.diff((independent, count))
                 dim /= idim**count
             return factor, dim
         elif isinstance(expr, Application):
