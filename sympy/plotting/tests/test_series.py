@@ -2,7 +2,7 @@ from __future__ import annotations
 from sympy import (
     latex, exp, symbols, I, pi, sin, cos, tan, log, sqrt,
     re, im, arg, frac, Sum, S, Abs, lambdify,
-    Function, dsolve, Eq, Ne, floor, Tuple
+    Function, dsolve, Eq, Ne, floor, Tuple, Xor
 )
 from sympy.external import import_module
 from sympy.plotting.series import (
@@ -75,6 +75,35 @@ def test_implicit_equality_with_close_strict_bound():
     assert mode == "fill"
     for p in [-0.5, 0, 0.5]:
         assert any(a.start <= p <= a.end and b.start <= p <= b.end
+                   for a, b in rectangles)
+
+
+def test_implicit_coincident_bounds():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("x y")
+    expr = (x <= y) & (x >= y) & (x < y + 1e-12)
+    series = ImplicitSeries(expr, (x, -1, 1), (y, -1, 1), adaptive=True)
+    rectangles, mode = series.get_data()
+    assert mode == "fill"
+    assert any(a.start <= 0.5 <= a.end and b.start <= 0.5 <= b.end
+               for a, b in rectangles)
+
+
+def test_implicit_xor_boundaries():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("x y")
+    expr = Xor(Eq(x, y), Eq(x, -y)) & (x < y + 1e-12)
+    series = ImplicitSeries(expr, (x, -1, 1), (y, -1, 1), adaptive=True)
+    rectangles, mode = series.get_data()
+    assert mode == "fill"
+    for p, q in [(0.5, 0.5), (-0.5, 0.5)]:
+        assert any(a.start <= p <= a.end and b.start <= q <= b.end
+                   for a, b in rectangles)
+    assert not any(a.start <= 0.5 <= a.end and b.start <= -0.5 <= b.end
                    for a, b in rectangles)
 
 

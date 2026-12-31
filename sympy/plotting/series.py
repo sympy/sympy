@@ -14,7 +14,7 @@ from sympy.core.relational import (Equality, GreaterThan,
     LessThan, Relational, Ne, StrictGreaterThan, StrictLessThan)
 from sympy.core.sympify import sympify
 from sympy.external import import_module
-from sympy.logic.boolalg import And, BooleanFunction, Or
+from sympy.logic.boolalg import And, BooleanFunction, Or, to_nnf
 from sympy.plotting.utils import _get_free_symbols, extract_solution
 from sympy.printing.latex import latex
 from sympy.printing.pycode import PythonCodePrinter
@@ -54,7 +54,14 @@ class _BoundaryPrinter(IntervalMathPrinter):
             return Or(*(self._equality_part(arg) for arg in expr.args))
         if isinstance(expr, And):
             parts = []
+            bounds = set()
             for arg in expr.args:
+                if isinstance(arg, (LessThan, GreaterThan)):
+                    # Opposite inclusive bounds constrain the same curve as Eq.
+                    if (arg.gts, arg.lts) in bounds:
+                        return expr
+                    bounds.add((arg.lts, arg.gts))
+                    continue
                 part = self._equality_part(arg)
                 if part == arg:
                     return expr
@@ -65,15 +72,14 @@ class _BoundaryPrinter(IntervalMathPrinter):
     def _print_And(self, expr):
         # A strict bound may hold along a curve without holding everywhere
         # in the pixel containing it. Keep the interval result for this branch.
-        if expr.has(Equality):
-            curves = self._equality_part(expr)
-            printer = IntervalMathPrinter(self._settings)
-            printer.module_imports = self.module_imports
-            if curves == expr:
-                return printer.doprint(expr)
-            if curves:
-                return f"({printer.doprint(curves)}) | ({super()._print_And(expr)})"
-        return super()._print_And(expr)
+        curves = self._equality_part(expr)
+        if not curves:
+            return super()._print_And(expr)
+        printer = IntervalMathPrinter(self._settings)
+        printer.module_imports = self.module_imports
+        if curves == expr:
+            return printer.doprint(expr)
+        return f"({printer.doprint(curves)}) | ({super()._print_And(expr)})"
 
     def _print_Relational(self, expr):
         comparison = super()._print_Relational(expr)
@@ -2302,7 +2308,7 @@ class ImplicitSeries(BaseSeries):
                         printer=IntervalMathPrinter(settings))
         boundary = func
         if self.has_equality and self.expr.has(Ne, StrictLessThan, StrictGreaterThan):
-            boundary = lambdify(variables, self.expr, modules=[d],
+            boundary = lambdify(variables, to_nnf(self.expr, simplify=False), modules=[d],
                                 printer=_BoundaryPrinter(settings))
         data = None
 
