@@ -257,6 +257,8 @@ def test_functional_exponent():
     assert parse_expr("exp^y(x)", transformations=t) == (exp(x))**y
     assert parse_expr("E^y(x)", transformations=t) == exp(yfcn(x))
     assert parse_expr("a^y(x)", transformations=t) == a**(yfcn(x))
+    assert parse_expr("cos^(2*x)(x)", transformations=t) == cos(x)**(2*x)
+    assert parse_expr("cos^(2*(x+1))(x)", transformations=t) == cos(x)**(2*(x + 1))
 
 
 def test_match_parentheses_implicit_multiplication():
