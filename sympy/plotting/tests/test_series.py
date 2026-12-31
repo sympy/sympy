@@ -119,6 +119,31 @@ def test_implicit_nested_equality_boundaries():
                    for a, b in rectangles)
 
 
+def test_implicit_nested_opposite_bounds():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("x y")
+    close = x < y + 1e-12
+    nested = (x <= y) & ((x >= y) | (y >= 0))
+    distributed = ((x <= y) & (x >= y)) | ((x <= y) & (y >= 0))
+    siblings = ((x <= y) | (x >= 0)) & ((x >= y) | (y >= 0))
+
+    def covers(expr, p):
+        series = ImplicitSeries(expr, (x, -1, 1), (y, -1, 1), adaptive=True)
+        rectangles, mode = series.get_data()
+        assert mode == "fill"
+        return any(a.start <= p <= a.end and b.start <= p <= b.end
+                   for a, b in rectangles)
+
+    for expr in (nested, distributed, siblings):
+        assert covers(expr & close, -0.5)
+
+    # The opposite bound only applies where its own branch is active.
+    guarded = (x <= y) & (((x >= y) & (x < 0)) | (y >= 0))
+    assert not covers(guarded & (x < 0.5), 0.5)
+
+
 def test_implicit_equality_boundary_imports():
     if not np:
         skip("numpy not installed.")

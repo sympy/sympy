@@ -46,40 +46,44 @@ class IntervalMathPrinter(PythonCodePrinter):
 class _BoundaryPrinter(IntervalMathPrinter):
     """Resolve strict comparisons before combining the final pixel conditions."""
 
-    def _equality_part(self, expr):
-        """Select the branches that require an equality without expanding to DNF."""
+    def _curve_conditions(self, expr):
+        """Return equality branches and the branches requiring each inclusive bound."""
         if isinstance(expr, Equality):
-            return expr
+            return expr, {}
         if isinstance(expr, (LessThan, GreaterThan)):
             # On real plot axes a nonnegative difference constrained to be
             # nonpositive can only vanish, e.g. (x - y)**2 <= 0.
             diff = expr.lts - expr.gts
             real_diff = diff.xreplace({s: Dummy(real=True) for s in diff.free_symbols})
             if real_diff.is_nonnegative and not real_diff.is_zero:
-                return expr
-            return False
-        if isinstance(expr, Or):
-            return Or(*(self._equality_part(arg) for arg in expr.args))
+                return expr, {}
+            return False, {(expr.lts, expr.gts): expr}
+        if not isinstance(expr, (And, Or)):
+            return False, {}
+
+        parts = []
+        bounds = {}
+        for arg in expr.args:
+            part, child_bounds = self._curve_conditions(arg)
+            parts.append(part)
+            # Only different conjuncts can require opposite bounds together.
+            # Keep each bound's branch conditions when crossing an Or.
+            if isinstance(expr, And):
+                for (lhs, rhs), branch in child_bounds.items():
+                    if (rhs, lhs) in bounds:
+                        parts.append(branch & bounds[rhs, lhs])
+            for key, branch in child_bounds.items():
+                bounds[key] = Or(bounds.get(key, False), branch)
+        curves = Or(*parts)
         if isinstance(expr, And):
-            parts = []
-            bounds = set()
-            for arg in expr.args:
-                if isinstance(arg, (LessThan, GreaterThan)):
-                    # Opposite inclusive bounds constrain the same curve as Eq.
-                    if (arg.gts, arg.lts) in bounds:
-                        return expr
-                    bounds.add((arg.lts, arg.gts))
-                part = self._equality_part(arg)
-                if part == arg:
-                    return expr
-                parts.append(part)
-            return expr & Or(*parts)
-        return False
+            curves = expr & curves
+            bounds = {key: expr & branch for key, branch in bounds.items()}
+        return curves, bounds
 
     def _print_And(self, expr):
         # A strict bound may hold along a curve without holding everywhere
         # in the pixel containing it. Keep the interval result for this branch.
-        curves = self._equality_part(expr)
+        curves, _ = self._curve_conditions(expr)
         if not curves:
             return super()._print_And(expr)
         printer = IntervalMathPrinter(self._settings)
