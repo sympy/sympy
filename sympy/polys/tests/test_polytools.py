@@ -2395,6 +2395,81 @@ def test_gcd_numbers_vs_polys():
     assert gcd(Mul(2, 3, evaluate=False), 2) == 2
 
 
+def test_gcd_unshared_gens():
+    f, g = 6*x*(x + 1)*y + 4*(x + 1)*z, 10*(x + 1)*t
+    assert gcd(f, g) == gcd(g, f) == 2*x + 2
+    assert gcd(-f, -g) == 2*x + 2
+    assert gcd_list([f, g, 15*x + 15]) == x + 1
+    assert gcd(f, g, polys=True) == Poly(2*x + 2, x, y, z, t)
+    assert cofactors(f, g) == (2*x + 2, 3*x*y + 2*z, 5*t)
+
+    assert gcd(x*y + z, x + 1) == 1
+    assert gcd(6*x*y + 4*z, 10*x + 10) == 2
+
+    assert gcd(6*x + 6*y, 4*z + 4*t) == 2
+    assert gcd(x/2 + y/2, z + 1) == 1
+    assert gcd(6*x*y, -4) == gcd(-4, 6*x*y) == 2
+    assert gcd(6*x*y, Rational(4, 3)) == 1
+    assert gcd(x*y, sqrt(2)) == 1
+    assert gcd(6*sin(x) + 4*sqrt(y), 2*exp(z)) == 2
+
+    assert gcd(0, -6*x*y) == gcd(-6*x*y, 0) == 6*x*y
+    assert gcd(0, 6*x*y, x, y, z, field=True) == x*y
+    assert gcd(0, 0, x, y) == 0
+    assert gcd_list([0, -6*x*y]) == 6*x*y
+    assert gcd_list([0, 6*x*y, 4*x*z]) == 2*x
+    assert gcd_list([-6*x*y]) == -6*x*y
+
+    assert gcd(x*z + y*z, 2*z, gaussian=True) == z
+    assert gcd((1 + I)*x + 2*y, 2*z) == 1 + I
+    assert gcd(sqrt(2)*x + 2*y, 2*z, extension=True) == 1
+    assert gcd(3*x + 4*y, 2*z, modulus=5) == 1
+    assert gcd(6*x*t + 4*y*t, 2*z*t, x, y, z) == 2*t
+    assert gcd(1.5*x + 3.0*y, 3.0) == 1.0
+
+    f = expand((6810487.0*x + 3172491.0)*(5284259.0*y + 646237.0*z))
+    g = expand((6810487.0*x + 3172491.0)*969485.0*t)
+    assert gcd(f, g).as_poly(x).degree() == 1
+
+    # the choice of the unit agrees with cofactors
+    h = 2*x - 3 - I
+    f, g = expand(h*y), expand(h*z)
+    assert gcd(f, g) == cofactors(f, g)[0] == h
+    assert gcd(x**2, x*y + x*z*t/3, x, y, z) == x
+
+    h = 0.1*x + sqrt(2)
+    f, g = expand(h*(y + 0.7)), expand(3*h)
+    assert gcd(f, g, x, y).as_poly(x).degree() == 1
+
+    f, g = Poly(2*x, x, domain=QQ), Poly(4*x, x, domain=QQ)
+    assert gcd(f, g) == Poly(x, x, domain=QQ)
+
+
+def test_issue_28200():
+    # more generators than the default recursion limit allows for a Poly
+    a = symbols('a:1000')
+    f = Add(*a)
+    assert gcd(192*f, 213) == gcd(-213, -192*f) == 3
+    assert gcd(f/7, 213) == 1
+
+    a, b = a[:200], symbols('b:200')
+    f = Add(*a)
+    assert gcd(6*f, 4*Add(*b)) == 2
+    assert gcd(6*f, 4*Add(*a[100:], *b[100:])) == 2
+    assert gcd(f, a[0] + 1) == 1
+    assert gcd(6*a[0]*f, 4*a[0]) == 2*a[0]
+    assert gcd(f + 2, x*f + y*(f + 1) + z) == 1
+    assert gcd_list([6*f, 4*Add(*b)]) == 2
+    assert gcd(6*I*f, 4) == 2
+
+    F, G = Poly(192*f), Poly(213, *a)
+    assert F.gcd(G) == G.gcd(F) == Poly(3, *a)
+    assert F.cofactors(G) == (Poly(3, *a), Poly(64*f), Poly(71, *a))
+
+    F, G = Poly(f, modulus=5), Poly(3, *a, modulus=5)
+    assert F.gcd(G) == G.gcd(F) == Poly(1, *a, modulus=5)
+
+
 def test_terms_gcd():
     assert terms_gcd(1) == 1
     assert terms_gcd(1, x) == 1

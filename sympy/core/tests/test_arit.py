@@ -2190,6 +2190,22 @@ def test_Mod_integer_terms():
     assert unchanged(Mod, 4*i/3 + Float('0.1')*u, fifth)
 
 
+def test_issue_28200():
+    a = symbols('a:200')
+    f = Add(*a)
+    assert (192*f) % 213 == 3*Mod(64*f, 71)
+    assert (-192*f) % -213 == -3*Mod(64*f, 71)
+    assert (f + 214) % 213 == Mod(f + 1, 213)
+    assert Mod(6*f, 4*x) == 2*Mod(3*f, 2*x)
+    assert Mod(f*x, x) == x*Mod(f, 1)
+    p = 2*x - 3 - I
+    assert Mod((p*y).expand(), (p*z).expand()) == p*Mod(y, z)
+    assert Mod(192*f, 213).xreplace(dict.fromkeys(a, Integer(2))) == 120
+
+    i = symbols('i:200', integer=True)
+    assert (214*Add(*i) + 426) % 213 == Mod(Add(*i), 213)
+
+
 def test_Mod_Pow():
     # modular exponentiation
     assert isinstance(Mod(Pow(2, 2, evaluate=False), 3), Integer)

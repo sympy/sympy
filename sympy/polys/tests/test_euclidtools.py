@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from sympy.polys.rings import ring
-from sympy.polys.domains import ZZ, QQ, RR, GF
+from sympy.polys.domains import ZZ, QQ, RR, GF, ZZ_I
 
 from sympy.polys.specialpolys import (
     f_polys,
@@ -601,6 +601,36 @@ def test_dmp_gcd():
 
     assert R.dmp_ff_prs_gcd(f, g) == \
         (1.0*x, 2.1*y**2 - 2.2*y + 2.1, 1.0*x**2)
+
+
+def test_dmp_gcd_ground():
+    R, x, y, z = ring("x,y,z", ZZ)
+
+    f, g = 6*x*y - 4*z, R(-10)
+    assert R.dmp_inner_gcd(f, g) == (2, 3*x*y - 2*z, -5)
+    assert R.dmp_inner_gcd(g, f) == (2, -5, 3*x*y - 2*z)
+    assert R.dmp_zz_heu_gcd(f, g) == (2, 3*x*y - 2*z, -5)
+    assert R.dmp_rr_prs_gcd(f, g) == (2, 3*x*y - 2*z, -5)
+    assert R.dmp_inner_gcd(R(-4), R(6)) == (2, -2, 3)
+    assert R.dmp_inner_gcd(-6*x*y, R(4)) == (2, -3*x*y, 2)
+
+    R, x, y, z = ring("x,y,z", QQ)
+
+    f, g = QQ(3, 2)*x*y - 4*z, R(QQ(-1, 2))
+    assert R.dmp_inner_gcd(f, g) == (1, f, g)
+    assert R.dmp_inner_gcd(g, f) == (1, g, f)
+    assert R.dmp_qq_heu_gcd(f, g) == R.dmp_ff_prs_gcd(f, g) == (1, f, g)
+
+    R, x, y = ring("x,y", GF(5))
+    assert R.dmp_inner_gcd(2*x + 4*y, R(3)) == (1, 2*x + 4*y, 3)
+
+    R, x, y = ring("x,y", RR)
+    assert R.dmp_inner_gcd(1.5*x + 3.0*y, R(3.0)) == (1.0, 1.5*x + 3.0*y, 3.0)
+
+    R, x, y = ring("x,y", ZZ_I)
+    f, g = ZZ_I(2, 2)*x + ZZ_I(4)*y, R(ZZ_I(0, 2))
+    assert R.dmp_inner_gcd(f, g) == (
+        ZZ_I(2), ZZ_I(1, 1)*x + ZZ_I(2)*y, ZZ_I(0, 1))
 
 
 def test_dup_lcm():
