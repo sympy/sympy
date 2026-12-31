@@ -735,6 +735,28 @@ def test_reshape_negative_counts():
         raises(ValueError, lambda: reshape([], how))
 
 
+def test_uniq_mixed_numpy_array():
+    from sympy.external import import_module
+    from sympy.testing.pytest import skip
+
+    np = import_module('numpy')
+    if np is None:
+        skip("numpy not installed.")
+
+    array = np.array([2, 3])
+
+    for items in ([1, array], [array, 1]):
+        unique = list(uniq(items))
+        assert len(unique) == 2
+        assert all(a is b for a, b in zip(unique, items))
+        assert has_dups(items) is False
+
+        for duplicate in items:
+            repeated = items + [duplicate]
+            assert len(list(uniq(repeated))) == 2
+            assert has_dups(repeated) is True
+
+
 def test_uniq():
     mixed = [1, [2], 1, [2], 3]
     assert list(uniq(mixed)) == [1, [2], 3]

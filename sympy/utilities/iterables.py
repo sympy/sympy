@@ -2089,6 +2089,19 @@ def uniq(seq, result=None):
         # an iterator can't be changed
         if n is not None and len(seq) != n:
             raise RuntimeError('sequence changed size during iteration')
+    def contains_equal(items, value):
+        for item in items:
+            if item is value:
+                return True
+            equal = item == value
+            try:
+                if equal:
+                    return True
+            except ValueError:
+                # Equality may return an array with no definite truth value.
+                pass
+        return False
+
     seen = set()
     unhashable = result or []
     for s in seq:
@@ -2098,11 +2111,11 @@ def uniq(seq, result=None):
             seen.add(s)
         except TypeError:
             # Equal objects can differ in hashability, e.g. bytes and bytearray.
-            if s in unhashable or any(item == s for item in seen):
+            if s in unhashable or contains_equal(seen, s):
                 continue
             unhashable.append(s)
         else:
-            if unhashable and s in unhashable:
+            if unhashable and contains_equal(unhashable, s):
                 continue
         yield s
         check()
