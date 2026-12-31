@@ -91,6 +91,16 @@ def test_quaternion_construction_norm():
     assert (q1 * q3).norm() == q1.norm()
 
 
+def test_quaternion_preset_norm_zero_product():
+    zero = Quaternion(0, 0, 0, 0)
+    for q in (Quaternion(w, x, y, z, norm=1),
+              Quaternion(1, 2, 3, 4, norm=sqrt(30))):
+        assert q * zero == zero
+        assert zero * q == zero
+        assert q * 0 == zero
+        assert 0 * q == zero
+
+
 def test_issue_25254():
     # calculating the inverse cached the norm which caused problems
     # when multiplying

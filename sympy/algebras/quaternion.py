@@ -904,6 +904,8 @@ class Quaternion(Expr):
                 norm = None
             else:
                 norm = q1.norm() * q2.norm()
+                if norm.is_zero:
+                    norm = None
 
             return Quaternion(-q1.b*q2.b - q1.c*q2.c - q1.d*q2.d + q1.a*q2.a,
                               q1.b*q2.a + q1.c*q2.d - q1.d*q2.c + q1.a*q2.b,
