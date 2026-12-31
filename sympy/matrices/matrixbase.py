@@ -2722,7 +2722,7 @@ class MatrixBase(Printable):
         """
         mod = k%4
         if mod == 0:
-            return self
+            return self.copy()
         elif mod == 1:
             return self[::-1, ::].T
         elif mod == 2:
@@ -3231,8 +3231,8 @@ class MatrixBase(Printable):
 
         if exp.is_zero:
             return a._new(a.rows, a.cols, lambda i, j: int(i == j))
-        if exp == 1:
-            return a
+        if exp - 1 == 0:
+            return a.copy()
 
         diagonal = getattr(a, 'is_diagonal', None)
         if diagonal is not None and diagonal():
