@@ -78,6 +78,20 @@ def test_implicit_equality_with_close_strict_bound():
                    for a, b in rectangles)
 
 
+def test_implicit_equality_boundary_imports():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("x y")
+    series = ImplicitSeries(Eq(y, pi*x) & (x > 0),
+                            (x, -1, 1), (y, -1, 1), adaptive=True)
+    rectangles, mode = series.get_data()
+    assert mode == "fill"
+    assert any(a.start <= 0.2 <= a.end and b.start <= np.pi/5 <= b.end
+               for a, b in rectangles)
+    assert all(a.end > 0 for a, _ in rectangles)
+
+
 def test_implicit_boundary_symbol_name():
     if not np:
         skip("numpy not installed.")

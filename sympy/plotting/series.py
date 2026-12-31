@@ -50,7 +50,9 @@ class _BoundaryPrinter(IntervalMathPrinter):
         # A strict bound may hold along a curve without holding everywhere
         # in the pixel containing it. Keep the interval result for this branch.
         if any(isinstance(arg, Equality) for arg in expr.args):
-            return IntervalMathPrinter(self._settings).doprint(expr)
+            printer = IntervalMathPrinter(self._settings)
+            printer.module_imports = self.module_imports
+            return printer.doprint(expr)
         return super()._print_And(expr)
 
     def _print_Relational(self, expr):
