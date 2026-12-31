@@ -523,7 +523,12 @@ def mrv_leadterm(e, x):
 
     try:
         lt = f.leadterm(w, logx=logw)
-    except (NotImplementedError, PoleError, ValueError):
+    except (NotImplementedError, PoleError, ValueError) as exc:
+        if isinstance(exc, NotImplementedError) and (
+            "Not sure of sign of" in str(exc)
+            or "Result depends on the sign of" in str(exc)
+        ):
+            raise
         n0 = 1
         _series = Order(1)
         incr = S.One

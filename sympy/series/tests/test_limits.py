@@ -1510,3 +1510,12 @@ def test_issue_30568():
     assert limit(Max(x, sin(x)), x, 0) == 0
     assert limit(Min(exp(x), exp(2*x)), x, oo) == oo
     assert limit(Max(1/x, 1/x**2), x, oo) == 0
+
+
+def test_issue_31017_w7():
+    n, a, b = symbols('n a b', positive=True)
+    raises(NotImplementedError, lambda: limit(log(n**a + n**b)/log(n), n, oo))
+    assert limit(log(n**3 + n**2)/log(n), n, oo) == 3
+    assert limit(log(n**2 + n**3)/log(n), n, oo) == 3
+    raises(NotImplementedError, lambda: log(n + n**(a/b)).series(n, 0, 2))
+    assert log(2 + sign(x - x**2)).series(x, 0, 2) == log(3) + Order(x**2)
