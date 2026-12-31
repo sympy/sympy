@@ -1330,9 +1330,9 @@ class Domain(Generic[Er]):
         (or ``mpz``) division as ``a / b`` should not be used as it would give
         a ``float`` which is not a domain element.
 
-        >>> ZZ(4) / ZZ(2) # doctest: +SKIP
+        >>> ZZ(4) / ZZ(2)
         2.0
-        >>> ZZ(5) / ZZ(2) # doctest: +SKIP
+        >>> ZZ(5) / ZZ(2)
         2.5
 
         On the other hand with ``SYMPY_GROUND_TYPES=flint`` elements of :ref:`ZZ`
