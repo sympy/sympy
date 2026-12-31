@@ -192,7 +192,7 @@ class UnitSystem(_QuantityMapper):
                 if isinstance(independent, Quantity):
                     factor /= ifactor**count
                 else:
-                    factor = factor.diff((independent, count))
+                    factor = factor.diff((ifactor, count))
                 dim /= idim**count
             return factor, dim
         elif isinstance(expr, Application):
