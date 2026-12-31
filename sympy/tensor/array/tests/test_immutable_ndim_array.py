@@ -454,3 +454,14 @@ def test_issue_21870():
     assert a0.ndim == 0
     a1 = ImmutableDenseNDimArray(a0)
     assert a1.ndim == 0
+
+
+def test_tolist_zero_dimensional_array():
+    x = Symbol('x')
+
+    assert ImmutableDenseNDimArray(0).tolist() == 0
+    assert ImmutableDenseNDimArray(5).tolist() == 5
+    assert ImmutableDenseNDimArray(-3).tolist() == -3
+    assert ImmutableDenseNDimArray(x).tolist() == x
+    assert ImmutableSparseNDimArray(0).tolist() == 0
+    assert ImmutableSparseNDimArray(x).tolist() == x
