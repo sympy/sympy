@@ -344,6 +344,9 @@ def test_quaternion_functions():
     assert q0.is_zero_quaternion() is True
     assert q1.is_zero_quaternion() is False
     assert Quaternion(w, 0, 0, 0).is_zero_quaternion() is None
+    # non-zero complex quaternion with vanishing norm, see issue 32078
+    assert Quaternion(1, I, 0, 0, real_field=False).is_zero_quaternion() is False
+    assert Quaternion(0, 1, I, 0, real_field=False).parallel(Quaternion(0, 0, 0, 1)) is False
 
 def test_quaternion_conversions():
     q1 = Quaternion(1, 2, 3, 4)
