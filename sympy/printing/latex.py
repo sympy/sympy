@@ -14,7 +14,6 @@ from sympy.core.function import Function, AppliedUndef, Derivative
 from sympy.core.operations import AssocOp
 from sympy.core.power import Pow
 from sympy.core.sorting import default_sort_key
-from sympy.core.sympify import SympifyError
 from sympy.external.mpmath import prec_to_dps, to_str as mlib_to_str
 from sympy.logic.boolalg import true, BooleanTrue, BooleanFalse
 
@@ -2693,12 +2692,6 @@ class LatexPrinter(Printer):
         return self._print_UnifiedTransform(expr, 'COS', True)
 
     def _print_DMP(self, p):
-        try:
-            if p.ring is not None:
-                # TODO incorporate order
-                return self._print(p.ring.to_sympy(p))
-        except SympifyError:
-            pass
         return self._print(repr(p))
 
     def _print_DMF(self, p):
