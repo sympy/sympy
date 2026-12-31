@@ -19,6 +19,7 @@ from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (atan2, cos, cot, sin, tan)
+from sympy.integrals import Integral
 from sympy.matrices.dense import (Matrix, zeros)
 from sympy.matrices.expressions.special import ZeroMatrix
 from sympy.polys.polytools import factor
