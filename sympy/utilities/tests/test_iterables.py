@@ -6,6 +6,7 @@ from sympy.core.basic import Basic
 from sympy.core.numbers import Integer
 from sympy.core.sorting import ordered
 from sympy.core.symbol import (Dummy, symbols)
+from sympy.external import import_module
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.matrices.dense import Matrix
 from sympy.combinatorics import RGS_enum, RGS_unrank, Permutation
@@ -26,7 +27,7 @@ from sympy.utilities.enumerative import (
     factoring_visitor, multiset_partitions_taocp )
 
 from sympy.core.singleton import S
-from sympy.testing.pytest import raises, warns_deprecated_sympy
+from sympy.testing.pytest import raises, skip, warns_deprecated_sympy
 
 w, x, y, z = symbols('w,x,y,z')
 
@@ -735,10 +736,22 @@ def test_reshape_negative_counts():
         raises(ValueError, lambda: reshape([], how))
 
 
-def test_uniq_mixed_numpy_array():
-    from sympy.external import import_module
-    from sympy.testing.pytest import skip
+def test_uniq_propagates_truth_conversion_error():
+    class Comparison:
+        def __bool__(self):
+            raise ValueError("failed comparison")
 
+    class Unhashable:
+        def __eq__(self, other):
+            return Comparison()
+
+    value = Unhashable()
+    for items in ([1, value], [value, 1]):
+        raises(ValueError, lambda: list(uniq(items)))
+        raises(ValueError, lambda: has_dups(items))
+
+
+def test_uniq_mixed_numpy_array():
     np = import_module('numpy')
     if np is None:
         skip("numpy not installed.")

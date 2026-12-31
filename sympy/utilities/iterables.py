@@ -2094,12 +2094,8 @@ def uniq(seq, result=None):
             if item is value:
                 return True
             equal = item == value
-            try:
-                if equal:
-                    return True
-            except ValueError:
-                # Equality may return an array with no definite truth value.
-                pass
+            if getattr(equal, 'ndim', 0) == 0 and equal:
+                return True
         return False
 
     seen = set()
