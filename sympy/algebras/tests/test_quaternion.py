@@ -573,3 +573,24 @@ def test_issue_31799():
     axis, angle = q.to_axis_angle()
     assert angle == 0
     assert axis != (S.One, S.Zero, S.Zero)
+
+
+def test_real_field_preserved_in_arithmetic():
+    from sympy import integrate, simplify
+    x = Symbol('x')
+
+    q = Quaternion(1 + I, 2, 0, 1, real_field=False)
+    inv = q.inverse()
+    assert inv.real_field is False
+    assert [simplify(t) for t in (q * inv).args] == [1, 0, 0, 0]
+    assert [simplify(t) for t in (inv * q).args] == [1, 0, 0, 0]
+    assert [simplify(t) for t in (q * q**-1).args] == [1, 0, 0, 0]
+
+    q2 = Quaternion(1, 2, 3, 4, real_field=False)
+    for res in (-q2, q2 + 0, q2.conjugate(), q2.subs(x, 1), q2**0, q2**2,
+                (q2 * x).diff(x), q2.integrate(x), q2.evalf(), q2.log()):
+        assert res.real_field is False
+
+    assert ((q2 * q2) * I).args == (q2 * (q2 * I)).args
+    assert (q2 * I).args == ((q2 + 0) * I).args
+    assert ((-q2) * I).args == (-(q2 * I)).args
