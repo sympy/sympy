@@ -139,11 +139,11 @@ def entropy(expr, condition=None, **kwargs):
     .. [2] https://www.crmarsh.com/static/pdf/Charles_Marsh_Continuous_Entropy.pdf
     .. [3] https://kconrad.math.uconn.edu/blurbs/analysis/entropypost.pdf
     """
+    base = kwargs.pop('b', exp(1))
     pdf = density(expr, condition, **kwargs)
-    base = kwargs.get('b', exp(1))
     if isinstance(pdf, dict):
-            return sum(-prob*log(prob, base) for prob in pdf.values())
-    return expectation(-log(pdf(expr), base))
+        return sum(-prob*log(prob, base) for prob in pdf.values())
+    return expectation(-log(pdf(expr), base), condition, **kwargs)
 
 def covariance(X, Y, condition=None, **kwargs):
     """
