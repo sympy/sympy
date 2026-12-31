@@ -1225,7 +1225,7 @@ def TRmorrie(rv):
                     present.remove(ci)
                     b = cos(ci*a)
                     other.append(b**coss[b])
-        c.clear()
+            c.clear()
 
         if new:
             rv = Mul(*(new + other + [
