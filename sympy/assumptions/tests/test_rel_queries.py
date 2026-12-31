@@ -5,7 +5,7 @@ from sympy.assumptions.ask import Q, ask
 
 from sympy.core import symbols, Symbol
 from sympy.matrices.expressions.matexpr import MatrixSymbol
-from sympy.core.numbers import I
+from sympy.core.numbers import I, oo
 
 from sympy.testing.pytest import raises, XFAIL
 x, y, z = symbols("x y z", real=True)
@@ -122,6 +122,34 @@ def test_number_line_properties():
     # If a <= b, then a + c <= b + c and a - c <= b - c.
     assert ask(a + c <= b + c, a <= b) is True
     assert ask(a - c <= b - c, a <= b) is True
+
+
+def test_extended_real_infinite_cancellation():
+    a, b, c = symbols("a b c")
+    assert ask(a >= a, Q.extended_real(a)) is True
+    assert ask(a > a, Q.extended_real(a)) is False
+    assert ask(a <= a, Q.extended_real(a)) is True
+    assert ask(a < a, Q.extended_real(a)) is False
+    assert ask(a + 1 > a, Q.extended_real(a)) is None
+    assert ask(a + 1 >= a, Q.extended_real(a)) is True
+    assert ask(a >= a + 1, Q.extended_real(a)) is None
+    assert ask(a + 1 <= a, Q.extended_real(a)) is None
+    assert ask(a < a + 1, Q.extended_real(a)) is None
+    assert ask(a + 1 < a, Q.extended_real(a)) is False
+    assert ask(a + 1 >= a, Q.extended_real(a) & Q.infinite(a)) is True
+    assert ask(a + 1 > a, Q.extended_real(a) & Q.infinite(a)) is False
+    assert ask(a + oo >= a, Q.extended_real(a)) is None
+    assert ask((a - b) >= (a - b), Q.extended_real(a) & Q.extended_real(b)) is None
+    assert ask(
+        c + (a - b) >= (a - b),
+        Q.extended_real(a) & Q.extended_real(b) & Q.extended_nonnegative(c),
+    ) is None
+    assert ask(c + a >= a, Q.extended_real(a) & Q.extended_nonnegative(c)) is None
+    assert ask(c + a >= a, Q.extended_real(a) & Q.extended_real(c)) is None
+
+    assert ask(a + 1 > a, Q.real(a)) is True
+    assert ask(a + 1 >= a, Q.real(a)) is True
+    assert ask(a >= a + 1, Q.real(a)) is False
 
 
 @XFAIL

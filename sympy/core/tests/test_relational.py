@@ -1376,6 +1376,35 @@ def test_is_ge_le():
     assert is_ge(x, S(0), Q.nonnegative(x)) is True
     assert is_ge(x, S(0), Q.negative(x)) is False
 
+    # do not cancel terms that are not known to be finite
+    assert is_ge(x, x, Q.extended_real(x)) is True
+    assert is_gt(x, x, Q.extended_real(x)) is False
+    assert is_le(x, x, Q.extended_real(x)) is True
+    assert is_lt(x, x, Q.extended_real(x)) is False
+    assert is_ge(x + 1, x, Q.extended_real(x)) is True
+    assert is_ge(x, x + 1, Q.extended_real(x)) is None
+    assert is_gt(x + 1, x, Q.extended_real(x)) is None
+    assert is_lt(x + 1, x, Q.extended_real(x)) is False
+    assert is_le(x + 1, x, Q.extended_real(x)) is None
+    assert is_ge(x + 1, x, Q.extended_real(x) & Q.infinite(x)) is True
+    assert is_gt(x + 1, x, Q.extended_real(x) & Q.infinite(x)) is False
+    assert is_ge(x + oo, x, Q.extended_real(x)) is None
+    assert is_ge(x + 1, x, Q.real(x)) is True
+    assert is_gt(x + 1, x, Q.real(x)) is True
+    assert is_le(x + 1, x, Q.real(x)) is False
+    assert is_ge(x - y, x - y, Q.extended_real(x) & Q.extended_real(y)) is None
+    l = Symbol('l', positive=True)
+    p = Symbol('P')
+    expr = l*Abs(p)/2
+    assert is_ge(expr, expr) is True
+    assert is_gt(expr, expr) is False
+    assert is_le(expr, expr) is True
+    assert is_lt(expr, expr) is False
+    assert is_ge(x*y, x*y, Q.extended_real(x) & Q.extended_real(y)) is None
+    assert is_ge(l*Abs(x - y)/2, l*Abs(x - y)/2) is None
+    assert is_ge(oo + 1, oo) is True
+    assert is_gt(oo + 1, oo) is False
+
     # test registration
     class PowTest(Expr):
         def __new__(cls, base, exp):
