@@ -333,7 +333,8 @@ def test_separatevars():
     # abs(x+y)/abs(z) would be better but we test this here to
     # see that it doesn't raise
     assert separatevars(abs((x+y)/z)) == abs((x+y)/z)
-
+    assert separatevars(2*(x*y)**z, force=True) == 2*x**z*y**z
+    assert separatevars(sin(x)*(x*y)**z, force=True) == x**z*y**z*sin(x)
 
 def test_separatevars_advanced_factor():
     x, y, z = symbols('x,y,z')
