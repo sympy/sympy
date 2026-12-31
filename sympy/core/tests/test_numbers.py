@@ -2077,6 +2077,8 @@ def test_mod_inverse():
     raises(TypeError, lambda: mod_inverse(2, x))
     raises(ValueError, lambda: mod_inverse(2, S.Half))
     raises(ValueError, lambda: mod_inverse(2, cos(1)**2 + sin(1)**2))
+    raises(ValueError, lambda: mod_inverse(1, 0))
+    raises(ValueError, lambda: mod_inverse(-1, 0))
 
 
 def test_golden_ratio_rewrite_as_sqrt():

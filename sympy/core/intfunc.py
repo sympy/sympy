@@ -428,7 +428,7 @@ def mod_inverse(a, m):
     c = None
     try:
         a, m = as_int(a), as_int(m)
-        if m != 1 and m != -1:
+        if m != 0 and m != 1 and m != -1:
             x, _, g = igcdex(a, m)
             if g == 1:
                 c = x % m
