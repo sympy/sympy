@@ -67,6 +67,9 @@ class PrettyPrinter(Printer[prettyForm]):
     def doprint(self, expr) -> str:
         return self._print(expr).render(**self._settings)
 
+    def _print_prettyForm(self, e: prettyForm) -> prettyForm:
+        return e
+
     def _print_basestring(self, e):
         return prettyForm(e)
 
@@ -2454,7 +2457,7 @@ class PrettyPrinter(Printer[prettyForm]):
 
         pforms = []
         for item in seq:
-            pform = item if isinstance(item, prettyForm) else self._print(item)
+            pform = self._print(item)
             if parenthesize(item):
                 pform = prettyForm(*pform.parens())
             if pforms:

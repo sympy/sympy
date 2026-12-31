@@ -66,6 +66,7 @@ from sympy.physics.control.lti import (
     DiscreteStateSpace)
 from sympy.physics.units import joule, degree
 from sympy.printing.pretty import pprint, pretty as xpretty
+from sympy.printing.pretty.stringpict import prettyForm
 from sympy.printing.pretty.pretty_symbology import center_accent, is_combining, center
 from sympy.sets.conditionset import ConditionSet
 
@@ -4414,6 +4415,12 @@ def test_pretty_seq():
     assert upretty(expr_2) == ucode_str
 
 
+def test_pretty_form_in_singleton_tuple():
+    fraction = prettyForm('1\n-\n2', baseline=1)
+    assert pretty((fraction,)) == ' 1  \n(-,)\n 2  '
+    assert upretty((fraction,)) == '⎛1 ⎞\n⎜-,⎟\n⎝2 ⎠'
+
+
 def test_any_object_in_sequence():
     # Cf. issue 5306
     b1 = Basic()
@@ -8073,7 +8080,6 @@ def test_deprecated_prettyForm():
         assert xstr(1) == '1'
 
     with warns_deprecated_sympy():
-        from sympy.printing.pretty.stringpict import prettyForm
         p = prettyForm('s', unicode='s')
 
     with warns_deprecated_sympy():
