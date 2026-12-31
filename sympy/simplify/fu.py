@@ -1193,10 +1193,13 @@ def TRmorrie(rv):
             c = args[a]
             c.sort()
             c = args[a] = deque(c)
-            while c:
+            present = set(c)
+            while present:
+                while c and c[0] not in present:
+                    c.popleft()
                 k = 0
                 cc = ci = c[0]
-                while cc in c:
+                while cc in present:
                     k += 1
                     cc *= 2
                 if k > 1:
@@ -1215,11 +1218,14 @@ def TRmorrie(rv):
                         key = cos(a*cc, evaluate=False)
                         coss[key] -= take
                         if not coss[key]:
-                            c.remove(cc)
+                            present.remove(cc)
                     new.append(newarg**take)
                 else:
-                    b = cos(c.popleft()*a)
+                    ci = c.popleft()
+                    present.remove(ci)
+                    b = cos(ci*a)
                     other.append(b**coss[b])
+        c.clear()
 
         if new:
             rv = Mul(*(new + other + [
