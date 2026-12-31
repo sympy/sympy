@@ -203,3 +203,9 @@ def test_issue_19914():
     assert _sqrt_numeric_denest(a, b, r, d2) == \
         sqrt(14)*I/2 + 3*sqrt(2)*I/2
     assert sqrtdenest(sqrt(-8-sqrt(63))) == sqrt(14)*I/2 + 3*sqrt(2)*I/2
+
+
+def test_sqrtdenest_complex():
+    assert sqrtdenest(sqrt(1 + sqrt(2) + I)) == sqrt(1 + sqrt(2) + I)
+    e = sqrt(2*sqrt(1 - sqrt(2)) + sqrt(3 + sqrt(2)) + 1)
+    assert sqrtdenest(e) == e
