@@ -26,10 +26,31 @@ from sympy.vector.orienters import (Orienter, AxisOrienter, BodyOrienter,
                                     SpaceOrienter, QuaternionOrienter)
 
 
+if TYPE_CHECKING:
+    from sympy.core.expr import Expr
+
+
 class CoordSys3D(Basic):
     """
     Represents a coordinate system in 3-D space.
     """
+
+    _name: str
+    _vector_names: list[str]
+    _variable_names: list[str]
+    _base_vectors: tuple[BaseVector, BaseVector, BaseVector]
+    _base_scalars: tuple[BaseScalar, BaseScalar, BaseScalar]
+    _transformation: Tuple | Str | Lambda
+    _transformation_lambda: Callable[[Expr, Expr, Expr], tuple[Expr, ...]] | Lambda
+    _transformation_from_parent_lambda: Callable[[Expr, Expr, Expr], tuple[Expr, ...] | MatrixBase] | None
+    _lame_coefficients: tuple[Expr, Expr, Expr]
+    _parent: CoordSys3D | None
+    _root: CoordSys3D
+    _parent_rotation_matrix: MatrixBase
+    _origin: sympy.vector.Point
+    _transformation_matrix_to_parent: MatrixBase
+    _is_cartesian: bool
+    _is_curvilinear: bool
 
     if TYPE_CHECKING:
         def __getattr__(self, name: str) -> Any: ...
@@ -358,24 +379,6 @@ class CoordSys3D(Basic):
         raise ValueError('Wrong set of parameters.'
                          'Type of coordinate system is defined')
 
-    def _calculate_inv_trans_equations(self):
-        """
-        Helper method for set_coordinate_type. It calculates inverse
-        transformation equations for given transformations equations.
-
-        """
-        x1, x2, x3 = symbols("x1, x2, x3", cls=Dummy, reals=True)
-        x, y, z = symbols("x, y, z", cls=Dummy)
-
-        equations = self._transformation(x1, x2, x3)
-
-        solved = solve([equations[0] - x,
-                        equations[1] - y,
-                        equations[2] - z], (x1, x2, x3), dict=True)[0]
-        solved = solved[x1], solved[x2], solved[x3]
-        self._transformation_from_parent_lambda = \
-            lambda x1, x2, x3: tuple(i.subs(list(zip((x, y, z), (x1, x2, x3)))) for i in solved)
-
     @staticmethod
     def _get_lame_coeff(curv_coord_name):
         """
@@ -432,7 +435,7 @@ class CoordSys3D(Basic):
         return simplify(self._parent_rotation_matrix**-1)
 
     @staticmethod
-    def _get_transformation_lambdas(curv_coord_name):
+    def _get_transformation_lambdas(curv_coord_name: str):
         """
         Store information about transformation equations for pre-defined
         coordinate systems.
@@ -499,6 +502,8 @@ class CoordSys3D(Basic):
         if self._parent is None:
             raise ValueError("no parent coordinate system, use "
                              "`transformation_from_parent_function()`")
+        if self._transformation_from_parent_lambda is None:
+            raise ValueError("inverse transformation is not available")
         return self._transformation_from_parent_lambda(
                             *self._parent.base_scalars())
 

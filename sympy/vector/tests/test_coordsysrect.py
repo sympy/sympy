@@ -403,10 +403,8 @@ def test_transformation_equations():
     # Cartesian with equation tuple:
     x, y, z = symbols('x y z')
     a = CoordSys3D('a', ((x, y, z), (x, y, z)))
-    a._calculate_inv_trans_equations()
     assert a.transformation_to_parent() == (a.x1, a.x2, a.x3)
     assert a.lame_coefficients() == (1, 1, 1)
-    assert a.transformation_from_parent_function()(x, y, z) == (x, y, z)
     r, theta, z = symbols("r theta z")
 
     # Cylindrical with equation tuple:
@@ -428,8 +426,6 @@ def test_transformation_equations():
     a = CoordSys3D('a', lambda x, y, z: (x, y, z))
     assert a.transformation_to_parent() == (a.x1, a.x2, a.x3)
     assert a.lame_coefficients() == (1, 1, 1)
-    a._calculate_inv_trans_equations()
-    assert a.transformation_from_parent_function()(x, y, z) == (x, y, z)
 
     # Spherical with `lambda`
     a = CoordSys3D('a', lambda r, theta, phi: (r*sin(theta)*cos(phi), r*sin(theta)*sin(phi), r*cos(theta)),
@@ -508,6 +504,13 @@ def test_issue_28559():
     simple_eq = f(R.a).diff(R.a)
     simple_result = simple_eq.simplify()
     assert simple_result == simple_eq
+
+
+def test_transformation_from_parent_unavailable():
+    root = CoordSys3D('A')
+    child = root.create_new('B', lambda x, y, z: (x, y, z))
+    raises(ValueError, lambda: root.transformation_from_parent())
+    raises(ValueError, lambda: child.transformation_from_parent())
 
 
 def test_cartesian_rotation_transformation_equations():
