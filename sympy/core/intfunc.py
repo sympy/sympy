@@ -163,7 +163,7 @@ def trailing(n):
     return bit_scan1(int(n))
 
 
-@lru_cache(1024)
+@lru_cache(1024, typed=True)
 def igcd(*args):
     """Computes nonnegative integer greatest common divisor.
 
