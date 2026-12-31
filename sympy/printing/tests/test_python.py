@@ -9,7 +9,7 @@ from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import sin
 from sympy.integrals.integrals import Integral
 from sympy.matrices.dense import Matrix
-from sympy.series.limits import limit
+from sympy.series.limits import (limit, Limit)
 
 from sympy.printing.python import python
 
@@ -191,6 +191,14 @@ def test_python_matrix():
 def test_python_limits():
     assert python(limit(x, x, oo)) == 'e = oo'
     assert python(limit(x**2, x, 0)) == 'e = 0'
+
+    f = Function('f')
+    for direction in ('+', '-', '+-'):
+        lim = Limit(f(x), x, 0, dir=direction)
+        assert python(lim) == (
+            "x = Symbol('x')\nf = Function('f')\n"
+            f"e = Limit(f(x), x, 0, dir={direction!r})"
+        )
 
 def test_issue_20762():
     # Make sure Python removes curly braces from subscripted variables

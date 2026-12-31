@@ -293,8 +293,8 @@ class StrPrinter(Printer):
         return expr.func.__name__ + "(%s)" % ", ".join(self._print(arg) for arg in args)
 
     def _print_Limit(self, expr):
-        e, z, z0, dir = expr.args
-        return "Limit(%s, %s, %s, dir='%s')" % tuple(map(self._print, (e, z, z0, dir)))
+        return "Limit(%s, dir=%r)" % (
+            self.stringify(expr.args[:3], ", "), str(expr.args[3]))
 
 
     def _print_list(self, expr):
