@@ -1337,7 +1337,7 @@ class ComplexRegion(Set):
         return self.sets._measure
 
     def _kind(self):
-        return self.args[0].kind
+        return self.sets.kind
 
     @classmethod
     def from_real(cls, sets):

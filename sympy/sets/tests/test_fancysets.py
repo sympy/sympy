@@ -12,7 +12,7 @@ from sympy.simplify.simplify import simplify
 from sympy.core.basic import Basic
 from sympy.core.containers import Tuple, TupleKind
 from sympy.core.function import Lambda
-from sympy.core.kind import NumberKind
+from sympy.core.kind import NumberKind, UndefinedKind
 from sympy.core.numbers import (I, Rational, oo, pi)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
@@ -1200,6 +1200,11 @@ def test_SetKind_fancySet():
     b = Interval(4, 6)
     c1 = ComplexRegion(a*b)
     assert c1.kind is SetKind(TupleKind(NumberKind, NumberKind))
+    assert S.Complexes.kind is SetKind(TupleKind(NumberKind, NumberKind))
+    assert Union(S.Complexes, FiniteSet(oo)).kind is SetKind(UndefinedKind)
+    assert ProductSet(S.Complexes, S.Reals).kind is SetKind(
+        TupleKind(TupleKind(NumberKind, NumberKind), NumberKind)
+    )
 
 
 def test_issue_9980():
