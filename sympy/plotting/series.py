@@ -8,7 +8,7 @@ from sympy.core.containers import Tuple
 from sympy.core.expr import Expr
 from sympy.core.function import arity
 from sympy.core.sorting import default_sort_key
-from sympy.core.symbol import Symbol
+from sympy.core.symbol import Dummy, Symbol
 from sympy.functions import atan2, zeta, frac, ceiling, floor, im
 from sympy.core.relational import (Equality, GreaterThan,
     LessThan, Relational, Ne, StrictGreaterThan, StrictLessThan)
@@ -50,6 +50,14 @@ class _BoundaryPrinter(IntervalMathPrinter):
         """Select the branches that require an equality without expanding to DNF."""
         if isinstance(expr, Equality):
             return expr
+        if isinstance(expr, (LessThan, GreaterThan)):
+            # On real plot axes a nonnegative difference constrained to be
+            # nonpositive can only vanish, e.g. (x - y)**2 <= 0.
+            diff = expr.lts - expr.gts
+            real_diff = diff.xreplace({s: Dummy(real=True) for s in diff.free_symbols})
+            if real_diff.is_nonnegative and not real_diff.is_zero:
+                return expr
+            return False
         if isinstance(expr, Or):
             return Or(*(self._equality_part(arg) for arg in expr.args))
         if isinstance(expr, And):
@@ -61,7 +69,6 @@ class _BoundaryPrinter(IntervalMathPrinter):
                     if (arg.gts, arg.lts) in bounds:
                         return expr
                     bounds.add((arg.lts, arg.gts))
-                    continue
                 part = self._equality_part(arg)
                 if part == arg:
                     return expr
@@ -2294,7 +2301,8 @@ class ImplicitSeries(BaseSeries):
         """
         import sympy.plotting.intervalmath.lib_interval as li
 
-        user_functions = {}
+        # Use intervalmath.Abs instead of Python's scalar abs.
+        user_functions = {'Abs': 'Abs'}
         settings = {
             'fully_qualified_modules': False, 'inline': True,
             'allow_unknown_functions': True,
@@ -2401,7 +2409,7 @@ class ImplicitSeries(BaseSeries):
             interval_list, plot_list_temp = refine_pixels(interval_list)
             plot_list.extend(plot_list_temp)
             k = k - 1
-        # Only inclusive comparisons may contribute undecided boundary pixels.
+        # Exclude undecided strict boundaries without dropping equality curves.
         if self.has_equality:
             for intervals in interval_list:
                 intervalx = intervals[0]

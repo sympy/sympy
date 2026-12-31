@@ -69,26 +69,17 @@ def test_implicit_equality_with_close_strict_bound():
         skip("numpy not installed.")
 
     x, y = symbols("x y")
-    series = ImplicitSeries(Eq(x, y) & (x < y + 1e-12),
-                            (x, -1, 1), (y, -1, 1), adaptive=True)
-    rectangles, mode = series.get_data()
-    assert mode == "fill"
-    for p in [-0.5, 0, 0.5]:
-        assert any(a.start <= p <= a.end and b.start <= p <= b.end
-                   for a, b in rectangles)
-
-
-def test_implicit_coincident_bounds():
-    if not np:
-        skip("numpy not installed.")
-
-    x, y = symbols("x y")
-    expr = (x <= y) & (x >= y) & (x < y + 1e-12)
-    series = ImplicitSeries(expr, (x, -1, 1), (y, -1, 1), adaptive=True)
-    rectangles, mode = series.get_data()
-    assert mode == "fill"
-    assert any(a.start <= 0.5 <= a.end and b.start <= 0.5 <= b.end
-               for a, b in rectangles)
+    for curve in (Eq(x, y), (x <= y) & (x >= y), (x - y)**2 <= 0,
+                  1 >= 1 + (x - y)**4, Abs(x - y) <= 0):
+        expr = curve & (x < y + 1e-12)
+        series = ImplicitSeries(expr, (x, -1, 1), (y, -1, 1), adaptive=True)
+        rectangles, mode = series.get_data()
+        assert mode == "fill"
+        for p in [-0.5, 0, 0.5]:
+            assert any(a.start <= p <= a.end and b.start <= p <= b.end
+                       for a, b in rectangles), curve
+        assert not any(a.start <= -0.5 <= a.end and b.start <= 0.5 <= b.end
+                       for a, b in rectangles)
 
 
 def test_implicit_xor_boundaries():
@@ -112,8 +103,9 @@ def test_implicit_nested_equality_boundaries():
         skip("numpy not installed.")
 
     x, y = symbols("x y")
-    for alternative in (Eq(x, -y), y >= 0):
-        expr = (Eq(x, y) | alternative) & (x < y + 1e-12)
+    for branch in (Eq(x, y) | Eq(x, -y), Eq(x, y) | (y >= 0),
+                   ((x - y)**2 <= 0) | (y >= 0)):
+        expr = branch & (x < y + 1e-12)
         series = ImplicitSeries(expr, (x, -1, 1), (y, -1, 1), adaptive=True)
         rectangles, mode = series.get_data()
         assert mode == "fill"
