@@ -85,6 +85,17 @@ def test_solve_poly_system():
                                      [x, y], strict=True))
 
 
+def test_solve_poly_system_biquadratic_strict():
+    # Substitution of x = y**2 gives the same quintic in both systems.
+    # Only the first system takes the biquadratic shortcut.
+    for g in (x**2*y - y - 1, y**5 - y - 1):
+        with raises(UnsolvableFactorError):
+            solve_poly_system([x - y**2, g], x, y, strict=True)
+
+    assert solve_poly_system([x**2 - 1, y - x], x, y, strict=True) == [
+        (-1, -1), (1, 1)]
+
+
 def test_solve_generic():
     NewOption = Options((x, y), {'domain': 'ZZ'})
     assert solve_generic([x**2 - 2*y**2, y**2 - y + 1], NewOption) == \
