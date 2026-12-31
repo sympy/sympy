@@ -360,3 +360,15 @@ def test_tensordiagonal():
 
     raises(ValueError, lambda: tensordiagonal([[1, 2, 3], [4, 5, 6]], [0, 1]))
     raises(ValueError, lambda: tensordiagonal(expr3.reshape(3, 3, 9), [1, 2]))
+
+    # Negative axes normalize cleanly; out-of-range or duplicate axes raise ValueError.
+    arr = Array(range(8), (2, 2, 2))
+    assert tensorcontraction(arr, (0, -1)) == tensorcontraction(arr, (0, 2))
+    assert tensordiagonal(arr, (0, -1)) == tensordiagonal(arr, (0, 2))
+    assert tensorcontraction(Array(range(4), (2, 2)), (-2, -1)) == 3
+    raises(ValueError, lambda: tensorcontraction(arr, (0, 3)))
+    raises(ValueError, lambda: tensorcontraction(arr, (0, -4)))
+    raises(ValueError, lambda: tensorcontraction(arr, (0, -3)))
+    raises(ValueError, lambda: tensordiagonal(arr, (0, 3)))
+    raises(ValueError, lambda: tensordiagonal(arr, (0, -4)))
+    raises(ValueError, lambda: tensordiagonal(arr, ()))

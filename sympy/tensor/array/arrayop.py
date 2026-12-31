@@ -5,8 +5,10 @@ from collections.abc import Iterable
 from sympy.core._print_helpers import Printable
 from sympy.core.containers import Tuple
 from sympy.core.function import diff
+from sympy.core.numbers import Integer
 from sympy.core.singleton import S
 from sympy.core.sympify import _sympify
+from sympy.external.gmpy import SYMPY_INTS
 
 from sympy.tensor.array.ndim_array import NDimArray
 from sympy.tensor.array.dense_ndim_array import DenseNDimArray, ImmutableDenseNDimArray
@@ -87,25 +89,47 @@ def tensorproduct(*args):
     return ImmutableDenseNDimArray(product_list, a.shape + b.shape)
 
 
+def _normalize_axes_groups(ndim, *axes_groups):
+    """Validate and normalize negative axis indices for contraction or diagonalization."""
+    normalized_groups = []
+    taken_dims = set()
+    for axes_group in axes_groups:
+        if not isinstance(axes_group, Iterable):
+            raise ValueError("collections of contraction/diagonal axes expected")
+        group = []
+        for d in axes_group:
+            if not isinstance(d, (SYMPY_INTS, Integer)):
+                raise TypeError("axis index must be an integer")
+            d = int(d)
+            if d < -ndim or d >= ndim:
+                raise ValueError("dimension index out of bounds")
+            if d < 0:
+                d += ndim
+            if d in taken_dims:
+                raise ValueError("dimension specified more than once")
+            taken_dims.add(d)
+            group.append(d)
+        if not group:
+            raise ValueError("collections of contraction/diagonal axes expected")
+        normalized_groups.append(tuple(group))
+    return tuple(normalized_groups)
+
+
 def _util_contraction_diagonal(array, *contraction_or_diagonal_axes):
     array = _arrayfy(array)
+
+    ndim = array.ndim
+    contraction_or_diagonal_axes = _normalize_axes_groups(ndim, *contraction_or_diagonal_axes)
 
     # Verify contraction_axes:
     taken_dims = set()
     for axes_group in contraction_or_diagonal_axes:
-        if not isinstance(axes_group, Iterable):
-            raise ValueError("collections of contraction/diagonal axes expected")
-
         dim = array.shape[axes_group[0]]
 
         for d in axes_group:
-            if d in taken_dims:
-                raise ValueError("dimension specified more than once")
             if dim != array.shape[d]:
                 raise ValueError("cannot contract or diagonalize between axes of different dimension")
             taken_dims.add(d)
-
-    ndim = array.ndim
 
     remaining_shape = [dim for i, dim in enumerate(array.shape) if i not in taken_dims]
     cum_shape = [0]*ndim
@@ -266,6 +290,8 @@ def tensordiagonal(array, *diagonal_axes):
     if isinstance(array, (_ArrayExpr, MatrixSymbol)):
         return _array_diagonal(array, *diagonal_axes)
 
+    array = _arrayfy(array)
+    diagonal_axes = _normalize_axes_groups(array.ndim, *diagonal_axes)
     ArrayDiagonal._validate(array, *diagonal_axes)
 
     array, remaining_indices, remaining_shape, diagonal_deltas = _util_contraction_diagonal(array, *diagonal_axes)

@@ -1040,8 +1040,8 @@ class ArrayDiagonal(_ArrayExpr):
         # dimensions:
         shape = get_shape(expr)
         for i in diagonal_indices:
-            if any(j >= len(shape) for j in i):
-                raise ValueError("index is larger than expression shape")
+            if any(j < 0 or j >= len(shape) for j in i):
+                raise ValueError("index out of range")
             if len({shape[j] for j in i}) != 1:
                 raise ValueError("diagonalizing indices of different dimensions")
             if not kwargs.get("allow_trivial_diags", False) and len(i) <= 1:
@@ -1348,6 +1348,8 @@ class ArrayContraction(_ArrayExpr):
 
         # Check that no contraction happens when the shape is mismatched:
         for i in contraction_indices:
+            if any(j < 0 or j >= len(shape) for j in i):
+                raise ValueError("index out of range")
             if len({shape[j] for j in i if shape[j] != -1}) != 1:
                 raise ValueError("contracting indices of different dimensions")
 

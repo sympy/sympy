@@ -116,34 +116,33 @@ class SparseNDimArray(NDimArray):
         return SparseMatrix(self.shape[0], self.shape[1], mat_sparse)
 
     def reshape(self, *newshape):
-        new_total_size = functools.reduce(lambda x,y: x*y, newshape)
+        new_total_size = functools.reduce(lambda x, y: x*y, newshape, 1)
         if new_total_size != self._loop_size:
-            raise ValueError("Invalid reshape parameters " + newshape)
+            raise ValueError(f"Expecting reshape size to {self._loop_size} but got prod({newshape}) = {new_total_size}")
 
         return type(self)(self._sparse_array, newshape)
+
+    @staticmethod
+    def _build_sparse_dict(flat_list):
+        sparse_array = {}
+        items = flat_list.items() if isinstance(flat_list, (dict, Dict)) else enumerate(flat_list)
+        for k, el in items:
+            el = _sympify(el)
+            if el != 0:
+                sparse_array[k] = el
+        return sparse_array
 
 class ImmutableSparseNDimArray(SparseNDimArray, ImmutableNDimArray): # type: ignore
 
     def __new__(cls, iterable=None, shape=None, **kwargs):
         shape, flat_list = cls._handle_ndarray_creation_inputs(iterable, shape, **kwargs)
         shape = Tuple(*map(_sympify, shape))
-        # A non-dict ``flat_list`` may be a one-shot iterator; materialize it so
-        # the length checks below (and the reuse further down) work.
         if not isinstance(flat_list, (dict, Dict)):
-            flat_list = list(flat_list)
+            flat_list = flatten(flat_list)
         cls._check_special_bounds(flat_list, shape)
-        loop_size = functools.reduce(lambda x,y: x*y, shape) if shape else len(flat_list)
+        loop_size = functools.reduce(lambda x, y: x*y, shape, 1)
 
-        # Sparse array:
-        if isinstance(flat_list, (dict, Dict)):
-            sparse_array = Dict(flat_list)
-        else:
-            sparse_array = {}
-            for i, el in enumerate(flatten(flat_list)):
-                if el != 0:
-                    sparse_array[i] = _sympify(el)
-
-        sparse_array = Dict(sparse_array)
+        sparse_array = Dict(cls._build_sparse_dict(flat_list))
 
         self = Basic.__new__(cls, sparse_array, shape, **kwargs)
         self._shape = shape
@@ -163,28 +162,17 @@ class ImmutableSparseNDimArray(SparseNDimArray, ImmutableNDimArray): # type: ign
 class MutableSparseNDimArray(MutableNDimArray, SparseNDimArray):
 
     def __new__(cls, iterable=None, shape=None, **kwargs):
+        is_uninitialized_copy = iterable is None and shape is None
         shape, flat_list = cls._handle_ndarray_creation_inputs(iterable, shape, **kwargs)
-        # A non-dict ``flat_list`` may be a one-shot iterator (e.g. from
-        # ``applyfunc``); materialize it so the length below and the reuse
-        # further down both work.
         if not isinstance(flat_list, (dict, Dict)):
-            flat_list = list(flat_list)
+            flat_list = flatten(flat_list)
+        if not is_uninitialized_copy:
+            cls._check_special_bounds(flat_list, shape)
         self = object.__new__(cls)
         self._shape = shape
         self._ndim = len(shape)
-        self._loop_size = functools.reduce(lambda x,y: x*y, shape) if shape else len(flat_list)
-
-        # Sparse array:
-        if isinstance(flat_list, (dict, Dict)):
-            self._sparse_array = dict(flat_list)
-            return self
-
-        self._sparse_array = {}
-
-        for i, el in enumerate(flatten(flat_list)):
-            if el != 0:
-                self._sparse_array[i] = _sympify(el)
-
+        self._loop_size = 0 if is_uninitialized_copy else functools.reduce(lambda x, y: x*y, shape, 1)
+        self._sparse_array = cls._build_sparse_dict(flat_list)
         return self
 
     def __setitem__(self, index, value):
@@ -200,21 +188,20 @@ class MutableSparseNDimArray(MutableNDimArray, SparseNDimArray):
         >>> a
         [[1, 0], [0, 1]]
         """
-        if isinstance(index, tuple) and any(isinstance(i, slice) for i in index):
-            value, eindices, slice_offsets = self._get_slice_data_for_array_assignment(index, value)
-            for i in eindices:
-                other_i = [ind - j for ind, j in zip(i, slice_offsets) if j is not None]
+        if isinstance(index, slice) or (isinstance(index, tuple) and any(isinstance(i, slice) for i in index)):
+            value, pairs = self._get_slice_data_for_array_assignment(index, value)
+            for i, other_i in pairs:
                 other_value = value[other_i]
                 complete_index = self._parse_index(i)
                 if other_value != 0:
                     self._sparse_array[complete_index] = other_value
-                elif complete_index in self._sparse_array:
-                    self._sparse_array.pop(complete_index)
+                else:
+                    self._sparse_array.pop(complete_index, None)
         else:
             index = self._parse_index(index)
             value = _sympify(value)
-            if value == 0 and index in self._sparse_array:
-                self._sparse_array.pop(index)
+            if value == 0:
+                self._sparse_array.pop(index, None)
             else:
                 self._sparse_array[index] = value
 

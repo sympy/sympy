@@ -376,3 +376,44 @@ def test_diff():
     assert sd == MutableSparseNDimArray([x, y, x*z, x*y*z], (2, 2))
     assert sd.diff(x) == MutableSparseNDimArray([[1, 0], [z, y*z]])
     assert diff(sd, x) == MutableSparseNDimArray([[1, 0], [z, y*z]])
+
+
+def test_mutable_slice_assignment_and_sparse_zero_cleanup():
+    from sympy import Rational, S
+    for cls in (MutableDenseNDimArray, MutableSparseNDimArray):
+        arr = cls(range(6), (2, 3))
+        arr[0, 0:3:2] = [100, 200]
+        assert arr.tolist() == [[100, 1, 200], [3, 4, 5]]
+        arr[1, 1:1] = []
+        assert arr.tolist() == [[100, 1, 200], [3, 4, 5]]
+        arr[1, ::-1] = [10, 20, 30]
+        assert arr[1, ::-1].tolist() == [10, 20, 30]
+        arr[-1] = 99
+        assert arr[1, 2] == 99
+
+        vec = cls([1, 2, 3, 4])
+        vec[0:4:2] = [8, 9]
+        assert vec.tolist() == [8, 2, 9, 4]
+        self_vec = cls([0, 2, 3])
+        self_vec[::-1] = self_vec
+        assert self_vec.tolist() == [3, 2, 0]
+        self_mat = cls([[0, 2], [3, 4]])
+        self_mat[::-1, ::-1] = self_mat
+        assert self_mat.tolist() == [[4, 3], [2, 0]]
+        raises(ValueError, lambda vec=vec: vec.__setitem__(slice(0, 2), [1, 2, 3]))
+        raises(ValueError, lambda cls=cls: cls([], (0,)).__setitem__(-1, 5))
+
+    # MutableDenseNDimArray sympifies elements and MutableSparseNDimArray strips zeros.
+    md = MutableDenseNDimArray([[1, 2], [3, 4]])
+    assert md[0, 0] / 2 == Rational(1, 2)
+    assert md.free_symbols == set()
+    assert md.kind is not None
+    assert MutableDenseNDimArray.zeros(2, 2)[0, 0] is S.Zero
+
+    ms = MutableSparseNDimArray({0: 0, 2: 3}, (2, 2))
+    assert ms._sparse_array == {2: 3}
+    ms[0, 1] = 0
+    ms[1, 0] = 0
+    assert ms._sparse_array == {}
+    assert -1 not in ms._sparse_array
+    assert MutableSparseNDimArray.zeros() == MutableSparseNDimArray(0)
