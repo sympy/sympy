@@ -1134,6 +1134,14 @@ def test_power():
     assert A**S.Half == Matrix ([[S.Half, S.Half], [3*S.Half, 3*S.Half]])
 
 
+def test_pow_jordan_negative_exponent():
+    M = Matrix([[1, 2], [3, 4]])
+
+    assert M.pow(-1, method='jordan').applyfunc(lambda e: e.simplify()) == M.inv()
+    assert M.pow(-2, method='jordan').applyfunc(lambda e: e.simplify()) == M.inv()**2
+    assert M.pow(2, method='jordan').applyfunc(lambda e: e.simplify()) == M**2
+
+
 def test_issue_17247_expression_blowup_1():
     M = Matrix([[1+x, 1-x], [1-x, 1+x]])
     with dotprodsimp(True):

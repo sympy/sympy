@@ -3226,7 +3226,6 @@ class MatrixBase(Printable):
         if self.rows != self.cols:
             raise NonSquareMatrixError()
         a = self
-        jordan_pow = getattr(a, '_matrix_pow_by_jordan_blocks', None)
         exp = sympify(exp)
 
         if exp.is_zero:
@@ -3244,6 +3243,7 @@ class MatrixBase(Printable):
             if exp < 0:
                 exp = -exp
                 a = a.inv()
+        jordan_pow = getattr(a, '_matrix_pow_by_jordan_blocks', None)
         # When certain conditions are met,
         # Jordan block algorithm is faster than
         # computation by recursion.
