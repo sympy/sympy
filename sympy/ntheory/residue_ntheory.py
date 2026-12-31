@@ -714,7 +714,7 @@ def _sqrt_mod1(a, p, n):
     return (x for rx in res for x in range(rx*p**m, pn, p**(n - m)))
 
 
-def is_quad_residue(a, p):
+def is_quad_residue(a: SupportsIndex, p: SupportsIndex) -> bool:
     """
     Returns True if ``a`` (mod ``p``) is in the set of squares mod ``p``,
     i.e a % p in set([i**2 % p for i in range(p)]).
@@ -782,7 +782,7 @@ def is_quad_residue(a, p):
             r = bit_scan1(a_)
             if r % 2 or (a_ >> r) & 6:
                 return False
-        p >>= t
+        p = int(p >> t)
         a %= p
         if a < 2 or p < 3:
             return True
@@ -799,8 +799,8 @@ def is_quad_residue(a, p):
             a_ = a % px**ex
             if a_ == 0:
                 continue
-            a_, r = remove(a_, px)
-            if r % 2 or jacobi(a_, px) != 1:
+            a_rem, multiplicity = remove(a_, px)
+            if multiplicity % 2 or jacobi(a_rem, px) != 1:
                 return False
     return True
 
