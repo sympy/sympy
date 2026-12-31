@@ -3003,19 +3003,57 @@ def kbins(l, k, ordered=None):
             for perm in permutations(p):
                 yield list(perm)
     elif ordered == 1:
+        def _fill_bins(size_groups, gi, mult_left, prev):
+            if gi == len(size_groups):
+                yield []
+                return
+            size = size_groups[gi][0]
+            if mult_left > 1:
+                next_gi, next_mult, pass_prev = gi, mult_left - 1, True
+            elif gi + 1 < len(size_groups):
+                next_gi, next_mult, pass_prev = gi + 1, size_groups[gi + 1][1], False
+            else:
+                next_gi, next_mult, pass_prev = gi + 1, 0, False
+            cur = [0]*size
+
+            def _fill_slot(pos, tight):
+                if pos == size:
+                    nxt_prev = cur if pass_prev else None
+                    for rest in _fill_bins(size_groups, next_gi, next_mult, nxt_prev):
+                        yield [[elements[i] for i in cur]] + rest
+                    return
+                start = prev[pos] if tight else 0
+                if pos == 0 and mult_left > 1:
+                    avail = sum(counts[start:])
+                for r in range(start, len(counts)):
+                    if counts[r]:
+                        if pos == 0 and mult_left > 1:
+                            if avail < mult_left:
+                                break
+                            avail -= counts[r]
+                        counts[r] -= 1
+                        cur[pos] = r
+                        yield from _fill_slot(pos + 1, tight and r == prev[pos])
+                        counts[r] += 1
+
+            yield from _fill_slot(0, prev is not None)
+
+        elements = None
+        counts = None
         for kgot, p in partitions(len(l), k, size=True):
             if kgot != k:
                 continue
-            for li in multiset_permutations(l):
-                rv = []
-                i = j = 0
-                li = list(li)
-                for size, multiplicity in sorted(p.items()):
-                    for m in range(multiplicity):
-                        j = i + size
-                        rv.append(li[i: j])
-                        i = j
-                yield rv
+            if elements is None:
+                from sympy.core.sorting import ordered as _ordered
+                elements = []
+                counts = []
+                for item, count in group(list(_ordered(l)), multiple=False):
+                    elements.append(item)
+                    counts.append(count)
+            size_groups = sorted(p.items())
+            yield from _fill_bins(
+                size_groups, 0, size_groups[0][1] if size_groups else 0, None
+            )
     else:
         raise ValueError(
             'ordered must be one of 00, 01, 10 or 11, not %s' % ordered)
