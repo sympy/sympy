@@ -2625,7 +2625,7 @@ def _find_DN(var, coeff):
     v = (A*Matrix([X, Y]) + B)[1]
     eq = x**2*coeff[x**2] + x*y*coeff[x*y] + y**2*coeff[y**2] + x*coeff[x] + y*coeff[y] + coeff[1]
 
-    simplified = _mexpand(eq.subs(zip((x, y), (u, v))))
+    simplified = _mexpand(eq.subs(zip((x, y), (u, v)), simultaneous=True))
 
     coeff = simplified.as_coefficients_dict()
 
