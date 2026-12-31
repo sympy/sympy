@@ -64,6 +64,34 @@ def test_implicit_mixed_boundaries():
     assert covered((x > 0) & Eq(x, 2), [0, 2]) == [False, True]
 
 
+def test_implicit_equality_with_close_strict_bound():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("x y")
+    series = ImplicitSeries(Eq(x, y) & (x < y + 1e-12),
+                            (x, -1, 1), (y, -1, 1), adaptive=True)
+    rectangles, mode = series.get_data()
+    assert mode == "fill"
+    for p in [-0.5, 0, 0.5]:
+        assert any(a.start <= p <= a.end and b.start <= p <= b.end
+                   for a, b in rectangles)
+
+
+def test_implicit_boundary_symbol_name():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("_strict y")
+    series = ImplicitSeries((x < 0) & (y <= 0),
+                            (x, -1, 1), (y, -1, 1), adaptive=True)
+    rectangles, mode = series.get_data()
+    assert mode == "fill"
+    assert rectangles
+    assert all(a.end <= 0 for a, _ in rectangles)
+    assert any(b.start <= 0 <= b.end for _, b in rectangles)
+
+
 def test_detect_poles():
     if not np:
         skip("numpy not installed.")

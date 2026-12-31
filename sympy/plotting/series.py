@@ -24,7 +24,6 @@ from sympy.simplify.simplify import nsimplify
 from sympy.utilities.exceptions import sympy_deprecation_warning
 from sympy.utilities.lambdify import lambdify
 from .intervalmath import interval
-from .intervalmath.interval_membership import intervalMembership
 import warnings
 
 
@@ -47,10 +46,17 @@ class IntervalMathPrinter(PythonCodePrinter):
 class _BoundaryPrinter(IntervalMathPrinter):
     """Resolve strict comparisons before combining the final pixel conditions."""
 
+    def _print_And(self, expr):
+        # A strict bound may hold along a curve without holding everywhere
+        # in the pixel containing it. Keep the interval result for this branch.
+        if any(isinstance(arg, Equality) for arg in expr.args):
+            return IntervalMathPrinter(self._settings).doprint(expr)
+        return super()._print_And(expr)
+
     def _print_Relational(self, expr):
         comparison = super()._print_Relational(expr)
         if isinstance(expr, (Ne, StrictLessThan, StrictGreaterThan)):
-            return f"_strict({comparison})"
+            return f"({comparison})._as_strict()"
         return comparison
 
 
@@ -2274,11 +2280,8 @@ class ImplicitSeries(BaseSeries):
                         printer=IntervalMathPrinter(settings))
         boundary = func
         if self.has_equality and self.expr.has(Ne, StrictLessThan, StrictGreaterThan):
-            def _strict(result):
-                return intervalMembership(result[0] is True, result[1])
-
-            boundary = lambdify(variables, self.expr, modules=[{'_strict': _strict}, d],
-                                printer=_BoundaryPrinter(settings), dummify=True)
+            boundary = lambdify(variables, self.expr, modules=[d],
+                                printer=_BoundaryPrinter(settings))
         data = None
 
         try:
