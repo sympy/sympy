@@ -6,7 +6,7 @@ from sympy.core.add import Add
 from sympy.core.containers import Tuple
 from sympy.core.function import Function
 from sympy.core.mul import Mul
-from sympy.core.numbers import Number, Rational
+from sympy.core.numbers import Float, Number, Rational
 from sympy.core.power import Pow
 from sympy.core.sorting import default_sort_key
 from sympy.core.symbol import Symbol
@@ -35,6 +35,8 @@ class PrettyPrinter(Printer):
     _default_settings = {
         "order": None,
         "full_prec": "auto",
+        "min": None,
+        "max": None,
         "use_unicode": None,
         "wrap_line": True,
         "num_columns": None,
@@ -85,13 +87,19 @@ class PrettyPrinter(Printer):
     def _print_MatrixSymbol(self, e):
         return self._print_Symbol(e, self._settings['mat_symbol_style'] == "bold")
 
+    def _print_float(self, e):
+        if e == 0 or (self._settings["min"] is None and self._settings["max"] is None):
+            return self.emptyPrinter(e)
+        return self._print(Float(str(e), ''))
+
     def _print_Float(self, e):
         # we will use StrPrinter's Float printer, but we need to handle the
         # full_prec ourselves, according to the self._print_level
         full_prec = self._settings["full_prec"]
         if full_prec == "auto":
             full_prec = self._print_level == 1
-        return prettyForm(sstr(e, full_prec=full_prec))
+        return prettyForm(sstr(e, full_prec=full_prec,
+                               min=self._settings["min"], max=self._settings["max"]))
 
     def _print_Cross(self, e):
         vec1 = e._expr1
@@ -3003,6 +3011,11 @@ def pretty_print(expr, **kwargs):
 
     full_prec : bool or string, optional (default="auto")
         Use full precision.
+
+    min, max : int or None, optional (default=None)
+        Lower and upper bounds on the exponent for fixed-point display of
+        floating-point numbers. At or beyond either bound, use scientific
+        notation. Leave a bound unset to use its default.
 
     order : bool or string, optional (default=None)
         Set to 'none' for long expressions if slow; default is None.
