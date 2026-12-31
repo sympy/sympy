@@ -5148,17 +5148,18 @@ def total_degree(f, *gens):
     """
 
     p = sympify(f)
-    if p.is_Poly:
-        p = p.as_expr()
-    if p.is_Number:
-        rv = 0
+    if p.is_Poly and not gens:
+        rv = p.total_degree()
     else:
-        if f.is_Poly:
-            gens = gens or f.gens
-        rv = Poly(p, gens).total_degree()
+        if p.is_Poly:
+            p = p.as_expr()
 
-    return Integer(rv)
+        if p.is_Number:
+            rv = 0
+        else:
+            rv = Poly(p, gens).total_degree()
 
+    return rv if rv is S.NegativeInfinity else Integer(rv)
 
 @public
 def degree_list(f, *gens, **args):

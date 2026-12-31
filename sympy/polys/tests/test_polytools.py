@@ -92,7 +92,6 @@ from sympy.testing.pytest import (
 
 from sympy.abc import a, b, c, d, p, q, t, w, x, y, z, s
 
-
 def _epsilon_eq(a, b):
     for u, v in zip(a, b):
         if abs(u - v) > 1e-10:
@@ -1424,6 +1423,7 @@ def test_Poly_total_degree():
     assert Poly(x**2 + z**3).total_degree() == 3
     assert Poly(x*y*z + z**4).total_degree() == 4
     assert Poly(x**3 + x + 1).total_degree() == 3
+    assert Poly(0, x, y).total_degree() == S.NegativeInfinity
 
     assert total_degree(x*y + z**3) == 3
     assert total_degree(x*y + z**3, x, y) == 2
@@ -1432,6 +1432,10 @@ def test_Poly_total_degree():
     assert total_degree(Poly(y**2 + x**3 + z**4, x)) == 3
     assert total_degree(Poly(y**2 + x**3 + z**4, x), z) == 4
     assert total_degree(Poly(x**9 + x*z*y + x**3*z**2 + z**7,x), z) == 7
+    assert total_degree(Poly(0, x, y)) == S.NegativeInfinity
+    assert total_degree((x + y)**2 - x**2 - 2*x*y - y**2, x, y) == S.NegativeInfinity
+    assert total_degree(0) == 0
+    assert total_degree(Poly(0, x, y), x) == 0
 
 def test_Poly_homogenize():
     assert Poly(x**2+y).homogenize(z) == Poly(x**2+y*z)
