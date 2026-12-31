@@ -249,7 +249,7 @@ def find_unit(quantity, unit_system="SI"):
     rv = []
     if isinstance(quantity, str):
         rv = [i for i in dir(u) if quantity in i and isinstance(getattr(u, i), Quantity)]
-        dim = getattr(u, quantity)
+        dim = getattr(u, quantity,None)
         if isinstance(dim, Dimension):
             rv.extend(find_unit(dim))
     else:
