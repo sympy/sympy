@@ -302,8 +302,8 @@ def _implicit_application(tokens: list[TOKEN | AppliedFunction], local_dict: DIC
             if skip:
                 skip -= 1
                 continue
-            result.append((OP, ')'))
-            appendParen -= 1
+            result.extend([(OP, ')')] * appendParen)
+            appendParen = 0
 
     if tokens:
         result.append(tokens[-1])
