@@ -995,8 +995,8 @@ class LinearEntity(GeometrySet):
                 # projected is a set of size 1, so unpack it in `a`
                 a, = projected
                 return a
-            # order args so projection is in the same direction as self
-            if self.direction.dot(projected.direction) < 0:
+            # order non-ray args so projection is in the same direction as self
+            if not isinstance(projected, Ray) and self.direction.dot(projected.direction) < 0:
                 p1, p2 = projected.args
                 projected = projected.func(p2, p1)
             return projected

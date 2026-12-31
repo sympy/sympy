@@ -809,6 +809,26 @@ def test_projection():
     assert l2.projection(Point3D(5, 5, 0)) == Point3D(5, 0)
     assert l2.projection(Line3D(Point3D(0, 1, 0), Point3D(1, 1, 0))).equals(l2)
 
+    line = Line(Point(0, 0), Point(1, 0))
+    ray = Ray(Point(2, 1), Point(1, 1))
+    reversed_line = Line(Point(1, 0), Point(0, 0))
+    expected = Ray(Point(2, 0), Point(1, 0))
+    assert line.projection(ray) == expected
+    assert reversed_line.projection(ray) == expected
+    assert line.projection(ray).contains(Point(-1, 0))
+    assert not line.projection(ray).contains(Point(3, 0))
+    assert line.projection(Ray(Point(1, 2), Point(1, 3))) == Point(1, 0)
+
+    line3d = Line3D(Point3D(0, 0, 0), Point3D(1, 0, 0))
+    ray3d = Ray3D(Point3D(2, 1, 0), Point3D(1, 1, 0))
+    reversed_line3d = Line3D(Point3D(1, 0, 0), Point3D(0, 0, 0))
+    expected3d = Ray3D(Point3D(2, 0, 0), Point3D(1, 0, 0))
+    assert line3d.projection(ray3d) == expected3d
+    assert reversed_line3d.projection(ray3d) == expected3d
+    assert line3d.projection(ray3d).contains(Point3D(-1, 0, 0))
+    assert not line3d.projection(ray3d).contains(Point3D(3, 0, 0))
+    assert line3d.projection(Ray3D(Point3D(1, 2, 0), Point3D(1, 3, 0))) == Point3D(1, 0, 0)
+
 
 def test_perpendicular_line():
     # 3d - requires a particular orthogonal to be selected
