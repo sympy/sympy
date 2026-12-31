@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from sympy.core.numbers import (I, Rational, pi)
+from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.sorting import ordered
 from sympy.core.symbol import (Symbol, Wild, symbols)
@@ -245,6 +246,66 @@ def test_roots_quartic():
     for rep in reps:
         sol = roots_quartic(Poly(eq.subs(rep), x))
         assert all(verify_numerically(w.subs(rep) - s, 0) for w, s in zip(ans, sol))
+
+
+def test_issue_13486():
+    def check(eq, sol, rep):
+        poly = Poly(eq.subs(rep), x)
+        direct = [i.n(30) for i in roots_quartic(poly)]
+        assert len(sol) == len(direct) == 4
+        for s in sol:
+            s = s.subs(rep).n(30)
+            assert abs(poly.eval(s).n(30)) < 1e-20
+            nearest = min(direct, key=lambda i: abs(i - s))
+            assert abs(nearest - s) < 1e-20
+            direct.remove(nearest)
+
+    eq = a*x**4 + b*x**3 + c*x**2 + d*x + e
+    sol = roots_quartic(Poly(eq, x))
+    check(eq, sol, {a: 1, b: 2, c: -1, d: -2, e: -3})
+
+    # a*(X**4 + E*X**2 + F*X + G) where X = x + h and P = -E**2/12 - G
+    for E, F, G in [
+            (-6, 0, -3),  # F == 0, P == 0
+            (6, 0, -3),
+            (-5, 0, 4),  # F == 0, P != 0
+            (2, 0, 5),
+            (-4, 0, 0),  # F == 0, G == 0
+            (4, 0, 0),
+            (0, 0, 0),
+            (0, 8, 0),  # F != 0, G == 0, P == 0
+            (0, -8, 0),
+            (3, 2, 0),  # F != 0, G == 0, P != 0
+            (-3, -2, 0),
+            (-6, 1, -3),  # F != 0, G != 0, P == 0
+            (1, 2, 3),  # F != 0, G != 0, P != 0
+            (-7, -5, 1)]:
+        for lead, h in [(1, 0), (-3, S.Half)]:
+            X = x + h
+            coeffs = Poly(lead*(X**4 + E*X**2 + F*X + G), x).all_coeffs()
+            check(eq, sol, dict(zip((a, b, c, d, e), coeffs)))
+
+    # x = 0 is a root
+    check(eq, sol, {a: 1, b: 2, c: 3, d: 4, e: 0})
+    # quasisymmetric: (d/b)**2 == a*e
+    check(eq, sol, {a: 1, b: 2, c: 3, d: 4, e: 4})
+
+    # only conditions that cannot be resolved should appear
+    def conditions(eq):
+        return {tuple(cond for _, cond in s.args) if s.is_Piecewise else ()
+            for s in roots_quartic(Poly(eq, x))}
+
+    nz = Symbol('nz', nonzero=True)
+    assert conditions(x**4 + y*x**2 + z*x + t) == {
+        (Eq(z, 0), Eq(t + y**2/12, 0), True)}
+    assert conditions(x**4 + y*x**2 + nz*x + t) == {
+        (Eq(t + y**2/12, 0), True)}
+    assert conditions(x**4 - 6*x**2 + y*x - 3) == {(Eq(y, 0), True)}
+    assert conditions(x**4 + x**2 + y*x + 1) == {(Eq(y, 0), True)}
+    assert conditions(x**4 - 6*x**2 + nz*x - 3) == {()}
+    assert conditions(x**4 + x**2 + nz*x + 1) == {()}
+    assert conditions(x**4 + y*x**2 + t) == {()}
+    assert conditions(x**4 + x**2 + x + 1) == {()}
 
 
 def test_issue_21287():

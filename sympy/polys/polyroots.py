@@ -273,6 +273,11 @@ def roots_quartic(f):
         a) `p == 0`
         b) `p != 0`
 
+    If it cannot be determined whether `f` or `p` is zero then the roots are
+    returned as Piecewise expressions which are conditional on those values.
+    The case of `g == 0` does not need a condition since the general solution
+    only fails when `f == 0`.
+
     Examples
     ========
 
@@ -321,10 +326,13 @@ def roots_quartic(f):
         aon4 = a/4
         g = _mexpand(d - aon4*(a*(3*a2/64 - b/4) + c))
 
-        if f.is_zero:
+        def _biquadratic():
             y1, y2 = [sqrt(tmp) for tmp in
                       roots([1, e, g], multiple=True)]
             return [tmp - aon4 for tmp in [-y1, -y2, y1, y2]]
+
+        if f.is_zero:
+            return _biquadratic()
         if g.is_zero:
             y = [S.Zero] + roots([1, 0, e, f], multiple=True)
             return [tmp - aon4 for tmp in y]
@@ -350,27 +358,34 @@ def roots_quartic(f):
                 return ans
 
             # whether a Piecewise is returned or not
-            # depends on knowing p, so try to put
-            # in a simple form
+            # depends on knowing f and p, so try to
+            # put p in a simple form (f already is)
             p = _mexpand(p)
 
+            cases = []
+
+            # w in _ans can only be 0 if f == 0 since the resolvent
+            # cubic that y satisfies is -f**2/8 when y = -e/2
+            if not fuzzy_not(f.is_zero):
+                cases.append((_biquadratic(), Eq(f, 0)))
 
             # p == 0 case
             y1 = e*Rational(-5, 6) - q**TH
             if p.is_zero:
-                return _ans(y1)
-
-            # if p != 0 then u below is not 0
-            root = sqrt(q**2/4 + p**3/27)
-            r = -q/2 + root  # or -q/2 - root
-            u = r**TH  # primary root of solve(x**3 - r, x)
-            y2 = e*Rational(-5, 6) + u - p/u/3
-            if fuzzy_not(p.is_zero):
-                return _ans(y2)
+                cases.append((_ans(y1), True))
+            else:
+                if not fuzzy_not(p.is_zero):
+                    cases.append((_ans(y1), Eq(p, 0)))
+                # if p != 0 then u below is not 0
+                root = sqrt(q**2/4 + p**3/27)
+                r = -q/2 + root  # or -q/2 - root
+                u = r**TH  # primary root of solve(x**3 - r, x)
+                y2 = e*Rational(-5, 6) + u - p/u/3
+                cases.append((_ans(y2), True))
 
             # sort it out once they know the values of the coefficients
-            return [Piecewise((a1, Eq(p, 0)), (a2, True))
-                    for a1, a2 in zip(_ans(y1), _ans(y2))]
+            return [Piecewise(*[(ans[i], cond) for ans, cond in cases])
+                    for i in range(4)]
 
 
 def roots_binomial(f: Poly) -> list[Expr]:
