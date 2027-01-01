@@ -150,3 +150,11 @@ def test_issue_17997():
     p = Curve([2*s, s**2], (s, 0, 2))
     assert c(2) == Point(2, 4)
     assert p(1) == Point(2, 1)
+
+
+def test_curve_orientation():
+    t = Symbol('t')
+    assert Curve((t, t), (t, 1, 0)).length == sqrt(2)
+    c = Curve((t, t**2), (t, 0, 1))
+    assert c.reflect(Line((0, 0), (1, 1))) == Curve((t**2, t), c.limits)
+    assert c.reflect(Line((0, 1), (1, 1))) == Curve((t, 2 - t**2), c.limits)

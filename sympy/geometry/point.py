@@ -849,7 +849,8 @@ class Point(GeometryEntity):
         s, p = Point._normalize_dimension(self, Point(p))
         if self.is_zero and p.is_zero:
             raise ValueError("Cannot project to the zero vector.")
-        return Add(*((abs(a - b)/(abs(a) + abs(b))) for a, b in zip(s, p)))
+        return Add(*(abs(a - b)/(abs(a) + abs(b)) for a, b in zip(s, p)
+                     if not (a.is_zero and b.is_zero)))
 
     @property
     def unit(self):

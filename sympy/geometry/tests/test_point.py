@@ -63,6 +63,7 @@ def test_point():
     assert Point.taxicab_distance(p4, p3) == 2
 
     assert Point.canberra_distance(p4, p5) == 1
+    assert Point(0, 1).canberra_distance(Point(0, 2)) == Rational(1, 3)
     raises(ValueError, lambda: Point.canberra_distance(p3, p3))
 
     p1_1 = Point(x1, x1)

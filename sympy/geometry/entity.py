@@ -274,7 +274,8 @@ class GeometryEntity(Basic, EvalfMixin):
         if isinstance(o, Point):
             return self.encloses_point(o)
         elif isinstance(o, Segment):
-            return all(self.encloses_point(x) for x in o.points)
+            return (all(self.encloses_point(x) for x in o.points) and
+                    (not isinstance(self, Polygon) or self.is_convex() or not self.intersection(o)))
         elif isinstance(o, (Ray, Line)):
             return False
         elif isinstance(o, Ellipse):
@@ -286,7 +287,8 @@ class GeometryEntity(Basic, EvalfMixin):
             if isinstance(o, RegularPolygon):
                 if not self.encloses_point(o.center):
                     return False
-            return all(self.encloses_point(v) for v in o.vertices)
+            return (all(self.encloses_point(v) for v in o.vertices) and
+                    (not isinstance(self, Polygon) or self.is_convex() or not self.intersection(o)))
         raise NotImplementedError()
 
     def equals(self, o):
@@ -365,8 +367,9 @@ class GeometryEntity(Basic, EvalfMixin):
         """
         from sympy.geometry.point import Point
 
+        from sympy.geometry.line import Line
         g = self
-        l = line
+        l = Line(line)
         o = Point(0, 0)
         if l.slope.is_zero:
             v = l.args[0].y
@@ -391,7 +394,10 @@ class GeometryEntity(Basic, EvalfMixin):
             xf = xf.translate(y=-d).rotate(-a, o).scale(y=-1
                 ).rotate(a, o).translate(y=d)
             # replace every point using that transform
-            reps = [(p, xf.xreplace({x: p.x, y: p.y})) for p in g.atoms(Point)]
+            reps = []
+            for p in g.atoms(Point):
+                q = xf.xreplace({x: p.x, y: p.y})
+                reps.append((p, Point(*q.args, *p.args[2:])))
         return g.xreplace(dict(reps))
 
     def rotate(self, angle, pt=None):
@@ -415,6 +421,8 @@ class GeometryEntity(Basic, EvalfMixin):
         Triangle(Point2D(0, 1), Point2D(-sqrt(3)/2, -1/2), Point2D(sqrt(3)/2, -1/2))
 
         """
+        if self.ambient_dimension != 2:
+            raise NotImplementedError("Rotation requires a two-dimensional entity")
         newargs = []
         for a in self.args:
             if isinstance(a, GeometryEntity):
@@ -474,6 +482,9 @@ class GeometryEntity(Basic, EvalfMixin):
         Triangle(Point2D(3, 2), Point2D(3/2, sqrt(3)/2 + 2), Point2D(3/2, 2 - sqrt(3)/2))
 
         """
+        from sympy.geometry.point import Point
+        if isinstance(self, Point):
+            raise NotImplementedError("Translation requires a 2D or 3D point")
         newargs = []
         for a in self.args:
             if isinstance(a, GeometryEntity):
@@ -504,10 +515,21 @@ class GeometryEntity(Basic, EvalfMixin):
             other = Point(other, dim=self.ambient_dimension)
         if not isinstance(other, Point):
             raise ValueError("other must be a point")
+        from sympy.geometry.curve import Curve
+        from sympy.geometry.line import Ray, Segment
+
         sol = solve(self.arbitrary_point(T) - other, T, dict=True)
-        if not sol:
-            raise ValueError("Given point is not on %s" % func_name(self))
-        return {t: sol[0][T]}
+        for solution in sol:
+            value = solution[T]
+            if isinstance(self, (Ray, Segment)):
+                if value.is_negative or (isinstance(self, Segment) and (value - 1).is_positive):
+                    continue
+            elif isinstance(self, Curve):
+                _, a, b = self.limits
+                if ((value - a)*(value - b)).is_positive:
+                    continue
+            return {t: value}
+        raise ValueError("Given point is not on %s" % func_name(self))
 
 
 class GeometrySet(GeometryEntity, Set):

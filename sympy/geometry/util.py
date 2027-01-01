@@ -675,6 +675,8 @@ def idiff(eq, y, x, n=1):
         deq = eq.diff(x)
         b = deq.xreplace({dydx: S.Zero})
         a = (deq - b).xreplace({dydx: S.One})
+        if a.is_zero:
+            raise ValueError("The equation does not determine the requested derivative")
         yp = factor_terms(expand_mul(cancel((-b/a).subs(derivs)), deep=False))
         if i == n - 1:
             return yp.subs([(v, k) for k, v in f.items()])

@@ -706,6 +706,14 @@ class Plane(GeometryEntity):
             p3 = p1 + Point3D(*self.normal_vector)  # case 4
         return Plane(p1, p2, p3)
 
+    def reflect(self, line):
+        """Reflection of a plane in a two-dimensional line is undefined."""
+        raise NotImplementedError("A plane requires a three-dimensional reflection")
+
+    def scale(self, x=1, y=1, pt=None):
+        """Scaling a plane is not implemented."""
+        raise NotImplementedError("Scaling a plane is not implemented")
+
     def projection_line(self, line):
         """Project the given line onto the plane through the normal plane
         containing the line.

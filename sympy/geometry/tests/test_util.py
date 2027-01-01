@@ -19,6 +19,7 @@ def test_idiff():
     x = Symbol('x', real=True)
     y = Symbol('y', real=True)
     t = Symbol('t', real=True)
+    raises(ValueError, lambda: idiff(x**2 - 1, y, x))
     f = Function('f')
     g = Function('g')
     # the use of idiff in ellipse also provides coverage
