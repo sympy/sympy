@@ -1944,6 +1944,9 @@ def is_eq(lhs: Basic, rhs: Basic, assumptions=None) -> bool | None:
                 eq_imag = is_eq(I * Add(*lhs_ri['imag']), I * Add(*rhs_ri['imag']), assumptions)
                 return fuzzy_and(map(fuzzy_bool, [eq_real, eq_imag]))
 
+        if not fuzzy_and([_lhs.is_infinite, _rhs.is_infinite]):
+            return None
+
         from sympy.functions.elementary.complexes import arg
         # Compare e.g. zoo with 1+I*oo by comparing args
         arglhs = arg(lhs)
