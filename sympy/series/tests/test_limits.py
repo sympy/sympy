@@ -699,6 +699,24 @@ def test_issue_7391_8166():
     assert limit(x*f(x)**2/(x**2 + f(x)**4), x, 0) == Limit(x*f(x)**2/(x**2 + f(x)**4), x, 0, dir='+')
 
 
+def test_issue_27143():
+    from sympy.core.function import Derivative
+    a = symbols('a')
+    f, g = Function('f'), Function('g')
+    assert limit(f(x).diff(x), x, a) == Limit(Derivative(f(x), x), x, a, dir='+')
+    assert limit(f(x).diff(x), x, a, dir='-') == Limit(Derivative(f(x), x), x, a, dir='-')
+    assert limit(f(x).diff(x), x, a, dir='+-') == Limit(Derivative(f(x), x), x, a, dir='+-')
+    assert limit(f(x).diff(x, 2), x, a) == Limit(Derivative(f(x), (x, 2)), x, a, dir='+')
+    assert limit(f(x).diff(x) + g(x), x, a) == Limit(
+        Derivative(f(x), x) + g(x), x, a, dir='+')
+    assert limit(f(x).diff(x) + x, x, a) == Limit(Derivative(f(x), x) + x, x, a, dir='+')
+    assert limit((x - a)*f(x).diff(x), x, a) == Limit(
+        (x - a)*Derivative(f(x), x), x, a, dir='+')
+    d = Derivative(x**2, x, evaluate=False)
+    assert limit(d, x, a) == Limit(d, x, a, dir='+')
+    assert limit(d, x, a).doit() == 2*a
+
+
 def test_issue_8208():
     assert limit(n**(Rational(1, 1e9) - 1), n, oo) == 0
 

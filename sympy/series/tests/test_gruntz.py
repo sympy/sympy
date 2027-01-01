@@ -482,6 +482,8 @@ def test_issue_7391_8166():
     # limit should depend on the continuity of the expression at the point passed
     raises(ValueError, lambda: gruntz(f(x), x, 4))
     raises(ValueError, lambda: gruntz(x*f(x)**2/(x**2 + f(x)**4), x, 0))
+    raises(ValueError, lambda: gruntz(f(x).diff(x), x, m))
+    raises(ValueError, lambda: gruntz(f(x).diff(x), x, oo))
 
 
 def test_issue_24210_25885():
