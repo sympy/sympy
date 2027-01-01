@@ -165,4 +165,3 @@ def test_diff_nan():
     x = Symbol('x')
     assert diff(S.NaN, x) is S.NaN
     assert diff(S.NaN, x, 2) is S.NaN
-    
