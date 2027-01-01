@@ -81,6 +81,16 @@ def test_slicing():
     assert X7[1:6:2, :].shape == (3, 7)
     assert X7[2:7:3, :].shape == (2, 7)
 
+    assert X[...] == X[:, :]
+    assert X[...,] == X[:, :]
+    assert X[..., 0] == X[:, 0]
+    assert X[0, ...] == X[0, :]
+    assert X[1, ..., 2] == X[1, 2]
+    assert X[..., 1, 2] == X[1, 2]
+    assert X[1, 2, ...] == X[1, 2]
+    raises(IndexError, lambda: X[..., ...])
+    raises(IndexError, lambda: X[0, 1, 2, ...])
+
 
 def test_exceptions():
     X = MatrixSymbol('x', 10, 20)
