@@ -1544,7 +1544,7 @@ def _jordan_form_rational_matrix(M, calc_transform):
                         genvecs = [vects.to_Matrix() for vects in genvecs]
                     jordan_basis.extend(reversed(genvecs))
 
-    basis_mat = M.hstack(*jordan_basis)
+    basis_mat = M._as_type(M.hstack(*jordan_basis))
     return basis_mat, jordan_mat
 
 
