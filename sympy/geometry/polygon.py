@@ -317,8 +317,25 @@ class Polygon(GeometrySet):
         3/4
         >>> p.cumulative_area(p.split_x(S.Half))
         3
-        >>> p.split_x(S.Half, k=S.Half)
+
+        For an oblique cut, pass a nonzero value for ``k``.
+        The slope of the cut line is ``-1/k``. For example,
+        the vertical line bisecting the area of the sheared
+        polygon (``k=1/2``) has x-coordinate ``7/4``.
+
+        >>> k = S.Half
+        >>> u = p.split_x(S.Half, k)
+        >>> u
         7/4
+
+        The corresponding cut line in the original polygon has
+        the same x-intercept:
+
+        >>> from sympy import Line
+        >>> cut = Line((u, 0), (u - k, 1)); cut
+        Line2D(Point2D(7/4, 0), Point2D(5/4, 1))
+        >>> cut.slope
+        -2
 
         See Also
         ========
