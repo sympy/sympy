@@ -2606,6 +2606,28 @@ class Subs(Expr):
         return val
 
     def _eval_nseries(self, x, n, logx, cdir=0):
+        def _is_plain_undef(expr):
+            return (isinstance(expr, AppliedUndef)
+                    and all(a.is_Symbol or a.is_Number for a in expr.args))
+
+        pts_with_x = [pt for pt in self.point if x in pt.free_symbols]
+        base_expr = self.expr.expr if isinstance(self.expr, Derivative) else self.expr
+        if (logx is None
+                and x not in self.variables
+                and any(pt != x for pt in pts_with_x)
+                and all(pt == x or _is_plain_undef(pt) for pt in pts_with_x)
+                and _is_plain_undef(base_expr)):
+            from .symbol import uniquely_named_symbol
+            from sympy.series.order import Order
+            series = self.subs(x, S.Zero)
+            fact = S.One
+            _x = uniquely_named_symbol('xi', self)
+            e = self.subs(x, _x)
+            for i in range(1, n):
+                fact *= i
+                e = e.diff(_x)
+                series += e.subs(_x, S.Zero)*(x**i)/fact
+            return series + Order(x**n, x)
         if x in self.point:
             # x is the variable being substituted into
             apos = self.point.index(x)
