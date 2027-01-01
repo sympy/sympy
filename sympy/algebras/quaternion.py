@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, overload
 
-from sympy.core.numbers import Rational
+from sympy.core.numbers import Float, Rational
 from sympy.core.singleton import S
 from sympy.core.relational import is_eq
 from sympy.external.mpmath import prec_to_dps
@@ -693,12 +693,8 @@ class Quaternion(Expr):
 
         """
 
-        absQ = M.det()**Rational(1, 3)
-
-        a = sqrt(absQ + M[0, 0] + M[1, 1] + M[2, 2]) / 2
-        b = sqrt(absQ + M[0, 0] - M[1, 1] - M[2, 2]) / 2
-        c = sqrt(absQ - M[0, 0] + M[1, 1] - M[2, 2]) / 2
-        d = sqrt(absQ - M[0, 0] - M[1, 1] + M[2, 2]) / 2
+        det = M.det()
+        absQ = det**Rational(1, 3)
 
         # Mixed products
         ab = M[2, 1] - M[1, 2]
@@ -708,6 +704,36 @@ class Quaternion(Expr):
         bc = M[0, 1] + M[1, 0]
         bd = M[0, 2] + M[2, 0]
         cd = M[1, 2] + M[2, 1]
+
+        t0 = absQ + M[0, 0] + M[1, 1] + M[2, 2]
+        t1 = absQ + M[0, 0] - M[1, 1] - M[2, 2]
+        t2 = absQ - M[0, 0] + M[1, 1] - M[2, 2]
+        t3 = absQ - M[0, 0] - M[1, 1] + M[2, 2]
+
+        if (M.has(Float) and all(e.is_number and e.is_real is True for e in M)
+                and det.is_nonnegative is True):
+            ts = (t0, t1, t2, t3)
+            idx = max(range(4), key=lambda k: ts[k].evalf())
+            if ts[idx].is_nonpositive:
+                return Quaternion(0, 0, 0, 0)
+            p = sqrt(ts[idx]) / 2
+            denom = 4 * p
+            if idx == 0:
+                a, b, c, d = p, ab / denom, ac / denom, ad / denom
+            elif idx == 1:
+                a, b, c, d = ab / denom, p, bc / denom, bd / denom
+            elif idx == 2:
+                a, b, c, d = ac / denom, bc / denom, p, cd / denom
+            else:
+                a, b, c, d = ad / denom, bd / denom, cd / denom, p
+            if a.is_negative:
+                a, b, c, d = -a, -b, -c, -d
+            return Quaternion(a, b, c, d)
+
+        a = sqrt(t0) / 2
+        b = sqrt(t1) / 2
+        c = sqrt(t2) / 2
+        d = sqrt(t3) / 2
 
         # Relative signs
         sign_b = leading_sign(ab)
