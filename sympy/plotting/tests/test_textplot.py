@@ -4,9 +4,14 @@ from sympy.core.symbol import Symbol
 from sympy.functions.elementary.exponential import log
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import sin
-from sympy.plotting.textplot import textplot_str
+from sympy.plotting.textplot import rescale, textplot_str
 
 from sympy.utilities.exceptions import ignore_warnings
+
+
+def test_rescale_large_finite_values():
+    for lo, hi in [(1e308, 1.01e308), (-1.01e308, -1e308)]:
+        assert rescale([lo, hi], 2, 5, lo, hi) == [0, 4]
 
 
 def test_axes_alignment():
