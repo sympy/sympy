@@ -8,7 +8,7 @@ import types
 from sympy.assumptions import Q
 from sympy.core import Symbol, Function, Float, Rational, Integer, I, Mul, Pow, Eq, Lt, Le, Gt, Ge, Ne
 from sympy.core.singleton import S
-from sympy.functions import exp, factorial, factorial2, sin, cos, Min, Max
+from sympy.functions import Abs, exp, factorial, factorial2, sin, cos, sqrt, Min, Max
 from sympy.logic import And, Xor
 from sympy.series import Limit
 from sympy.testing.pytest import raises
@@ -452,3 +452,19 @@ def test_evaluate_false_literal_fractions():
     # issue 24112
     assert str(parse_expr('-sqrt(7)/2 + 1/3 - 1/2', evaluate=False)) == (
         '-sqrt(7)/2 - 1/2 + 1/3')
+
+
+def test_evaluate_false_explicit_evaluate_keyword():
+    x = Symbol('x')
+    assert parse_expr('sin(0, evaluate=True)', evaluate=False) == S.Zero
+    assert parse_expr('sin(0, evaluate=False)', evaluate=False) == sin(
+        0, evaluate=False)
+    assert parse_expr('sqrt(4, evaluate=False)', evaluate=False) == sqrt(
+        4, evaluate=False)
+    assert parse_expr('sqrt(4, evaluate=True)', evaluate=False) == Integer(2)
+    assert parse_expr('Abs(x, evaluate=False)', evaluate=False) == Abs(
+        x, evaluate=False)
+    assert parse_expr('Abs(-2, evaluate=True)', evaluate=False) == Integer(2)
+    assert parse_expr('sin(cos(0, evaluate=True))', evaluate=False) == sin(
+        1, evaluate=False)
+    assert parse_expr('sin(0)', evaluate=False) == sin(0, evaluate=False)
