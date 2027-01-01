@@ -5,6 +5,11 @@ using singularity functions in mechanics.
 from __future__ import annotations
 
 from sympy import nsimplify, simplify
+from sympy.core.expr import Expr
+from sympy.external import import_module
+import warnings
+
+numpy = import_module('numpy')
 from sympy.core import Symbol, symbols
 from sympy.core.relational import Eq
 from sympy.core.sympify import sympify
@@ -712,3 +717,147 @@ class Column:
         """
         return plot(self.extension(), (self.variable, 0, self.length), title='Extension',
                 xlabel=r'$\mathrm{x}$', ylabel=r'$\mathrm{u(x)}$', line_color='b')
+
+    def draw(self, pictorial=True):
+        """
+        Returns a plot object representing the column diagram.
+
+        The diagram includes the column, fixed supports applied with
+        ``apply_support``, axial point and distributed loads, and
+        telescope hinges. A telescope hinge is shown as a discontinuity
+        (gap) in the column. Positive axial loads act in the positive
+        ``x`` direction (to the right) and negative loads act to the
+        left, following the sign convention of this module. The column
+        is drawn horizontally, as in the rest of the module.
+
+        Parameters
+        ==========
+
+        pictorial: Boolean (default=True)
+            If ``True``, a pictorial (scaled) view is created. If
+            ``False``, distributed loads must be numerical; symbolic
+            distributed loads raise ``ValueError``.
+
+        Examples
+        ========
+
+        .. plot::
+            :context: close-figs
+            :format: doctest
+            :include-source: True
+
+            >>> from sympy.physics.continuum_mechanics.column import Column
+            >>> c = Column(10, 20000, 0.5)
+            >>> c.apply_support(0)
+            >>> c.apply_support(10)
+            >>> c.apply_telescope_hinge(8)
+            >>> c.apply_load(10, 5, -1)
+            >>> c.apply_load(-5, 0, 0, end=4)
+            >>> p = c.draw()  # doctest: +SKIP
+            >>> p.show()  # doctest: +SKIP
+        """
+        if not numpy:
+            raise ImportError("To use this function numpy module is required")
+
+        if (not pictorial) and any(
+                len(load[0].free_symbols) > 0 and load[2] >= 0
+                for load in self.applied_loads):
+            raise ValueError("`pictorial=False` requires numerical "
+                "distributed loads. Instead, symbolic loads were found. "
+                "Cannot continue.")
+
+        if isinstance(self.length, Expr):
+            subs = dict.fromkeys(self.length.atoms(Symbol), 10)
+            length = float(self.length.subs(subs))
+        else:
+            subs = {}
+            length = float(self.length)
+        height = length / 10
+
+        def position(loc):
+            return float(loc.subs(subs)) if subs else float(loc)
+
+        hinge_positions = sorted(position(loc) for loc in self._bc_hinge)
+        gap = length / 50
+        rectangles = []
+        segment_start = 0.0
+        for hinge in hinge_positions:
+            segment_end = max(segment_start, hinge - gap / 2)
+            if segment_end > segment_start:
+                rectangles.append({'xy': (segment_start, 0),
+                    'width': segment_end - segment_start,
+                    'height': height, 'facecolor': "brown"})
+            segment_start = min(length, hinge + gap / 2)
+        if length > segment_start:
+            rectangles.append({'xy': (segment_start, 0),
+                'width': length - segment_start,
+                'height': height, 'facecolor': "brown"})
+
+        markers = [{'args': [[hinge], [height / 2]], 'marker': '|',
+            'markersize': 12, 'color': "black"}
+            for hinge in hinge_positions]
+
+        for loc in self._bc_extension:
+            pos = position(loc)
+            if pos == 0:
+                rectangles.append({'xy': (0, -height),
+                    'width': -length / 20, 'height': 3 * height,
+                    'fill': False, 'hatch': '/////'})
+            elif pos == length:
+                rectangles.append({'xy': (length, -height),
+                    'width': length / 20, 'height': 3 * height,
+                    'fill': False, 'hatch': '/////'})
+            else:
+                rectangles.append({'xy': (pos - length / 100, -height),
+                    'width': length / 50, 'height': 3 * height,
+                    'fill': False, 'hatch': '/////'})
+
+        annotations = []
+        warning_body = ""
+        for value, start, order, end in self.applied_loads:
+            is_negative = value.is_negative
+            if is_negative is None and not value.is_Atom:
+                is_negative = value.doit().expand().is_negative
+            if order == -1:
+                pos = position(start)
+                if is_negative is None:
+                    warning_body += "* Point load %s located at %s\n" % (value, start)
+                if is_negative:
+                    xy, xytext = (pos, height / 2), (pos + 2 * height, height / 2)
+                else:
+                    xy, xytext = (pos, height / 2), (pos - 2 * height, height / 2)
+                annotations.append({'text': '', 'xy': xy, 'xytext': xytext,
+                    'arrowprops': {'width': 1.5, 'headlength': 5,
+                    'headwidth': 5, 'facecolor': 'black'}})
+            elif order >= 0:
+                load_start = position(start)
+                load_end = position(end) if end is not None else length
+                if is_negative is None:
+                    warning_body += "* Distributed load %s from %s to %s\n" % (
+                        value, start, end)
+                rectangles.append({'xy': (load_start, height),
+                    'width': load_end - load_start, 'height': height,
+                    'facecolor': "darkkhaki", 'alpha': 0.7})
+                for fraction in (0.25, 0.5, 0.75):
+                    pos = load_start + fraction * (load_end - load_start)
+                    if is_negative:
+                        xy, xytext = (pos - height / 2, 1.5 * height), (pos + height / 2, 1.5 * height)
+                    else:
+                        xy, xytext = (pos + height / 2, 1.5 * height), (pos - height / 2, 1.5 * height)
+                    annotations.append({'text': '', 'xy': xy, 'xytext': xytext,
+                        'arrowprops': {'width': 1, 'headlength': 4,
+                        'headwidth': 4, 'facecolor': 'black'}})
+
+        if warning_body:
+            warnings.warn("Please, note that this schematic view might not "
+                "be in agreement with the sign convention used by the "
+                "Column class, because it was not possible to determine "
+                "the sign (hence, the direction) of the following loads:\n"
+                + warning_body)
+
+        return plot(height / 2, (self.variable, 0, length),
+            xlim=(-height, length + height),
+            ylim=(-2 * height, 3 * height),
+            annotations=annotations, markers=markers,
+            rectangles=rectangles, line_color='brown',
+            axis=False, show=False)
