@@ -185,6 +185,8 @@ def interpolate(data, x):
     [(1, a), (2, b), (3, 2*b - a)]
     """
     n = len(data)
+    if not n:
+        raise ValueError("interpolate() needs at least one data point")
     if not isinstance(data, dict) and not isinstance(data[0], tuple):
         if int_valued(x) and int(x) in range(1, n+1):
             return S(data[int(x)-1])
