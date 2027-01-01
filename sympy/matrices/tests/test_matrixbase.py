@@ -3010,6 +3010,23 @@ def test_matrix_norm():
     assert M.norm(1) == 13
 
 
+def test_singular_value_extrema_irreducible_factors():
+    A = Matrix([[1, 2, 3], [4, 5, 6], [7, 8, 10]])
+    p = x**3 - 304*x**2 + 244*x - 9
+    largest = sqrt(RootOf(p, 2))
+    smallest = sqrt(RootOf(p, 0))
+    assert A.norm(2) == largest
+    assert A.norm(-2) == smallest
+    assert A.condition_number() == largest / smallest
+    assert diag(A, 20).norm(2) == 20
+
+    B = Matrix([[1, 1, 0, 0], [0, 1, 1, 0],
+                [0, 0, 1, 1], [0, 0, 0, 2]]) / 2
+    roots = (B.T * B).charpoly().real_roots()
+    assert B.norm(2) == sqrt(roots[-1])
+    assert B.norm(-2) == sqrt(roots[0])
+
+
 def test_condition_number():
     x = Symbol('x', real=True)
     A = eye(3)
