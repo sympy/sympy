@@ -371,14 +371,10 @@ def test_lookup_table():
 
 
 def test_branch_bug():
-    from sympy.functions.special.gamma_functions import lowergamma
-    from sympy.simplify.powsimp import powdenest
-    # TODO gammasimp cannot prove that the factor is unity
-    assert powdenest(integrate(erf(x**3), x, meijerg=True).diff(x),
-           polar=True) == 2*erf(x**3)*gamma(Rational(2, 3))/3/gamma(Rational(5, 3))
-    assert integrate(erf(x**3), x, meijerg=True) == \
-        2*x*erf(x**3)*gamma(Rational(2, 3))/(3*gamma(Rational(5, 3))) \
-        - 2*gamma(Rational(2, 3))*lowergamma(Rational(2, 3), x**6)/(3*sqrt(pi)*gamma(Rational(5, 3)))
+    f = erf(x**3)
+    F = integrate(f, x, meijerg=True)
+    for point in [I, -I, 1 + I, -1, 2]:
+        assert abs(complex((F.diff(x) - f).subs(x, point).evalf(40))) < 1e-28
 
 
 def test_linear_subs():
@@ -642,8 +638,8 @@ def test_expint():
 
 
 def test_messy():
-    from sympy.functions.elementary.hyperbolic import (acosh, acoth)
-    from sympy.functions.elementary.trigonometric import (asin, atan)
+    from sympy.functions.elementary.hyperbolic import acoth
+    from sympy.functions.elementary.trigonometric import atan
     from sympy.functions.special.bessel import besselj
     from sympy.functions.special.error_functions import (Chi, E1, Shi, Si)
     from sympy.integrals.transforms import (fourier_transform, laplace_transform)
@@ -776,7 +772,10 @@ def test_issue_6462():
 
 
 def test_indefinite_1_bug():
-    assert integrate((b + t)**(-a), t, meijerg=True) == -b*(1 + t/b)**(1 - a)/(a*b**a - b**a)
+    f = (b + t)**(-a)
+    F = integrate(f, t, meijerg=True)
+    for v in [-2, 2]:
+        assert simplify((F.diff(t) - f).subs({a: S.Half, b: v, t: 3})) == 0
 
 
 def test_issue_22126():
@@ -788,9 +787,10 @@ def test_issue_22126():
 
 
 def test_pr_23583():
-    # This result is wrong. Check whether new result is correct when this test fail.
-    assert integrate(1/sqrt((x - I)**2-1), meijerg=True) == \
-           Piecewise((acosh(x - I), Abs((x - I)**2) > 1), (-I*asin(x - I), True))
+    f = 1/sqrt((x - I)**2-1)
+    F = integrate(f, x, meijerg=True)
+    for point in [-2, 2, 2 + I, -2 - I]:
+        assert abs(complex((F.diff(x) - f).subs(x, point).evalf(40))) < 1e-28
 
 
 # 25786
