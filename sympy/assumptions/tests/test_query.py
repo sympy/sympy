@@ -13,6 +13,7 @@ from sympy.core.mul import Mul
 from sympy.core.numbers import (I, Integer, Rational, oo, zoo, pi)
 from sympy.core.singleton import S
 from sympy.core.power import Pow
+from sympy.core.relational import Eq, Ne
 from sympy.core.symbol import Str, symbols, Symbol
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.functions.elementary.complexes import (Abs, im, re, sign)
@@ -24,7 +25,6 @@ from sympy.logic.boolalg import Equivalent, Implies, Xor, And, to_cnf
 from sympy.matrices import Matrix, SparseMatrix
 from sympy.testing.pytest import XFAIL, slow, raises,  _both_exp_pow
 import math
-
 
 def test_int_1():
     z = 1
@@ -2643,3 +2643,40 @@ def test_queries_require_satask():
     assert _ask_recursive(Q.real(x) | ~Q.real(x)) is True
     assert _ask_recursive(Q.real(x) & ~Q.real(x)) is False
     assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.positive(y)) is False
+
+def test_relational_assumptions_consistency():
+    x, y, z, w = symbols("x y z w",real=True)
+    xr, yr = symbols("xr yr", real=True)
+
+    # Different signs on separate arguments should not be inconsistent.
+    assert ask(x > y, Q.positive(x) & Q.negative(y)) is True
+
+    # Even and odd assumptions on separate arguments imply inequality.
+    assert ask(Eq(x, y), Q.even(x) & Q.odd(y)) is False
+
+    # Zero and positive assumptions on separate arguments imply inequality.
+    assert ask(Ne(x, y), Q.zero(x) & Q.positive(y)) is True
+
+    # Relational queries should work with explicitly real symbols.
+    assert ask(xr > yr, Q.positive(xr) & Q.negative(yr)) is True
+
+    # Less-than-or-equal should handle different signs correctly.
+    assert ask(x <= y, Q.negative(x) & Q.positive(y)) is True
+
+    # Unary Boolean propositions should remain unaffected.
+    assert ask(
+        Q.positive(x) | Q.negative(y),
+        Q.positive(x) & Q.negative(y)
+    ) is True
+
+    # Identical signs on separate arguments do not determine their ordering.
+    assert ask(x > y, Q.positive(x) & Q.positive(y)) is None
+
+    # Assumptions about unrelated symbols should not affect the query.
+    assert ask(x > y, Q.positive(z) & Q.negative(w)) is None
+
+    # Contradictory assumptions about the same argument should still raise.
+    raises(
+        ValueError,
+        lambda: ask(x > y, Q.positive(x) & Q.negative(x))
+    )
