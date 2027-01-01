@@ -4,9 +4,10 @@ from sympy.core.mul import Mul
 from sympy.core.numbers import Rational
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
-from sympy.physics.units import Quantity, length, meter, W
-from sympy.physics.units.prefixes import PREFIXES, Prefix, prefix_unit, kilo, \
-    kibi
+from sympy.physics.units import (Quantity, length, meter, W, centimeter,
+    kilogram, kilometer, millisecond)
+from sympy.physics.units.prefixes import PREFIXES, Prefix, prefix_unit, centi, \
+    kilo, kibi, milli
 from sympy.physics.units.systems import SI
 
 x = Symbol('x')
@@ -53,6 +54,21 @@ def test_prefix_operations():
     expr4 = kilo / x
     assert isinstance(expr4, Mul)
     assert expr4.args == (1/x, kilo)
+
+
+def test_prefix_division_by_quantity():
+    assert kilo/kilogram == 1000/kilogram
+    assert kilo/kilometer == 1000/kilometer
+    assert centi/centimeter == Rational(1, 100)/centimeter
+    assert milli/millisecond == Rational(1, 1000)/millisecond
+
+    assert (kilo/kilometer)*kilometer == 1000
+    assert (centi/centimeter)*centimeter == Rational(1, 100)
+
+    assert kilo/meter == 1000/meter
+
+    assert kilo/kilo is S.One
+    assert kilo/milli == PREFIXES['M']
 
 
 def test_prefix_unit():
