@@ -5052,7 +5052,7 @@ class MatrixBase(Printable):
         from .sparsetools import banded
         return self._as_type(banded(size, bands))
 
-    def log(self, simplify: Callable[[Self], Self] | Literal[False] = cancel) -> Self:
+    def log(self, simplify: Callable[[Self], Self] | bool = cancel) -> Self:
         """Return the logarithm of a square matrix.
 
         Parameters
@@ -5107,6 +5107,9 @@ class MatrixBase(Printable):
         if not self.is_square:
             raise NonSquareMatrixError(
                 "Logarithm is valid only for square matrices")
+
+        if simplify is True:
+            simplify = _utilities_simplify
 
         try:
             if simplify:
