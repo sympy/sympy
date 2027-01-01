@@ -474,6 +474,8 @@ def test__solve_inequality():
         (xr >= yr - 1) & Ne(xr, 0))
     assert solve([Eq(xr*(2/xr - 1), yr), xr < 5], xr) == (
         (xr < 5) & Ne(xr, 0) & Eq(xr, 2 - yr))
+    pw = Piecewise((1, xr*(yr/xr - 1) < 0), (0, True))
+    assert pw.integrate(xr) == Integral(pw, xr)
 
 
 def test__pt():
