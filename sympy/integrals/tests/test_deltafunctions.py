@@ -6,6 +6,7 @@ from sympy.core.symbol import symbols
 from sympy.functions.elementary.trigonometric import (cos, sin)
 from sympy.functions.special.delta_functions import (DiracDelta, Heaviside)
 from sympy.integrals.deltafunctions import change_mul, deltaintegrate
+from sympy.integrals.integrals import integrate
 
 f = Function("f")
 x_1, x_2, x, y, z = symbols("x_1 x_2 x y z")
@@ -78,3 +79,22 @@ def test_deltaintegrate():
     p = DiracDelta(x - z)*f(x - b)*f(x - a)*DiracDelta(x - y)
     assert deltaintegrate(p, x) == DiracDelta(y - z)*f(y - b)*f(y - a) * \
         Heaviside(x - y)
+
+
+def test_diracdelta_derivative_convolution():
+    limits = (x, -S.Infinity, S.Infinity)
+    for n, expected in [(1, y**2/2), (2, y), (3, 1)]:
+        assert integrate(x**3/6*DiracDelta(y - x, n), limits) == expected
+        assert integrate((y - x)**3/6*DiracDelta(x, n), limits) == expected
+
+
+def test_diracdelta_derivative_affine_argument():
+    r = symbols('r', real=True)
+    assert integrate(r*DiracDelta(1 - r, 1), (r, 0, 2), meijerg=False) == 1
+    assert deltaintegrate(x*DiracDelta(1 - 2*x, 1), x) == Heaviside(x - S.Half)/4
+    assert deltaintegrate(x*DiracDelta(2*x - 1, 1), x) == -Heaviside(x - S.Half)/4
+    assert deltaintegrate(x**2*DiracDelta(1 - 2*x, 2), x) == Heaviside(x - S.Half)/4
+    a = symbols('a', nonzero=True)
+    assert deltaintegrate(x*DiracDelta(a*x - y, 1), x) == -Heaviside(x - y/a)/(a*abs(a))
+    assert deltaintegrate(x*DiracDelta(1 - 2*x, 2), x) == -DiracDelta(x - S.Half)/4
+    assert deltaintegrate(DiracDelta(x - 2*y, 1), y) == -DiracDelta(x - 2*y)/2
