@@ -270,6 +270,9 @@ def test_parameter_value():
     assert p.parameter_value((0, -3, 2), t) == {t: acos(3*sqrt(13)/13)}
     assert p.parameter_value((0, -3, 2), u, v) == {u: 3, v: 2}
     assert p.parameter_value(p1, t) == p1
+    assert p.parameter_value(p1, u, v) == {u: 0, v: 0}
+    q = Plane((-2, -2, 1), (1, 1, -1))
+    assert q.parameter_value((0, -2, 3), t) == {t: 2*pi/3}
     raises(ValueError, lambda: p.parameter_value((1, 0, 0), t))
     raises(ValueError, lambda: p.parameter_value(Line(Point(0, 0), Point(1, 1)), t))
     raises(ValueError, lambda: p.parameter_value((0, -3, 2), t, 1))
@@ -356,3 +359,35 @@ def test_plane_distance_symbolic():
 
     # Sequence as 3D Point
     assert p.distance((0, 0, 5)) == 5
+
+
+def test_plane_normals():
+    a = sqrt(2)
+    p = Plane((0, 0, 0), (1 + a, 1, 0))
+    q = Plane((0, 0, 0), (1, a - 1, 0))
+    assert p.equals(q) and p.intersection(q) == [p]
+    assert p.is_perpendicular(Plane((0, 0, 0), (1 - a, 1, 0)))
+    l = Line3D((1, 0, 0), (2 - a, 1, 0))
+    assert p.is_parallel(l) and p.intersection(l) == []
+    x = symbols('x', real=True)
+    p = Plane((x, 0, 0), (1, 0, 0))
+    raises(ValueError, lambda: p.equation())
+    assert not p.equals(Plane((1, 0, 0), (1, 0, 0)))
+
+
+def test_plane_coplanarity():
+    o = Point3D(0, 0, 0)
+    xy = Plane(o, (0, 0, 1))
+    yz = Plane(o, (1, 0, 0))
+    assert are_coplanar(yz, Point(0, 1), Segment((0, 0), (0, 1)))
+    assert yz.is_coplanar(Line3D(o, (0, 1, 1)))
+    assert not Plane((0, 0, 1), (0, 0, 1)).is_coplanar(Circle((0, 0), 1))
+    assert not are_coplanar(Circle((0, 0), 1), Point3D(0, 0, 1))
+    assert not are_coplanar(o, Point3D(1, 0, 0), Point3D(0, 1, 1), Point(5, 5))
+    assert are_coplanar(Line3D(o, (1, 0, 0)), Point3D(2, 0, 0))
+    other = Plane(o, (0, 0, 2))
+    assert not Plane.are_concurrent(xy, other)
+    assert Plane.are_concurrent(xy, other, yz)
+    assert not Plane.are_concurrent(xy, other, yz, Plane(o, (0, 1, 0)))
+    assert xy.perpendicular_plane((1, 2, 3)) == xy.perpendicular_plane(Point3D(1, 2, 3))
+    assert Plane(o, (1, 2, 3), evaluate=False) == Plane(o, (1, 2, 3))

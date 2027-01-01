@@ -100,49 +100,26 @@ def are_coplanar(*e):
     False
 
     """
-    from .line import LinearEntity3D
+    from .line import LinearEntity
     from .plane import Plane
-    # XXX update tests for coverage
 
-    e = set(e)
-    # first work with a Plane if present
-    for i in list(e):
-        if isinstance(i, Plane):
-            e.remove(i)
-            return all(p.is_coplanar(i) for p in e)
+    for obj in e:
+        if isinstance(obj, Plane):
+            return all(obj.is_coplanar(other) for other in e if other is not obj)
 
-    if all(isinstance(i, Point3D) for i in e):
-        if len(e) < 3:
-            return False
-
-        # remove pts that are collinear with 2 pts
-        a, b = e.pop(), e.pop()
-        for i in list(e):
-            if Point3D.are_collinear(a, b, i):
-                e.remove(i)
-
-        if not e:
-            return False
+    points = []
+    for obj in e:
+        if isinstance(obj, Point):
+            points.append(obj)
+        elif isinstance(obj, LinearEntity):
+            points.extend(obj.points)
+        elif isinstance(obj, GeometryEntity) and obj.ambient_dimension == 2:
+            # A nondegenerate planar figure determines the xy-plane.
+            xy = Plane((0, 0, 0), (0, 0, 1))
+            return all(xy.is_coplanar(other) for other in e)
         else:
-            # define a plane
-            p = Plane(a, b, e.pop())
-            for i in e:
-                if i not in p:
-                    return False
-            return True
-    else:
-        pt3d = []
-        for i in e:
-            if isinstance(i, Point3D):
-                pt3d.append(i)
-            elif isinstance(i, LinearEntity3D):
-                pt3d.extend(i.args)
-            elif isinstance(i, GeometryEntity):  # XXX we should have a GeometryEntity3D class so we can tell the difference between 2D and 3D -- here we just want to deal with 2D objects; if new 3D objects are encountered that we didn't handle above, an error should be raised
-                # all 2D objects have some Point that defines them; so convert those points to 3D pts by making z=0
-                for p in i.args:
-                    if isinstance(p, Point):
-                        pt3d.append(Point3D(*(p.args + (0,))))
-        return are_coplanar(*pt3d)
+            raise TypeError('Expected a geometric entity')
+    return len(e) >= 2 and Point.are_coplanar(*(Point3D(p) for p in points))
 
 
 def are_similar(e1, e2):

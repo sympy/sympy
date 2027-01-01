@@ -12,13 +12,12 @@ from sympy.core.symbol import _symbol
 from sympy.external.mpmath import prec_to_dps
 from sympy.functions.elementary.complexes import Abs, sign
 from sympy.functions.elementary.miscellaneous import Min
-from sympy.functions.elementary.trigonometric import cos, sin, acos, asin, sqrt
+from sympy.functions.elementary.trigonometric import cos, sin, acos, asin, atan2, sqrt
 from .entity import GeometryEntity
 from .line import (Line, Ray, Segment, Line3D, LinearEntity, LinearEntity3D,
                    Ray3D, Segment3D)
 from .point import Point, Point3D
 from sympy.matrices import Matrix
-from sympy.polys.polytools import cancel
 from sympy.solvers import solve, linsolve
 from sympy.utilities.iterables import uniq, is_sequence
 from sympy.utilities.misc import filldedent, func_name, Undecidable
@@ -71,7 +70,7 @@ class Plane(GeometryEntity):
             a = kwargs.pop('normal_vector', a)
             evaluate = kwargs.get('evaluate', True)
             if is_sequence(a) and len(a) == 3:
-                normal_vector = Point3D(a).args if evaluate else a
+                normal_vector = Point3D(a, evaluate=evaluate).args
             else:
                 raise ValueError(filldedent('''
                     Either provide 3 3D points or a point with a
@@ -241,19 +240,12 @@ class Plane(GeometryEntity):
                 raise ValueError('All objects should be Planes but got %s' % i.func)
         if len(planes) < 2:
             return False
-        planes = list(planes)
-        first = planes.pop(0)
-        sol = first.intersection(planes[0])
-        if sol == []:
-            return False
-        else:
-            line = sol[0]
-            for i in planes[1:]:
-                l = first.intersection(i)
-                if not l or l[0] not in line:
-                    return False
-            return True
-
+        first = planes[0]
+        for plane in planes[1:]:
+            if not first.equals(plane):
+                common = first.intersection(plane)
+                return bool(common) and all(common[0] in p for p in planes)
+        return False
 
     def distance(self, o):
         """Distance between the plane and another geometric entity.
@@ -355,13 +347,7 @@ class Plane(GeometryEntity):
         >>> a.equals(c)
         False
         """
-        if isinstance(o, Plane):
-            a = self.equation()
-            b = o.equation()
-            return cancel(a/b).is_constant()
-        else:
-            return False
-
+        return isinstance(o, Plane) and self.is_parallel(o) and o.p1 in self
 
     def equation(self, x=None, y=None, z=None):
         """The equation of the Plane.
@@ -378,10 +364,11 @@ class Plane(GeometryEntity):
         6*x + 6*y + 6*z - 42
 
         """
-        coords = {x, y, z} - {None}
+        x, y, z = [Symbol(name, real=True) if coord is None else _symbol(coord, real=True)
+                   for coord, name in zip((x, y, z), 'xyz')]
+        coords = {x, y, z}
         if coords & self.free_symbols:
             raise ValueError("Provided symbols clash with symbols used to define the plane")
-        x, y, z = [i if i else Symbol(j, real=True) for i, j in zip((x, y, z), 'xyz')]
         a = Point3D(x, y, z)
         b = self.p1.direction_ratio(a)
         c = self.normal_vector
@@ -436,8 +423,8 @@ class Plane(GeometryEntity):
                 o = Line3D(p1, p2)
             else:
                 raise ValueError('unhandled linear entity: %s' % o.func)
-            if o in self:
-                return [o]
+            if self.is_parallel(o):
+                return [o] if o.p1 in self else []
             else:
                 a = Point3D(o.arbitrary_point(t))
                 p1, n = self.p1, Point3D(self.normal_vector)
@@ -470,7 +457,10 @@ class Plane(GeometryEntity):
                 result = list(linsolve([d, e], x, y, z))[0]
                 for i in (x, y, z): result = result.subs(i, 0)
                 return [Line3D(Point3D(result), direction_ratio=c)]
-
+        from .polygon import Polygon
+        if isinstance(o, Polygon):
+            return o.intersection(self)
+        raise NotImplementedError('Intersection with %s is not implemented' % func_name(o))
 
     def is_coplanar(self, o):
         """ Returns True if `o` is coplanar with self, else False.
@@ -488,14 +478,12 @@ class Plane(GeometryEntity):
         True
         """
         if isinstance(o, Plane):
-            return not cancel(self.equation(x, y, z)/o.equation(x, y, z)).has(x, y, z)
-        if isinstance(o, Point3D):
+            return self.equals(o)
+        if isinstance(o, (Point, LinearEntity)):
             return o in self
-        elif isinstance(o, LinearEntity3D):
-            return all(i in self for i in self)
-        elif isinstance(o, GeometryEntity):  # XXX should only be handling 2D objects now
-            return all(i == 0 for i in self.normal_vector[:2])
-
+        if isinstance(o, GeometryEntity) and o.ambient_dimension == 2:
+            return self.equals(Plane((0, 0, 0), (0, 0, 1)))
+        return False
 
     def is_parallel(self, l):
         """Is the given geometric entity parallel to the plane?
@@ -523,11 +511,11 @@ class Plane(GeometryEntity):
         if isinstance(l, LinearEntity3D):
             a = l.direction_ratio
             b = self.normal_vector
-            return sum(i*j for i, j in zip(a, b)) == 0
+            return sum(i*j for i, j in zip(a, b)).equals(0)
         if isinstance(l, Plane):
             a = Matrix(l.normal_vector)
             b = Matrix(self.normal_vector)
-            return bool(a.cross(b).is_zero_matrix)
+            return all(i.equals(0) for i in a.cross(b))
 
 
     def is_perpendicular(self, l):
@@ -556,17 +544,9 @@ class Plane(GeometryEntity):
         if isinstance(l, LinearEntity3D):
             a = Matrix(l.direction_ratio)
             b = Matrix(self.normal_vector)
-            if a.cross(b).is_zero_matrix:
-                return True
-            else:
-                return False
+            return all(i.equals(0) for i in a.cross(b))
         elif isinstance(l, Plane):
-            a = Matrix(l.normal_vector)
-            b = Matrix(self.normal_vector)
-            if a.dot(b) == 0:
-                return True
-            else:
-                return False
+            return Matrix(self.normal_vector).dot(Matrix(l.normal_vector)).equals(0)
         else:
             return False
 
@@ -696,7 +676,7 @@ class Plane(GeometryEntity):
         if len(pts) > 2:
             raise ValueError('No more than 2 pts should be provided.')
 
-        pts = list(pts)
+        pts = [Point(i, dim=3) for i in pts]
         if len(pts) == 0:
             pts.append(self.p1)
         if len(pts) == 1:
@@ -707,7 +687,7 @@ class Plane(GeometryEntity):
                 dir = (0, 0, 1)
             pts.append(pts[0] + Point3D(*dir))
 
-        p1, p2 = [Point(i, dim=3) for i in pts]
+        p1, p2 = pts
         l = Line3D(p1, p2)
         n = Line3D(p1, direction_ratio=self.normal_vector)
         if l in n:  # XXX should an error be raised instead?
@@ -893,12 +873,17 @@ class Plane(GeometryEntity):
             other = Point(other, dim=self.ambient_dimension)
         if not isinstance(other, Point):
             raise ValueError("other must be a point")
-        if other == self.p1:
-            return other
         if isinstance(u, Symbol) and v is None:
+            if other == self.p1:
+                return other
+            if other not in self:
+                raise ValueError("Given point is not on %s" % func_name(self))
+            # Project the unit direction onto the two orthonormal axes.
             delta = self.arbitrary_point(u) - self.p1
-            eq = delta - (other - self.p1).unit
-            sol = solve(eq, u, dict=True)
+            direction = (other - self.p1).unit
+            c = direction.dot(delta.subs(u, 0)).simplify()
+            s = direction.dot(delta.subs(u, S.Pi/2)).simplify()
+            return {u: acos(c) if s.is_nonnegative else atan2(s, c)}
         elif isinstance(u, Symbol) and isinstance(v, Symbol):
             pt = self.arbitrary_point(u, v)
             sol = solve(pt - other, (u, v), dict=True)
