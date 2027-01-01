@@ -1349,7 +1349,7 @@ class EvaluateFalseTransformer(ast.NodeTransformer):
                 new_node.args = self.flatten(new_node.args, sympy_class)
 
             return new_node
-        return node
+        return self.generic_visit(node)
 
     def visit_Call(self, node):
         if isinstance(node.func, ast.Name) and node.func.id in self.functions:

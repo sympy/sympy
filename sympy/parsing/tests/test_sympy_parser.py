@@ -452,3 +452,17 @@ def test_evaluate_false_literal_fractions():
     # issue 24112
     assert str(parse_expr('-sqrt(7)/2 + 1/3 - 1/2', evaluate=False)) == (
         '-sqrt(7)/2 - 1/2 + 1/3')
+
+
+def test_evaluateFalse_unsupported_binop():
+    import ast
+    from sympy.abc import x
+    from sympy.core.add import Add
+    from sympy.parsing.sympy_parser import evaluateFalse
+
+    tree = evaluateFalse("(Integer(2)**Integer(3)) << Integer(1)")
+    assert ast.unparse(tree) == "Pow(Integer(2), Integer(3), evaluate=False) << Integer(1)"
+    mod_tree = evaluateFalse("(Integer(2)**Integer(3)) % Integer(3)")
+    assert ast.unparse(mod_tree) == "Pow(Integer(2), Integer(3), evaluate=False) % Integer(3)"
+    expr = parse_expr("(x + 1)**2 % 3", evaluate=False)
+    assert expr.args[0] == Pow(Add(x, 1, evaluate=False), 2, evaluate=False)
