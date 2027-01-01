@@ -404,6 +404,12 @@ def test_triangle_kwargs():
     assert Triangle(sas=(1, 45, 2)) == \
         Triangle(Point(0, 0), Point(2, 0), Point(sqrt(2)/2, sqrt(2)/2))
     assert Triangle(sss=(1, 2, 5)) is None
+    assert Triangle(sss=(3, -4, 5)) is None
+    assert Triangle(asa=(60, 1, 120)) is None
+    assert Triangle(asa=(120, 1, 100)) is None
+    assert Triangle(sas=(3, 0, 5)) is None
+    a, b, c = symbols('a b c', positive=True)
+    assert Triangle(sss=(a, b, c)).vertices[2].x == (a**2 - b**2 + c**2)/(2*a)
     assert deg(rad(180)) == 180
 
 
@@ -840,6 +846,9 @@ def test_triangle_equal_lengths():
 
 
 def test_regular_polygon_orientation():
+    p = RegularPolygon((0, 0), 1, 4)
+    line = Line((1, 1), (2, 5))
+    assert p.reflect(line).reflect(line) == p
     p = RegularPolygon((0, 0), -1, 4)
     assert p.length == sqrt(2)
     assert p.inradius == sqrt(2)/2

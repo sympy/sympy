@@ -6,7 +6,7 @@ from sympy.core.symbol import _symbol, Dummy, Symbol
 from sympy.external.mpmath import prec_to_dps
 from sympy.functions.elementary.complexes import sign
 from sympy.functions.elementary.piecewise import Piecewise
-from sympy.functions.elementary.trigonometric import cos, sin, tan
+from sympy.functions.elementary.trigonometric import atan2, cos, sin, tan
 from .curve import Curve
 from .ellipse import Circle
 from .entity import GeometryEntity, GeometrySet
@@ -1898,19 +1898,14 @@ class RegularPolygon(Polygon):
 
         """
         c, r, n, rot = self.args
-        v = self.vertices[0]
-        d = v - c
-        cc = c.reflect(line)
-        vv = v.reflect(line)
-        dd = vv - cc
-        # calculate rotation about the new center
-        # which will align the vertices
-        l1 = Ray((0, 0), dd)
-        l2 = Ray((0, 0), d)
-        ang = l1.closing_angle(l2)
-        rot += ang
-        # change sign of radius as point traversal is reversed
-        return self.func(cc, -r, n, rot)
+        # Reflection in a line at angle a sends the direction t to
+        # 2*a - t. Reduce the reflected reference direction first so
+        # that a second reflection in the same line cancels exactly.
+        dx, dy = line.direction
+        angle = atan2(2*dx*dy, dx**2 - dy**2)
+        if angle.is_number:
+            angle %= 2*pi/n
+        return self.func(c.reflect(line), -r, n, angle - rot)
 
     @property
     def vertices(self):
@@ -2790,6 +2785,8 @@ def _slope(d):
 
 def _asa(d1, l, d2):
     """Return triangle having side with length l on the x-axis."""
+    if any(sympify(v).is_nonpositive for v in (l, d1, d2, 180 - d1 - d2)):
+        return None
     xy = Line((0, 0), slope=_slope(d1)).intersection(
         Line((l, 0), slope=_slope(180 - d2)))[0]
     return Triangle((0, 0), (l, 0), xy)
@@ -2797,17 +2794,20 @@ def _asa(d1, l, d2):
 
 def _sss(l1, l2, l3):
     """Return triangle having side of length l1 on the x-axis."""
-    c1 = Circle((0, 0), l3)
-    c2 = Circle((l1, 0), l2)
-    inter = [a for a in c1.intersection(c2) if a.y.is_nonnegative]
-    if not inter:
+    if any(sympify(v).is_nonpositive for v in (l1, l2, l3)):
         return None
-    pt = inter[0]
-    return Triangle((0, 0), (l1, 0), pt)
+    # Subtract the two circle equations and choose the upper vertex.
+    x = (l1**2 - l2**2 + l3**2)/(2*l1)
+    h2 = l3**2 - x**2
+    if h2.is_negative:
+        return None
+    return Triangle((0, 0), (l1, 0), (x, h2**S.Half))
 
 
 def _sas(l1, d, l2):
     """Return triangle having side with length l2 on the x-axis."""
+    if any(sympify(v).is_nonpositive for v in (l1, l2, d, 180 - d)):
+        return None
     p1 = Point(0, 0)
     p2 = Point(l2, 0)
     p3 = Point(cos(rad(d))*l1, sin(rad(d))*l1)
