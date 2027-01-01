@@ -57,10 +57,10 @@ should be :math:`L^3 M^{-1} T^{-2}`.
     >>> m1, m2, r = symbols("m1 m2 r")
     >>> grav_eq = G * m1 * m2 / r**2
     >>> F2 = grav_eq.subs({m1: mass, m2: mass, r: length, G: G.dimension})
-    >>> F2  #doctest: +SKIP
-    Dimension(mass*length*time**-2)
-    >>> F2.get_dimensional_dependencies()  #doctest: +SKIP
-    {'length': 1, 'mass': 1, 'time': -2}
+    >>> F2
+    Dimension(length**(-2))*Dimension(mass**2)*Dimension(length**3/(mass*time**2))
+    >>> dimsys_SI.get_dimensional_dependencies(F2)
+    {Dimension(length, L): 1, Dimension(mass, M): 1, Dimension(time, T): -2}
 
 Note that one should first solve the equation, and then substitute with the
 dimensions.
