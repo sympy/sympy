@@ -36,7 +36,7 @@ from sympy.simplify.trigsimp import trigsimp
 from sympy.tensor.indexed import (Idx, IndexedBase)
 from sympy.core.expr import unchanged
 from sympy.functions.elementary.integers import floor
-from sympy.integrals.integrals import Integral, _add_atan_floor_terms
+from sympy.integrals.integrals import Integral, _add_atan_floor_terms, _reverse_product_rule
 from sympy.integrals.risch import NonElementaryIntegral
 from sympy.physics import units
 from sympy.testing.pytest import raises, slow, warns_deprecated_sympy, warns
@@ -2475,3 +2475,18 @@ def test_piecewise_condition_with_Ne_not_restricted_to_reals():
     assert r.subs(y, I) == -I*exp(I*z) + I
     r = integrate(Piecewise((x, Eq(y, I)), (2*x, True)), (x, 0, 1))
     assert r == Piecewise((S.Half, Eq(y, I)), (1, True))
+
+
+def test_issue_24025():
+    f, g = Function('f')(x), Function('g')(x)
+    assert integrate(f.diff(x)*g + f*g.diff(x), x) == f*g
+
+    u = t*exp(t)
+    v = exp(t)*log(t)
+    primitive = t*v*atan(u) + sqrt(t*v)*acos(v)
+    integrand = primitive.diff(t)
+    assert integrate(integrand, t) == primitive
+    assert integrate(integrand.expand(), t) == primitive
+    # A near match must not silently discard a remaining term.
+    assert _reverse_product_rule(integrand + 1, t) is None
+    assert _reverse_product_rule(f.diff(x)*g - f*g.diff(x), x) is None
