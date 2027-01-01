@@ -16,7 +16,7 @@ from sympy.external.mpmath import repr_dps, to_str as mlib_to_str
 from .printer import Printer, print_function
 
 
-class ReprPrinter(Printer):
+class ReprPrinter(Printer[str]):
     printmethod = "_sympyrepr"
 
     _default_settings: dict[str, Any] = {
@@ -30,7 +30,7 @@ class ReprPrinter(Printer):
         """
         return sep.join([self.doprint(item) for item in args])
 
-    def emptyPrinter(self, expr):
+    def emptyPrinter(self, expr) -> str:
         """
         The fallback printer.
         """
