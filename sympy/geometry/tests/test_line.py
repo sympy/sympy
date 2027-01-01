@@ -940,3 +940,39 @@ def test_issue_32043():
     assert 5 not in Line((0, 0), (1, 1))
     assert 5 not in Ray((0, 0), (1, 1))
     assert 5 not in Segment((0, 0), (1, 1))
+
+
+def test_ray_direction_and_source():
+    r = Ray((0, 0), (1, 0))
+    assert Ray((-1, 0), (1, 0)) not in r
+    assert Ray((1, 0), (2, 0)) in r
+    assert Ray((1, 0), (0, 0)) not in r
+    assert Ray((0, 0), angle=2*sqrt(2)*pi).xdirection == -oo
+    r = Ray((0, 0), angle=pi*x)
+    for a in (0, 2, 3, Rational(11, 4), -Rational(3, 4), Rational(5, 2)):
+        assert r.subs(x, a) == Ray((0, 0), angle=pi*a)
+
+
+def test_linear_entity_bounds():
+    s = Segment3D((0, 0, 0), (1, 1, 1))
+    assert s.midpoint.evalf() in s
+    assert s.intersection(s.midpoint.evalf()) == [s.midpoint.evalf()]
+    s = Segment3D((0, 0, 0), (2, 0, 0))
+    assert s.perpendicular_segment((3, 0, 0)) == Point3D(3, 0, 0)
+    assert s.perpendicular_bisector((1, 5, 5)) == Segment((1, 5, 5), s.midpoint)
+    r = Ray(Point(0., 0., evaluate=False), (1, 0))
+    assert r.intersection(Ray((0, 0), (-1, 0))) == [Point(0, 0)]
+    s = Segment((0, 0), (1, 0))
+    assert s.projection(Segment((5, 1), (5, 2))) is S.EmptySet
+    raises(GeometryError, lambda: s.bisectors(Segment((1, 0), (2, 0))))
+    raises(GeometryError, lambda: s.bisectors(Segment((0, 0), (2, 0))))
+    raises(NotImplementedError, lambda: Line((0, 1), (1, 1)).distance(s))
+    raises(ValueError, lambda: Line())
+    p = Point(1, 2, 3, 4)
+    assert Segment(p, p) == p
+
+
+def test_linear_entity_symbols():
+    assert Line3D((0, 0, 0), (1, k, 2)).equation() == (y - k*x, z - 2*x)
+    for cls in (Ray, Segment):
+        assert cls((0, 0), (1, (x + 1)**2)).equals(cls((0, 0), (1, x**2 + 2*x + 1)))
