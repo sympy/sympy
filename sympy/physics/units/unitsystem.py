@@ -8,6 +8,7 @@ from sympy.core.function import (Application, Derivative, Function)
 from sympy.core.mul import Mul
 from sympy.core.power import Pow
 from sympy.core.singleton import S
+from sympy.core.symbol import Dummy
 from sympy.physics.units.dimensions import _QuantityMapper
 
 from .dimensions import Dimension
@@ -186,15 +187,32 @@ class UnitSystem(_QuantityMapper):
                 factor += addend_factor
             return factor, dim
         elif isinstance(expr, Derivative):
-            factor, dim = self._collect_factor_and_dimension(expr.args[0])
+            inner = expr.args[0]
+            subs_back: list[tuple[Dummy, Expr]] = []
+            diff_vars: list[tuple[Expr, Expr]] = []
+            dim_div = Dimension(1)
             for independent, count in expr.variable_count:
                 ifactor, idim = self._collect_factor_and_dimension(independent)
-                if isinstance(independent, Quantity):
-                    factor /= ifactor**count
+                dim_div *= idim**count
+                if isinstance(independent, Quantity) or (
+                    isinstance(independent, Derivative) and not inner.has(independent)
+                ):
+                    diff_vars.append((ifactor, count))
                 else:
-                    factor = factor.diff((ifactor, count))
-                dim /= idim**count
-            return factor, dim
+                    dummy = Dummy()
+                    inner = inner.subs(independent, dummy)
+                    subs_back.append((dummy, ifactor))
+                    diff_vars.append((dummy, count))
+            _, dim = self._collect_factor_and_dimension(expr.args[0])
+            factor, _ = self._collect_factor_and_dimension(inner)
+            for var, count in diff_vars:
+                if any(var is d for d, _ in subs_back):
+                    factor = factor.diff((var, count))
+                else:
+                    factor /= var**count
+            if subs_back:
+                factor = factor.subs(subs_back)
+            return factor, dim / dim_div
         elif isinstance(expr, Application):
             # ``Application`` (rather than ``Function``) so that ``Min``/``Max``
             # and similar applied functions -- which are not ``Function``
