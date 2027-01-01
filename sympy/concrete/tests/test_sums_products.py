@@ -495,6 +495,22 @@ def test_evalf_issue_3273():
     assert Sum(0, (k, 1, oo)).evalf() == 0
 
 
+def test_evalf_issue_20932():
+    w = Symbol('w', integer=True)
+    # Non-monotone finite sum with initial terms smaller than 2**-prec
+    s = Sum(
+        sin(w/64)*binomial(51, w)*binomial(77, 64 - w)
+        / 23951146041928082866135587776380551750,
+        (w, 0, 64),
+    )
+    assert abs(s.evalf() - s.doit().evalf()) < 1e-14
+
+    # Infinite non-monotone sum whose initial term is tiny before its peak
+    s_bell = Sum(exp(-(x - 30)**2), (x, 0, oo))
+    expected_bell = (1 + 2*Sum(exp(-x**2), (x, 1, 15))).doit().evalf()
+    assert abs(s_bell.evalf() - expected_bell) < 1e-14
+
+
 def test_simple_products():
     assert Product(S.NaN, (x, 1, 3)) is S.NaN
     assert product(S.NaN, (x, 1, 3)) is S.NaN
