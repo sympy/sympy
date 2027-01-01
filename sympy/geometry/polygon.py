@@ -17,7 +17,7 @@ from sympy.logic import And
 from sympy.matrices import Matrix
 from sympy.simplify.simplify import simplify
 from sympy.solvers.solvers import solve
-from sympy.utilities.iterables import has_dups, has_variety, uniq, rotate_left, least_rotation
+from sympy.utilities.iterables import uniq, rotate_left, least_rotation
 from sympy.utilities.misc import as_int, func_name, Undecidable
 
 
@@ -139,16 +139,23 @@ class Polygon(GeometrySet):
         if len(nodup) > 1 and nodup[-1] == nodup[0]:
             nodup.pop()  # last point was same as first
 
-        # remove collinear points
-        i = -3
-        while i < len(nodup) - 3 and len(nodup) > 2:
-            a, b, c = nodup[i], nodup[i + 1], nodup[i + 2]
+        # Keep indices nonnegative when deleting a vertex. Removing a
+        # backtrack a, b, a also makes the two copies of a consecutive.
+        i = 0
+        while len(nodup) > 2 and i < len(nodup):
+            a, b, c = nodup[i - 1], nodup[i], nodup[(i + 1) % len(nodup)]
             if Point.is_collinear(a, b, c):
-                nodup.pop(i + 1)
+                nodup.pop(i)
                 if a == c:
-                    nodup.pop(i)
+                    nodup.pop(i % len(nodup))
+                i = max(0, i - 1)
             else:
                 i += 1
+
+        if len(nodup) <= 2 and len(vertices) > 2 and Point.is_collinear(*vertices):
+            # A degenerate polygon spans the extreme points on its line.
+            if all(p.is_number for v in vertices for p in v):
+                return Segment(min(vertices, key=tuple), max(vertices, key=tuple))
 
         vertices = list(nodup)
 
@@ -523,12 +530,14 @@ class Polygon(GeometrySet):
         h_poly = self.cut_section(h_line)
         v_poly = self.cut_section(v_line)
 
-        poly_1 = h_poly[0] if h_poly[0].area <= h_poly[1].area else h_poly[1]
-        poly_2 = v_poly[0] if v_poly[0].area <= v_poly[1].area else v_poly[1]
+        def moment(parts, axis, center):
+            if None in parts:
+                return S.Zero
+            poly = min(parts, key=lambda p: abs(p.area))
+            return (poly.centroid[axis] - center)*poly.area
 
-        Q_x = (poly_1.centroid.y - yc)*poly_1.area
-        Q_y = (poly_2.centroid.x - xc)*poly_2.area
-
+        Q_x = moment(h_poly, 1, yc)
+        Q_y = moment(v_poly, 0, xc)
         return Q_x, Q_y
 
 
@@ -613,6 +622,7 @@ class Polygon(GeometrySet):
             x = max(x_c - x_min, x_max - x_c)
         else:
             # taking x and y as distances of the given point from the centroid
+            point = Point(point, dim=2)
             y = point.y - y_c
             x = point.x - x_c
 
@@ -1291,10 +1301,9 @@ class Polygon(GeometrySet):
          Point2D(2, 0): Ray2D(Point2D(2, 0), Point2D(1.1, 0.38))}
         """
         b = {}
-        pts = list(p.args)
+        pts = list(p.vertices)
         pts.append(pts[0])  # close it
-        cw = Polygon._is_clockwise(*pts[:3])
-        if cw:
+        if p.area.is_negative:
             pts = list(reversed(pts))
         for v, a in p.angles.items():
             i = pts.index(v)
@@ -1790,10 +1799,10 @@ class RegularPolygon(Polygon):
         """
 
         c = self.center
-        d = Segment(c, p).length
-        if d >= abs(self.radius):
+        d = c.distance(p)
+        if (d >= abs(self.radius)) is S.true:
             return False
-        elif d < abs(self.inradius):
+        elif (d < abs(self.inradius)) is S.true:
             return True
         else:
             # now enumerate the RegularPolygon like a general polygon.
@@ -2120,7 +2129,7 @@ class Triangle(Polygon):
         False
 
         """
-        if not isinstance(t2, Polygon):
+        if not isinstance(t2, Polygon) or len(t2.vertices) != 3:
             return False
 
         s1_1, s1_2, s1_3 = [side.length for side in t1.sides]
@@ -2168,7 +2177,8 @@ class Triangle(Polygon):
         True
 
         """
-        return not has_variety(s.length for s in self.sides)
+        a, b, c = self.sides
+        return a.length.equals(b.length) and a.length.equals(c.length)
 
     def is_isosceles(self):
         """Are two or more of the sides the same length?
@@ -2192,7 +2202,8 @@ class Triangle(Polygon):
         True
 
         """
-        return has_dups(s.length for s in self.sides)
+        a, b, c = [side.length for side in self.sides]
+        return any(u.equals(v) for u, v in ((a, b), (b, c), (c, a)))
 
     def is_scalene(self):
         """Are all the sides of the triangle of different lengths?
@@ -2216,7 +2227,7 @@ class Triangle(Polygon):
         True
 
         """
-        return not has_dups(s.length for s in self.sides)
+        return not self.is_isosceles()
 
     def is_right(self):
         """Is the triangle right-angled.

@@ -804,7 +804,36 @@ def test_centroid_zero_area():
     raises(GeometryError, lambda: p.centroid)
 
 
+def test_polygon_degenerate_path():
+    path = [(0, 0), (4, 0), (4, 4), (0, 4), (2, 2), (0, 4)]
+    for i in range(len(path)):
+        assert Polygon(*rotate_left(path, i)).area == 16
+    assert Polygon((0, 0), (3, 0), (1, 0), (2, 0)) == Segment((0, 0), (3, 0))
+    assert Polygon((0, 0), (1, 0), (0, 0), (1, 0)) == Segment((0, 0), (1, 0))
+
+
 def test_disjoint_polygon_distance():
     a = Triangle((2, 2), (3, 1), (1, 1))
     b = Triangle((2, 7), (5, 6), (4, 8))
     assert a.distance(b) == b.distance(a) == 3*sqrt(10)/2
+
+
+def test_polygon_orientation_and_moments():
+    p = Polygon((0, 0), (1, 1), (2, 0), (2, 3), (0, 3))
+    q = Polygon(*reversed(p.vertices))
+    assert p.bisectors() == q.bisectors()
+    r = RegularPolygon((0, 0), 1, 4)
+    assert all(r.center in ray for ray in r.bisectors().values())
+    assert r.encloses_point(Point(Symbol('q'), 0)) is None
+    square = Polygon((0, 0), (4, 0), (4, 4), (0, 4))
+    assert square.first_moment_of_area(Point(4, 2)) == (8, 0)
+    assert square.first_moment_of_area(Point(0, 0)) == (0, 0)
+    assert square.section_modulus((1, 1)) == square.section_modulus(Point(1, 1))
+
+
+def test_triangle_equal_lengths():
+    t = Triangle((0, 0), (4, 0), (2, sqrt(5) + 1))
+    assert t.is_isosceles() and not t.is_scalene()
+    assert not t.is_similar(Polygon((0, 0), (1, 0), (1, 1), (0, 1)))
+    t = Triangle((0, 0), (1, 1), ((1 - sqrt(3))/2, (1 + sqrt(3))/2))
+    assert t.is_equilateral() and t.is_isosceles() and not t.is_scalene()
