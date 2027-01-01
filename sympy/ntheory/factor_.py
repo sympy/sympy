@@ -7,7 +7,9 @@ from bisect import bisect_left
 from collections import defaultdict, OrderedDict
 from collections.abc import MutableMapping
 import math
+from threading import RLock
 
+from sympy.core.cache import CACHE
 from sympy.core.containers import Dict
 from sympy.core.mul import Mul
 from sympy.core.numbers import Rational, Integer
@@ -699,14 +701,17 @@ class FactorCache(MutableMapping):
 
     """
     def __init__(self, maxsize: int | None = None):
+        self._lock = RLock()
         self._cache: OrderedDict[int, int] = OrderedDict()
         self.maxsize = maxsize
 
     def __len__(self) -> int:
-        return len(self._cache)
+        with self._lock:
+            return len(self._cache)
 
     def __contains__(self, n) -> bool:
-        return n in self._cache
+        with self._lock:
+            return n in self._cache
 
     def __getitem__(self, n: int) -> int:
         factor = self.get(n)
@@ -717,49 +722,91 @@ class FactorCache(MutableMapping):
     def __setitem__(self, n: int, factor: int):
         if not (1 < factor <= n and n % factor == 0 and isprime(factor)):
             raise ValueError(f"{factor} is not a prime factor of {n}")
-        self._cache[n] = max(self._cache.get(n, 0), factor)
-        if self.maxsize is not None and len(self._cache) > self.maxsize:
-            self._cache.popitem(False)
+        with self._lock:
+            self._cache[n] = max(self._cache.get(n, 0), factor)
+            if self._maxsize is not None:
+                while len(self._cache) > self._maxsize:
+                    self._cache.popitem(False)
 
     def __delitem__(self, n: int):
-        if n not in self._cache:
-            raise KeyError(f"{n} does not exist.")
-        del self._cache[n]
+        with self._lock:
+            if n not in self._cache:
+                raise KeyError(f"{n} does not exist.")
+            del self._cache[n]
 
     def __iter__(self):
-        return self._cache.__iter__()
+        with self._lock:
+            return iter(list(self._cache))
+
+    def keys(self):
+        with self._lock:
+            return self._cache.copy().keys()
+
+    def values(self):
+        with self._lock:
+            return self._cache.copy().values()
+
+    def items(self):
+        with self._lock:
+            return self._cache.copy().items()
+
+    def pop(self, key, *args):
+        if len(args) > 1:
+            raise TypeError(f"pop expected at most 2 arguments, got {1 + len(args)}")
+        with self._lock:
+            if key in self._cache:
+                return self._cache.pop(key)
+        if args:
+            return args[0]
+        raise KeyError(f"{key} does not exist.")
+
+    def popitem(self):
+        with self._lock:
+            return self._cache.popitem()
+
+    def clear(self) -> None:
+        self.cache_clear()
 
     def cache_clear(self) -> None:
         """ Clear the cache """
-        self._cache = OrderedDict()
+        with self._lock:
+            self._cache = OrderedDict()
 
     @property
     def maxsize(self) -> int | None:
         """ Returns the maximum cache size; if ``None``, it is unlimited. """
-        return self._maxsize
+        with self._lock:
+            return self._maxsize
 
     @maxsize.setter
     def maxsize(self, value: int | None) -> None:
         if value is not None and value <= 0:
             raise ValueError("maxsize must be None or a non-negative integer.")
-        self._maxsize = value
-        if value is not None:
-            while len(self._cache) > value:
-                self._cache.popitem(False)
+        with self._lock:
+            self._maxsize = value
+            if value is not None:
+                while len(self._cache) > value:
+                    self._cache.popitem(False)
 
     def get(self, n: int, default=None):
         """ Return the prime factor of ``n``.
         If it does not exist in the cache, return the value of ``default``.
         """
-        if n <= sieve._list[-1]:
-            if sieve._list[bisect_left(sieve._list, n)] == n:
+        _list = sieve._list
+        if n <= _list[-1]:
+            if _list[bisect_left(_list, n)] == n:
                 return n
-        if n in self._cache:
-            self._cache.move_to_end(n)
-            return self._cache[n]
+        with self._lock:
+            if n in self._cache:
+                self._cache.move_to_end(n)
+                return self._cache[n]
         if factors := self.get_external(n):
             self.add(n, factors)
-            return self._cache[n]
+            with self._lock:
+                if n in self._cache:
+                    self._cache.move_to_end(n)
+                    return self._cache[n]
+            return max(factors)
         return default
 
     def add(self, n: int, factors: list[int]) -> None:
@@ -773,6 +820,7 @@ class FactorCache(MutableMapping):
 
 
 factor_cache = FactorCache(maxsize=1000)
+CACHE.append(factor_cache)
 
 
 def pollard_rho(n, s=2, a=1, retries=5, seed=1234, max_steps=None, F=None):

@@ -17,14 +17,13 @@ class _cache(list):
         """print cache info"""
 
         for item in self:
-            name = item.__name__
+            name = getattr(item, '__name__', type(item).__name__)
             myfunc = item
-            while hasattr(myfunc, '__wrapped__'):
+            while myfunc is not None:
                 if hasattr(myfunc, 'cache_info'):
                     info = myfunc.cache_info()
                     break
-                else:
-                    myfunc = myfunc.__wrapped__
+                myfunc = getattr(myfunc, '__wrapped__', None)
             else:
                 info = None
 
@@ -34,12 +33,11 @@ class _cache(list):
         """clear cache content"""
         for item in self:
             myfunc = item
-            while hasattr(myfunc, '__wrapped__'):
+            while myfunc is not None:
                 if hasattr(myfunc, 'cache_clear'):
                     myfunc.cache_clear()
                     break
-                else:
-                    myfunc = myfunc.__wrapped__
+                myfunc = getattr(myfunc, '__wrapped__', None)
 
 
 # global cache registry:

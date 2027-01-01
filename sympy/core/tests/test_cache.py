@@ -1,8 +1,23 @@
 from __future__ import annotations
+from contextlib import redirect_stdout
+from functools import wraps
+import io
 import sys
-from sympy.core.cache import cacheit, cached_property, lazy_function
+from sympy.core.cache import (
+    CACHE, SYMPY_CACHE_SIZE, USE_CACHE, _cache, cacheit, cached_property,
+    clear_cache, lazy_function,
+)
 from sympy.core.coreerrors import LazyExceptionMessage
 from sympy.testing.pytest import raises
+
+try:
+    import pytest
+except ImportError:
+    def _thread_unsafe(**kwargs):
+        return lambda func: func
+    thread_unsafe = _thread_unsafe
+else:
+    thread_unsafe = pytest.mark.thread_unsafe
 
 def test_cacheit_doc():
     @cacheit
@@ -116,3 +131,84 @@ def test_lazy_function():
     assert function_name in repr_lazy
 
     lazy = lazy_function('sympy.core.cache', 'cheap')
+
+
+def test_cache_container():
+    class CustomCache:
+        def __init__(self):
+            self.data = {1: 2}
+
+        def cache_clear(self):
+            self.data.clear()
+
+    custom = CustomCache()
+    inner = CustomCache()
+
+    @wraps(inner)
+    def wrapped():
+        pass
+
+    local_cache = _cache([custom, wrapped])
+    local_cache.clear_cache()
+    assert custom.data == {}
+    assert inner.data == {}
+
+
+@thread_unsafe(reason="redirects sys.stdout and clears process-global CACHE")
+def test_clear_cache():
+    class CustomCache:
+        def __init__(self):
+            self.data = {1: 2}
+
+        def cache_clear(self):
+            self.data.clear()
+
+    class InfoCache(CustomCache):
+        def cache_info(self):
+            return "info"
+
+    custom = CustomCache()
+    inner = InfoCache()
+
+    @wraps(inner)
+    def wrapped():
+        pass
+
+    local_cache = _cache([custom, wrapped])
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        local_cache.print_cache()
+    output = buf.getvalue()
+    assert "CustomCache None" in output
+    assert "wrapped info" in output
+
+    calls = []
+    cache_len = len(CACHE)
+
+    @cacheit
+    def f(x):
+        calls.append(x)
+        return x + 1
+
+    try:
+        assert f(1) == 2
+        assert f(1) == 2
+        if USE_CACHE == 'no':
+            assert len(calls) == 2
+            clear_cache()
+            assert f(1) == 2
+            assert len(calls) == 3
+        elif USE_CACHE == 'yes':
+            expected = 2 if SYMPY_CACHE_SIZE == 0 else 1
+            assert len(calls) == expected
+            clear_cache()
+            assert f(1) == 2
+            assert len(calls) == expected + 1
+        elif USE_CACHE == 'debug':
+            expected = 4 if SYMPY_CACHE_SIZE == 0 else 3
+            assert len(calls) == expected
+            clear_cache()
+            assert f(1) == 2
+            assert len(calls) == expected + 2
+    finally:
+        del CACHE[cache_len:]

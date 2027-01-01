@@ -1,5 +1,8 @@
 from __future__ import annotations
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Event
 import pytest
+from sympy.core.cache import clear_cache
 from sympy.core.containers import Dict
 from sympy.core.mul import Mul
 from sympy.core.power import Pow
@@ -18,7 +21,8 @@ from sympy.ntheory.factor_ import (smoothness, smoothness_p, proper_divisors,
     udivisor_count, proper_divisor_count, primenu, primeomega,
     mersenne_prime_exponent, is_perfect, is_abundant,
     is_deficient, is_amicable, is_carmichael, find_carmichael_numbers_in_range,
-    find_first_n_carmichaels, dra, drm, _perfect_power, factor_cache)
+    find_first_n_carmichaels, dra, drm, _perfect_power, FactorCache,
+    factor_cache)
 
 from sympy.testing.pytest import raises, slow
 
@@ -251,9 +255,102 @@ def test_factor_cache():
         factorint(n)
         assert n in factor_cache
 
+    n = 2003*3511
+    assert factorint(n) == {2003: 1, 3511: 1}
+    assert n in factor_cache
+    clear_cache()
+    assert len(factor_cache) == 0
+    assert factorint(n, limit=100) == {n: 1}
+
     # Restore the initial state
     factor_cache.cache_clear()
     factor_cache.maxsize = 1000
+
+
+@pytest.mark.thread_unsafe(
+    reason="calls process-global clear_cache() concurrently across threads"
+)
+def test_factor_cache_concurrent_clear():
+    n = 2003 * 3511
+    expected_factors = {2003: 1, 3511: 1}
+    barrier = Barrier(3)
+    stop = Event()
+
+    def clearer():
+        barrier.wait(timeout=10)
+        while not stop.is_set():
+            clear_cache()
+
+    def reader_writer():
+        barrier.wait(timeout=10)
+        try:
+            for _ in range(1500):
+                factor_cache[n] = 3511
+                p = factor_cache.get(n)
+                assert p in (None, 2003, 3511)
+                list(factor_cache)
+                list(factor_cache.keys())
+                list(factor_cache.values())
+                list(factor_cache.items())
+                assert factor_cache.pop(n, None) in (None, 2003, 3511)
+        finally:
+            stop.set()
+
+    def factorer():
+        barrier.wait(timeout=10)
+        while not stop.is_set():
+            assert factorint(n) == expected_factors
+
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        futures = [
+            executor.submit(clearer),
+            executor.submit(reader_writer),
+            executor.submit(factorer),
+        ]
+        for future in futures:
+            future.result()
+
+    class ExternalFactorCache(FactorCache):
+        def get_external(self, k: int) -> list[int] | None:
+            return [5, 2] if k == 100 else None
+
+    local_cache = ExternalFactorCache(maxsize=1)
+    assert local_cache.get(100) == 5
+    assert local_cache.popitem() == (4, 2)
+    raises(KeyError, local_cache.popitem)
+
+    local_barrier = Barrier(2)
+    local_stop = Event()
+
+    def local_clearer():
+        local_barrier.wait(timeout=10)
+        toggle = False
+        while not local_stop.is_set():
+            if toggle:
+                local_cache.clear()
+            else:
+                local_cache.cache_clear()
+            toggle = not toggle
+
+    def local_getter():
+        local_barrier.wait(timeout=10)
+        try:
+            for _ in range(500):
+                assert local_cache.get(100) == 5
+                list(local_cache)
+                list(local_cache.keys())
+                list(local_cache.values())
+                list(local_cache.items())
+        finally:
+            local_stop.set()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [
+            executor.submit(local_clearer),
+            executor.submit(local_getter),
+        ]
+        for future in futures:
+            future.result()
 
 
 def test_primefactors():
