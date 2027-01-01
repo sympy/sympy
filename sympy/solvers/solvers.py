@@ -395,12 +395,17 @@ def _is_roundoff_residual(e, sol, res):
         # The residual still contains free parameters. Compare its numeric
         # coefficient with the terms of the equation only when the residual
         # and every term share a provably nonzero symbolic factor; otherwise
-        # the decision is left inconclusive.
-        coeff, common = expand_mul(res).as_coeff_Mul()
+        # the decision is left inconclusive. Group additive terms that are
+        # independent of the solved symbols (e.g. an additive target like
+        # -a - 1) so a shared factor is not split across terms.
+        coeff, common = factor_terms(expand_mul(res)).as_coeff_Mul()
         if not common.free_symbols or common.is_zero is not False:
             return False
-        ratios = [expand_mul(t.subs(sol))/common
-                  for t in Add.make_args(expand_mul(e))]
+        add_indep, e_rest = e.as_independent(*sol, as_Add=True)
+        terms = [add_indep]
+        if e_rest is not S.Zero:
+            terms.append(e_rest)
+        ratios = [cancel(t.subs(sol)/common) for t in terms]
         if any(v.is_number is not True or v.is_finite is not True
                for v in ratios):
             return False

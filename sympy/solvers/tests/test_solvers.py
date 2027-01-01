@@ -2928,6 +2928,20 @@ def test_issue_31880_inexact_symbolic_parameter():
             rational=False) == []
 
 
+def test_issue_31880_inexact_symbolic_additive_target():
+    # An additive target must be grouped so a shared factor (a + 1) is
+    # visible to the residual check; the positive and negative signs must
+    # still be told apart.
+    a = symbols('a', positive=True)
+    sol = solve([sqrt(49.0*(a + 1)**2*x + y) - a - 1, y], (x, y),
+        rational=False)
+    assert set(sol) == {x, y}
+    assert sol[y] == 0
+    assert abs(sol[x].subs(a, 2) - Rational(1, 49)) < 1e-12
+    assert solve([sqrt(49.0*(a + 1)**2*x + y) + a + 1, y], (x, y),
+        rational=False) == []
+
+
 def test_issue_31880_inexact_acos_endpoint():
     # A tiny positive acos target rounds its cosine to 1; recompute the
     # cosine at extra precision instead of rejecting the valid candidate.
