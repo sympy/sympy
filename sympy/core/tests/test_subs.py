@@ -612,6 +612,30 @@ def test_no_arith_subs_on_floats():
     assert (x + y + 3.0).subs(x + 2.0, a) == x + y + 3.0
 
 
+def test_mul_subs_fraction_once():
+    u = x*y
+    assert (u/z).subs(u, 2*u) == 2*u/z
+    assert (u/z).subs(u, -u) == -u/z
+    assert (u**2/z).subs(u, 2*u) == 4*u**2/z
+    assert (u*y/z).subs(u, x) == u/z
+    assert (1/u).subs(u, 1/u) == u
+    assert (1/u).subs(u, 1/(u + 1)) == u + 1
+    assert (u/(1 + u)).subs(u, 2*u) == 2*u/(1 + 2*u)
+    assert (u/(z*sin(u))).subs(u, 2*u) == 2*u/(z*sin(2*u))
+    assert (x/(y*(1 + x/y))).subs(x/y, t) == t/(1 + t)
+    assert (2*x*exp(2*x/y)/y).subs(2*x/y, t) == t*exp(t)
+    n = Symbol('n', negative=True)
+    p = x*exp(n*log(y))
+    assert (x*y**n/(1 + p)).subs(p, t) == t/(1 + t)
+    m = Symbol('m', positive=True)
+    q = Rational(2, 3)
+    assert (x*exp(m*log(q))/(1 + x*q**m)).subs(x*q**m, t) == t/(1 + t)
+    d = Derivative(x*y*z, z)
+    assert (t/d).subs(u, z) == t/Subs(d, u, z)
+    held = Mul(S.Half, x + 1, evaluate=False)
+    assert held.subs(x/2, t) == t + S.Half
+
+
 def test_issue_5651():
     a, b, c, K = symbols('a b c K', commutative=True)
     assert (a/(b*c)).subs(b*c, K) == a/K

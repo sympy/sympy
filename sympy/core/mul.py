@@ -1791,10 +1791,13 @@ class Mul(Expr, AssocOp):
         rv = None
         n, d = fraction(self)
         self2 = self
+        replaced = False
         if d is not S.One:
-            self2 = n._subs(old, new)/d._subs(old, new)
+            n1, d1 = n._subs(old, new), d._subs(old, new)
+            replaced = n1 != n or d1 != d
+            self2 = n1/d1
             if not self2.is_Mul:
-                return self2._subs(old, new)
+                return self2 if replaced else self2._subs(old, new)
             if self2 != self:
                 rv = self2
 
@@ -1856,6 +1859,15 @@ class Mul(Expr, AssocOp):
             ok = False
         if not ok:
             return rv
+
+        if replaced and (not co_old.is_Rational or co_old.is_Integer):
+            # Both parts have already been processed. A match across the
+            # fraction must use a factor of the original reciprocal with
+            # the same exponent sign. Fractional coefficients can also
+            # draw on the denominator through coefficient extraction.
+            reciprocal, _ = breakup(1/d)
+            if not any(reciprocal.get(b, 0)*e > 0 for b, e in old_c.items()):
+                return self2
 
         if not old_c:
             cdid = None
