@@ -193,7 +193,8 @@ def test_ellipse_geom():
     assert normals[0] == Line(Point(0, 0), Point(1, 0))
     assert {n.slope for n in normals[1:]} == {sqrt(5), -sqrt(5)}
     assert len(Ellipse((0, 0), 2, 3).normal_lines((0, S.Half))) == 3
-    assert e.normal_lines((0, 1)) == \
+    assert len(e.normal_lines((0, 1))) == 3
+    assert e.normal_lines((0, 4)) == \
         [Line(Point(0, 0), Point(0, 1))]
     assert line_list_close(e.normal_lines(Point(1, 1), 2), [
         Line(Point(Rational(-51, 26), Rational(-1, 5)), Point(Rational(-25, 26), Rational(17, 83))),
@@ -646,6 +647,10 @@ def test_ellipse_intersection_consistency():
     assert Point(1, 0, 0) in c
     a, b = symbols('a b')
     assert c.is_tangent(Line((0, a), (1, a))) is None
+    assert Circle((1, 1), a).section_modulus() == (pi*a**3/4,)*2
+    e = Ellipse((0, 0), 3, 1)
+    assert e.reflect(l).foci == e.foci
+    assert e.reflect(l).encloses_point(e.center)
     assert Ellipse((1, 1), a, b).section_modulus() == (pi*a*b**2/4, pi*a**2*b/4)
     assert isinstance(Ellipse((0, 0), 3, 3.0), Circle)
     raises(GeometryError, lambda: Ellipse((0, 0), hradius=3, eccentricity=S.ImaginaryUnit))

@@ -1540,7 +1540,7 @@ class RegularPolygon(Polygon):
     @property
     def circumradius(self):
         """
-        Alias for radius.
+        The absolute value of the signed radius.
 
         Examples
         ========
@@ -1550,7 +1550,7 @@ class RegularPolygon(Polygon):
         >>> radius = Symbol('r')
         >>> rp = RegularPolygon(Point(0, 0), radius, 4)
         >>> rp.circumradius
-        r
+        Abs(r)
         """
         return abs(self.radius)
 
@@ -1606,7 +1606,7 @@ class RegularPolygon(Polygon):
         >>> radius = Symbol('r')
         >>> rp = RegularPolygon(Point(0, 0), radius, 4)
         >>> rp.apothem
-        sqrt(2)*r/2
+        sqrt(2)*Abs(r)/2
 
         """
         return self.circumradius * cos(S.Pi/self._n)
@@ -1624,7 +1624,7 @@ class RegularPolygon(Polygon):
         >>> radius = Symbol('r')
         >>> rp = RegularPolygon(Point(0, 0), radius, 4)
         >>> rp.inradius
-        sqrt(2)*r/2
+        sqrt(2)*Abs(r)/2
         """
         return self.apothem
 

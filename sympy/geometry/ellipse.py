@@ -157,7 +157,7 @@ class Ellipse(GeometrySet):
             elif vradius is None:
                 vradius = hradius * sqrt(1 - eccentricity**2)
 
-        if (hradius - vradius).is_zero:
+        if hradius == vradius or (hradius - vradius).is_zero:
             return Circle(center, hradius, **kwargs)
 
         if S.Zero in (hradius, vradius):
@@ -722,6 +722,8 @@ class Ellipse(GeometrySet):
             return o.intersection(self)
 
         elif isinstance(o, (Ellipse, Line2D)):
+            if o == self:
+                return self
             if isinstance(o, Ellipse) and self.center == o.center and (
                     self.hradius**2 - o.hradius**2).is_zero and (
                     self.vradius**2 - o.vradius**2).is_zero:
@@ -803,7 +805,11 @@ class Ellipse(GeometrySet):
 
     @property
     def _axis_lengths(self):
-        # Negative radii encode orientation, not a negative length.
+        # Orientation has no effect on the lengths of the axes.
+        if isinstance(self, Circle):
+            r = self.radius
+            r = -r if r.is_negative else r
+            return r, r
         return tuple(-r if r.is_negative else r for r in (self.hradius, self.vradius))
 
     @property
@@ -911,7 +917,7 @@ class Ellipse(GeometrySet):
         Returns
         =======
 
-        normal_lines : list with 1, 2 or 4 Lines
+        normal_lines : list of up to four lines
 
         Examples
         ========
@@ -919,7 +925,9 @@ class Ellipse(GeometrySet):
         >>> from sympy import Point, Ellipse
         >>> e = Ellipse((0, 0), 2, 3)
         >>> c = e.center
-        >>> e.normal_lines(c + Point(1, 0))
+        >>> len(e.normal_lines(c + Point(1, 0)))
+        3
+        >>> e.normal_lines(c + Point(3, 0))
         [Line2D(Point2D(0, 0), Point2D(1, 0))]
         >>> e.normal_lines(c)
         [Line2D(Point2D(0, 0), Point2D(0, 1)), Line2D(Point2D(0, 0), Point2D(1, 0))]
@@ -1512,6 +1520,9 @@ class Ellipse(GeometrySet):
         x_c, y_c = self.center
         if point is None:
             # taking x and y as maximum distances from centroid
+            if isinstance(self, Circle):
+                modulus = S.Pi*self.major**3/4
+                return modulus, modulus
             x, y = self.hradius, self.vradius
         else:
             # taking x and y as distances of the given point from the center

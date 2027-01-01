@@ -364,11 +364,17 @@ class Plane(GeometryEntity):
         6*x + 6*y + 6*z - 42
 
         """
-        x, y, z = [Symbol(name, real=True) if coord is None else _symbol(coord, real=True)
-                   for coord, name in zip((x, y, z), 'xyz')]
-        coords = {x, y, z}
-        if coords & self.free_symbols:
-            raise ValueError("Provided symbols clash with symbols used to define the plane")
+        free = self.free_symbols
+        def coordinate(value, name):
+            if value is None:
+                s = Symbol(name, real=True)
+                return Dummy(name, real=True) if s in free else s
+            s = _symbol(value, real=True)
+            if s in free:
+                raise ValueError("Provided symbols clash with symbols used to define the plane")
+            return s
+
+        x, y, z = [coordinate(v, name) for v, name in zip((x, y, z), 'xyz')]
         a = Point3D(x, y, z)
         b = self.p1.direction_ratio(a)
         c = self.normal_vector

@@ -955,6 +955,8 @@ def test_ray_direction_and_source():
 
 def test_linear_entity_bounds():
     s = Segment3D((0, 0, 0), (1, 1, 1))
+    a = Segment3D((0, 0, 0), (sqrt(2) + sqrt(3), 1, pi))
+    assert Point3D(1/(2*(sqrt(3) - sqrt(2))), S.Half, pi/2) in a
     assert s.midpoint.evalf() in s
     assert s.intersection(s.midpoint.evalf()) == [s.midpoint.evalf()]
     s = Segment3D((0, 0, 0), (2, 0, 0))

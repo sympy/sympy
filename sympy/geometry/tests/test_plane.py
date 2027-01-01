@@ -371,8 +371,11 @@ def test_plane_normals():
     assert p.is_parallel(l) and p.intersection(l) == []
     x = symbols('x', real=True)
     p = Plane((x, 0, 0), (1, 0, 0))
-    raises(ValueError, lambda: p.equation())
-    assert not p.equals(Plane((1, 0, 0), (1, 0, 0)))
+    eq = p.equation()
+    assert x in eq.free_symbols and len(eq.free_symbols) == 2
+    raises(ValueError, lambda: p.equation(x))
+    other = Plane((1, 0, 0), (1, 0, 0))
+    assert not p.equals(other) and p.intersection(other) == []
 
 
 def test_plane_coplanarity():
