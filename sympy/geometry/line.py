@@ -930,7 +930,8 @@ class LinearEntity(GeometrySet):
             The first point belongs to self and the second to other.
             If there are multiple closest pairs, a representative pair
             is returned. For two parallel lines, the first point is
-            self.p1.
+            self.p1. For two linear entities, any floating-point coordinates
+            are treated as their exact stored rational values.
 
         Raises
         ======
@@ -983,6 +984,13 @@ class LinearEntity(GeometrySet):
 
         if not isinstance(other, LinearEntity):
             raise NotImplementedError()
+
+        # Use stored binary values exactly, before forming differences.
+        floats = self.atoms(Float) | other.atoms(Float)
+        if floats:
+            replacements = {f: Rational(f) for f in floats}
+            return self.xreplace(replacements).closest_points(
+                other.xreplace(replacements))
 
         tb = boundaries(other)
         p, u, q, v = Point._normalize_dimension(

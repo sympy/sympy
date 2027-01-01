@@ -407,6 +407,15 @@ def test_closest_points():
     assert l1.closest_points(l2) == (Point(1, 0, 0, 0), Point(1, 0, 3, 4))
 
 
+def test_closest_points_float():
+    for slope in (0, 1.0):
+        a = Line((0, 0), slope=slope)
+        b = Line((0, 1), slope=slope + 1e-9)
+        u, v = a.closest_points(b)
+        assert u == v
+        assert u in a and v in b
+
+
 def test_distance_2d():
     p1 = Point(0, 0)
     p2 = Point(1, 1)
