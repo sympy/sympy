@@ -20,6 +20,14 @@ def test_empty_rust_code():
     assert source == ""
 
 
+def test_public_rust_code():
+    routine = make_routine("square", x**2, language="Rust")
+    output = StringIO()
+    RustCodeGen(public=True).dump_rs([routine], output, "file", header=False, empty=False)
+    assert output.getvalue().startswith("pub fn square(x: f64) -> f64 {")
+    assert RustCodeGen().get_prototype(routine) == "fn square(x: f64) -> f64"
+
+
 def test_simple_rust_code():
     name_expr = ("test", (x + y)*z)
     result, = codegen(name_expr, "Rust", header=False, empty=False)

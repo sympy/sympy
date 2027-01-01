@@ -1743,13 +1743,16 @@ class RustCodeGen(CodeGen):
     The .write() method inherited from CodeGen will output a code file
     <prefix>.rs
 
+    Set ``public=True`` to make generated functions accessible from
+    other Rust modules. Functions are private by default.
     """
 
     code_extension = "rs"
 
-    def __init__(self, project="project", printer=None):
+    def __init__(self, project="project", printer=None, *, public=False):
         super().__init__(project=project)
         self.printer = printer or RustCodePrinter()
+        self.public = public
 
     def routine(self, name, expr, argument_sequence, global_vars):
         """Specialized Routine creation for Rust."""
@@ -1870,7 +1873,8 @@ class RustCodeGen(CodeGen):
             else:
                 type_args.append((name, arg.get_datatype('Rust')))
         arguments = ", ".join([ "%s: %s" % t for t in type_args])
-        return "fn %s(%s)%s" % (routine.name, arguments, rstype)
+        visibility = "pub " if self.public else ""
+        return f"{visibility}fn {routine.name}({arguments}){rstype}"
 
     def _preprocessor_statements(self, prefix):
         code_lines = []
