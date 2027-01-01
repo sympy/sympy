@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from sympy.core.basic import Basic
     from sympy.core.expr import Expr
     from sympy.core.numbers import Integer, Float
+    from sympy.logic.boolalg import BooleanTrue, BooleanFalse
 
     Tbasic = TypeVar('Tbasic', bound=Basic)
 
@@ -111,15 +112,29 @@ def _convert_numpy_types(a, **sympify_args):
 
 
 @overload
-def sympify(a: int, *, strict: bool = False) -> Integer: ... # type: ignore
+def sympify(a: Tbasic, locals: dict[str, Any] | None = None, convert_xor: bool = True, # type: ignore[overload-overlap]
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> Tbasic: ...
 @overload
-def sympify(a: float, *, strict: bool = False) -> Float: ...
+def sympify(a: bool, locals: dict[str, Any] | None = None, convert_xor: bool = True, # type: ignore[overload-overlap]
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> BooleanTrue | BooleanFalse: ...
 @overload
-def sympify(a: Expr | complex, *, strict: bool = False) -> Expr: ...
+def sympify(a: int, locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> Integer: ... # type: ignore
 @overload
-def sympify(a: Tbasic, *, strict: bool = False) -> Tbasic: ...
+def sympify(a: float, locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> Float: ...
 @overload
-def sympify(a: Any, *, strict: bool = False) -> Basic: ...
+def sympify(a: Expr | complex, locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> Expr: ...
+@overload
+def sympify(a: None, locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> None: ...
+@overload
+def sympify(a: list[Any], locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> list[Any]: ...
+@overload
+def sympify(a: Any, locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> Basic: ...
 
 def sympify(a, locals=None, convert_xor=True, strict=False, rational=False,
         evaluate=None):
