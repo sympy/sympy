@@ -106,7 +106,7 @@ if TYPE_CHECKING:
     from sympy.matrices.expressions.matexpr import MatrixExpr
     from sympy.matrices.expressions.permutation import PermutationMatrix
     from sympy.matrices.expressions.blockmatrix import BlockDiagMatrix, BlockMatrix
-    from sympy.tensor.array.array_derivatives import ArrayDerivative
+    from sympy.core.function import Derivative
 
     Tmat = TypeVar('Tmat', bound='MatrixBase')
     Tbasic = TypeVar('Tbasic', bound=Basic)
@@ -3806,7 +3806,7 @@ class MatrixBase(Printable):
     bidiagonalize.__doc__              = _bidiagonalize.__doc__
     bidiagonal_decomposition.__doc__   = _bidiagonal_decomposition.__doc__
 
-    def diff(self, *args: Expr | int | tuple[Expr, int], evaluate: bool = True) -> Self | ArrayDerivative:
+    def diff(self, *args: Expr | int | tuple[Expr, int], evaluate: bool = True) -> Self | Derivative:
         """Calculate the derivative of each element in the matrix.
 
         Examples
