@@ -490,6 +490,11 @@ class LinearEntity(GeometrySet):
             else:
                 return []
         elif isinstance(other, LinearEntity):
+            # Use the same rationalization as the geometry intersection
+            # utility before testing coplanarity and reducing a 3D system.
+            if max(self.ambient_dimension, other.ambient_dimension) == 3 and (
+                    self.has(Float) or other.has(Float)):
+                return intersection(self, other)
             # break into cases based on whether
             # the lines are parallel, non-parallel intersecting, or skew
             pts = Point._normalize_dimension(self.p1, self.p2, other.p1, other.p2)

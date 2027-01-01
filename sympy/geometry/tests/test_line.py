@@ -976,3 +976,10 @@ def test_linear_entity_symbols():
     assert Line3D((0, 0, 0), (1, k, 2)).equation() == (y - k*x, z - 2*x)
     for cls in (Ray, Segment):
         assert cls((0, 0), (1, (x + 1)**2)).equals(cls((0, 0), (1, x**2 + 2*x + 1)))
+
+
+def test_float_intersection_3d():
+    s = Segment3D((0, 0, 0), (1, 1, 1))
+    t = Segment3D(Point3D(.3, .1, .2, evaluate=False),
+                  Point3D(.1, .3, .2, evaluate=False))
+    assert s.intersection(t) == t.intersection(s) == [Point3D(.2, .2, .2, evaluate=False)]

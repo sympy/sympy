@@ -1463,7 +1463,7 @@ class RegularPolygon(Polygon):
         True
 
         """
-        return self.radius*2*sin(pi/self._n)
+        return self.circumradius*2*sin(pi/self._n)
 
     @property
     def center(self):
@@ -1552,7 +1552,7 @@ class RegularPolygon(Polygon):
         >>> rp.circumradius
         r
         """
-        return self.radius
+        return abs(self.radius)
 
     @property
     def rotation(self):
@@ -1609,7 +1609,7 @@ class RegularPolygon(Polygon):
         sqrt(2)*r/2
 
         """
-        return self.radius * cos(S.Pi/self._n)
+        return self.circumradius * cos(S.Pi/self._n)
 
     @property
     def inradius(self):
@@ -1701,7 +1701,7 @@ class RegularPolygon(Polygon):
         Circle(Point2D(0, 0), 4)
 
         """
-        return Circle(self.center, self.radius)
+        return Circle(self.center, self.circumradius)
 
     @property
     def incircle(self):
@@ -1828,7 +1828,8 @@ class RegularPolygon(Polygon):
         rotate : Creates a copy of the RegularPolygon rotated about a Point
 
         """
-        self._rot += angle
+        self._rot = self.func(self.center, self.radius, self._n, self._rot + angle).rotation
+        self._mhash = None
 
     def rotate(self, angle, pt=None):
         """Override GeometryEntity.rotate to first rotate the RegularPolygon

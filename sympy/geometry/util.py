@@ -489,11 +489,15 @@ def convex_hull(*args, polygon=True):
     if any(len(x) != 2 for x in p):
         raise ValueError('Can only compute the convex hull in two dimensions')
 
-    p = list(p)
+    # Evaluate orientations on exact coordinates, retaining the input
+    # points for the hull, as in closest_points and farthest_points.
+    originals = _original_points(p)
+    p = list(originals)
     if len(p) == 1:
-        return p[0] if polygon else (p[0], None)
+        point = originals[p[0]][0]
+        return point if polygon else (point, None)
     elif len(p) == 2:
-        s = Segment(p[0], p[1])
+        s = Segment(*(originals[v][0] for v in p))
         return s if polygon else (s, None)
 
     def _orientation(p, q, r):
@@ -515,7 +519,8 @@ def convex_hull(*args, polygon=True):
             L.pop()
         U.append(p_i)
         L.append(p_i)
-    U.reverse()
+    U = [originals[v][0] for v in reversed(U)]
+    L = [originals[v][0] for v in L]
     convexHull = tuple(L + U[1:-1])
 
     if len(convexHull) == 2:

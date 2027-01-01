@@ -837,3 +837,17 @@ def test_triangle_equal_lengths():
     assert not t.is_similar(Polygon((0, 0), (1, 0), (1, 1), (0, 1)))
     t = Triangle((0, 0), (1, 1), ((1 - sqrt(3))/2, (1 + sqrt(3))/2))
     assert t.is_equilateral() and t.is_isosceles() and not t.is_scalene()
+
+
+def test_regular_polygon_orientation():
+    p = RegularPolygon((0, 0), -1, 4)
+    assert p.length == sqrt(2)
+    assert p.inradius == sqrt(2)/2
+    assert p.circumcircle == Circle((0, 0), 1)
+    p.spin(pi/2)
+    assert p.rotation == 0
+    hash(p)
+    p.spin(pi/7)
+    assert hash(p) == hash(RegularPolygon((0, 0), -1, 4, pi/7))
+    p = RegularPolygon((0, 0), 1, 3, pi/4)
+    assert set(p.intersection(Circle((0, 0), 1))) == set(p.vertices)

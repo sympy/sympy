@@ -188,8 +188,11 @@ def test_ellipse_geom():
     e = Ellipse(Point(0, 0), 2, 1)
     assert e.normal_lines(Point(0, 0)) == \
         [Line(Point(0, 0), Point(0, 1)), Line(Point(0, 0), Point(1, 0))]
-    assert e.normal_lines(Point(1, 0)) == \
-        [Line(Point(0, 0), Point(1, 0))]
+    normals = e.normal_lines(Point(1, 0))
+    assert len(normals) == 3
+    assert normals[0] == Line(Point(0, 0), Point(1, 0))
+    assert {n.slope for n in normals[1:]} == {sqrt(5), -sqrt(5)}
+    assert len(Ellipse((0, 0), 2, 3).normal_lines((0, S.Half))) == 3
     assert e.normal_lines((0, 1)) == \
         [Line(Point(0, 0), Point(0, 1))]
     assert line_list_close(e.normal_lines(Point(1, 1), 2), [

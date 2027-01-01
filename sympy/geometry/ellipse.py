@@ -708,6 +708,10 @@ class Ellipse(GeometrySet):
                 return []
 
         elif isinstance(o, (Segment2D, Ray2D)):
+            # A chord already supplies both roots, including their exact
+            # representation at shared polygon vertices.
+            if o.p1 in self and o.p2 in self:
+                return list(ordered(o.points))
             ellipse_equation = self.equation(x, y)
             result = solve([ellipse_equation, Line(
                 o.points[0], o.points[1]).equation(x, y)], [x, y],
@@ -934,19 +938,29 @@ class Ellipse(GeometrySet):
         """
         p = Point(p, dim=2)
 
-        # XXX change True to something like self.angle == 0 if the arbitrarily
-        # rotated ellipse is introduced.
-        # https://github.com/sympy/sympy/issues/2815)
-        if True:
-            rv = []
-            if p.x == self.center.x:
-                rv.append(Line(self.center, slope=oo))
-            if p.y == self.center.y:
-                rv.append(Line(self.center, slope=0))
-            if rv:
-                # at these special orientations of p either 1 or 2 normals
-                # exist and we are done
+        dx, dy = p - self.center
+        if dx.is_zero or dy.is_zero:
+            if dx.is_zero and dy.is_zero:
+                return [Line(self.center, slope=oo), Line(self.center, slope=0)]
+            vertical = dx.is_zero
+            rv = [Line(self.center, slope=oo if vertical else 0)]
+            a, b = self.hradius, self.vradius
+            d = dx
+            if vertical:
+                a, b, d = b, a, dy
+            # Besides the axial normal, an off-axis foot (u, v) has
+            # d = u*(1 - b**2/a**2) in coordinates along the given axis.
+            delta = a**2 - b**2
+            if delta.is_zero:
                 return rv
+            u = d*a**2/delta
+            v2 = b**2*(1 - u**2/a**2)
+            if v2.is_positive:
+                for v in (sqrt(v2), -sqrt(v2)):
+                    foot = self.center + Point(v, u) if vertical else self.center + Point(u, v)
+                    normal = Line(p, foot)
+                    rv.append(normal.n(prec) if prec is not None else normal)
+            return rv
 
         # find the 4 normal points and construct lines through them with
         # the corresponding slope
