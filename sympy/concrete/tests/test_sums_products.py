@@ -1701,3 +1701,50 @@ def test_issue_23952():
 def test_issue_13133():
     n = Symbol('n', integer=True, positive=True)
     assert Sum(1/(n*(n + 1)*(2*n + 1)), (n, 1, oo)).doit() == 3 - 4*log(2)
+
+
+def test_issue_8746():
+    p = Symbol('p', integer=True, positive=True)
+    nn = Symbol('nn', integer=True, nonnegative=True)
+
+    assert summation(1/(k*(k + 1)), (k, -3, n)) == Sum(
+        1/(k*(k + 1)), (k, -3, n))
+    assert summation(1/(k*(k + 1)), (k, -3, oo)) == Sum(
+        1/(k*(k + 1)), (k, -3, oo))
+    assert summation(1/(k*(k + 1)), (k, -3, 1000)) == Sum(
+        1/(k*(k + 1)), (k, -3, 1000))
+    assert summation(1/(k*(k + 1)), (k, -3, -2)) == Rational(2, 3)
+    assert summation(1/(k*(k + 1)), (k, -3, -nn - 2)) == (
+        -1/(-nn - 1) - Rational(1, 3))
+
+    assert summation(1/(k*(k + 3)), (k, -5, n)) == Sum(
+        1/(k*(k + 3)), (k, -5, n))
+    assert summation(1/(k*(k + 3)), (k, -3, n)) == Sum(
+        1/(k*(k + 3)), (k, -3, n))
+    assert summation(1/(k*(k + 3)), (k, -2, n)) == Sum(
+        1/(k*(k + 3)), (k, -2, n))
+    assert summation(1/(k*(k + 3)), (k, 0, n)) == Sum(
+        1/(k*(k + 3)), (k, 0, n))
+    assert summation(1/(k*(k + 3)), (k, 2, n)) == (
+        Rational(13, 36) - Rational(1, 3)/(n + 3) - Rational(1, 3)/(n + 2)
+        - Rational(1, 3)/(n + 1))
+
+    assert summation(1/(k*(k + 3)), (k, n, -5)) == (
+        Rational(13, 36) + Rational(1, 3)/(n + 2) + Rational(1, 3)/(n + 1)
+        + Rational(1, 3)/n)
+    assert summation(1/(k*(k + 3)), (k, n, -2)) == Sum(
+        1/(k*(k + 3)), (k, n, -2))
+    assert summation(1/(k*(k + 3)), (k, n, 0)) == Sum(
+        1/(k*(k + 3)), (k, n, 0))
+    assert summation(1/(k*(k + 3)), (k, n, 2)) == Sum(
+        1/(k*(k + 3)), (k, n, 2))
+
+    assert summation(1/(k**2 - 1), (k, -3, oo)) == Sum(
+        1/(k**2 - 1), (k, -3, oo))
+    assert summation(1/(k*(k + 1)), (k, n, oo)) == Sum(
+        1/(k*(k + 1)), (k, n, oo))
+    assert summation(1/(k*(k + 1)), (k, p, oo)) == 1/p
+    assert summation(1/(k*(k + 1)), (k, -oo, n)) == Sum(
+        1/(k*(k + 1)), (k, -oo, n))
+    assert summation(1/((k - p)*(k - p + 1)), (k, 0, p + 1)) == Sum(
+        1/((k - p)*(k - p + 1)), (k, 0, p + 1))
