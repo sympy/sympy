@@ -570,6 +570,8 @@ def trigsimp(expr, inverse=False, **opts):
 
     _eval_trigsimp = getattr(expr, '_eval_trigsimp', None)
     if _eval_trigsimp is not None:
+        if inverse:
+            return _eval_trigsimp(inverse=inverse, **opts)
         return _eval_trigsimp(**opts)
 
     old = opts.pop('old', False)
