@@ -40,6 +40,10 @@ from .entity import GeometryEntity
 
 
 
+def _simplify_coordinate(expr):
+    return simplify(expr) if global_parameters.evaluate else expr
+
+
 class Point(GeometryEntity):
     """A point in a n-dimensional Euclidean space.
 
@@ -220,7 +224,7 @@ class Point(GeometryEntity):
         except TypeError:
             raise GeometryError("Don't know how to add {} and a Point object".format(other))
 
-        coords = [simplify(a + b) for a, b in zip(s, o)]
+        coords = [_simplify_coordinate(a + b) for a, b in zip(s, o)]
         return Point(coords, evaluate=False)
 
     def __contains__(self, item):
@@ -229,7 +233,7 @@ class Point(GeometryEntity):
     def __truediv__(self, divisor):
         """Divide point's coordinates by a factor."""
         divisor = sympify(divisor)
-        coords = [simplify(x/divisor) for x in self.args]
+        coords = [_simplify_coordinate(x/divisor) for x in self.args]
         return Point(coords, evaluate=False)
 
     def __eq__(self, other):
@@ -277,7 +281,7 @@ class Point(GeometryEntity):
         sympy.geometry.point.Point.scale
         """
         factor = sympify(factor)
-        coords = [simplify(x*factor) for x in self.args]
+        coords = [_simplify_coordinate(x*factor) for x in self.args]
         return Point(coords, evaluate=False)
 
     def __rmul__(self, factor):
@@ -699,7 +703,7 @@ class Point(GeometryEntity):
 
         """
         s, p = Point._normalize_dimension(self, Point(p))
-        return Point([simplify((a + b)*S.Half) for a, b in zip(s, p)])
+        return Point([_simplify_coordinate((a + b)*S.Half) for a, b in zip(s, p)])
 
     @property
     def origin(self):

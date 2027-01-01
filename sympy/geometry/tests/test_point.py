@@ -16,6 +16,14 @@ from sympy.utilities.misc import Undecidable
 from sympy.testing.pytest import raises, warns
 
 
+def test_unevaluated_point_arithmetic():
+    a, b = Point(1, 2), Point(3, 4)
+    with evaluate(False):
+        points = a + b, 2*a, a.midpoint(b), a/2
+    assert [p.doit() for p in points] == [
+        Point(4, 6), Point(2, 4), Point(2, 3), Point(S.Half, 1)]
+
+
 def test_point():
     x = Symbol('x', real=True)
     y = Symbol('y', real=True)
