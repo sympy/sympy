@@ -27,7 +27,8 @@ from sympy.matrices import MatrixSymbol, SparseMatrix
 from sympy.polys.polytools import Poly, groebner
 from sympy.printing.str import sstr
 from sympy.simplify.radsimp import denom
-from sympy.solvers.solvers import (nsolve, solve, solve_linear)
+from sympy.solvers.solvers import (nsolve, solve, solve_linear,
+                                   _inconsistent_exponentials)
 
 from sympy.core.function import nfloat
 from sympy.solvers import solve_linear_system, solve_linear_system_LU, \
@@ -2829,3 +2830,45 @@ def test_issue_23603():
     assert solve(g(2*x + 1) - 3, x) == [f(3)/2 - S.Half]
     assert checksol(g(x) - 1, x, f(1)) is None
     assert checksol(g(x) - 1, x, f(1), numerical=False) is None
+
+
+def test_issue_31730():
+    u, v, b = symbols('u v b', real=True)
+    e = exp(u)
+    for other in (e - 3, exp(2*u) - 3):
+        eqs = [e - 2, other, v*e]
+        assert solve(eqs, (u, v), dict=True) == []
+        assert solve(eqs, (u, v), dict=True, check=False) == []
+        assert solve(eqs, (u, v), set=True) == ([u, v], set())
+    assert solve([Eq(2, e), Eq(e, 3), v*e], (u, v), dict=True) == []
+    assert solve([exp(u/2) - 2, exp(-u) - 3, v*e], (u, v), dict=True) == []
+    assert solve([e - 2, exp(2*u) - 4, v*(e - 3)], (u, v),
+                 dict=True) == [{u: log(2), v: 0}]
+
+    for residual in (e - 2*b, log(2*u) - b):
+        assert solve([residual, u - b], u, dict=True) == []
+        assert solve([residual, u - b, v*e], (u, v), dict=True) == []
+
+    # Inverting individual equations can discard valid solutions.
+    p = exp(-Symbol('a', positive=True))/2
+    assert solve([floor(u) - floor(2*u), u - p, sin(u - p)], u,
+                 dict=True) == [{u: p}]
+    assert solve([exp(z) - 1, exp(z/2) + 1, (z - 2*pi*I)*exp(z)], z,
+                 dict=True) == [{z: 2*pi*I}]
+
+
+def test_inconsistent_exponentials():
+    inconsistent = _inconsistent_exponentials
+    # Each of the last two equations is compatible with the first alone.
+    assert not inconsistent([exp(4*z) - 1, exp(2*z) + 1], {z})
+    assert not inconsistent([exp(4*z) - 1, exp(z) - 1], {z})
+    assert inconsistent([exp(4*z) - 1, exp(2*z) + 1, exp(z) - 1], {z})
+    assert inconsistent([exp(2*z) - 1, exp(z) - 1, exp(3*z) + 1], {z})
+    assert not inconsistent([exp(z) - 1, exp(z/2) + 1], {z})
+    assert not inconsistent([4*exp(-2*z) - 1, exp(z) + 2], {z})
+    assert not inconsistent([exp(2*z) - 4, exp(3*z) + 8], {z})
+    assert inconsistent([exp(2*z) - 4, exp(3*z) + 9], {z})
+    assert not inconsistent([exp(z) - 2, exp(x) - 3], {x, z})
+    assert not inconsistent([exp(z) - 2, x*(exp(z) - 3)], {x, z})
+    assert not inconsistent([exp(z) - 2, exp(z) - 3], {x})
+    assert inconsistent([exp(z) - 2, exp(10**100*z) - 3], {z})

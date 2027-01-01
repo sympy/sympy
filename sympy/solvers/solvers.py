@@ -23,7 +23,7 @@ from sympy.core.function import (expand_mul, expand_log, Derivative,
 from sympy.core.logic import fuzzy_not, fuzzy_and
 from sympy.core.evalf import pure_complex
 from sympy.core.numbers import Float, Rational, _illegal
-from sympy.core.intfunc import integer_log, ilcm
+from sympy.core.intfunc import integer_log, ilcm, integer_nthroot
 from sympy.core.power import Pow
 from sympy.core.relational import Eq, Ne
 from sympy.core.sorting import ordered, default_sort_key
@@ -1795,6 +1795,50 @@ def _remove_duplicate_solutions(solutions: list[dict[Expr, Expr]]
     return solutions_new
 
 
+def _exp_inconsistent(rows):
+    """Test exp(r*x) = a over C for nonzero rational pairs (r, a)."""
+    # For s/r = m/n in lowest terms, a**m = b**n is necessary.
+    # A negative reference forces n to be odd, fixing the sign of b.
+    # Otherwise all targets are positive and their signs are known.
+    r, a = next((row for row in rows if row[1].p < 0), rows[0])
+    for s, b in rows:
+        if (s, b) == (r, a):
+            continue
+        ratio = s/r
+        m, n = ratio.p, ratio.q
+        if m < 0:
+            m, b = -m, 1/b
+        # a**m == b**n, with coprime m, n. Compare signs and exact
+        # roots of reduced numerators and denominators, not large powers.
+        if (a.p < 0 and m % 2 == 1) != (b.p < 0 and n % 2 == 1):
+            return True
+        for u, v in ((abs(a.p), abs(b.p)), (a.q, b.q)):
+            root, exact = integer_nthroot(u, n)
+            if not exact or integer_nthroot(v, m) != (root, True):
+                return True
+    return False
+
+
+def _inconsistent_exponentials(exprs, symbols):
+    """Look only for whole equations c*exp(r*x) + b = 0 before inversion."""
+    groups = defaultdict(list)
+    for eq in exprs:
+        if not eq.is_Add or len(eq.args) != 2:
+            continue
+        b, term = eq.args
+        if term.is_Rational:
+            b, term = term, b
+        if not (b.is_Rational and b):
+            continue
+        c, f = term.as_coeff_Mul()
+        if f.func != exp or not (c.is_Rational and c):
+            continue
+        r, x = f.args[0].as_coeff_Mul()
+        if r.is_Rational and r and x.is_Symbol and x.is_commutative and x in symbols:
+            groups[x].append((r, -b/c))
+    return any(_exp_inconsistent(rows) for rows in groups.values() if len(rows) > 1)
+
+
 def _solve_system(exprs, symbols, **flags):
     """return ``(linear, solution)`` where ``linear`` is True
     if the system was linear or if no symbols were provided, else False; ``solution``
@@ -1810,9 +1854,12 @@ def _solve_system(exprs, symbols, **flags):
         return True, []
 
     if flags.pop('_split', True):
+        symsset = set(symbols)
+        if len(exprs) > 1 and _inconsistent_exponentials(exprs, symsset):
+            return False, []
+
         # Split the system into connected components
         V = exprs
-        symsset = set(symbols)
         exprsyms = {e: e.free_symbols & symsset for e in exprs}
         E = []
         sym_indices = {sym: i for i, sym in enumerate(symbols)}
