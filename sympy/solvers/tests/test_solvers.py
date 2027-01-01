@@ -2181,6 +2181,12 @@ def test_inv_quick():
 
 def test_real_imag_splitting():
     a, b = symbols('a b', real=True)
+    y= Symbol('y', imaginary=True)
+    assert solve(a + y, a) == []
+    assert solve(a + y, a, set=True) == ([a], set())
+    assert solve(sin(a) + y, sin(a), set=True) == ([sin(a)], set())
+    assert solve(a + I*(b**2+1), a ) == []
+    assert solve(a + I*b, a) == {a:0}
     assert solve(sqrt(a**2 + b**2) - 3, a) == \
         [-sqrt(-b**2 + 9), sqrt(-b**2 + 9)]
     a, b = symbols('a b', imaginary=True)
