@@ -1,5 +1,6 @@
 """Tests for classes defining properties of ground domains, e.g. ZZ, QQ, ZZ[x] ... """
 from __future__ import annotations
+from sympy.core.symbol import symbols
 
 from sympy.external.gmpy import GROUND_TYPES
 
@@ -1601,3 +1602,35 @@ def test_Domain_conjugate():
     a = K.convert(2*exp(2*pi*I/12) + 3*exp(10*pi*I/12) - 4*exp(14*pi*I/12))
     b = K.convert(2*exp(-2*pi*I/12) + 3*exp(-10*pi*I/12) - 4*exp(-14*pi*I/12))
     assert K.conjugate(a) == b
+
+
+
+
+
+def test_EXRAW_sign_predicates():
+
+    z = symbols('z')
+    expr = sqrt(2) - sqrt(3)*pi + E
+
+    assert EXRAW.is_positive(EXRAW(2)) is True
+    assert EXRAW.is_positive(EXRAW(-2)) is False
+    assert EXRAW.is_positive(EXRAW(0)) is False
+    assert EXRAW.is_positive(EXRAW(z)) is False
+    assert EXRAW.is_positive(EXRAW(expr)) is False
+
+    assert EXRAW.is_negative(EXRAW(-2)) is True
+    assert EXRAW.is_negative(EXRAW(-expr)) is True
+    assert EXRAW.is_negative(EXRAW(expr)) is False
+    assert EXRAW.is_negative(EXRAW(0)) is False
+    assert EXRAW.is_negative(EXRAW(z)) is False
+
+    assert EXRAW.is_nonpositive(EXRAW(0)) is True
+    assert EXRAW.is_nonpositive(EXRAW(-2)) is True
+    assert EXRAW.is_nonpositive(EXRAW(z)) is False
+
+    assert EXRAW.is_nonnegative(EXRAW(0)) is True
+    assert EXRAW.is_nonnegative(EXRAW(2)) is True
+    assert EXRAW.is_nonnegative(EXRAW(z)) is False
+
+    assert EXRAW.canonical_unit(EXRAW(-expr)) == EXRAW(-1)
+    assert EXRAW.canonical_unit(EXRAW(expr)) == EXRAW(1)
