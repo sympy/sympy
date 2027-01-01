@@ -777,7 +777,7 @@ class Piecewise(DefinedFunction):
                             # and splitting here would require ordering bounds
                             # that cannot be decided symbolically.
                             return False, 'cannot determine exclusion ordering'
-                            
+
                         if not newcond:
                             newcond.append((None, lower))  # add a primer
                         newcond.append((newcond[-1][1], e))
