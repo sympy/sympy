@@ -6,7 +6,8 @@ from sympy.solvers.solvers import solve
 from sympy.physics.mechanics import dynamicsymbols, ReferenceFrame, Point,\
     dot, cross, inertia, KanesMethod, Particle, RigidBody, Lagrangian,\
     LagrangesMethod
-from sympy.testing.pytest import slow
+from sympy.testing.pytest import slow, raises
+from sympy.physics.mechanics.linearize import permutation_matrix
 
 
 @slow
@@ -375,3 +376,18 @@ def test_linearize_rolling_disc_lagrange():
                   [0, 0, 0, 0, 0, 0]])
 
     assert A == sol
+
+
+def test_permutation_matrix():
+    a, b, c = symbols("a b c")
+
+    orig_vec = [a, b, c]
+    per_vec = [c, a, b]
+
+    result = permutation_matrix(orig_vec, per_vec)
+
+    assert result * Matrix(per_vec) == Matrix(orig_vec)
+
+    raises(ValueError, lambda: permutation_matrix([a, b, b], [a, a, b]))
+
+    raises(ValueError, lambda: permutation_matrix([a, a, b], [a, a, b]))
