@@ -897,7 +897,7 @@ class Density(Basic):
         result = pspace(expr).compute_density(expr, **kwargs)
 
         if evaluate and hasattr(result, 'doit'):
-            return result.doit()
+            return result.doit(**kwargs)
         else:
             return result
 
@@ -990,7 +990,7 @@ def cdf(expr, condition=None, evaluate=True, **kwargs):
     result = pspace(expr).compute_cdf(expr, **kwargs)
 
     if evaluate and hasattr(result, 'doit'):
-        return result.doit()
+        return result.doit(**kwargs)
     else:
         return result
 
@@ -1024,7 +1024,7 @@ def characteristic_function(expr, condition=None, evaluate=True, **kwargs):
     result = pspace(expr).compute_characteristic_function(expr, **kwargs)
 
     if evaluate and hasattr(result, 'doit'):
-        return result.doit()
+        return result.doit(**kwargs)
     else:
         return result
 
@@ -1035,7 +1035,7 @@ def moment_generating_function(expr, condition=None, evaluate=True, **kwargs):
     result = pspace(expr).compute_moment_generating_function(expr, **kwargs)
 
     if evaluate and hasattr(result, 'doit'):
-        return result.doit()
+        return result.doit(**kwargs)
     else:
         return result
 
@@ -1237,7 +1237,7 @@ def quantile(expr, evaluate=True, **kwargs):
     result = pspace(expr).compute_quantile(expr, **kwargs)
 
     if evaluate and hasattr(result, 'doit'):
-        return result.doit()
+        return result.doit(**kwargs)
     else:
         return result
 
