@@ -1283,7 +1283,18 @@ def piecewise_simplify_arguments(expr, **kwargs):
                     else:
                         c = And(a < x, x <= b)
                 else:
+                    # `x < b` is equivalent to `a < x < b` only when the
+                    # earlier pieces cover everything below `a`; otherwise the
+                    # values in that gap would fall through to this piece.
                     if a in covered:
+                        try:
+                            below_covered = Interval(
+                                S.NegativeInfinity, a).is_subset(covered)
+                        except (NotImplementedError, TypeError):
+                            below_covered = False
+                    else:
+                        below_covered = False
+                    if below_covered:
                         c = (x < b)
                     else:
                         c = And(a < x, x < b)
