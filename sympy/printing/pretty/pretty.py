@@ -28,8 +28,9 @@ pprint_use_unicode = pretty_use_unicode
 pprint_try_use_unicode = pretty_try_use_unicode
 
 
-class PrettyPrinter(Printer):
+class PrettyPrinter(Printer[prettyForm]):
     """Printer, which converts an expression into 2D ASCII-art figure."""
+
     printmethod = "_pretty"
 
     _default_settings = {
@@ -46,14 +47,14 @@ class PrettyPrinter(Printer):
     }
 
     def __init__(self, settings=None):
-        Printer.__init__(self, settings)
+        super().__init__(settings)
 
         if not isinstance(self._settings['imaginary_unit'], str):
             raise TypeError("'imaginary_unit' must a string, not {}".format(self._settings['imaginary_unit']))
         elif self._settings['imaginary_unit'] not in ("i", "j"):
             raise ValueError("'imaginary_unit' must be either 'i' or 'j', not '{}'".format(self._settings['imaginary_unit']))
 
-    def emptyPrinter(self, expr):
+    def emptyPrinter(self, expr) -> prettyForm:
         return prettyForm(str(expr))
 
     @property
@@ -63,11 +64,10 @@ class PrettyPrinter(Printer):
         else:
             return pretty_use_unicode()
 
-    def doprint(self, expr):
+    def doprint(self, expr) -> str:
         return self._print(expr).render(**self._settings)
 
-    # empty op so _print(stringPict) returns the same
-    def _print_stringPict(self, e):
+    def _print_prettyForm(self, e: prettyForm) -> prettyForm:
         return e
 
     def _print_basestring(self, e):
@@ -1487,7 +1487,7 @@ class PrettyPrinter(Printer):
                 D = prettyForm(*D.right(', '))
                 D = prettyForm(*D.right(p))
         if D is None:
-            D = stringPict(' ')
+            D = prettyForm(' ')
 
         return D
 
@@ -1496,7 +1496,7 @@ class PrettyPrinter(Printer):
             return self._print_seq((p1, '|', p2), left=left, right=right,
                                    delimiter=delimiter, ifascii_nougly=True)
         tmp = self._print_seq((p1, p2,), left=left, right=right, delimiter=delimiter)
-        sep = stringPict(vobj('|', tmp.height()), baseline=tmp.baseline)
+        sep = prettyForm(vobj('|', tmp.height()), baseline=tmp.baseline)
         return self._print_seq((p1, sep, p2), left=left, right=right,
                                delimiter=delimiter)
 
@@ -2374,7 +2374,6 @@ class PrettyPrinter(Printer):
         else:
             cond = self._print(ts.condition)
             if self._use_unicode:
-                cond = self._print(cond)
                 cond = prettyForm(*cond.parens())
 
         if ts.base_set is S.UniversalSet:
