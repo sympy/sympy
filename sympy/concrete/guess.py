@@ -460,7 +460,10 @@ def guess(l, all=False, evaluate=True, niter=2, variables=None):
         g.append(l)
         n, r = len(l), []
         for i in range(n-2-1, -1, -1):
-            ri = rinterp(enumerate(g[k][:-1], start=1), i, X=s)
+            try:
+                ri = rinterp(enumerate(g[k][:-1], start=1), i, X=s)
+            except ValueError:
+                continue
             if ((denom(ri).subs({s:n}) != 0)
                     and (ri.subs({s:n}) - g[k][-1] == 0)
                     and ri not in r):

@@ -6,12 +6,12 @@ from sympy.polys.polyfuncs import (
 )
 
 from sympy.polys.polyerrors import (
-    MultivariatePolynomialError,
+    MultivariatePolynomialError, OptionError,
 )
 
 from sympy.core.singleton import S
 from sympy.core.symbol import symbols
-from sympy.core.numbers import Float
+from sympy.core.numbers import Float, Rational
 from sympy.testing.pytest import raises
 
 from sympy.abc import a, b, c, d, e, x, y, z
@@ -135,6 +135,22 @@ def test_rational_interpolate():
       (-12986226192544605*x**4 +
       8657484128363070*x**3 - 30301194449270745*x**2 + 4328742064181535*x
       - 4328742064181535)/(x**3 + 9*x**2 - 3*x + 11))
+
+    assert rational_interpolate([(0, 1), (1, Rational(1, 2)), (2, Rational(1, 3)),
+        (3, Rational(1, 4)), (4, Rational(1, 5))], 2, x) == 1/(x + 1)
+    assert rational_interpolate([(0, 1), (1, 1), (2, 1), (3, 1)], 1, x) == 1
+    assert rational_interpolate([(0, 0), (1, 0), (2, 0), (3, 0)], 1, x) == 0
+    assert rational_interpolate([(5, 7)], 0, x) == 7
+    assert rational_interpolate([(0, 1), (a, 2), (2*a, 3)], 1, x) == 1 + x/a
+
+    raises(ValueError, lambda: rational_interpolate([(0, 1), (1, 2), (2, 1)], 1, x))
+    raises(ValueError, lambda: rational_interpolate([(0, 0), (1, 0), (2, 1)], 1, x))
+    raises(ValueError, lambda: rational_interpolate(
+        [(0, -1), (2, 1), (3, Rational(1, 2)), (4, 0)], 1, x))
+    raises(ValueError, lambda: rational_interpolate([], 0, x))
+    raises(ValueError, lambda: rational_interpolate([(0, 1), (0, 2), (1, 3)], 1, x))
+    raises(OptionError, lambda: rational_interpolate([(0, 1), (1, 2)], -1, x))
+    raises(OptionError, lambda: rational_interpolate([(0, 1), (1, 2)], 2, x))
 
 
 def test_viete():

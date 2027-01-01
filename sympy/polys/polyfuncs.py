@@ -8,7 +8,7 @@ from sympy.polys.polyerrors import (
     PolificationFailed, ComputationFailed,
     MultivariatePolynomialError, OptionError)
 from sympy.polys.polyoptions import allowed_flags, build_options
-from sympy.polys.polytools import poly_from_expr, Poly
+from sympy.polys.polytools import poly_from_expr, Poly, cancel
 from sympy.polys.specialpolys import (
     symmetric_poly, interpolating_poly)
 from sympy.polys.rings import sring
@@ -255,7 +255,15 @@ def rational_interpolate(data, degnum, X=symbols('x')):
     """
     from sympy.matrices.dense import ones
 
+    data = list(data)
+    if not data:
+        raise ValueError("Data cannot be empty.")
+    if degnum < 0:
+        raise OptionError("Numerator degree must be non-negative.")
+
     xdata, ydata = list(zip(*data))
+    if len(set(xdata)) != len(xdata):
+        raise ValueError("Interpolation points must be distinct.")
 
     k = len(xdata) - degnum - 1
     if k < 0:
@@ -268,8 +276,20 @@ def rational_interpolate(data, degnum, X=symbols('x')):
         for i in range(degnum + k + 1):
             c[i, degnum + k + 1 - j] = -c[i, k - j]*ydata[i]
     r = c.nullspace()[0]
-    return (sum(r[i] * X**i for i in range(degnum + 1))
-            / sum(r[i + degnum + 1] * X**i for i in range(k + 1)))
+    num = sum(r[i] * X**i for i in range(degnum + 1))
+    den = sum(r[i + degnum + 1] * X**i for i in range(k + 1))
+    res = cancel(num / den)
+    p, q = res.as_numer_denom()
+    for xi, yi in zip(xdata, ydata):
+        qi = q.subs(X, xi)
+        if cancel(qi) == 0 or cancel(p.subs(X, xi) - yi * qi) != 0:
+            raise ValueError(
+                f"No rational interpolant of numerator degree {degnum} "
+                f"exists (unattainable point at {X} = {xi})."
+            )
+    if Poly(q, X).degree() < Poly(den, X).degree():
+        return res
+    return num / den
 
 
 @public
