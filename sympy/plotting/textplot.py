@@ -22,11 +22,18 @@ def rescale(y, W, H, mi, ma):
     y_new = []
 
     norm = ma - mi
-    offset = (ma + mi) / 2
+    if math.isinf(norm):
+        half_norm = ma / 2 - mi / 2
+        offset = mi / 2 + ma / 2
+    else:
+        offset = mi + norm / 2
 
     for x in range(W):
         if is_valid(y[x]):
-            normalized = (y[x] - offset) / norm
+            if math.isinf(norm):
+                normalized = (y[x] / 2 - offset / 2) / half_norm
+            else:
+                normalized = (y[x] - offset) / norm
             if not is_valid(normalized):
                 y_new.append(None)
             else:
