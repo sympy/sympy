@@ -2993,9 +2993,10 @@ class MatrixBase(Printable):
         new_mat = self.eye(row)
         ans = self.zeros(row)
 
-        for i in range(row):
+        for i in range(row-1):
             ans += coeffs[i]*new_mat
             new_mat *= self
+        ans += coeffs[row-1]*new_mat
 
         return ans
 
