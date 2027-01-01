@@ -915,11 +915,7 @@ class Sum(AddWithLimits, ExprWithIntLimits):
                Volume 28 Issue 2, April 1981, Pages 305-350
                https://dl.acm.org/doi/10.1145/322248.322255
         """
-        l_indices = list(indices)
-
-        for i, indx in enumerate(l_indices):
-            if not isinstance(indx, int):
-                l_indices[i] = self.index(indx)
+        l_indices = [self._normalize_limit_index(indx, allow_symbol=True) for indx in indices]
 
         e = 1
         limits = []
