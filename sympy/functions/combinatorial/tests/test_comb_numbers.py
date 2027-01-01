@@ -1187,13 +1187,13 @@ def test_stirling_expand_func():
                 assert expanded.subs(n, i) == 0
             # check that expand_func agrees with direct computation
             for i in range(m + 1, m + 6):
-                assert expanded.subs(n, i) == stirling(i, i - m, kind=kind)
+                assert expand(expanded.subs(n, i) - stirling(i, i - m, kind=kind)) == 0
     # signed version of that
     for m, p in enumerate(polynomials[0], 1):
         expanded = expand_func(stirling(n, n - m, signed=True))
-        assert expanded == (-1)**m * binomial(n, m + 1)*p
+        assert expand(expanded - (-1)**m * binomial(n, m + 1)*p) == 0
         for i in range(m + 1, m + 6):
-            assert expanded.subs(n, i) == stirling(i, i - m, signed=True)
+            assert expand(expanded.subs(n, i) - stirling(i, i - m, signed=True)) == 0
 
     # do not expand when n - k is unknown
     assert expand_func(expr := stirling(n, k)) == expr
