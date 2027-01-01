@@ -663,8 +663,11 @@ class PolyRing(DefaultPrinting, IPolys[Er], Generic[Er]):
                 raise ValueError(f"invalid generator index: {gen}")
         else:
             try:
-                return self.symbols.index(gen)
-            except ValueError:
+                return next(
+                    i for i, s in enumerate(self.symbols)
+                    if isinstance(s, Symbol) and s.name == gen
+                )
+            except StopIteration:
                 raise ValueError(f"invalid generator: {gen}")
 
     def add_gens(self, symbols: Iterable[Symbol]) -> PolyRing[Er]:
