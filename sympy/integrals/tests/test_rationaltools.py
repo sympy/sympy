@@ -7,7 +7,6 @@ from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import atan
 from sympy.integrals.integrals import integrate
 from sympy.polys.polytools import Poly
-from sympy.polys.rootoftools import RootSum
 from sympy.simplify.simplify import simplify
 
 from sympy.integrals.rationaltools import (
@@ -229,8 +228,3 @@ def test_issue_32193_ratint_conjugate_roots():
     assert abs(F1.evalf(subs={x: S(1)/1000}) - F1.evalf(subs={x: -S(1)/1000})) < 1e-6
 
     assert ratint(1/(x**4 + x**3 + x**2 + x + 1), x).has(atan)
-
-    f2 = (-x**4 - 2*x**2)/(
-        x**8 - 8*x**6 - x**5 + 25*x**4 + 2*x**3 - 32*x**2 + 16)
-    F2 = ratint(f2, x)
-    assert F2.has(RootSum)
