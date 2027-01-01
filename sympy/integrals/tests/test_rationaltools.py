@@ -9,7 +9,8 @@ from sympy.integrals.integrals import integrate
 from sympy.polys.polytools import Poly
 from sympy.simplify.simplify import simplify
 
-from sympy.integrals.rationaltools import ratint, ratint_logpart, log_to_atan
+from sympy.integrals.rationaltools import (
+    _roots_real_complex, ratint, ratint_logpart, log_to_atan)
 
 from sympy.abc import a, b, x, t
 
@@ -208,3 +209,27 @@ def test_issue_28186():
     P = ratint(p, x)
     res = P.evalf(subs={x:1e100}) - P.evalf(subs={x:0})
     assert abs(res - 2.5) < 1e-10
+
+
+def test_issue_32193_ratint_conjugate_roots():
+    reals, complexes = _roots_real_complex(Poly(125*t**4 + 5*t + 1, t))
+    assert not reals
+    assert len(complexes) == 2
+
+    reals2, complexes2 = _roots_real_complex(Poly(229*t**4 + 18*t**2 + 8*t + 1, t))
+    assert not reals2
+    assert len(complexes2) == 2
+
+    f1 = x**2*(x**2 + 1)/(
+        x**8 + x**7 - 3*x**6 - 2*x**5 + 5*x**4 + 2*x**3 - 3*x**2 - x + 1)
+    F1 = ratint(f1, x)
+    assert F1.has(atan)
+    assert abs((F1.evalf(subs={x: 1}) - F1.evalf(subs={x: -1})) - 2.39026573179324) < 1e-10
+    assert abs(F1.evalf(subs={x: S(1)/1000}) - F1.evalf(subs={x: -S(1)/1000})) < 1e-6
+
+    assert ratint(1/(x**4 + x**3 + x**2 + x + 1), x).has(atan)
+
+    f2 = (-x**4 - 2*x**2)/(
+        x**8 - 8*x**6 - x**5 + 25*x**4 + 2*x**3 - 32*x**2 + 16)
+    F2 = ratint(f2, x)
+    assert (F2.diff(x) - f2).cancel() == 0

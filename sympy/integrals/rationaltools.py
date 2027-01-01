@@ -341,15 +341,30 @@ def _roots_real_complex(poly):
     reals = {}
     complexes = {}
 
+    re_im = {r: r.as_real_imag() for r in rs}
     remaining = list(rs)
 
     while remaining:
         r = remaining.pop()
         r_c = r.conjugate()
-        if r != r_c and r_c in rs:
+        match = None
+        if r != r_c and r_c in remaining:
             assert rs[r_c] == rs[r]
-            remaining.remove(r_c)
-            r_re, r_im = r.as_real_imag()
+            match = r_c
+        else:
+            r_re, r_im = re_im[r]
+            if not r_im.is_zero:
+                for other in reversed(remaining):
+                    if rs[other] != rs[r]:
+                        continue
+                    o_re, o_im = re_im[other]
+                    if r_re == o_re and r_im == -o_im:
+                        match = other
+                        break
+
+        if match is not None:
+            remaining.remove(match)
+            r_re, r_im = re_im[r]
             _, r_im = ordered([r_im, -r_im])
             complexes[(r_re, r_im)] = rs[r]
         else:
@@ -392,6 +407,7 @@ def log_to_real(h, q, x, t):
 
     log_to_atan
     """
+    from sympy.polys.polyerrors import PolynomialDivisionFailed
     from sympy.simplify.radsimp import collect
 
     rs = _roots_real_complex(q)
@@ -418,7 +434,10 @@ def log_to_real(h, q, x, t):
 
         AB = (A**2 + B**2).as_expr()
 
-        result += r_u*log(AB) + r_v*log_to_atan(A, B)
+        try:
+            result += r_u*log(AB) + r_v*log_to_atan(A, B)
+        except PolynomialDivisionFailed:
+            return None
 
     for r in reals:
         result += r*log(h.as_expr().subs(t, r))
