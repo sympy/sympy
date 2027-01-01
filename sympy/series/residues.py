@@ -62,6 +62,9 @@ def residue(expr: Expr | complex, x: Symbol, x0: Expr | complex) -> Expr:
     _expr = sympify(expr)
     if x0 != 0:
         _expr = _expr.subs(x, x + x0)
+    if _expr.is_meromorphic(x, 0) is False:
+        raise NotImplementedError(
+            "Cannot compute residue of non-meromorphic expression %s at %s" % (expr, x0))
     for n in (0, 1, 2, 4, 8, 16, 32):
         s = _expr.nseries(x, n=n)
         if not s.has(Order) or s.getn() >= 0:
