@@ -263,7 +263,11 @@ def _iproduct2(
 
     n = 0
     append(it1, elems1)
+    if not elems1:
+        return
     append(it2, elems2)
+    if not elems2:
+        return
 
     while n <= len(elems1) + len(elems2):
         for m in range(n-len(elems1)+1, len(elems2)):

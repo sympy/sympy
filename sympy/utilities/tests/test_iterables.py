@@ -99,6 +99,16 @@ def test_iproduct():
         assert t in iproduct(S.Integers, S.Integers, S.Integers)
 
 
+def test_iproduct_empty_factor():
+    def guarded():
+        yield 1
+        raise AssertionError("Read past the first item of an empty product")
+
+    assert list(iproduct([], guarded())) == []
+    assert list(iproduct(guarded(), [])) == []
+    assert list(iproduct(guarded(), [1, 2], [])) == []
+
+
 def test_group():
     assert group([]) == []
     assert group([], multiple=False) == []
