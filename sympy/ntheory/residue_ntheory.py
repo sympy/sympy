@@ -822,9 +822,7 @@ def is_nthpow_residue(a, n, m):
     if n < 0:
         raise ValueError('n must be >= 0')
     if n == 0:
-        if m == 1:
-            return False
-        return a == 1
+        return a == 1 % m
     if a == 0:
         return True
     if n == 1:
