@@ -169,6 +169,18 @@ def test_dsolve_options():
                 exp(Integral(1, x)), x))*exp(-Integral(1, x)))
 
 
+def test_dsolve_no_successful_hints():
+    eq = f(x).diff(x)**5 + f(x).diff(x) - f(x)
+    assert classify_ode(eq) == ('lie_group',)
+
+    result = dsolve(eq, hint='all')
+    assert isinstance(result.pop('lie_group'), NotImplementedError)
+    metadata = {'best': None, 'best_hint': None, 'default': 'lie_group', 'order': 1}
+    assert result == metadata
+    assert dsolve(eq, hint='all_Integral') == metadata
+    raises(NotImplementedError, lambda: dsolve(eq, hint='best'))
+
+
 def test_classify_ode():
     assert classify_ode(f(x).diff(x, 2), f(x)) == \
         (

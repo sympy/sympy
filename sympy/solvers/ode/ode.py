@@ -443,6 +443,8 @@ def dsolve(eq, func=None, hint="default", simplify=True,
                   given by ``best``.  If more than one hint produces the best
                   solution, the first one in the tuple returned by
                   :py:meth:`~sympy.solvers.ode.classify_ode` is chosen.
+                  Both ``best`` and ``best_hint`` are ``None`` if no hint
+                  produces a solution.
                 - ``default``: The solution that would be returned by default.
                   This is the one produced by the hint that appears first in
                   the tuple returned by
@@ -624,16 +626,20 @@ def dsolve(eq, func=None, hint="default", simplify=True,
                     failed_hints[hint] = detail
                 else:
                     retdict[hint] = rv
-            func = hints[hint]['func']
-
-            retdict['best'] = min(list(retdict.values()), key=lambda x:
-                ode_sol_simplicity(x, func, trysolving=not simplify))
-            if given_hint == 'best':
-                return retdict['best']
-            for i in orderedhints:
-                if retdict['best'] == retdict.get(i, None):
-                    retdict['best_hint'] = i
-                    break
+            if retdict:
+                func = hints[hint]['func']
+                retdict['best'] = min(list(retdict.values()), key=lambda x:
+                    ode_sol_simplicity(x, func, trysolving=not simplify))
+                if given_hint == 'best':
+                    return retdict['best']
+                for i in orderedhints:
+                    if retdict['best'] == retdict.get(i, None):
+                        retdict['best_hint'] = i
+                        break
+            else:
+                if given_hint == 'best':
+                    raise NotImplementedError("dsolve: Cannot solve " + str(eq))
+                retdict['best'] = retdict['best_hint'] = None
             retdict['default'] = gethints['default']
             retdict['order'] = gethints['order']
             retdict.update(failed_hints)
