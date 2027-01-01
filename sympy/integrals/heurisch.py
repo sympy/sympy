@@ -419,6 +419,9 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
     else:
         indep = S.One
 
+    if not f.is_commutative or not x.is_commutative:
+        return None
+
     rewritables = {
         (sin, cos, cot): tan,
         (sinh, cosh, coth): tanh,
