@@ -1,7 +1,7 @@
 """Most of these tests come from the examples in Bronstein's book."""
 from __future__ import annotations
 from sympy.core.function import (Function, Lambda, diff, expand_log)
-from sympy.core.numbers import (I, Rational, pi)
+from sympy.core.numbers import (E, I, Rational, pi)
 from sympy.core.relational import Ne
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
@@ -913,3 +913,35 @@ def test_issue_23948():
         *log(-x**2 - 2*x*log(x) - x + exp(x) - log(x)**2 + log(5))**2)
 
     assert risch_integrate(f, x) == F
+
+
+def test_issue_32193_exp_part_powers():
+    f1 = exp(x) + exp(x + 1) + exp(2*x + 2) + exp(4*x + 4)
+    res1 = risch_integrate(f1, x)
+    assert res1.expand() == (
+        exp(4)*exp(4*x)/4 + exp(2)*exp(2*x)/2 + E*exp(x) + exp(x)
+    )
+    assert (diff(res1, x) - f1).expand() == 0
+
+    f2 = exp(x) + exp(x + y) + exp(2*x + 2*y) + exp(4*x + 4*y)
+    res2 = risch_integrate(f2, x)
+    assert res2.expand() == (
+        exp(4*x)*exp(4*y)/4 + exp(2*x)*exp(2*y)/2 + exp(y)*exp(x) + exp(x)
+    )
+    assert (diff(res2, x) - f2).expand() == 0
+
+    f3 = exp(x) + exp(2*x + 2) + exp(3*x + 3)
+    res3 = risch_integrate(f3, x)
+    assert res3 == exp(3)*exp(3*x)/3 + exp(2)*exp(2*x)/2 + exp(x)
+
+    f4 = exp(x) + exp(x/2 + 1) + exp(x + 2) + exp(2*x + 4)
+    res4 = risch_integrate(f4, x)
+    assert res4.expand() == (
+        exp(4)*exp(2*x)/2 + 2*E*sqrt(exp(x)) + exp(2)*exp(x) + exp(x)
+    )
+
+    f5 = exp(x) + exp(x + 1) + exp(Rational(3, 2)*(x + 1))
+    res5 = risch_integrate(f5, x)
+    assert res5.expand() == (
+        2*exp(Rational(3, 2))*exp(x)**Rational(3, 2)/3 + E*exp(x) + exp(x)
+    )
