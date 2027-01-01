@@ -575,7 +575,7 @@ def trigsimp(expr, inverse=False, **opts):
     old = opts.pop('old', False)
     if not old:
         method = opts.pop('method', 'matching')
-        if method!='old':
+        if method != 'old':
             opts.pop('deep', None)
             opts.pop('recursive', None)
 
