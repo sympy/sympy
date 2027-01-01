@@ -89,11 +89,13 @@ class GrayCode(Basic):
         n = Integer(n)
         rank = 0
         start: str | None = None
+        has_explicit_rank = False
         if args:
             if len(args) > 1 or int(args[0]) != args[0]:
                 raise ValueError('Gray code rank must be a positive integer, '
                 'not %s' % (args,))
             rank = int(args[0]) % (2**int(n))
+            has_explicit_rank = True
         elif 'start' in kw_args:
             start = kw_args["start"]
             if len(start) > n:
@@ -105,13 +107,14 @@ class GrayCode(Basic):
                 raise ValueError('Gray code rank must be a positive integer, '
                 'not %i' % kw_args["rank"])
             rank = int(kw_args["rank"]) % (2**int(n))
+            has_explicit_rank = True
         obj_args: tuple[Integer, ...] = (n, Integer(rank)) if rank else (n,)
         obj = Basic.__new__(cls, *obj_args)
         obj._rank = rank
         if start is not None:
             obj._current = start
         else:
-            obj._current = obj.unrank(n, rank) if rank else 0
+            obj._current = obj.unrank(n, rank) if (rank or has_explicit_rank) else 0
         return obj
 
     def next(self, delta: int = 1) -> GrayCode:

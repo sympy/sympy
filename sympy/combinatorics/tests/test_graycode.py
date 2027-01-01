@@ -92,3 +92,5 @@ def test_graycode_equality():
 
     sub = CustomGrayCode(3, start='001')
     assert sub.current == '001'
+    assert CustomGrayCode(3, rank=0).current == '111'
+    assert CustomGrayCode(3, 0).current == '111'
