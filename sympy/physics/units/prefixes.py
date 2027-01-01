@@ -33,11 +33,14 @@ class Prefix(Expr):
     is_commutative = True
 
     def __new__(cls, name, abbrev, exponent, base=sympify(10), latex_repr=None):
-
-        name = sympify(name)
-        # An abbreviation is a name, so keep it a Symbol; sympifying the string
-        # would turn e.g. "Ei" into the exponential-integral function and "E"
-        # into Euler's number.
+        # Both name and abbreviation are identifiers, so keep strings as Symbols;
+        # sympifying strings would turn e.g. "beta" into a FunctionClass, "E" into
+        # Euler's number, "Ei" into the exponential-integral function, or raise
+        # SympifyError for "lambda".
+        if isinstance(name, str):
+            name = Symbol(name)
+        else:
+            name = sympify(name)
         if isinstance(abbrev, str):
             abbrev = Symbol(abbrev)
         else:
@@ -74,6 +77,14 @@ class Prefix(Expr):
     @property
     def base(self):
         return self._base
+
+    @property
+    def free_symbols(self):
+        """Return free symbols from prefix."""
+        return set()
+
+    def _eval_subs(self, old, new):
+        return self
 
     def __str__(self):
         return str(self._abbrev)

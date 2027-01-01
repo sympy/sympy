@@ -1,5 +1,5 @@
 from __future__ import annotations
-from sympy import srepr, sstr
+from sympy import diff, integrate, srepr, sstr
 from sympy.core.mul import Mul
 from sympy.core.numbers import Rational
 from sympy.core.singleton import S
@@ -129,3 +129,19 @@ def test_binary_prefix_operations():
     assert kilo*kibi == 1024000
     # 1/kibi has no (negative) binary prefix, so a plain fraction is returned:
     assert 1/kibi == Rational(1, 1024)
+
+
+def test_prefix_string_name_not_sympified():
+    for name in ('lambda', 'beta', 'E', 'pi', 'S'):
+        prefix = Prefix(name, 't', 3)
+        assert isinstance(prefix.name, Symbol)
+        assert prefix.name == Symbol(name)
+
+
+def test_prefix_free_symbols():
+    k = Symbol('k')
+    assert kilo.free_symbols == set()
+    assert diff(k * kilo, k) == kilo
+    assert integrate(k * kilo, (k, 0, 1)) == kilo / 2
+    assert (k * kilo).subs(k, 2) == 2 * kilo
+    assert kilo.subs(kilo, 1000) == 1000
