@@ -12,6 +12,7 @@ from sympy.polys.polyerrors import (
 from sympy.core.singleton import S
 from sympy.core.symbol import symbols
 from sympy.core.numbers import Float, Rational
+from sympy.functions.elementary.trigonometric import cos, sin
 from sympy.testing.pytest import raises
 
 from sympy.abc import a, b, c, d, e, x, y, z
@@ -142,6 +143,11 @@ def test_rational_interpolate():
     assert rational_interpolate([(0, 0), (1, 0), (2, 0), (3, 0)], 1, x) == 0
     assert rational_interpolate([(5, 7)], 0, x) == 7
     assert rational_interpolate([(0, 1), (a, 2), (2*a, 3)], 1, x) == 1 + x/a
+    approximate = rational_interpolate([(0, 0.1), (1, 0.3)], 0, x)
+    assert abs(approximate.subs(x, 0) - 0.1) < 1e-15
+    assert abs(approximate.subs(x, 1) - 0.3) < 1e-15
+    assert rational_interpolate(
+        [(0, 1), (1, sin(a)**2 + cos(a)**2)], 0, x) == 1
 
     raises(ValueError, lambda: rational_interpolate([(0, 1), (1, 2), (2, 1)], 1, x))
     raises(ValueError, lambda: rational_interpolate([(0, 0), (1, 0), (2, 1)], 1, x))

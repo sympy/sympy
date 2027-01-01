@@ -1,4 +1,5 @@
 from __future__ import annotations
+from unittest.mock import patch
 from sympy.concrete.guess import (
             find_simple_recurrence_vector,
             find_simple_recurrence,
@@ -16,6 +17,7 @@ from sympy.core.sympify import sympify
 from sympy.functions.combinatorial.factorials import (RisingFactorial, factorial)
 from sympy.functions.combinatorial.numbers import fibonacci
 from sympy.functions.elementary.exponential import exp
+from sympy.testing.pytest import raises
 
 
 def test_find_simple_recurrence_vector():
@@ -81,6 +83,8 @@ def test_guess():
     assert guess([1, 0, 2]) == []
     assert guess([1, 2, 1, 1]) == []
     assert guess([1, 1, 2, 1, 1]) == []
+    with patch('sympy.concrete.guess.rinterp', side_effect=ValueError('test error')):
+        raises(ValueError, lambda: guess([1, 2, 1, 1]))
     x, y = symbols('x y')
     assert guess([1, 2, 6, 24, 120], variables=[x, y]) == [RisingFactorial(2, x - 1)]
     assert guess([1, 2, 6, 24, 120], niter=1, variables=[x, y]) == []

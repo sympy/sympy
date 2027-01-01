@@ -3,7 +3,7 @@ from __future__ import annotations
 
 
 from sympy.core import S, Basic, symbols, Dummy
-from sympy.core.numbers import equal_valued, int_valued
+from sympy.core.numbers import Float, equal_valued, int_valued
 from sympy.polys.polyerrors import (
     PolificationFailed, ComputationFailed,
     MultivariatePolynomialError, OptionError)
@@ -253,7 +253,18 @@ def rational_interpolate(data, degnum, X=symbols('x')):
            http://axiom-wiki.newsynthesis.org/RationalInterpolation
 
     """
+    result, point = _rational_interpolate(data, degnum, X)
+    if result is None:
+        raise ValueError(
+            f"No rational interpolant of numerator degree {degnum} "
+            f"exists (unattainable point at {X} = {point})."
+        )
+    return result
+
+
+def _rational_interpolate(data, degnum, X):
     from sympy.matrices.dense import ones
+    from sympy.simplify.simplify import simplify
 
     data = list(data)
     if not data:
@@ -282,14 +293,26 @@ def rational_interpolate(data, degnum, X=symbols('x')):
     p, q = res.as_numer_denom()
     for xi, yi in zip(xdata, ydata):
         qi = q.subs(X, xi)
-        if cancel(qi) == 0 or cancel(p.subs(X, xi) - yi * qi) != 0:
-            raise ValueError(
-                f"No rational interpolant of numerator degree {degnum} "
-                f"exists (unattainable point at {X} = {xi})."
-            )
+        if simplify(qi).equals(0) is True or not _interpolation_values_equal(
+                p.subs(X, xi), yi*qi):
+            return None, xi
     if Poly(q, X).degree() < Poly(den, X).degree():
-        return res
-    return num / den
+        return res, None
+    return num / den, None
+
+
+def _interpolation_values_equal(lhs, rhs):
+    from sympy.simplify.simplify import simplify
+
+    difference = simplify(cancel(lhs - rhs))
+    if difference == 0:
+        return True
+    if difference.is_number and difference.has(Float):
+        precision = min(value._prec for value in
+                        (lhs - rhs).atoms(Float))
+        scale = max(1, abs(lhs.evalf()), abs(rhs.evalf()))
+        return abs(difference.evalf()) <= 2**(4 - precision)*scale
+    return difference.equals(0) is not False
 
 
 @public

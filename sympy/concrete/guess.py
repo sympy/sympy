@@ -11,7 +11,7 @@ from sympy.core.sympify import sympify
 from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.integers import floor
 from sympy.integrals.integrals import integrate
-from sympy.polys.polyfuncs import rational_interpolate as rinterp
+from sympy.polys.polyfuncs import _rational_interpolate as rinterp
 from sympy.polys.polytools import lcm
 from sympy.simplify.radsimp import denom
 from sympy.utilities import public
@@ -460,9 +460,8 @@ def guess(l, all=False, evaluate=True, niter=2, variables=None):
         g.append(l)
         n, r = len(l), []
         for i in range(n-2-1, -1, -1):
-            try:
-                ri = rinterp(enumerate(g[k][:-1], start=1), i, X=s)
-            except ValueError:
+            ri, _ = rinterp(enumerate(g[k][:-1], start=1), i, X=s)
+            if ri is None:
                 continue
             if ((denom(ri).subs({s:n}) != 0)
                     and (ri.subs({s:n}) - g[k][-1] == 0)
