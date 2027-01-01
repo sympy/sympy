@@ -781,7 +781,11 @@ class Piecewise(DefinedFunction):
                         if not newcond:
                             newcond.append((None, lower))  # add a primer
                         newcond.append((newcond[-1][1], e))
+                    if not newcond:
+                        int_expr.append((lower, upper, expr, iarg))
+                        continue
                     newcond.append((newcond[-1][1], upper))
+                    
                     newcond.pop(0)  # remove the primer
                     expr_cond.extend([(iarg, expr, And(i[0] < sym, sym < i[1])) for i in newcond])
                     continue
