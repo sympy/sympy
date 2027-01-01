@@ -14,7 +14,7 @@ from sympy.integrals.integrals import integrate
 from sympy.physics.units import (amount_of_substance, area, convert_to, find_unit,
                                  volume, kilometer, joule, molar_gas_constant,
                                  vacuum_permittivity, elementary_charge, volt,
-                                 ohm)
+                                 ohm, newton)
 from sympy.physics.units.definitions import (amu, au, centimeter, coulomb,
     day, foot, grams, hour, inch, kg, km, m, meter, millimeter,
     minute, quart, s, second, speed_of_light, bit,
@@ -23,7 +23,7 @@ from sympy.physics.units.definitions import (amu, au, centimeter, coulomb,
 
 from sympy.physics.units.definitions.dimension_definitions import (
     Dimension, charge, length, time, temperature, pressure,
-    energy, mass
+    energy, mass, velocity
 )
 from sympy.physics.units.prefixes import PREFIXES, kilo
 from sympy.physics.units.quantities import PhysicalConstant, Quantity
@@ -292,6 +292,10 @@ def test_find_unit():
         'deciliter', 'centiliter', 'deciliters', 'milliliter',
         'centiliters', 'milliliters', 'planck_volume']
     assert find_unit('voltage') == ['V', 'v', 'volt', 'volts', 'planck_voltage']
+    assert find_unit('char') == ['planck_charge', 'elementary_charge']
+    assert find_unit(meter / second) == find_unit(velocity)
+    assert find_unit(newton * meter) == find_unit(joule)
+    assert find_unit(meter / meter, 'Natural system') == find_unit(Dimension(1), 'Natural system')
     assert find_unit(grams) == ['g', 't', 'Da', 'kg', 'me', 'mg', 'ug', 'amu', 'mmu', 'amus',
                                 'gram', 'mmus', 'grams', 'pound', 'tonne', 'dalton', 'pounds',
                                 'kilogram', 'kilograms', 'microgram', 'milligram', 'metric_ton',
