@@ -3,12 +3,12 @@ from __future__ import annotations
 
 
 from sympy.core import S, Basic, symbols, Dummy
-from sympy.core.numbers import equal_valued, int_valued
+from sympy.core.numbers import Float, equal_valued, int_valued
 from sympy.polys.polyerrors import (
     PolificationFailed, ComputationFailed,
     MultivariatePolynomialError, OptionError)
 from sympy.polys.polyoptions import allowed_flags, build_options
-from sympy.polys.polytools import poly_from_expr, Poly
+from sympy.polys.polytools import poly_from_expr, Poly, cancel
 from sympy.polys.specialpolys import (
     symmetric_poly, interpolating_poly)
 from sympy.polys.rings import sring
@@ -253,9 +253,28 @@ def rational_interpolate(data, degnum, X=symbols('x')):
            http://axiom-wiki.newsynthesis.org/RationalInterpolation
 
     """
+    result, point = _rational_interpolate(data, degnum, X)
+    if result is None:
+        raise ValueError(
+            f"No rational interpolant of numerator degree {degnum} "
+            f"exists (unattainable point at {X} = {point})."
+        )
+    return result
+
+
+def _rational_interpolate(data, degnum, X):
     from sympy.matrices.dense import ones
+    from sympy.simplify.simplify import simplify
+
+    data = list(data)
+    if not data:
+        raise ValueError("Data cannot be empty.")
+    if degnum < 0:
+        raise OptionError("Numerator degree must be non-negative.")
 
     xdata, ydata = list(zip(*data))
+    if len(set(xdata)) != len(xdata):
+        raise ValueError("Interpolation points must be distinct.")
 
     k = len(xdata) - degnum - 1
     if k < 0:
@@ -268,8 +287,32 @@ def rational_interpolate(data, degnum, X=symbols('x')):
         for i in range(degnum + k + 1):
             c[i, degnum + k + 1 - j] = -c[i, k - j]*ydata[i]
     r = c.nullspace()[0]
-    return (sum(r[i] * X**i for i in range(degnum + 1))
-            / sum(r[i + degnum + 1] * X**i for i in range(k + 1)))
+    num = sum(r[i] * X**i for i in range(degnum + 1))
+    den = sum(r[i + degnum + 1] * X**i for i in range(k + 1))
+    res = cancel(num / den)
+    p, q = res.as_numer_denom()
+    for xi, yi in zip(xdata, ydata):
+        qi = q.subs(X, xi)
+        if simplify(qi).equals(0) is True or not _interpolation_values_equal(
+                p.subs(X, xi), yi*qi):
+            return None, xi
+    if Poly(q, X).degree() < Poly(den, X).degree():
+        return res, None
+    return num / den, None
+
+
+def _interpolation_values_equal(lhs, rhs):
+    from sympy.simplify.simplify import simplify
+
+    difference = simplify(cancel(lhs - rhs))
+    if difference == 0:
+        return True
+    if difference.is_number and difference.has(Float):
+        precision = min(value._prec for value in
+                        (lhs - rhs).atoms(Float))
+        scale = max(1, abs(lhs.evalf()), abs(rhs.evalf()))
+        return abs(difference.evalf()) <= 2**(4 - precision)*scale
+    return difference.equals(0) is not False
 
 
 @public
