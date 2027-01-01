@@ -2719,9 +2719,12 @@ def nC(n, k=None, replacement=False):
             if not replacement:
                 return prod(m + 1 for m in n[_M])
             return sum(nC(n, i, replacement) for i in range(N + 1))
+        if k < 0:
+            raise ValueError("k cannot be negative")
         elif replacement:
             return nC(n[_ITEMS], k, replacement)
-        # assert k >= 0
+        elif k > N:
+            return 0
         elif k in (1, N - 1):
             return n[_ITEMS]
         elif k in (0, N):
