@@ -1,5 +1,6 @@
 from __future__ import annotations
 from sympy.core.numbers import (I, Integer)
+from sympy.testing.pytest import raises
 
 from sympy.physics.quantum.innerproduct import InnerProduct
 from sympy.physics.quantum.dagger import Dagger
@@ -16,6 +17,17 @@ def test_innerproduct():
     assert b*k == InnerProduct(b, k)
     assert k*(b*k)*b == k*InnerProduct(b, k)*b
     assert InnerProduct(b, k).subs(b, Dagger(k)) == Dagger(k)*k
+
+
+def test_innerproduct_invalid_args():
+    k = Ket('k')
+    b = Bra('b')
+    # Issue 31425: the error message must name the argument that failed
+    # validation, for the bra as well as the ket.
+    with raises(TypeError, match="BraBase subclass expected, got: 'invalid-bra'"):
+        InnerProduct("invalid-bra", k)
+    with raises(TypeError, match="KetBase subclass expected, got: 'invalid-ket'"):
+        InnerProduct(b, "invalid-ket")
 
 
 def test_innerproduct_dagger():
