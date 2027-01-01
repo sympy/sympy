@@ -1038,7 +1038,8 @@ def nthroot_mod(
     a : integer
     n : positive integer
     p : positive integer
-    all_roots : if False returns the smallest root, else the list of roots
+    all_roots : if False returns a root (not necessarily the smallest),
+        else the sorted list of roots
 
     Returns
     =======
@@ -1071,6 +1072,10 @@ def nthroot_mod(
     8
     >>> nthroot_mod(11, 4, 19, True)
     [8, 11]
+    >>> nthroot_mod(4, 2, 12)
+    4
+    >>> nthroot_mod(4, 2, 12, True)
+    [2, 4, 8, 10]
     >>> nthroot_mod(68, 3, 109)
     23
 
