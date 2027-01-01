@@ -48,7 +48,7 @@ def test_Dummy():
 
 
 def test_Dummy_force_dummy_index():
-    raises(AssertionError, lambda: Dummy(dummy_index=1))
+    raises(ValueError, lambda: Dummy(dummy_index=1))
     assert Dummy('d', dummy_index=2) == Dummy('d', dummy_index=2)
     d_int = Dummy('d', dummy_index=2)
     d_sympified = Dummy('d', dummy_index=sympify(2))
