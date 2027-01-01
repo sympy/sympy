@@ -677,8 +677,9 @@ class TransferFunctionBase(SISOLinearTimeInvariant, ABC):
     ======
 
     TypeError
-        When ``var`` is not a Symbol or when ``num`` or ``den`` is not a
-        number or a polynomial.
+        When ``var`` is not a Symbol, or when ``num`` or ``den`` is neither
+        a number nor an expression that contains a Symbol. Polynomials are
+        the usual input, but any expression in the variable is accepted.
     ValueError
         When ``den`` is zero.
 
@@ -1617,8 +1618,9 @@ class TransferFunction(TransferFunctionBase):
     ======
 
     TypeError
-        When ``var`` is not a Symbol or when ``num`` or ``den`` is not a
-        number or a polynomial.
+        When ``var`` is not a Symbol, or when ``num`` or ``den`` is neither
+        a number nor an expression that contains a Symbol. Polynomials are
+        the usual input, but any expression in the variable is accepted.
     ValueError
         When ``den`` is zero.
 
@@ -1849,8 +1851,9 @@ class DiscreteTransferFunction(TransferFunctionBase):
     ======
 
     TypeError
-        When ``var`` is not a Symbol or when ``num`` or ``den`` is not a
-        number or a polynomial.
+        When ``var`` is not a Symbol, or when ``num`` or ``den`` is neither
+        a number nor an expression that contains a Symbol. Polynomials are
+        the usual input, but any expression in the variable is accepted.
     ValueError
         When ``den`` is zero.
 
