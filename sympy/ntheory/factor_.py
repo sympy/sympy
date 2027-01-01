@@ -2899,7 +2899,7 @@ def drm(n, b):
     b = as_int(b)
     if b <= 1:
         raise ValueError("Base should be an integer greater than 1")
-    while n > b:
+    while n >= b:
         mul = 1
         while n > 1:
             n, r = divmod(n, b)

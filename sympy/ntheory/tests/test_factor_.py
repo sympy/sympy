@@ -721,6 +721,9 @@ def test_drm():
     assert drm(2718, 10) == 2
     assert drm(0, 15) == 0
     assert drm(234161, 10) == 6
+    assert drm(10, 10) == 0
+    assert drm(25, 10) == 0
+    assert drm(12, 12) == 0
     raises(ValueError, lambda: drm(24, -2))
     raises(ValueError, lambda: drm(11.6, 9))
 
