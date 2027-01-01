@@ -44,6 +44,9 @@ Matrices are manipulated just like any other object in SymPy or Python.
     ⎢ ⎥
     ⎣3⎦
 
+Unlike NumPy arrays, SymPy matrices use ``*`` for matrix multiplication.
+For elementwise multiplication, use ``multiply_elementwise()``.
+
 One important thing to note about SymPy matrices is that, unlike every other
 object in SymPy, they are mutable.  This means that they can be modified in
 place, as we will see below.  The downside to this is that ``Matrix`` cannot
