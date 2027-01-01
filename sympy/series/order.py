@@ -417,7 +417,12 @@ class Order(Expr):
                                 rv = (self.expr.exp - other.exp).is_nonpositive
                             if point.is_infinite:
                                 rv = (self.expr.exp - other.exp).is_nonnegative
-                            if rv is not None:
+                            # A proof of containment holds for any exponents,
+                            # but a rejection is only valid when the exponents
+                            # do not depend on the limit variable.
+                            if rv or (rv is not None and
+                                      not self.expr.exp.has(symbol) and
+                                      not other.exp.has(symbol)):
                                 return rv
 
             from sympy.simplify.powsimp import powsimp
@@ -447,7 +452,11 @@ class Order(Expr):
                         rv = (self.expr.exp - other.exp).is_nonpositive
                     if point.is_infinite:
                         rv = (self.expr.exp - other.exp).is_nonnegative
-                    if rv is not None:
+                    # See the comment above: only a proof of containment is
+                    # valid for exponents that depend on the limit variable.
+                    if rv or (rv is not None and
+                              not self.expr.exp.has(symbol) and
+                              not other.exp.has(symbol)):
                         return rv
 
         obj = self.func(expr, *self.args[1:])

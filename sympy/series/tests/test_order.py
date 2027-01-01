@@ -510,3 +510,30 @@ def test_issue_29832():
     assert ((1 + O((x + 4)**2, (x, -4))) * (x + 4)).expand() == 4 + x + O((x + 4)**3, (x, -4))
     assert ((1 + O((x - 5)**3, (x, 5))) * (x + 2)).expand() == 2 + x + O((x - 5)**3, (x, 5))
     assert ((1 + O((x - 5)**2, (x, 5))) * (x - 5)**3).expand() == ((x - 5)**3).expand() + O((x - 5)**5, (x, 5))
+
+
+def test_issue_31923():
+    n = Symbol('n', positive=True, integer=True)
+    bound = O(n**2, (n, oo))
+    g = n**(2 + 1/n)
+    assert g in bound
+    assert O(g, (n, oo)) in bound
+    assert bound.contains(g) is True
+    assert bound.contains(O(g, (n, oo))) is True
+
+    # n**(1/log(n)) = e, so n**(2 + 1/log(n)) is still O(n**2)
+    assert n**(2 + 1/log(n)) in bound
+    assert O(n**(2 + 1/log(n)), (n, oo)) in bound
+
+    # Exponent difference tending to 0 slowly enough to diverge must still be rejected
+    assert n**(2 + 1/log(n)**Rational(1, 2)) not in bound
+    assert O(n**(2 + 1/log(n)**Rational(1, 2)), (n, oo)) not in bound
+
+    # Same safeguard at 0
+    assert x**(2 - x) in O(x**2, (x, 0))
+    assert O(x**(2 - x), (x, 0)) in O(x**2, (x, 0))
+
+    # A proof of containment from the exponents still holds when they
+    # depend on the limit variable, even if the limit cannot be evaluated
+    f = Function('f', positive=True)
+    assert n**(-f(n)) in bound
