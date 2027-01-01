@@ -406,6 +406,6 @@ def test_eval_nseries():
         1 - x + x**2/4 - 3*x**3/4 - 15*x**4/64 - 93*x**5/64 + O(x**6)
     assert (pi/2*hyper((-S(1)/2, S(1)/2), (1,), 4*x/(x + 1))).nseries(x) == \
         pi/2 - pi*x/2 + pi*x**2/8 - 3*pi*x**3/8 - 15*pi*x**4/128 - 93*pi*x**5/128 + O(x**6)
-    
+
 def test_meijerg_is_finite_zoo():
     assert meijerg(((), ()), ((0,), ()), zoo).is_finite is None
