@@ -818,6 +818,16 @@ def test_polygon_degenerate_path():
     assert Polygon((0, 0), (1, 0), (0, 0), (1, 0)) == Segment((0, 0), (1, 0))
 
 
+def test_convexity_crossings():
+    # The star and the repeated triangle turn consistently but wind twice.
+    star = [(0, 3), (2, -3), (-3, 1), (3, 1), (-2, -3)]
+    twice = [(0, 0), (2, 0), (0, 2)]*2
+    bowtie = [(0, 0), (0, 2), (1, 1), (2, 1)]
+    for path in (star, twice, bowtie):
+        assert not Polygon(*path).is_convex()
+        assert not Polygon(*reversed(path)).is_convex()
+
+
 def test_disjoint_polygon_distance():
     a = Triangle((2, 2), (3, 1), (1, 1))
     b = Triangle((2, 7), (5, 6), (4, 8))

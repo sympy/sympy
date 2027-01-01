@@ -705,23 +705,20 @@ class Polygon(GeometrySet):
         True
 
         """
-        # Determine orientation of points
-        args = self.vertices
-        cw = self._is_clockwise(args[-2], args[-1], args[0])
-        for i in range(1, len(args)):
-            if cw ^ self._is_clockwise(args[i - 2], args[i - 1], args[i]):
+        # Start with a counterclockwise triangle. Adding a vertex replaces
+        # the closing edge, so only three corners change. The new vertex
+        # must lie outside that edge and both endpoints must stay convex.
+        cw = self._is_clockwise
+        v = self.vertices
+        if cw(*v[:3]):
+            v = v[::-1]
+            if cw(*v[:3]):
                 return False
-        # check for intersecting sides
-        sides = self.sides
-        for i, si in enumerate(sides):
-            pts = si.args
-            # exclude the sides connected to si
-            for j in range(1 if i == len(sides) - 1 else 0, i - 1):
-                sj = sides[j]
-                if sj.p1 not in pts and sj.p2 not in pts:
-                    hit = si.intersection(sj)
-                    if hit:
-                        return False
+        for i in range(3, len(v)):
+            if (cw(v[i - 2], v[i - 1], v[i]) or
+                    cw(v[i - 1], v[i], v[0]) or
+                    cw(v[i], v[0], v[1])):
+                return False
         return True
 
     def encloses_point(self, p):
