@@ -17,6 +17,7 @@ Segment3D
 
 """
 from __future__ import annotations
+from typing import Any, Sequence, TypeAlias, overload
 
 from sympy.core.containers import Tuple
 from sympy.core.evalf import N
@@ -25,14 +26,14 @@ from sympy.core.numbers import Rational, oo, Float
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.sorting import ordered
-from sympy.core.symbol import _symbol, Dummy, uniquely_named_symbol
+from sympy.core.symbol import Symbol, _symbol, Dummy, uniquely_named_symbol
 from sympy.core.sympify import sympify
 from sympy.functions.elementary.miscellaneous import Max, Min, sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (_pi_coeff, acos, tan, atan2)
 from .entity import GeometryEntity, GeometrySet
 from .exceptions import GeometryError
-from .point import Point, Point3D
+from .point import Point, Point2D, Point3D
 from .util import find, intersection
 from sympy.logic.boolalg import And
 from sympy.matrices import Matrix
@@ -47,6 +48,9 @@ import random
 
 
 t, u = [Dummy('line_dummy') for i in range(2)]
+
+_Point2DLike: TypeAlias = "Point2D | tuple[Expr | float, Expr | float]"
+_Point3DLike: TypeAlias = "Point3D | tuple[Expr | float, Expr | float, Expr | float]"
 
 
 class LinearEntity(GeometrySet):
@@ -1180,6 +1184,22 @@ class Line(LinearEntity):
     >>> Line(Eq(3*a + b, -18), x='a', y=b)
     Line2D(Point2D(0, -18), Point2D(1, -21))
     """
+    @overload
+    def __new__(cls, equation: Expr | Eq, /, *,
+                x: str | Symbol = ..., y: str | Symbol = ...) -> Line2D: ...
+    @overload
+    def __new__(cls, line: LinearEntity2D, /) -> Line2D: ...
+    @overload
+    def __new__(cls, line: LinearEntity3D, /) -> Line3D: ...
+    @overload
+    def __new__(cls, p1: _Point2DLike, p2: Point | Sequence[Expr | float] | None = None, /, *,
+                slope: Expr | float | None = None) -> Line2D: ...
+    @overload
+    def __new__(cls, p1: _Point3DLike, p2: Point | Sequence[Expr | float] | None = None, /, *,
+                direction_ratio: Sequence[Expr | float] = ...) -> Line3D: ...
+    @overload
+    def __new__(cls, *args: Any, **kwargs: Any) -> Line: ...
+
     def __new__(cls, *args, **kwargs):
         if len(args) == 1 and isinstance(args[0], (Expr, Eq)):
             missing = uniquely_named_symbol('?', args)
@@ -1423,6 +1443,15 @@ class Ray(LinearEntity):
     1
 
     """
+    @overload
+    def __new__(cls, p1: _Point2DLike, p2: _Point2DLike | None = None, *,
+                angle: Expr | float | None = None) -> Ray2D: ...
+    @overload
+    def __new__(cls, p1: _Point3DLike, p2: _Point3DLike | None = None, *,
+                direction_ratio: Sequence[Expr | float] = ...) -> Ray3D: ...
+    @overload
+    def __new__(cls, *args: Any, **kwargs: Any) -> Ray: ...
+
     def __new__(cls, p1, p2=None, **kwargs):
         p1 = Point(p1)
         if p2 is not None:
@@ -2153,7 +2182,7 @@ class Line2D(LinearEntity2D, Line):
                        self.p2.x - self.p1.x,
                        self.p1.x*self.p2.y - self.p1.y*self.p2.x)])
 
-    def equation(self, x='x', y='y'):
+    def equation(self, x='x', y='y') -> Expr:
         """The equation of the line: ax + by + c.
 
         Parameters
