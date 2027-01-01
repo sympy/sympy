@@ -327,13 +327,16 @@ def reduce_rational_inequalities(exprs, gen, relational=True):
             domain = opt.domain.get_exact()
 
             if not (domain.is_ZZ or domain.is_QQ):
+                if denom.is_zero:
+                    _sol = S.EmptySet
+                    break
                 expr = numer/denom
                 expr = Relational(expr, 0, rel)
                 _sol &= solve_univariate_inequality(expr, gen, relational=False)
             else:
                 _eqs.append(((numer, denom), rel))
 
-        if _eqs:
+        if _eqs and _sol is not S.EmptySet:
             _sol &= solve_rational_inequalities([_eqs])
 
         solution |= _sol
@@ -379,10 +382,12 @@ def reduce_abs_inequality(expr, rel, gen):
         if expr.is_Add or expr.is_Mul:
             op = expr.func
 
-            for arg in expr.args:
+            for i, arg in enumerate(expr.args):
                 _exprs = _bottom_up_scan(arg)
+                if not _exprs:
+                    return []
 
-                if not exprs:
+                if i == 0:
                     exprs = _exprs
                 else:
                     exprs = [(op(expr, _expr), conds + _conds) for (expr, conds), (_expr, _conds) in
@@ -392,7 +397,15 @@ def reduce_abs_inequality(expr, rel, gen):
             if not n.is_Integer:
                 raise ValueError("Only Integer Powers are allowed on Abs.")
 
-            exprs.extend((expr**n, conds) for expr, conds in _bottom_up_scan(expr.base))
+            for base, conds in _bottom_up_scan(expr.base):
+                if n < 0:
+                    if base.is_zero:
+                        continue
+                    if base.has(gen):
+                        cond = (base, '!=')
+                        if cond not in conds:
+                            conds = conds + [cond]
+                exprs.append((base**n, conds))
         elif isinstance(expr, Abs):
             _exprs = _bottom_up_scan(expr.args[0])
 
