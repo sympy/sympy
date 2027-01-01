@@ -11,6 +11,7 @@ from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import (cos, sin)
 from sympy.polys.polytools import factor
+from sympy.simplify.simplify import simplify
 from sympy.solvers.recurr import rsolve, rsolve_hyper, rsolve_poly, rsolve_ratio
 from sympy.testing.pytest import raises, slow, XFAIL
 from sympy.abc import a, b
@@ -93,11 +94,33 @@ def test_rsolve_hyper():
     assert rsolve_hyper([-1, 1], harmonic(n), n) is None
     assert rsolve_hyper([-(2*k - 1), 1], 1, k) is None
 
-@XFAIL
-def test_rsolve_ratio_missed():
+
+def test_rsolve_poly_all_constants_free():
+    # R1 in issue 31286: the remaining equations for the constants all
+    # vanish, so every value of the constants gives a solution
+    assert rsolve_poly([n + 4, -n - 2], 0, n).factor() == C0*(n + 2)*(n + 3)/6
+    assert rsolve_poly([-n - 4, n + 1], 0, n).factor() == \
+        C0*(n + 1)*(n + 2)*(n + 3)/6
+    # PR1 in issue 32025: the equations vanish only after simplification
+    sol = rsolve_poly([(n + sqrt(2))*(n + 2), -(n + sqrt(2))*n], 0, n)
+    assert simplify(sol/(C0*n*(n + 1))).is_number
+    assert rsolve_poly([(n + a)*(n + 2), -(n + a)*n], 0, n).factor() == \
+        C0*n*(n + 1)/2
+    # an equation that does not vanish still rules the solution out
+    assert rsolve_poly([-n - 1, n], n**3, n) is None
+
+    assert rsolve_ratio([(n + 1)*(n + 3)**2, -n*(n + 4)**2], 0, n
+        ).factor() == C0*n/(6*(n + 3)**2)
+    assert rsolve(n*y(n + 1) - (n + 2)*y(n), y(n)).factor() == C0*n*(n + 1)/2
+    sol = rsolve(y(n + 1) - (n + 3)/(n + 1)*y(n), y(n), {y(0): -1})
+    assert expand(sol + (n + 1)*(n + 2)/2) == 0
+
+
+def test_rsolve_ratio_polynomial_numerator():
     # this arises during computation
     # assert rsolve_hyper([-1, 1], 3*(n + n**2), n).expand() == C0 + n**3 - n
-    assert rsolve_ratio([-n, n + 2], n, n) is not None
+    sol = rsolve_ratio([-n, n + 2], n, n)
+    assert simplify(-n*sol + (n + 2)*sol.subs(n, n + 1) - n) == 0
 
 
 def recurrence_term(c, f):

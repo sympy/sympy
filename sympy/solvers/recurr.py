@@ -62,7 +62,7 @@ from sympy.core.sympify import sympify
 
 from sympy.simplify import simplify, hypersimp, hypersimilar  # type: ignore
 from sympy.solvers import solve, solve_undetermined_coeffs
-from sympy.polys import Poly, quo, gcd, lcm, roots, resultant, degree
+from sympy.polys import Poly, cancel, quo, gcd, lcm, roots, resultant, degree
 from sympy.functions import binomial, factorial, FallingFactorial, RisingFactorial
 from sympy.matrices import Matrix, casoratian
 from sympy.utilities.iterables import numbered_symbols
@@ -313,7 +313,12 @@ def rsolve_poly(coeffs, f, n, shift=0, **hints):
         else:
             E = [g(i) + _delta(h, i) for i in range(N + 1, U)]
 
-        if E != []:
+        # An equation that vanishes puts no condition on the constants. It has
+        # to be dropped here, since solve([0], C0) gives [] as if there were
+        # no solution, although every value of C0 is one.
+        E = [e for e in map(cancel, E) if not e.is_zero]
+
+        if E:
             solutions = solve(E, *C)
 
             if not solutions:
@@ -640,8 +645,7 @@ def rsolve_hyper(coeffs, f, n, **hints):
                 polys[j] *= Mul(*(denoms[:j] + denoms[j + 1:]))
 
             # FIXME: The call to rsolve_ratio below should suffice (rsolve_poly
-            # call can be removed) but the XFAIL test_rsolve_ratio_missed must
-            # be fixed first.
+            # call can be removed).
             R = rsolve_ratio(polys, Mul(*denoms), n, symbols=True)
             if R is not None:
                 R, syms = R
