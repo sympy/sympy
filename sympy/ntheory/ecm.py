@@ -1,6 +1,4 @@
 from __future__ import annotations
-from math import log
-
 from sympy.core.random import _randint
 from sympy.external.gmpy import gcd, invert, sqrt
 from sympy.utilities.misc import as_int
@@ -217,7 +215,10 @@ def _ecm_one_factor(n, B1=10000, B2=100000, max_curve=200, seed=None):
     S = [0] * D
     k = 1
     for p in primerange(2, B1 + 1):
-        k *= pow(p, int(log(B1, p)))
+        power = p
+        while (_p := power*p) <= B1:
+            power = _p
+        k *= power
 
     # Pre-calculate the prime numbers to be used in stage 2.
     # Using the fact that the x-coordinates of point P and its

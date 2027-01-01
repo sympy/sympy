@@ -35,6 +35,11 @@ def test_egyptian_fraction():
                                                      20361068938197002344405230]
 
 
+def test_long_golomb_expansion():
+    assert egyptian_fraction((2000, 2001), "Golomb") == [
+        k*(k + 1) for k in range(1, 2001)]
+
+
 def test_input():
     r = (2,3), Rational(2, 3), (Rational(2), Rational(3))
     for m in ["Greedy", "Graham Jewett", "Takenouchi", "Golomb"]:

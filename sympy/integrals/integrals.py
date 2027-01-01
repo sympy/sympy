@@ -36,7 +36,13 @@ from sympy.utilities.misc import filldedent
 
 if TYPE_CHECKING:
     from sympy.core.containers import Tuple
-    SymbolLimits = Expr | tuple[Expr, Expr] | tuple[Expr, Expr, Expr]
+    SymbolLimits = (
+        Expr
+        | tuple[Expr]
+        | tuple[Expr, Expr | complex]
+        | tuple[Expr, Expr | complex, Expr | complex]
+        | list[Expr | complex]
+    )
 
 
 def _add_atan_floor_terms(antideriv, x):
@@ -76,11 +82,11 @@ def _add_atan_floor_terms(antideriv, x):
     >>> from sympy.integrals.integrals import _add_atan_floor_terms
     >>> x = Symbol('x', real=True)
     >>> _add_atan_floor_terms(2*atan(3*tan(x/2)), x)
-    2*atan(3*tan(x/2)) + 2*pi*floor((x/2 + pi/2)/pi)
+    2*pi*floor((x/2 + pi/2)/pi) + 2*atan(3*tan(x/2))
     >>> _add_atan_floor_terms(atan(cot(x) + x), x)
     atan(x + cot(x)) - pi*floor(x/pi)
     >>> _add_atan_floor_terms(atan(tan(x) + tan(3*x)), x)
-    atan(tan(x) + tan(3*x)) + pi*floor((3*x + pi/2)/pi)
+    pi*floor((3*x + pi/2)/pi) + atan(tan(x) + tan(3*x))
     >>> _add_atan_floor_terms(atan(x*tan(x)), x)
     atan(x*tan(x))
 
@@ -333,6 +339,8 @@ class Integral(AddWithLimits):
                     got_none = True
             # take integration symbol out of free since it will be replaced
             # with the free symbols in the limits
+            if xab[0] in free:
+                got_none = True
             free.discard(xab[0])
             # add in the new symbols
             for i in xab[1:]:
@@ -1208,9 +1216,8 @@ class Integral(AddWithLimits):
                     # the Risch algorithm, then use the original function to
                     # integrate, instead of re-written one
                     if result == 0:
-                        return NonElementaryIntegral(f, x).doit(risch=False)
-                    else:
-                        return result + i.doit(risch=False)
+                        i = NonElementaryIntegral(f, x)
+                    return result + i.doit(**dict(eval_kwargs, risch=False))
                 else:
                     return result
 
@@ -1314,7 +1321,7 @@ class Integral(AddWithLimits):
                         h = None
                     else:
                         if i:
-                            h = h + i.doit(risch=False)
+                            h = h + i.doit(**dict(eval_kwargs, risch=False))
 
                         parts.append(coeff*h)
                         continue
@@ -1471,7 +1478,7 @@ class Integral(AddWithLimits):
         interval:
 
         >>> e.as_sum(2, 'left')
-        2*sin(5) + 2*sin(3)
+        2*sin(3) + 2*sin(5)
 
         The midpoint rule uses evaluations at the center of each interval:
 
@@ -1490,7 +1497,7 @@ class Integral(AddWithLimits):
 
         >>> s = e.as_sum(2, 'trapezoid')
         >>> s
-        2*sin(5) + sin(3) + sin(7)
+        sin(3) + 2*sin(5) + sin(7)
         >>> (e.as_sum(2, 'left') + e.as_sum(2, 'right'))/2 == s
         True
 

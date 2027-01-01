@@ -1503,13 +1503,13 @@ def _get_examples_ode_sol_nth_linear_undetermined_coefficients():
 
     'undet_15': {
         'eq': f2 + f(x) - 4*x*sin(x),
-        'sol': [Eq(f(x), (C1 - x**2)*cos(x) + (C2 + x)*sin(x))],
+        'sol': [Eq(f(x), (C1 + x)*sin(x) + (C2 - x**2)*cos(x))],
         'slow': True,
     },
 
     'undet_16': {
         'eq': f2 + 4*f(x) - x*sin(2*x),
-        'sol': [Eq(f(x), (C1 - x**2/8)*cos(2*x) + (C2 + x/16)*sin(2*x))],
+        'sol': [Eq(f(x), (C1 + x/16)*sin(2*x) + (C2 - x**2/8)*cos(2*x))],
         'slow': True,
     },
 
@@ -1801,8 +1801,8 @@ def _get_examples_ode_sol_separable():
 
     'separable_21': {
         'eq': f(x)*diff(f(x), x) + x - 3*x*f(x)**2,
-        'sol': [Eq(f(x), -sqrt(3)*sqrt(C1*exp(3*x**2) + 1)/3),
-        Eq(f(x), sqrt(3)*sqrt(C1*exp(3*x**2) + 1)/3)],
+        'sol': [Eq(f(x), -sqrt(C1*exp(3*x**2) + 3)/3),
+        Eq(f(x), sqrt(C1*exp(3*x**2) + 3)/3)],
     },
 
     'separable_22': {

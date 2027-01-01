@@ -399,6 +399,9 @@ def test_multiset_combinations():
     assert len(list(multiset_combinations('a', 0))) == 1
     assert list(multiset_combinations('abc', 1)) == [['a'], ['b'], ['c']]
     raises(ValueError, lambda: list(multiset_combinations({0: 3, 1: -1}, 2)))
+    raises(ValueError, lambda: list(multiset_combinations('abc', -1)))
+    raises(ValueError, lambda: list(multiset_combinations({0: 3, 1: 2}, -1)))
+    raises(ValueError, lambda: list(multiset_combinations([], -1)))
 
 
 def test_multiset_permutations():
@@ -706,8 +709,30 @@ def test_reshape():
         (([1], 2, (3, 4)), ([5], 6, (7, 8)))
     assert reshape(list(range(12)), [2, [3], {2}, (1, (3,), 1)]) == \
         [[0, 1, [2, 3, 4], {5, 6}, (7, (8, 9, 10), 11)]]
+    assert reshape(seq, (0, 4)) == reshape(seq, (4, 0)) == reshape(seq, (4,))
+    for how in [(), [], ((),), ([],), (0,), (1, -1)]:
+        raises(ValueError, lambda: reshape((1,), how))
+        raises(ValueError, lambda: reshape((), how))
     raises(ValueError, lambda: reshape([0, 1], [-1]))
     raises(ValueError, lambda: reshape([0, 1], [3]))
+
+
+def test_reshape_nested_zero_counts():
+    seq = [1, 2, 3, 4]
+    assert reshape(seq, ([0], 4)) == [([], 1, 2, 3, 4)]
+    assert reshape(seq, ((0,), 4)) == [((), 1, 2, 3, 4)]
+    assert reshape(seq, ([0], (0,), 4)) == [([], (), 1, 2, 3, 4)]
+    assert reshape(seq, ([], (), 4)) == [([], (), 1, 2, 3, 4)]
+    assert reshape(seq, (1, [0, (0,)], 1)) == [
+        (1, [()], 2), (3, [()], 4)]
+    assert reshape(tuple(seq), ([0], 2)) == (([], 1, 2), ([], 3, 4))
+    assert reshape([], ([0], 4)) == []
+
+
+def test_reshape_negative_counts():
+    for how in [(-1, 5), (2, -1, 3), (0, -1, 5), ([-1], 5)]:
+        raises(ValueError, lambda: reshape([1, 2, 3, 4], how))
+        raises(ValueError, lambda: reshape([], how))
 
 
 def test_uniq():

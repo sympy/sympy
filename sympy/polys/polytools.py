@@ -12,6 +12,7 @@ from sympy.core import (
     S, Expr, Add, Tuple
 )
 from sympy.core.basic import Basic
+from sympy.core.sorting import default_sort_key
 from sympy.core.decorators import _sympifyit
 from sympy.core.exprtools import Factors, factor_nc, factor_terms
 from sympy.core.evalf import (
@@ -51,12 +52,14 @@ from sympy.polys.polyutils import (
     _dict_reorder,
     _dict_from_expr,
     _parallel_dict_from_expr,
+    _factor_order_key,
 )
 from sympy.polys.rationaltools import together
 from sympy.polys.rootisolation import dup_isolate_real_roots_list
 from sympy.utilities import group, public, filldedent
 from sympy.utilities.exceptions import sympy_deprecation_warning
 from sympy.utilities.iterables import iterable, sift, numbered_symbols
+from sympy.utilities.misc import as_int
 
 # Required to avoid errors
 import sympy.polys
@@ -64,8 +67,10 @@ from sympy.external.mpmath import local_workdps, NoConvergence
 
 
 if TYPE_CHECKING:
+    from sympy.core.basic import Tbasic
+    from sympy.core.expr import Texpr
     from sympy.polys.domains.domain import Domain
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Mapping
     from typing import Self
 
 
@@ -226,6 +231,16 @@ class Poly(Basic):
 
     def _hashable_content(self):
         return (self.rep,) + self.gens
+
+    if TYPE_CHECKING:
+
+        @overload
+        def xreplace(self, rule: Mapping[Texpr, Expr]) -> Self: ...
+        @overload
+        def xreplace(self, rule: Mapping[Tbasic, Basic]) -> Basic: ...
+
+        def xreplace(self, rule: Mapping[Tbasic, Basic]) -> Basic:
+            ...
 
     @classmethod
     def from_dict(cls, rep: dict[tuple[int, ...], Any] | dict[int, Any], *gens, **args):
@@ -4261,7 +4276,7 @@ class Poly(Basic):
         >>> conditions
         [-15*k**2 + 20*k - 5, -8*k**2 - 8*k + 8, 3*k**2 + 8*k - 3]
         >>> reduce_inequalities([c > 0 for c in conditions])
-        (1/3 < k) & (k < -1/2 + sqrt(5)/2)
+        (1/3 < k) & (k < sqrt(5)/2 - 1/2)
 
         References
         ==========
@@ -4711,6 +4726,15 @@ class PurePoly(Poly):
         # The generator placeholders are already canonical.
         return self
 
+    def _freshen_bound_symbols(self, *, for_traversal=False):
+        if not for_traversal:
+            return self, {}
+        # PurePoly discards construction generators. Use a Poly view
+        # to retain the temporary generators for traversal.
+        gens = self.gens
+        dummies = tuple(Dummy(g.name) for g in gens)
+        return self.as_poly(*dummies), dict(zip(dummies, gens))
+
     def _eval_subs(self, old, new):
         # The formal generators are not free variables. Only coefficients
         # can be substituted.
@@ -4731,6 +4755,22 @@ class PurePoly(Poly):
             return self
         values = tuple(sympify(v) for v in values)
         if len(values) == len(gens):
+            if len(gens) == 1:
+                from sympy.polys.rootoftools import ComplexRootOf
+                root = values[0]
+                if (isinstance(root, ComplexRootOf)
+                        and self.domain.characteristic() == 0
+                        and self.degree() >= root.poly.degree()):
+                    # A polynomial divisible by the root's defining
+                    # polynomial vanishes at that root. Avoid expanding
+                    # powers of RootOf just to discover this zero.
+                    try:
+                        if self.rem(PurePoly.new(root.poly.rep)).is_zero:
+                            return S.Zero
+                    except (CoercionFailed, DomainError, UnificationFailed):
+                        # Incompatible coefficient domains: retain the
+                        # ordinary symbolic evaluation.
+                        pass
             return self.as_expr().xreplace(dict(zip(gens, values)))
 
         # Use fresh placeholders for unbound generators so that supplied
@@ -5684,13 +5724,13 @@ def gcdex_steps(
     >>> g = x + 2*y
     >>> for step in gcdex_steps(f, g, gens=x): print(step)
     (0, 1, x + 2*y)
-    (1, -x*y + 4*y**2, 8*y**3 + 1)
+    (1, 4*y**2 - x*y, 8*y**3 + 1)
 
     This example treats the same polynomials as univariate polynomials over `y`
 
     >>> for step in gcdex_steps(f, g, gens=y): print(step)
     (0, 1, x + 2*y)
-    (1, -x**2 + x*y, 1 - x**3)
+    (1, x*y - x**2, 1 - x**3)
 
     See Also
     ========
@@ -6691,6 +6731,8 @@ def sqf_part(f, *gens, **args):
 def _poly_sort_key(poly):
     """Sort a list of polys."""
     rep = poly.rep.to_list()
+    if poly.domain.is_FiniteField:
+        rep = _factor_order_key(rep)
     return (len(rep), len(poly.gens), str(poly.domain), rep)
 
 
@@ -6699,13 +6741,12 @@ def _sorted_factors(factors, method):
     if method == 'sqf':
         def key(obj):
             poly, exp = obj
-            rep = poly.rep.to_list()
-            return (exp, len(rep), len(poly.gens), str(poly.domain), rep)
+            return (default_sort_key(exp), *_poly_sort_key(poly))
     else:
         def key(obj):
             poly, exp = obj
-            rep = poly.rep.to_list()
-            return (len(rep), len(poly.gens), exp, str(poly.domain), rep)
+            length, ngens, domain, rep = _poly_sort_key(poly)
+            return (length, ngens, default_sort_key(exp), domain, rep)
 
     return sorted(factors, key=key)
 
@@ -6874,7 +6915,7 @@ def to_rational_coeffs(f):
     >>> p = Poly(((x**2-1)*(x-2)).subs({x:x*(1 + sqrt(2))}), x, domain='EX')
     >>> lc, r, _, g = to_rational_coeffs(p)
     >>> lc, r
-    (7 + 5*sqrt(2), 2 - 2*sqrt(2))
+    (5*sqrt(2) + 7, 2 - 2*sqrt(2))
     >>> g
     Poly(x**3 + x**2 - 1/4*x - 1/4, x, domain='QQ')
     >>> r1 = simplify(1/r)
@@ -6983,12 +7024,12 @@ def _torational_factor_list(p, x):
     >>> from sympy import sqrt, expand, Mul
     >>> p = expand(((x**2-1)*(x-2)).subs({x:x*(1 + sqrt(2))}))
     >>> factors = _torational_factor_list(p, x); factors
-    (-2, [(-x*(1 + sqrt(2))/2 + 1, 1), (-x*(1 + sqrt(2)) - 1, 1), (-x*(1 + sqrt(2)) + 1, 1)])
+    (-2, [(1 - x*(sqrt(2) + 1)/2, 1), (-x*(sqrt(2) + 1) - 1, 1), (1 - x*(sqrt(2) + 1), 1)])
     >>> expand(factors[0]*Mul(*[z[0] for z in factors[1]])) == p
     True
     >>> p = expand(((x**2-1)*(x-2)).subs({x:x + sqrt(2)}))
     >>> factors = _torational_factor_list(p, x); factors
-    (1, [(x - 2 + sqrt(2), 1), (x - 1 + sqrt(2), 1), (x + 1 + sqrt(2), 1)])
+    (1, [(x + sqrt(2) - 2, 1), (x + sqrt(2) - 1, 1), (x + sqrt(2) + 1, 1)])
     >>> expand(factors[0]*Mul(*[z[0] for z in factors[1]])) == p
     True
 
@@ -7192,36 +7233,41 @@ def intervals(F, all=False, eps=None, inf=None, sup=None, strict=False, fast=Fal
             return []
 
         return F.intervals(all=all, eps=eps, inf=inf, sup=sup, fast=fast, sqf=sqf)
-    else:
-        polys, opt = parallel_poly_from_expr(F, domain='QQ')
 
-        if len(opt.gens) > 1:
-            raise MultivariatePolynomialError
+    if all:
+        raise NotImplementedError("complex root isolation is not supported for a list of polynomials")
 
-        for i, poly in enumerate(polys):
-            polys[i] = poly.rep.to_list()
+    polys, opt = parallel_poly_from_expr(F, domain='QQ')
 
-        if eps is not None:
-            eps = opt.domain.convert(eps)
+    if len(opt.gens) > 1:
+        raise MultivariatePolynomialError
 
-            if eps <= 0:
-                raise ValueError("'eps' must be a positive rational")
+    for i, poly in enumerate(polys):
+        if sqf:
+            poly = poly.sqf_part()
+        polys[i] = poly.rep.to_list()
 
-        if inf is not None:
-            inf = opt.domain.convert(inf)
-        if sup is not None:
-            sup = opt.domain.convert(sup)
+    if eps is not None:
+        eps = opt.domain.convert(eps)
 
-        intervals = dup_isolate_real_roots_list(polys, opt.domain,
-            eps=eps, inf=inf, sup=sup, strict=strict, fast=fast)
+        if eps <= 0:
+            raise ValueError("'eps' must be a positive rational")
 
-        result = []
+    if inf is not None:
+        inf = opt.domain.convert(inf)
+    if sup is not None:
+        sup = opt.domain.convert(sup)
 
-        for (s, t), indices in intervals:
-            s, t = opt.domain.to_sympy(s), opt.domain.to_sympy(t)
-            result.append(((s, t), indices))
+    intervals = dup_isolate_real_roots_list(polys, opt.domain,
+        eps=eps, inf=inf, sup=sup, strict=strict, fast=fast)
 
-        return result
+    result = []
+
+    for (s, t), indices in intervals:
+        s, t = opt.domain.to_sympy(s), opt.domain.to_sympy(t)
+        result.append(((s, t), indices))
+
+    return result
 
 
 @public
@@ -7336,7 +7382,7 @@ def all_roots(f, multiple=True, radicals=True, extension=False):
     >>> from sympy import sqrt, expand
     >>> p = expand((x - sqrt(2))*(x - sqrt(3)))
     >>> print(p)
-    x**2 - sqrt(3)*x - sqrt(2)*x + sqrt(6)
+    x**2 - sqrt(2)*x - sqrt(3)*x + sqrt(6)
     >>> all_roots(p)
     Traceback (most recent call last):
     ...
@@ -7537,7 +7583,7 @@ def real_roots(f, multiple=True, radicals=True, extension=False):
     >>> from sympy import sqrt, expand
     >>> p = expand((x - sqrt(2))*(x - sqrt(3)))
     >>> print(p)
-    x**2 - sqrt(3)*x - sqrt(2)*x + sqrt(6)
+    x**2 - sqrt(2)*x - sqrt(3)*x + sqrt(6)
     >>> real_roots(p)
     Traceback (most recent call last):
     ...
@@ -8408,12 +8454,13 @@ def named_poly(n, f, K, name, x, polys):
     polys : bool, optional
         If True, return a Poly, otherwise (default) return an expression.
     """
+    n = as_int(n)
     if n < 0:
         raise ValueError("Cannot generate %s of index %s" % (name, n))
     head, tail = x[0], x[1:]
     if K is None:
         K, tail = construct_domain(tail, field=True)
-    poly = DMP(f(int(n), *tail, K), K)
+    poly = DMP(f(n, *tail, K), K)
     if head is None:
         poly = PurePoly.new(poly, Dummy('x'))
     else:

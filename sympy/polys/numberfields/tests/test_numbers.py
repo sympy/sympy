@@ -167,6 +167,14 @@ def test_AlgebraicNumber():
     assert a.is_primitive_element is True
 
 
+def test_AlgebraicNumber_conjugate():
+    a = AlgebraicNumber(1 + I, [2, 3], alias='a')
+    b = a.conjugate()
+    assert b == AlgebraicNumber((a.minpoly, 1 - I), [2, 3], alias='a')
+    assert b.minpoly == a.minpoly
+    assert b.conjugate() == a
+
+
 def test_to_algebraic_integer():
     a = AlgebraicNumber(sqrt(3), gen=x).to_algebraic_integer()
 

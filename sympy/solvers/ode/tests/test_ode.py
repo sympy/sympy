@@ -902,6 +902,20 @@ def test_linear_coeff_match():
     assert obj7._linear_coeff_match(eq7, f(x)) is None
 
 
+def test_constantsimp_radical_coefficients():
+    assert constantsimp(sqrt(2)*sqrt(C1 + x), {C1}) == sqrt(C1 + 2*x)
+    assert constantsimp(-sqrt(2)*sqrt(C1 + C2*log(x)), {C1, C2}) == \
+        -sqrt(C1 + C2*log(x))
+    r = Rational(1, 3)
+    assert constantsimp(2**r*(C1 + x)**r, {C1}) == (C1 + 2*x)**r
+    e = C1 + sqrt(2)*sqrt(C1 + x)
+    assert constantsimp(e, {C1}) == e
+    e = sqrt(2)*sqrt(x + y)
+    assert constantsimp(e, {C1}) == e
+    e = C1 + sqrt(2)*sqrt(C1 + C2*x)
+    assert constantsimp(e, {C1, C2}) == C1 + sqrt(2*C1 + C2*x)
+
+
 def test_constantsimp_take_problem():
     c = exp(C1) + 2
     assert len(Poly(constantsimp(exp(C1) + c + c*x, [C1])).gens) == 2
@@ -1105,11 +1119,11 @@ def test_issue_22604():
     assert x1sol == Eq(x1(t), (-sqrt(5) + 3 + 3*sqrt(2)*sqrt(3 - sqrt(5)))
                        *cos(sqrt(2)*t*sqrt(3 - sqrt(5))/2)/10 - sqrt(sqrt(5) + 3)
                        *(-sqrt(3 - sqrt(5)) + 2*sqrt(2))*cos(sqrt(2)*t*sqrt(sqrt(5) + 3)/2)/10)
-    assert x2sol == Eq(x2(t), (-2 + 3*sqrt(2)*sqrt(3 - sqrt(5))
+    assert x2sol.equals(Eq(x2(t), (-2 + 3*sqrt(2)*sqrt(3 - sqrt(5))
                         + 2*sqrt(5) + 3*sqrt(10)*sqrt(3 - sqrt(5)))*cos(sqrt(2)
                         *t*sqrt(3 - sqrt(5))/2)/20 + sqrt(sqrt(5) + 3)*(-2*sqrt(2) - sqrt(5)
                         *sqrt(3 - sqrt(5)) + sqrt(3 - sqrt(5)) + 2*sqrt(10))
-                        *cos(sqrt(2)*t*sqrt(sqrt(5) + 3)/2)/20)
+                        *cos(sqrt(2)*t*sqrt(sqrt(5) + 3)/2)/20))
 
 def test_issue_22462():
     for de in [

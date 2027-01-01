@@ -1052,6 +1052,24 @@ def test_special_is_rational():
     assert sin(asin(3), evaluate=False).is_rational is True
 
 
+def test_irrational_base_power():
+    x = Symbol('x', irrational=True)
+    for n in (2, -2):
+        p = x**n
+        assert p.is_rational is None
+        assert p.is_irrational is None
+        assert p.is_integer is None
+        assert p.is_even is None
+        assert p.is_odd is None
+        assert p.is_prime is None
+    assert (x**2 - 2).is_zero is None
+    assert (1/x).is_rational is False
+    assert (pi**2).is_rational is False
+    b = 1/(sqrt(2) - 1) - 1
+    assert (b**2).is_rational is not False
+    assert (b**2 - 2).is_zero is True
+
+
 @XFAIL
 def test_issue_6275():
     x = Symbol('x')
@@ -1215,6 +1233,11 @@ def test_issue_10302():
 
 def test_complex_reciprocal_imaginary():
     assert (1 / (4 + 3*I)).is_imaginary is False
+
+
+def test_issue_10458():
+    x = Symbol('x', integer=True, positive=True)
+    assert (1/x - 1).is_nonpositive
 
 
 def test_issue_16313():
