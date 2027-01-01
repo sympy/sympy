@@ -88,7 +88,11 @@ def test_lll_linear_dependent():
             [1, 2, 3, 6]], ZZ),
         DM([[3, -5, 1],
             [4, 6, 0],
-            [10, -4, 2]], ZZ)
+            [10, -4, 2]], ZZ),
+        # A single zero row has full-row-rank deficiency that no division
+        # ever exposes (see issue 31480).
+        DM([[0]], ZZ),
+        DM([[0, 0, 0]], ZZ)
     ]
     for not_basis in linear_dependent_test_data:
         raises(DMRankError, lambda: _ddm_lll(not_basis.rep.to_ddm()))
@@ -101,6 +105,10 @@ def test_lll_linear_dependent():
         raises(DMRankError, lambda: not_basis.rep.lll_transform())
         raises(DMRankError, lambda: not_basis.rep.to_sdm().lll_transform())
         raises(DMRankError, lambda: not_basis.lll_transform())
+
+    # a valid non-zero single-row matrix is full rank and must pass
+    assert _ddm_lll(DM([[3, 4]], ZZ).rep.to_ddm())[0].to_list() == [[3, 4]]
+    assert _ddm_lll(DM([[2]], ZZ).rep.to_ddm())[0].to_list() == [[2]]
 
 
 def test_lll_wrong_delta():

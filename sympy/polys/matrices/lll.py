@@ -54,6 +54,8 @@ def _ddm_lll(x, delta=QQ(3, 4), return_transform=False):
                 raise DMRankError(linear_dependent_error)
             y_star[i] = [y_star[i][z] - mu[i][j] * y_star[j][z] for z in range(n)]
         g_star[i] = dot_rows(y_star, y_star, (i, i))
+        if not g_star[i]:
+            raise DMRankError(linear_dependent_error)
     while k < m:
         if not mu_small(k, k - 1):
             reduce_row(T, mu, y, (k, k - 1))
