@@ -116,6 +116,7 @@ def weak_normalizer(a, d, DE, z=None):
     This is ``WeakNormalizer`` from Section 6.1 of Bronstein's book.
     """
     z = z or Dummy('z')
+    a, d = a.cancel(d, include=True)
     dn, ds = splitfactor(d, DE)
 
     # Compute d1, where dn == d1*d2**2*...*dn**n is a square-free
@@ -742,6 +743,7 @@ def cancel_exp(b, c, n, DE):
             a1a, a1d = frac_in(a1, DE.t)
             a1a = a1a*etad + etaa*a1d*Poly(m, DE.t)
             a1d = a1d*etad
+            a1a, a1d = a1a.cancel(a1d, include=True)
 
             a2a, a2d = frac_in(c.LC(), DE.t)
 

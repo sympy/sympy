@@ -3,8 +3,10 @@ from __future__ import annotations
 from sympy.core.numbers import (I, Rational, oo)
 from sympy.core.symbol import symbols
 from sympy.polys.polytools import Poly, cancel
+from sympy.functions.elementary.exponential import exp
 from sympy.integrals.risch import (DifferentialExtension, derivation,
-    NonElementaryIntegralException)
+    NonElementaryIntegralException, risch_integrate)
+from sympy.integrals.prde import param_rischDE
 from sympy.integrals.rde import (order_at, order_at_oo, weak_normalizer,
     normal_denom, special_denom, _special_denom_cancel_bound, bound_degree,
     spde, solve_poly_rde, no_cancel_equal, cancel_primitive, cancel_exp,
@@ -291,3 +293,14 @@ def test_rischDE():
     # Explicitly verify Dy + f*y == g for the returned solution
     y = ya.as_expr()/yd.as_expr()
     assert cancel(y.diff(x) + y/x - 1) == 0
+
+    # Unreduced f = (-x**3 - 2*x**2)/x**5 == (-x - 2)/x**3 (issue #32193, RD2)
+    ga, gd = Poly(-x**2 - x - 2, x), Poly(x**4, x)
+    ya, yd = rischDE(Poly(-x**3 - 2*x**2, x), Poly(x**5, x), ga, gd, DE)
+    assert ya.as_expr()/yd.as_expr() == 1/x
+    h, A = param_rischDE(Poly(-x**3 - 2*x**2, x), Poly(x**5, x), [(ga, gd)], DE)
+    assert (h, A) == param_rischDE(Poly(-x - 2, x), Poly(x**3, x), [(ga, gd)], DE)
+    assert [ha.as_expr()/hd.as_expr() for ha, hd in h] == [1/x]
+
+    F = exp(1/x**2)*exp(1/x)/x
+    assert risch_integrate(F.diff(x), x) == F
