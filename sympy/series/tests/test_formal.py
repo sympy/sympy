@@ -198,6 +198,22 @@ def test_fps():
     raises(ValueError, lambda: fps(x, dir=0))
 
 
+def test_fps_parameter_derivative():
+    s = fps(y*exp(x), x)
+    assert s.diff(y).truncate(4) == 1 + x + x**2/2 + x**3/6 + O(x**4)
+    assert s.diff(y, 2) == 0
+    assert fps(y*x**2, x).diff(y).polynomial(4) == x**2
+    assert fps(y + exp(x), x).diff(y) == 1
+    assert (s*y).diff(y).polynomial(3) == 2*y + 2*x*y + x**2*y
+
+    mixed = fps(exp(x))*y**2 + fps(cos(x))*y
+    assert mixed.diff(y).polynomial(3).expand() == \
+        2*y + 1 + 2*x*y + x**2*y - x**2/2
+
+    t = fps(x**y*exp(x), x)
+    assert t.diff(y) == Derivative(t, y)
+
+
 @slow
 def test_fps__rational():
     assert fps(1/x) == (1/x)

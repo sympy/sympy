@@ -965,6 +965,11 @@ class Coeff(DefinedFunction):
         if p.is_polynomial(x) and n.is_integer:
             return p.coeff(x, n)
 
+    def _eval_derivative(self, s):
+        p, x, n = self.args
+        if not x.has(s) and not n.has(s):
+            return Coeff(p.diff(s), x, n)
+
 
 class FormalPowerSeries(SeriesBase):
     """
@@ -1143,6 +1148,16 @@ class FormalPowerSeries(SeriesBase):
     def _eval_derivative(self, x):
         f = self.function.diff(x)
         ind = self.ind.diff(x)
+
+        if x != self.x:
+            if not f.has(self.x):
+                return f
+            powers, scale = self.xk.formula.as_independent(x, as_Add=False)
+            if scale.has(self.x, *self.xk.variables):
+                return None
+            ak = sequence((self.ak.formula*scale).diff(x), self.ak.args[1])
+            xk = sequence(powers, self.xk.args[1])
+            return self.func(f, self.x, self.x0, self.dir, (ak, xk, ind))
 
         pow_xk = self._get_pow_x(self.xk.formula)
         ak = self.ak
