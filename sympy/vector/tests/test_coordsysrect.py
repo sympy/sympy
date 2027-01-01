@@ -75,6 +75,15 @@ def test_orienters():
          -2*q1*q2 + 2*q3*q4, q1**2 - q2**2 - q3**2 + q4**2]])
 
 
+def test_coordinate_names():
+    A = CoordSys3D('A', vector_names=iter('uvw'), variable_names=iter('abc'))
+    assert A.base_vectors() == (A.u, A.v, A.w)
+    assert A.base_scalars() == (A.a, A.b, A.c)
+
+    raises(ValueError, lambda: CoordSys3D('B', variable_names=['x', 'y']))
+    raises(TypeError, lambda: CoordSys3D('B', variable_names=['x', 'y', 1]))
+
+
 def test_coordinate_vars():
     """
     Tests the coordinate variables functionality with respect to
