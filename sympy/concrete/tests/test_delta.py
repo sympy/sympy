@@ -1,7 +1,7 @@
 from __future__ import annotations
 from sympy.concrete import Sum
 from sympy.concrete.delta import deltaproduct as dp, deltasummation as ds, _extract_delta
-from sympy.core import Eq, S, symbols, oo
+from sympy.core import Add, Eq, Mul, S, symbols, oo
 from sympy.functions import KroneckerDelta as KD, Piecewise, piecewise_fold
 from sympy.logic import And
 from sympy.testing.pytest import raises
@@ -498,3 +498,31 @@ def test_deltasummation_mul_add_x_kd_add_y_kd():
 
 def test_extract_delta():
     raises(ValueError, lambda: _extract_delta(KD(i, j) + KD(k, l), i))
+
+
+
+def test_deltaproduct_nested_add():
+    assert dp(1 + x*(1 + KD(k, 2)), (k, 1, 3)).expand() == \
+        2*x**3 + 5*x**2 + 4*x + 1
+    assert dp(1 + x*(1 + KD(k, j)), (k, 1, 3)).subs(j, 7).doit().expand() == \
+        ((1 + x)**3).expand()
+    p = dp(1 + x*(1 + KD(k, j)), (k, 1, m))
+    assert p.subs({m: 3, j: 2}).doit().expand() == 2*x**3 + 5*x**2 + 4*x + 1
+    assert p.subs({m: 3, j: 7}).doit().expand() == ((1 + x)**3).expand()
+    assert dp(1 + x*(y + i*(1 + KD(k, 2))), (k, 1, 3)).expand() == \
+        ((1 + x*(y + i))*(1 + x*(y + 2*i))*(1 + x*(y + i))).expand()
+    assert dp((1 + KD(k, 2))*(1 + x*(1 + KD(k, 3))), (k, 1, 3)).expand() == \
+        (2*(1 + x)**2*(1 + 2*x)).expand()
+    assert dp(1 + x*(KD(k, 2) + KD(k, 3)), (k, 1, 4)).expand() == \
+        ((1 + x)**2).expand()
+    # Non-commutative addends must preserve multiplication order
+    assert dp(1 + x*(y + (1 + KD(k, 2))*y), (k, 1, 3)).expand() == \
+        ((1 + 2*x*y)*(1 + 3*x*y)*(1 + 2*x*y)).expand()
+    # Unevaluated nested Add terms must be flattened before _extract_delta
+    assert dp(Add(1, Add(KD(k, 1), KD(k, 1), evaluate=False),
+                  evaluate=False), (k, 1, 3)).doit() == 3
+    assert dp(Add(1, Add(KD(k, 1), -KD(k, 1), evaluate=False),
+                  evaluate=False), (k, 1, 3)).doit() == 1
+    assert dp(Add(1, Mul(x, Add(1, KD(k, 2), evaluate=False), evaluate=False),
+                  evaluate=False), (k, 1, 3)).expand() == \
+        2*x**3 + 5*x**2 + 4*x + 1
