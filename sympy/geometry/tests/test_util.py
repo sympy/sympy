@@ -32,6 +32,9 @@ def test_idiff():
     assert True in [sol.diff(x, 3).equals(explicit) for sol in solve(circ, y)]
     assert idiff(x + t + y, [y, t], x) == -Derivative(t, x) - 1
     assert idiff(f(x) * exp(f(x)) - x * exp(x), f(x), x) == (x + 1)*exp(x)*exp(-f(x))/(f(x) + 1)
+    assert idiff(f(x)**2 + x**2 - t, f(x), x) == -x/f(x)
+    assert idiff(f(x)**2 + x**2 - t, f(x), x, 2).simplify() == (-x**2 - f(x)**2)/f(x)**3
+    assert idiff(f(x) - y * exp(x), f(x), x) == y*exp(x)
     assert idiff(f(x) - y * exp(x), [f(x), y], x) == (y + Derivative(y, x))*exp(x)
     assert idiff(f(x) - y * exp(x), [y, f(x)], x) == -y + Derivative(f(x), x)*exp(-x)
     assert idiff(f(x) - g(x), [f(x), g(x)], x) == Derivative(g(x), x)
