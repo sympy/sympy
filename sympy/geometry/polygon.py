@@ -1179,17 +1179,67 @@ class Polygon(GeometrySet):
         >>> square._do_poly_distance(triangle)
         sqrt(2)/2
 
-        For disjoint boundaries a closest pair includes a vertex
-        of one polygon and a point on an edge of the other.
+        Rotating calipers visit each polygon's edges in order and
+        track the supporting vertex of the other polygon. Both
+        polygons are traversed counterclockwise.
         """
-        xmin1, ymin1, xmax1, ymax1 = self.bounds
-        xmin2, ymin2, xmax2, ymax2 = e2.bounds
-        if xmin1 <= xmax2 and xmin2 <= xmax1 and ymin1 <= ymax2 and ymin2 <= ymax1:
-            sides1, sides2 = self.sides, e2.sides
-            if any(a.intersection(b) for a in sides1 for b in sides2):
-                return S.Zero
-        return min(min(self.distance(v) for v in e2.vertices),
-                   min(e2.distance(v) for v in self.vertices))
+        def ccw(poly):
+            v = poly.vertices
+            return v[::-1] if self._is_clockwise(*v[:3]) else v
+
+        def supports(a, b, extreme):
+            # Signed area is proportional to distance from the directed
+            # edge, positive on the inside. As the edge turns, its
+            # supporting vertex advances at most once around b.
+            n = len(b)
+            for i, q in enumerate(a):
+                p = a[i - 1]
+                dx, dy = q.x - p.x, q.y - p.y
+
+                def area(j):
+                    v = b[j % n]
+                    return dx*(v.y - p.y) - dy*(v.x - p.x)
+
+                if i == 0:
+                    j = extreme(range(n), key=area)
+                value = area(j)
+                while True:
+                    following = area(j + 1)
+                    if extreme(value, following) == value:
+                        break
+                    j += 1
+                    value = following
+                yield p, q, b[j % n], value
+                # Parallel edges have two supporting vertices.
+                if following == value:
+                    j += 1
+                    yield p, q, b[j % n], value
+                elif i == 0 and area(j - 1) == value:
+                    yield p, q, b[j - 1], value
+
+        a, b = ccw(self), ccw(e2)
+        distance = oo
+        separated = False
+        for first, second in ((a, b), (b, a)):
+            for p, q, v, value in supports(first, second, max):
+                if value < 0:
+                    separated = True
+                distance = min(distance, Segment(p, q).distance(v))
+        if separated:
+            return distance
+
+        # With no separating edge, the boundaries intersect unless one
+        # polygon lies strictly inside every edge of the other. In that
+        # case the smallest inward clearance is the boundary distance.
+        for outer, inner in ((a, b), (b, a)):
+            clearance = oo
+            for p, q, _, value in supports(outer, inner, min):
+                if value <= 0:
+                    break
+                clearance = min(clearance, value/p.distance(q))
+            else:
+                return clearance
+        return S.Zero
 
     def _svg(self, scale_factor=1., fill_color="#66cc99"):
         """Returns SVG path element for the Polygon.

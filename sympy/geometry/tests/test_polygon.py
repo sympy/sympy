@@ -822,6 +822,15 @@ def test_disjoint_polygon_distance():
     a = Triangle((2, 2), (3, 1), (1, 1))
     b = Triangle((2, 7), (5, 6), (4, 8))
     assert a.distance(b) == b.distance(a) == 3*sqrt(10)/2
+    c = Triangle((2, 1), (3, 1), (3, 2))
+    d = Triangle((5, 4), (4, 6), (2, 4))
+    assert c.distance(d) == d.distance(c) == 2
+
+    # The two supporting edges are parallel and overlap only in projection.
+    p = Polygon((0, 0), (0, 1), (3, 1), (3, 0))
+    q = Polygon((2, 3), (5, 3), (5, 4), (2, 4))
+    assert p.distance(q) == q.distance(p) == 2
+
 
 
 def test_polygon_orientation_and_moments():
