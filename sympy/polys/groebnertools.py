@@ -41,6 +41,7 @@ def groebner(seq, ring, method=None):
         else:
             seq = [ s.set_ring(ring) for s in seq ]
 
+    seq = [s for s in seq if s]
     G = _groebner(seq, ring)
 
     if orig is not None:

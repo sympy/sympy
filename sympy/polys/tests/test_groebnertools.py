@@ -532,3 +532,9 @@ def test_is_reduced():
     assert is_reduced([f, g], R) ==  False
     G = groebner([f, g], R)
     assert is_reduced(G, R) == True
+
+def test_groebner_leading_zero():
+    R, x, y = ring("x y", QQ)
+    for method in ("buchberger", "f5b"):
+        assert groebner([R.zero, x], R, method=method) == [x]
+        assert groebner([R.zero], R, method=method) == []
