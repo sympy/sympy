@@ -13,6 +13,9 @@ Goals:
 """
 from __future__ import annotations
 
+from ast import (NodeTransformer, Compare, Name, Store, Load, Tuple,
+    Assign, BinOp, Constant, Mod, Assert, parse, fix_missing_locations,
+    copy_location)
 import os
 import sys
 import platform
@@ -1167,9 +1170,6 @@ class SymPyTests:
         return self._reporter.finish()
 
     def _enhance_asserts(self, source):
-        from ast import (NodeTransformer, Compare, Name, Store, Load, Tuple,
-            Assign, BinOp, Str, Mod, Assert, parse, fix_missing_locations)
-
         ops = {"Eq": '==', "NotEq": '!=', "Lt": '<', "LtE": '<=',
                 "Gt": '>', "GtE": '>=', "Is": 'is', "IsNot": 'is not',
                 "In": 'in', "NotIn": 'not in'}
@@ -1180,15 +1180,15 @@ class SymPyTests:
                     compare = stmt.test
                     values = [compare.left] + compare.comparators
                     names = [ "_%s" % i for i, _ in enumerate(values) ]
-                    names_store = [ Name(n, Store()) for n in names ]
-                    names_load = [ Name(n, Load()) for n in names ]
-                    target = Tuple(names_store, Store())
-                    value = Tuple(values, Load())
-                    assign = Assign([target], value)
-                    new_compare = Compare(names_load[0], compare.ops, names_load[1:])
+                    names_store = [ copy_location(Name(n, Store()), stmt) for n in names ]
+                    names_load = [ copy_location(Name(n, Load()), stmt) for n in names ]
+                    target = copy_location(Tuple(names_store, Store()), stmt)
+                    value = copy_location(Tuple(values, Load()), stmt)
+                    assign = copy_location(Assign([target], value), stmt)
+                    new_compare = copy_location(Compare(names_load[0], compare.ops, names_load[1:]), stmt)
                     msg_format = "\n%s " + "\n%s ".join([ ops[op.__class__.__name__] for op in compare.ops ]) + "\n%s"
-                    msg = BinOp(Str(msg_format), Mod(), Tuple(names_load, Load()))
-                    test = Assert(new_compare, msg, lineno=stmt.lineno, col_offset=stmt.col_offset)
+                    msg = copy_location(BinOp(copy_location(Constant(msg_format), stmt), Mod(), copy_location(Tuple(names_load, Load()), stmt)), stmt)
+                    test = copy_location(Assert(new_compare, msg), stmt)
                     return [assign, test]
                 else:
                     return stmt
