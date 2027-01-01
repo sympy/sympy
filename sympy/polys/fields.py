@@ -297,10 +297,10 @@ class FracField(DefaultPrinting, Generic[Er]):
                 return 1/mapping.get(1/expr)
 
             try:
-                return domain.convert(expr)
+                return self.ground_new(domain.convert(expr))
             except CoercionFailed:
                 if not domain.is_Field and domain.has_assoc_Field:
-                    return domain.get_field().convert(expr)
+                    return self.ground_new(domain.get_field().convert(expr))
                 else:
                     raise
 
@@ -659,6 +659,16 @@ class FracElement(DomainElement, DefaultPrinting, CantSympify, Generic[Er]):
         else:
             x = x.to_poly()
             numer, denom = f.numer.evaluate(x, a), f.denom.evaluate(x, a)
+
+        domain = f.field.domain
+        if domain.of_type(numer):
+            if not denom:
+                raise ZeroDivisionError
+            if isinstance(numer, PolyElement):
+                return numer.ring.to_field().new(numer, denom)
+            domain = f.field.domain
+            K = domain.get_field()
+            return K.quo(K.convert(numer, domain), K.convert(denom, domain))
 
         field = numer.ring.to_field()
         return field.new(numer, denom)

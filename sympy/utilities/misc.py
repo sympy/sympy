@@ -361,16 +361,18 @@ def _replace(reps):
     if not reps:
         return lambda x: x
     D = lambda match: reps[match.group(0)]
-    pattern = _re.compile("|".join(
-        [_re.escape(k) for k, v in reps.items()]), _re.MULTILINE)
+    pattern = _re.compile("|".join([_re.escape(k) for k in sorted(reps,
+        key=len, reverse=True)]), _re.MULTILINE)
     return lambda string: pattern.sub(D, string)
 
 
 def replace(string, *reps):
     """Return ``string`` with all keys in ``reps`` replaced with
-    their corresponding values, longer strings first, irrespective
-    of the order they are given.  ``reps`` may be passed as tuples
-    or a single mapping.
+    their corresponding values, matching from left to right and
+    preferring longer keys at each position, irrespective of the
+    order they are given.  Matches do not overlap and replacement
+    text is not re-scanned.  ``reps`` may be passed as tuples or a
+    single mapping.
 
     Examples
     ========
@@ -380,17 +382,10 @@ def replace(string, *reps):
     'bar'
     >>> replace("spamham sha", ("spam", "eggs"), ("sha","md5"))
     'eggsham md5'
-
-    There is no guarantee that a unique answer will be
-    obtained if keys in a mapping overlap (i.e. are the same
-    length and have some identical sequence at the
-    beginning/end):
-
-    >>> reps = [
-    ...     ('ab', 'x'),
-    ...     ('bc', 'y')]
-    >>> replace('abc', *reps) in ('xc', 'ay')
-    True
+    >>> replace('catalyst', ('cat', 'dog'), ('catal', 'm'))  # longest at same position
+    'myst'
+    >>> replace('abcd', ('ab', 'Xk'), ('bcd', 'Y'))  # leftmost has priority
+    'Xkcd'
 
     References
     ==========
@@ -441,13 +436,11 @@ def translate(s, a, b=None, c=None):
     >>> translate('abcd', 'ac', 'AC', 'd')
     'AbC'
 
-    There is no guarantee that a unique answer will be
-    obtained if keys in a mapping overlap are the same
-    length and have some identical sequences at the
-    beginning/end:
+    When multi-character mapping keys overlap, the leftmost match
+    has priority (and the longest at the same position):
 
-    >>> translate(abc, {'ab': 'x', 'bc': 'y'}) in ('xc', 'ay')
-    True
+    >>> translate(abc, {'ab': 'x', 'bc': 'y'})
+    'xc'
     """
 
     mr = {}
@@ -461,10 +454,11 @@ def translate(s, a, b=None, c=None):
     else:
         if isinstance(a, dict):
             short = {}
-            for k in list(a.keys()):
-                if len(k) == 1 and len(a[k]) == 1:
-                    short[k] = a.pop(k)
-            mr = a
+            for k, v in a.items():
+                if len(k) == len(v) == 1:
+                    short[k] = v
+                else:
+                    mr[k] = v
             c = b
             if short:
                 a, b = [''.join(i) for i in list(zip(*short.items()))]

@@ -4,12 +4,15 @@ import sys
 from subprocess import Popen, PIPE
 import os
 
+from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.testing.pytest import (raises, warns_deprecated_sympy,
                                   skip_under_pyodide)
 from sympy.utilities.misc import (translate, replace, ordinal, rawlines,
-                                  strlines, as_int, find_executable)
+                                  strlines, as_int, find_executable,
+                                  filldedent, func_name)
 
+from sympy.abc import x
 
 def test_translate():
     abc = 'abc'
@@ -21,6 +24,8 @@ def test_translate():
     assert translate(abc, {'ab': ''}, 'c') == ''
     assert translate(abc, {'bc': 'x'}, 'c') == 'ab'
     assert translate(abc, {'abc': 'x', 'a': 'y'}) == 'x'
+    assert translate('category', {'cat': 'dog', 'category': 'group'}) == 'group'
+    assert translate('ab', {'ab': 'a', 'a': 'x'}) == translate('ab', {'ab': 'a', 'a': 'x'}) == 'x'
     u = chr(4096)
     assert translate(abc, 'a', 'x', u) == 'xbc'
     assert (u in translate(abc, 'a', u, u)) is True
@@ -30,6 +35,10 @@ def test_replace():
     assert replace('abc', ('a', 'b')) == 'bbc'
     assert replace('abc', {'a': 'Aa'}) == 'Aabc'
     assert replace('abc', ('a', 'b'), ('c', 'C')) == 'bbC'
+    assert replace('category', ('cat', 'dog'), ('category', 'group')) == 'group'
+    assert replace('category', ('category', 'group'), ('cat', 'dog')) == 'group'
+    assert replace('category', {'cat': 'dog', 'category': 'group'}) == 'group'
+    assert replace('cat category', ('cat', 'dog'), ('category', 'group')) == 'dog group'
 
 
 def test_ordinal():
@@ -147,3 +156,20 @@ def test_as_int():
 def test_deprecated_find_executable():
     with warns_deprecated_sympy():
         find_executable('python')
+
+
+def test_filldedent():
+    # indentation is removed, lines are joined and a leading newline is added
+    assert filldedent("""
+        hello   world
+        again""") == '\nhello   world again'
+    # w sets the line width
+    assert filldedent('a b c d e f', w=5) == '\na b c\nd e f'
+
+
+def test_func_name():
+    assert func_name(x) == 'Symbol'
+    assert func_name(3) == 'int'
+    assert func_name([]) == 'list'
+    assert func_name(Eq(x, 1)) == 'Equality'
+    assert func_name(Eq(x, 1), short=True) == 'Eq'

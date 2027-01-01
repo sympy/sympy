@@ -293,6 +293,32 @@ class DiffCache:
 
         return cache[f]
 
+def _prune_generators(F, denom, numers, inactive):
+    """Reduce the trial basis using degrees in the inactive generators."""
+    P, Q = F.as_numer_denom()
+    while True:
+        # Restrict the trial denominator to active generators.
+        if denom.has(*inactive) or Q.has(*inactive):
+            return None
+        remove = set()
+        for v in inactive:
+            target = P.as_poly(v).degree()
+            degrees = {w: d.as_poly(v).degree() for w, d in numers.items()}
+            top = max(degrees.values(), default=S.NegativeInfinity)
+            # Differentiating the trial cannot produce a higher degree.
+            if target > top:
+                return None
+            if top > target:
+                leaders = [w for w in degrees if degrees[w] == top]
+                # A unique excess leading power cannot cancel.
+                if len(leaders) == 1:
+                    remove.add(leaders[0])
+        if not remove:
+            return numers
+        numers = {w: d for w, d in numers.items() if w not in remove}
+        inactive = inactive | remove
+
+
 def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
              degree_offset=0, unnecessary_permutations=None,
              _try_heurisch=None):
@@ -524,11 +550,26 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
     for mapping in mappings:
         mapping = list(mapping)
         mapping = mapping + unnecessary_permutations
-        diffs = [ _substitute(dcache.get_diff(g)) for g in terms ]
-        denoms = [ g.as_numer_denom()[1] for g in diffs ]
-        if all(h.is_polynomial(*V) for h in denoms) and _substitute(f).is_rational_function(*V):
-            denom = reduce(lambda p, q: lcm(p, q, *V), denoms)
-            break
+        F = _substitute(f)
+        if not F.is_rational_function(*V):
+            continue
+
+        diffs = [_substitute(dcache.get_diff(g)) for g in terms]
+        # V represents the integrand; only generators with rational
+        # derivatives can contribute to the trial antiderivative.
+        diffs = {v: d for v, d in zip(V, diffs) if d.is_rational_function(*V)}
+        if not diffs:
+            continue
+        denoms = [d.as_numer_denom()[1] for d in diffs.values()]
+        denom = reduce(lambda p, q: lcm(p, q, *V), denoms)
+        numers = {v: cancel(denom*d) for v, d in diffs.items()}
+        inactive = set(V) - numers.keys()
+        if inactive:
+            numers = _prune_generators(F, denom, numers, inactive)
+            if numers is None:
+                continue
+            inactive = set(V) - numers.keys()
+        break
     else:
         if not rewrite:
             result = heurisch(f, x, rewrite=True, hints=hints,
@@ -538,9 +579,10 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
                 return indep*result
         return None
 
-    numers = [ cancel(denom*g) for g in diffs ]
+    active = list(numers)
+
     def _derivation(h):
-        return Add(*[ d * h.diff(v) for d, v in zip(numers, V) ])
+        return Add(*[d*h.diff(v) for v, d in numers.items()])
 
     def _deflation(p):
         for y in V:
@@ -580,7 +622,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
     special = {}
 
     for term in terms:
-        if term.is_Function:
+        if term.is_Function and (not inactive or _substitute(term) in numers):
             if isinstance(term, tan):
                 special[1 + _substitute(term)**2] = False
             elif isinstance(term, tanh):
@@ -588,8 +630,6 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
                 special[1 - _substitute(term)] = False
             elif isinstance(term, LambertW):
                 special[_substitute(term)] = True
-
-    F = _substitute(f)
 
     P, Q = F.as_numer_denom()
 
@@ -626,9 +666,9 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
     A, B = _exponent(f), a + max(b, c)
 
     if A > 1 and B > 1:
-        monoms = tuple(ordered(itermonomials(V, A + B - 1 + degree_offset)))
+        monoms = tuple(ordered(itermonomials(active, A + B - 1 + degree_offset)))
     else:
-        monoms = tuple(ordered(itermonomials(V, A + B + degree_offset)))
+        monoms = tuple(ordered(itermonomials(active, A + B + degree_offset)))
 
     poly_coeffs = _symbols('A', len(monoms))
 
@@ -685,16 +725,17 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
 
         B = _symbols('B', len(irreducibles))
         C = _symbols('C', len(atans))
+        coeffs = list(poly_coeffs)
 
         # Note: the ordering matters here
         for poly, b in reversed(list(zip(ordered(irreducibles), B))):
-            if poly.has(*V):
-                poly_coeffs.append(b)
+            if poly.has(*active) and not (inactive and poly.has(*inactive)):
+                coeffs.append(b)
                 log_part.append(b * log(poly))
 
         for poly, c in reversed(list(zip(ordered(atans), C))):
-            if poly.has(*V):
-                poly_coeffs.append(c)
+            if poly.has(*active) and not (inactive and poly.has(*inactive)):
+                coeffs.append(c)
                 atan_part.append(c * poly)
 
         # TODO: Currently it's better to use symbolic expressions here instead
@@ -710,7 +751,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
         # that we have to determine. We can't use simply atoms() because log(3),
         # sqrt(y) and similar expressions can appear, leading to non-trivial
         # domains.
-        syms = set(poly_coeffs) | set(V)
+        syms = set(coeffs) | set(V)
         non_syms = set()
 
         def find_non_syms(expr):
@@ -723,8 +764,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
             elif expr.is_Add or expr.is_Mul or expr.is_Pow:
                 list(map(find_non_syms, expr.args))
             else:
-                # TODO: Non-polynomial expression. This should have been
-                # filtered out at an earlier stage.
+                # Non-polynomial expressions should not reach this stage.
                 raise PolynomialError
 
         try:
@@ -734,7 +774,8 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
         else:
             ground, _ = construct_domain(non_syms, field=True)
 
-        coeff_ring = PolyRing(poly_coeffs, ground)
+        coeff_ring = PolyRing(coeffs, ground)
+        # Inactive generators still constrain the coefficient equations.
         ring = PolyRing(V, coeff_ring)
         try:
             numer = ring.from_expr(raw_numer)
@@ -746,7 +787,7 @@ def heurisch(f, x, rewrite=False, hints=None, mappings=None, retries=3,
             return None
         else:
             return candidate.xreplace(solution).xreplace(
-                dict(zip(poly_coeffs, [S.Zero]*len(poly_coeffs))))
+                dict(zip(coeffs, [S.Zero]*len(coeffs))))
 
     if all(isinstance(_, Symbol) for _ in V):
         more_free = F.free_symbols - set(V)

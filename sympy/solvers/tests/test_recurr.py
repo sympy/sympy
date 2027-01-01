@@ -1,5 +1,6 @@
 from __future__ import annotations
 from sympy.core.function import (Function, Lambda, expand)
+from sympy.core.mul import Mul
 from sympy.core.numbers import (I, Rational)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
@@ -84,7 +85,8 @@ def test_rsolve_hyper():
     assert rsolve_hyper([-1, 1], 1/k, k) is None
 
     assert rsolve_hyper([-2, 1], 2**(n**3 + 1), n) is None
-    assert rsolve_hyper([-2, 1], 2**(a*n + 1), n) is None
+    assert rsolve_hyper([-2, 1], 2**(a*n + 1), n) == (
+        C0*2**n + 2**(a*n + 1)/(2**a - 2))
 
     assert rsolve_hyper([-1, 1], fibonacci(n), n) is None
     assert rsolve_hyper([-1, 1], euler(n), n) is None
@@ -103,6 +105,7 @@ def recurrence_term(c, f):
     return sum(c[i]*f.subs(n, n + i) for i in range(len(c)))
 
 
+@slow
 def test_rsolve_bulk():
     """Some bulk-generated tests."""
     funcs = [ n, n + 1, n**2, n**3, n**4, n + n**2, 27*n + 52*n**2 - 3*
@@ -118,6 +121,31 @@ def test_rsolve_bulk():
             # See issue 3956:
             if p.is_hypergeometric(n) and len(c) <= 3:
                 assert rsolve_hyper(c, q, n).subs(zip(symbols('C:3'), [0, 0, 0])).expand() == p
+
+
+def test_rsolve_hyper_nonlinear_divisors():
+    # issue 31017: the hypergeometric solutions need a divisor of the leading
+    # or trailing coefficient that is not linear
+    assert rsolve((n + 1)**2*y(n + 1) - y(n), y(n), {y(0): 1}) == \
+        1/factorial(n)**2
+    assert rsolve(y(n + 1) - (n + 1)*(n + 2)*y(n), y(n), {y(0): 1}) == \
+        factorial(n)*factorial(n + 1)
+    assert rsolve(y(n + 1) - (n + 1)**3*y(n), y(n), {y(0): 1}) == \
+        factorial(n)**3
+    assert rsolve(y(n + 2) - (n + 1)*(n + 2)*y(n), y(n)) == \
+        (-1)**n*C0*factorial(n) + C1*factorial(n)
+    # roots whose realness is unknown are used too
+    assert rsolve((n + a)**2*y(n + 1) - y(n), y(n)) == C0/rf(a, n)**2
+    # the extra divisors are generated lazily: the constant solution is found
+    # with A = B = 1, before any of the 2**10 * 2**10 divisor pairs is built
+    P = Mul(*[n + j for j in range(1, 11)])
+    assert rsolve(P*(y(n + 1) - y(n)), y(n)) == C0
+    # the pair A = n**2, B = (n + 1)**2 would add a second copy of the
+    # solution 1, 0, 0, ... found with A = n, B = n + 1
+    assert rsolve((n + 2)**2*y(n + 2) - 2*(n + 1)**2*y(n + 1) + n**2*y(n),
+                  y(n)) == C0*rf(0, n)/factorial(n)
+    assert rsolve(y(n + 1) - (n - 1)**2*y(n), y(n), {y(0): 1}
+                  ) == 1/factorial(1 - n)**2
 
 
 def test_rsolve_0_sol_homogeneous():
@@ -231,7 +259,7 @@ def test_rsolve_raises():
 
 def test_issue_6844():
     f = y(n + 2) - y(n + 1) + y(n)/4
-    assert rsolve(f, y(n)) == 2**(-n + 1)*C1*n + 2**(-n)*C0
+    assert rsolve(f, y(n)) == 2**(-n + 1)*C1*n + S.Half**n*C0
     assert rsolve(f, y(n), {y(0): 0, y(1): 1}) == 2**(1 - n)*n
 
 
@@ -262,14 +290,28 @@ def test_issue_15751():
 def test_issue_17990():
     f = -10*y(n) + 4*y(n + 1) + 6*y(n + 2) + 46*y(n + 3)
     sol = rsolve(f, y(n))
-    expected = C0*((86*18**(S(1)/3)/69 + (-12 + (-1 + sqrt(3)*I)*(290412 +
-        3036*sqrt(9165))**(S(1)/3))*(1 - sqrt(3)*I)*(24201 + 253*sqrt(9165))**
-        (S(1)/3)/276)/((1 - sqrt(3)*I)*(24201 + 253*sqrt(9165))**(S(1)/3))
-        )**n + C1*((86*18**(S(1)/3)/69 + (-12 + (-1 - sqrt(3)*I)*(290412 + 3036
-        *sqrt(9165))**(S(1)/3))*(1 + sqrt(3)*I)*(24201 + 253*sqrt(9165))**
-        (S(1)/3)/276)/((1 + sqrt(3)*I)*(24201 + 253*sqrt(9165))**(S(1)/3))
-        )**n + C2*(-43*18**(S(1)/3)/(69*(24201 + 253*sqrt(9165))**(S(1)/3)) -
-        S(1)/23 + (290412 + 3036*sqrt(9165))**(S(1)/3)/138)**n
+    C0,C1,C2 = symbols("C:3")
+    _r0 = Rational(1, 276)
+    _r1 = Rational(1, 138)
+    _r2 = Rational(1, 23)
+    _r3 = Rational(1, 3)
+    _r4 = Rational(1, 2)
+    _r5 = Rational(43, 69)
+    _r6 = Rational(86, 69)
+    x0 = 9165**_r4
+    x1 = (3036*x0 + 290412)**_r3
+    x2 = 18**_r3
+    x3 = (253*x0 + 24201)**_r3
+    x4 = 1/x3
+    x5 = 3**_r4*I
+    x6 = x5 - 1
+    x7 = _r6*x2
+    x8 = _r0*x3
+    x9 = x5 + 1
+    expected = (
+        C0*(x4*(x6*x8*(x1*x6 - 12) - x7)/x6)**n +
+        C1*(x4*(x7 + x8*x9*(x1*(-x5 - 1) - 12))/x9)**n +
+        C2*(_r1*x1 - _r2 - _r5*x2*x4)**n)
     assert sol == expected
     e = sol.subs({C0: 1, C1: 1, C2: 1, n: 1}).evalf()
     assert abs(e + 0.130434782608696) < 1e-13

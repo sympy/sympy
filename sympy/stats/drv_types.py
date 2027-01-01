@@ -33,8 +33,33 @@ from sympy.functions.special.bessel import besseli
 from sympy.functions.special.beta_functions import beta
 from sympy.functions.special.hyper import hyper
 from sympy.functions.special.zeta_functions import (polylog, zeta)
+from sympy.polys.polyerrors import PolynomialError
+from sympy.polys.polytools import poly
 from sympy.stats.drv import SingleDiscreteDistribution, SingleDiscretePSpace
 from sympy.stats.rv import _value_check, is_random
+
+
+def _expectation_with_moment_limit(dist, expr, var, limit,
+                                   evaluate=True, **kwargs):
+    # Moments of order n >= limit diverge. The series of the MGF at zero can
+    # still give a finite (even negative) value for them, so return +/-oo by
+    # the sign of the leading coefficient, or leave the sum unevaluated when
+    # that sign is unknown.
+    if evaluate:
+        try:
+            p = poly(expr, var)
+        except PolynomialError:
+            pass
+        else:
+            if not p.is_zero and (limit <= p.degree()) is S.true:
+                lc = p.LC()
+                if lc.is_positive:
+                    return S.Infinity
+                if lc.is_negative:
+                    return S.NegativeInfinity
+                evaluate = False
+    return SingleDiscreteDistribution.expectation(
+        dist, expr, var, evaluate=evaluate, **kwargs)
 
 
 __all__ = ['FlorySchulz',
@@ -418,13 +443,13 @@ def Logarithmic(name, p):
     >>> X = Logarithmic("x", p)
 
     >>> density(X)(z)
-    -1/(5**z*z*log(4/5))
+    -(1/5)**z/(z*log(4/5))
 
     >>> E(X)
-    -1/(-4*log(5) + 8*log(2))
+    -1/(8*log(2) - 4*log(5))
 
     >>> variance(X)
-    -1/((-4*log(5) + 8*log(2))*(-2*log(5) + 4*log(2))) + 1/(-64*log(2)*log(5) + 64*log(2)**2 + 16*log(5)**2) - 10/(-32*log(5) + 64*log(2))
+    1/(64*log(2)**2 - 64*log(2)*log(5) + 16*log(5)**2) - 10/(64*log(2) - 32*log(5)) - 1/((4*log(2) - 2*log(5))*(8*log(2) - 4*log(5)))
 
     References
     ==========
@@ -654,7 +679,7 @@ def Skellam(name, mu1, mu2):
     The density of the Skellam distribution is given by
 
     .. math::
-        f(k) := e^{-(\mu_1+\mu_2)}(\frac{\mu_1}{\mu_2})^{k/2}I_k(2\sqrt{\mu_1\mu_2})
+        f(k) := e^{-(\mu_1+\mu_2)}\left(\frac{\mu_1}{\mu_2}\right)^{k/2}I_k(2\sqrt{\mu_1\mu_2})
 
     Parameters
     ==========
@@ -724,6 +749,10 @@ class YuleSimonDistribution(SingleDiscreteDistribution):
     def _moment_generating_function(self, t):
         rho = self.rho
         return rho * hyper((1, 1), (rho + 2,), exp(t)) * exp(t) / (rho + 1)
+
+    def expectation(self, expr, var, evaluate=True, **kwargs):
+        return _expectation_with_moment_limit(
+            self, expr, var, self.rho, evaluate, **kwargs)
 
 
 def YuleSimon(name, rho):
@@ -798,6 +827,10 @@ class ZetaDistribution(SingleDiscreteDistribution):
     def _moment_generating_function(self, t):
         return polylog(self.s, exp(t)) / zeta(self.s)
 
+    def expectation(self, expr, var, evaluate=True, **kwargs):
+        return _expectation_with_moment_limit(
+            self, expr, var, self.s - 1, evaluate, **kwargs)
+
 
 def Zeta(name, s):
     r"""
@@ -839,7 +872,7 @@ def Zeta(name, s):
     pi**4/(90*zeta(5))
 
     >>> variance(X)
-    -pi**8/(8100*zeta(5)**2) + zeta(3)/zeta(5)
+    zeta(3)/zeta(5) - pi**8/(8100*zeta(5)**2)
 
     References
     ==========

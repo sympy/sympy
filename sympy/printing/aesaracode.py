@@ -79,7 +79,7 @@ if aesara:
     }
 
 
-class AesaraPrinter(Printer):
+class AesaraPrinter(Printer[Any]):
     """
     .. deprecated:: 1.14.
         The ``Aesara Code printing`` is deprecated.See its documentation for
@@ -111,6 +111,7 @@ class AesaraPrinter(Printer):
         created only once. Symbols are differentiated only by name and type. The
         format of the cache's contents should be considered opaque to the user.
     """
+
     printmethod = "_aesara"
 
     def __init__(self, *args, **kwargs):

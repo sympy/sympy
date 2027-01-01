@@ -128,12 +128,15 @@ def integer_log(n, b):
         n_ = 1 << (t*e)
         return e, n_ == n
 
-    d = math.floor(math.log10(n) / math.log10(b))
-    n_ = b ** d
-    while n_ <= n:  # this will iterate 0, 1 or 2 times
+    d = int(math.log(n, b))
+    n_ = b**d
+    while n_ > n:
+        d -= 1
+        n_ //= b
+    while (next_ := n_*b) <= n:
         d += 1
-        n_ *= b
-    return d - (n_ > n), (n_ == n or n_//b == n)
+        n_ = next_
+    return d, n_ == n
 
 
 def trailing(n):

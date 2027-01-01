@@ -108,7 +108,10 @@ class PolynomialRing(
 
     def from_sympy(self, a: Expr) -> PolyElement[Er]:
         """Convert SymPy's expression to `dtype`. """
-        return self.ring.from_expr(a)
+        try:
+            return self.ring.from_expr(a)
+        except ValueError as exc:
+            raise CoercionFailed(str(exc)) from exc
 
     def from_ZZ(K1, a, K0):
         """Convert a Python `int` object to `dtype`. """
@@ -167,7 +170,7 @@ class PolynomialRing(
     def from_FractionField(K1, a, K0):
         """Convert a rational function to ``dtype``. """
         if K1.domain == K0:
-            return K1.ring.from_list([a])
+            return K1(a)
 
         q, r = K0.numer(a).div(K0.denom(a))
 

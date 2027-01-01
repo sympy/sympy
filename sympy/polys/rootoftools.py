@@ -1,6 +1,7 @@
 """Implementation of RootOf class and related tools. """
 from __future__ import annotations
 
+from typing import Any
 
 
 from sympy.core.basic import Basic
@@ -802,7 +803,7 @@ class ComplexRootOf(RootOf):
         if dom.is_QQ or dom.is_ZZ:
             return cls._get_roots_qq(method, poly, radicals)
         elif dom.is_ZZ_I or dom.is_QQ_I:
-            coeffs = poly.rep.to_list()
+            coeffs: list[Any] = poly.rep.to_list()
 
             if all(c.y == 0 for c in coeffs):
                 poly = poly.set_domain(dom.dom)
@@ -1237,7 +1238,7 @@ class RootSum(Expr):
     @classmethod
     def _rational_case(cls, poly, func):
         """Handle the rational function case. """
-        roots = symbols('r:%d' % poly.degree())
+        roots = symbols('r:%d' % poly.degree(), cls=Dummy)
         var, expr = func.variables[0], func.expr
 
         f = sum(expr.subs(var, r) for r in roots)
@@ -1262,7 +1263,8 @@ class RootSum(Expr):
         else:
             q_monom, q_coeff = zip(*q.terms())
 
-        coeffs, mapping = symmetrize(p_coeff + q_coeff, formal=True)
+        coeffs, mapping = symmetrize(p_coeff + q_coeff, formal=True,
+            symbols=numbered_symbols('s', cls=Dummy, start=1))
         formulas, values = viete(poly, roots), []
 
         for (sym, _), (_, val) in zip(mapping, formulas):

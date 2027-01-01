@@ -6,7 +6,7 @@ from sympy.polys.domains import ZZ, QQ, ZZ_I, EX
 from sympy.polys.polyerrors import DomainError, RefinementFailed, PolynomialError
 from sympy.polys.rootisolation import (
     dup_cauchy_upper_bound, dup_cauchy_lower_bound,
-    dup_mignotte_sep_bound_squared,
+    dup_mignotte_sep_bound_squared, dup_root_upper_bound,
 )
 from sympy.testing.pytest import raises
 
@@ -18,6 +18,11 @@ def test_dup_sturm():
 
     f = x**3 - 2*x**2 + 3*x - 5
     assert R.dup_sturm(f) == [f, 3*x**2 - 4*x + 3, -QQ(10,9)*x + QQ(13,3), -QQ(3303,100)]
+
+
+def test_dup_root_upper_bound():
+    assert dup_root_upper_bound([ZZ(1), ZZ(1 - 2**53)], ZZ) == QQ(2**54)
+    assert dup_root_upper_bound([ZZ(2**53 - 1), ZZ(-1)], ZZ) == QQ(1, 2**50)
 
 
 def test_dup_cauchy_upper_bound():

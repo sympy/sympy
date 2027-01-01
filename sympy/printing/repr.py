@@ -16,7 +16,7 @@ from sympy.external.mpmath import repr_dps, to_str as mlib_to_str
 from .printer import Printer, print_function
 
 
-class ReprPrinter(Printer):
+class ReprPrinter(Printer[str]):
     printmethod = "_sympyrepr"
 
     _default_settings: dict[str, Any] = {
@@ -30,7 +30,7 @@ class ReprPrinter(Printer):
         """
         return sep.join([self.doprint(item) for item in args])
 
-    def emptyPrinter(self, expr):
+    def emptyPrinter(self, expr) -> str:
         """
         The fallback printer.
         """
@@ -177,12 +177,13 @@ class ReprPrinter(Printer):
                                        self._print(expr.rows),
                                        self._print(expr.cols),
                                        self._print([]))
-        l = []
-        for i in range(expr.rows):
-            l.append([])
-            for j in range(expr.cols):
-                l[-1].append(expr[i, j])
+        l = [[expr[i, j] for j in range(expr.cols)]
+             for i in range(expr.rows)]
         return '%s(%s)' % (expr.__class__.__name__, self._print(l))
+
+    def _print_CharacterTable(self, expr):
+        return "CharacterTable(%s, %s)" % (
+            self._print(expr._rep), self._print(expr._conjugacy_class_reps))
 
     def _print_BooleanTrue(self, expr):
         return "true"
@@ -253,6 +254,9 @@ class ReprPrinter(Printer):
 
     def _print_Predicate(self, expr):
         return "Q.%s" % expr.name
+
+    def _print_Prefix(self, expr):
+        return str(expr.name)
 
     def _print_AppliedPredicate(self, expr):
         # will be changed to just expr.args when args overriding is removed

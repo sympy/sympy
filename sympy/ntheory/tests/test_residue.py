@@ -15,7 +15,7 @@ from sympy.ntheory.residue_ntheory import _primitive_root_prime_iter, \
     _discrete_log_pollard_rho, _discrete_log_index_calculus, _discrete_log_pohlig_hellman, \
     _binomial_mod_prime_power, binomial_mod
 from sympy.polys.domains import ZZ
-from sympy.testing.pytest import raises
+from sympy.testing.pytest import raises, slow
 from sympy.core.random import randint, choice
 
 
@@ -273,7 +273,6 @@ def test_residue():
     assert discrete_log(2456747, 3**51, 3) == 51
     assert discrete_log(32942478, 11**127, 11) == 127
     assert discrete_log(432751500361, 7**324, 7) == 324
-    assert discrete_log(265390227570863,184500076053622, 2) == 17835221372061
     assert discrete_log(22708823198678103974314518195029102158525052496759285596453269189798311427475159776411276642277139650833937,
                         17463946429475485293747680247507700244427944625055089103624311227422110546803452417458985046168310373075327,
                         123456) == 2068031853682195777930683306640554533145512201725884603914601918777510185469769997054750835368413389728895
@@ -292,12 +291,17 @@ def test_residue():
     assert quadratic_congruence(10, 17, 19, 2) == [1]
     assert quadratic_congruence(10, 14, 20, 2) == [0, 1]
     assert quadratic_congruence(2**48-7, 2**48-1, 4, 2**48) == [8249717183797, 31960993774868]
+    assert quadratic_congruence(0, 2, 2, 4) == [1, 3]
+    assert quadratic_congruence(4, 2, 2, 4) == [1, 3]
+    assert quadratic_congruence(0, 3, 6, 9) == [1, 4, 7]
     assert polynomial_congruence(6*x**5 + 10*x**4 + 5*x**3 + x**2 + x + 1,
         972000) == [220999, 242999, 463999, 485999, 706999, 728999, 949999, 971999]
 
     assert polynomial_congruence(x**3 - 10*x**2 + 12*x - 82, 33075) == [30287]
     assert polynomial_congruence(x**2 + x + 47, 2401) == [785, 1615]
     assert polynomial_congruence(10*x**2 + 14*x + 20, 2) == [0, 1]
+    assert polynomial_congruence(2*x + 2, 4) == [1, 3]
+    assert polynomial_congruence(4*x**2 + 2*x + 2, 4) == [1, 3]
     assert polynomial_congruence(x**3 + 3, 16) == [5]
     assert polynomial_congruence(65*x**2 + 121*x + 72, 277) == [249, 252]
     assert polynomial_congruence(x**4 - 4, 27) == [5, 22]
@@ -316,6 +320,13 @@ def test_residue():
     assert binomial_mod(10**3, 500, 3**6) == 567
     assert binomial_mod(10**18 - 1, 123456789, 4) == 0
     assert binomial_mod(10**18, 10**12, (10**5 + 3)**2) == 3744312326
+
+
+@slow
+def test_discrete_log_large_prime_order():
+    # XXX: This case is much faster with _discrete_log_pohlig_hellman, but
+    # discrete_log does not choose that algorithm for this case.
+    assert discrete_log(265390227570863, 184500076053622, 2) == 17835221372061
 
 
 def test_binomial_p_pow():
