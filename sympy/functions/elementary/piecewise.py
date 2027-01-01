@@ -768,8 +768,16 @@ class Piecewise(DefinedFunction):
                     exclude = list(ordered(exclude))
                     newcond = []
                     for i, e in enumerate(exclude):
-                        if e < lower == True or e > upper == True:
+                        below = e < lower
+                        above = e > upper
+                        if below is S.true or above is S.true:
                             continue
+                        if below is not S.false or above is not S.false:
+                            # The excluded point may lie outside the interval,
+                            # and splitting here would require ordering bounds
+                            # that cannot be decided symbolically.
+                            return False, 'cannot determine exclusion ordering'
+                            
                         if not newcond:
                             newcond.append((None, lower))  # add a primer
                         newcond.append((newcond[-1][1], e))
