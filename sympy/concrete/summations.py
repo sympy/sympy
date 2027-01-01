@@ -527,7 +527,10 @@ class Sum(AddWithLimits, ExprWithIntLimits):
         ###  -------- Divergence test ----------- ###
         try:
             lim_val = limit_seq(sequence_term, sym)
-            if lim_val is not None and lim_val.is_zero is False:
+            if lim_val is not None and (
+                lim_val.is_zero is False
+                or (isinstance(lim_val, AccumulationBounds) and lim_val.min != lim_val.max)
+            ):
                 return S.false
         except NotImplementedError:
             pass
@@ -546,8 +549,6 @@ class Sum(AddWithLimits, ExprWithIntLimits):
         if p_series_test is not None:
             if p_series_test[p] < -1:
                 return S.true
-            if p_series_test[p] >= -1:
-                return S.false
 
         ### ------------- comparison test ------------- ###
         # 1/(n**p*log(n)**q*log(log(n))**r) comparison
@@ -558,7 +559,17 @@ class Sum(AddWithLimits, ExprWithIntLimits):
                 (n_log_test[p] == 1 and n_log_test[q] > 1) or
                 (n_log_test[p] == n_log_test[q] == 1 and n_log_test[r] > 1)):
                     return S.true
-            return S.false
+
+        # Only conclude divergence when the matched divergent comparison term is
+        # asymptotically equivalent (nonzero finite limit ratio), not merely an O() upper bound.
+        match = p_series_test or n_log_test
+        if match and all(e.is_number and e.is_real for e in match.values()):
+            try:
+                c = limit_seq(sequence_term / abs(order.expr), sym)
+            except NotImplementedError:
+                c = None
+            if c is not None and c.is_number and c.is_finite and c.is_zero is False:
+                return S.false
 
         ### ------------- Limit comparison test -----------###
         # (1/n) comparison
