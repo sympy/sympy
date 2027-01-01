@@ -3003,61 +3003,62 @@ def kbins(l, k, ordered=None):
             for perm in permutations(p):
                 yield list(perm)
     elif ordered == 1:
-        def _fill_bins(size_groups, gi, mult_left, prev):
-            if gi == len(size_groups):
-                yield []
-                return
-            size = size_groups[gi][0]
-            if mult_left > 1:
-                next_gi, next_mult, pass_prev = gi, mult_left - 1, True
-            elif gi + 1 < len(size_groups):
-                next_gi, next_mult, pass_prev = gi + 1, size_groups[gi + 1][1], False
-            else:
-                next_gi, next_mult, pass_prev = gi + 1, 0, False
-            cur = [0]*size
+        from sympy.core.sorting import ordered as _ordered
 
-            def _fill_slot(pos, tight):
-                if pos == size:
-                    nxt_prev = cur if pass_prev else None
-                    for rest in _fill_bins(size_groups, next_gi, next_mult, nxt_prev):
-                        yield [[elements[i] for i in cur]] + rest
-                    return
-                start = prev[pos] if tight else 0
-                if pos == 0 and mult_left > 1:
-                    avail = sum(counts[start:])
-                for r in range(start, len(counts)):
-                    if counts[r]:
-                        if pos == 0 and mult_left > 1:
-                            if avail < mult_left:
-                                break
-                            avail -= counts[r]
-                        counts[r] -= 1
-                        cur[pos] = r
-                        yield from _fill_slot(pos + 1, tight and r == prev[pos])
-                        counts[r] += 1
-
-            yield from _fill_slot(0, prev is not None)
-
-        elements = None
-        counts = None
-        for kgot, p in partitions(len(l), k, size=True):
-            if kgot != k:
+        n = len(l)
+        if k == 0:
+            yield []
+            return
+        if not 0 < k <= n:
+            return
+        items = list(_ordered(l))
+        if k == n:
+            yield [[v] for v in items]
+            return
+        values, counts = map(list, zip(*group(items, multiple=False)))
+        if k == 1 and len(values) == n:
+            for p in permutations(values):
+                yield [list(p)]
+            return
+        for sizes in ordered_partitions(n, k):
+            if len(values) == 1:
+                yield [values*s for s in sizes]
                 continue
-            if elements is None:
-                from sympy.core.sorting import ordered as _ordered
-                elements = []
-                counts = []
-                for item, count in group(list(_ordered(l)), multiple=False):
-                    elements.append(item)
-                    counts.append(count)
-            size_groups = sorted(p.items())
-            if len(elements) == 1:
-                elem = elements[0]
-                yield [[elem]*size for size, mult in size_groups for _ in range(mult)]
-                continue
-            yield from _fill_bins(
-                size_groups, 0, size_groups[0][1] if size_groups else 0, None
-            )
+            # Each slot holds a rank. Compare prefixes only for equal-sized bins.
+            bins, slots = [], []
+            for size, mult in group(sizes, multiple=False):
+                prev = None
+                for left in reversed(range(mult)):
+                    b = [-1]*size
+                    bins.append(b)
+                    slots.extend((b, j, prev, left) for j in range(size))
+                    prev = b
+            # left counts later bins of this size. Each will need a
+            # first rank at least as large as the current first rank.
+            pos = 0
+            while pos >= 0:
+                b, j, prev, left = slots[pos]
+                r = b[j]
+                # On revisiting a slot, release its rank and try the next.
+                # On first entry, match or exceed the preceding bin.
+                if r >= 0:
+                    counts[r] += 1
+                    r += 1
+                else:
+                    r = prev[j] if prev and (not j or b[:j] == prev[:j]) else 0
+                while r < len(counts) and not counts[r]:
+                    r += 1
+                if r == len(counts) or (j == 0 and left and
+                                        sum(counts[r:]) <= left):
+                    b[j] = -1
+                    pos -= 1
+                    continue
+                counts[r] -= 1
+                b[j] = r
+                if pos == n - 1:
+                    yield [[values[t] for t in part] for part in bins]
+                else:
+                    pos += 1
     else:
         raise ValueError(
             'ordered must be one of 00, 01, 10 or 11, not %s' % ordered)

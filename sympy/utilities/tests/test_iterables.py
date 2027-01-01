@@ -762,8 +762,15 @@ def test_kbins():
     assert list(kbins([0, 1], 2, ordered=1)) == [[[0], [1]]]
     assert list(kbins([0, 0], 2, ordered=1)) == [[[0], [0]]]
     assert list(kbins([0]*1000, 1, ordered=1)) == [[[0]*1000]]
+    assert len(list(kbins([0]*999 + [1], 1, ordered=1))) == 1000
+    assert next(kbins([0]*998 + [1, 2], 2, ordered=1)) == [[0], [0]*997 + [1, 2]]
     assert list(kbins([0, 1, 2], 3, ordered=1)) == [[[0], [1], [2]]]
     assert list(kbins([[1], [2]], 2, ordered=1)) == [[[[1]], [[2]]]]
+    assert list(kbins([], 0, ordered=1)) == [[]]
+    assert list(kbins([0, 1], 0, ordered=1)) == [[]]
+    assert list(kbins([0, 1], 3, ordered=1)) == []
+    assert list(kbins([0, 1], -1, ordered=1)) == []
+    assert len(list(kbins([0, 1, 2, 3], 1, ordered=1))) == 24
 
     for seq, k, expected in [
         ([0, 1, 2, 3], 2, 36),
