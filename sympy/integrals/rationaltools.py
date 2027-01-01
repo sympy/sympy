@@ -7,6 +7,7 @@ from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol)
 from sympy.functions.elementary.exponential import log
 from sympy.functions.elementary.trigonometric import atan
+from sympy.polys.polyerrors import PolynomialDivisionFailed
 from sympy.polys.polyroots import roots
 from sympy.polys.polytools import cancel
 from sympy.polys.rootoftools import RootSum
@@ -407,7 +408,6 @@ def log_to_real(h, q, x, t):
 
     log_to_atan
     """
-    from sympy.polys.polyerrors import PolynomialDivisionFailed
     from sympy.simplify.radsimp import collect
 
     rs = _roots_real_complex(q)
