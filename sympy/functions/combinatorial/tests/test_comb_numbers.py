@@ -3,7 +3,7 @@ import string
 
 from sympy.concrete.products import Product
 from sympy.concrete.summations import Sum
-from sympy.core.function import (diff, expand_func)
+from sympy.core.function import (diff, expand, expand_func)
 from sympy.core import (EulerGamma, TribonacciConstant)
 from sympy.core.numbers import (Float, I, Rational, oo, pi)
 from sympy.core.singleton import S
@@ -1180,7 +1180,7 @@ def test_stirling_expand_func():
             assert expr.func is stirling
 
             expanded = expand_func(expr)
-            assert expanded == binomial(n, m + 1)*p
+            assert expand(expanded - binomial(n, m + 1)*p) == 0
             assert Poly(expand_func(expanded), n).degree() == 2*m
             # these are roots of the binomial(n, m + 1) factor
             for i in range(m + 1):
