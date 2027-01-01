@@ -152,3 +152,16 @@ def test_parabola_intersection_symbols():
     assert p.intersection(Parabola((0, 1), Line((2, -1), (0, -1)))) == [p]
     e = Ellipse((0, 0), 2, 1)
     assert e.intersection(p) == p.intersection(e)
+
+
+def test_parabola_scale():
+    p = Parabola((0, 1), Line((0, -1), (1, -1)))
+    assert p.scale(2, 1).focus == Point(0, 4)
+    assert p.scale(1, 3).focus == Point(0, S.One/3)
+    raises(ValueError, lambda: p.scale(0, 1))
+    p = Parabola((1, 1), Line((0, -2), (-2, 0)))
+    q = p.scale(-2, 3, (1, 2))
+    for t in (-1, 0, 1, 2):
+        assert p.intersection(Point(t**2 - 2*t, t**2 + 2*t))
+        pt = Point(t**2 - 2*t, t**2 + 2*t).scale(-2, 3, (1, 2))
+        assert q.intersection(pt) == [pt]

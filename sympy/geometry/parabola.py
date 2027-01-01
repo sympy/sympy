@@ -290,6 +290,27 @@ class Parabola(GeometrySet):
         """
         return self.args[0]
 
+    def scale(self, x=1, y=1, pt=None):
+        """Scale a parabola about a point by nonzero coordinate factors."""
+        if not x or not y:
+            raise ValueError("Scaling by zero does not give a parabola")
+        if x == y:
+            return super().scale(x, y, pt)
+        # A parabola with vertex V and focal vector f has the form
+        # V + 2*t*u + t**2*f, where u is f rotated a quarter turn.
+        vertex = self.vertex
+        f = self.focus - vertex
+        u = Point(-f.y, f.x).scale(x, y)
+        f = f.scale(x, y)
+        # Shift t to make the linear and quadratic terms orthogonal
+        # again, then restore the focal length by rescaling t.
+        f2 = f.dot(f)
+        t = -u.dot(f)/f2
+        v = vertex.scale(x, y, pt) + 2*t*u + t**2*f
+        tangent = u + t*f
+        delta = f*(tangent.dot(tangent)/f2)
+        return self.func(v + delta, Line(v - delta, v - delta + tangent))
+
     def intersection(self, o):
         """The intersection of the parabola and another geometrical entity `o`.
 
