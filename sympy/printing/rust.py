@@ -431,7 +431,10 @@ class RustCodePrinter(CodePrinter):
 
     def _print_Pow(self, expr):
         if expr.base.is_integer and 'Pow' not in self._settings['user_functions']:
-            if expr.exp.is_Integer and expr.exp >= 0:
+            if expr.exp.is_Integer and expr.exp >= 0 and expr.base.is_Symbol:
+                # Only an integer symbol is printed with an integer Rust
+                # type; other integer-valued bases (e.g. sign(x)) are
+                # printed as f64, which has no integer pow method.
                 return '%s.pow(%s)' % (self._print_caller_var(expr.base),
                                        self._print(expr.exp))
             base = Float(expr.base) if expr.base.is_number else TypeCast(expr.base, real)
