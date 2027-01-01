@@ -285,16 +285,11 @@ def pade_approximant_gcdex(
         raise ValueError(f"polynomial {f=} has zero of order {min_degree}, " \
         f"which is greater than {m}, the requested order of the numerator.")
 
-    approximants = pade_approximants_gcdex(f, order = m + n)
+    approximants = pade_approximants_gcdex(f, order=m + n)
 
     numerator, denominator = next(approximants)
-    for next_numerator, next_denominator in approximants:
-        if next_numerator.degree() < m:
-            return numerator, denominator
-
-        numerator, denominator = next_numerator, next_denominator
-
-    # if it hasnt returned yet, then numerator.degree() == m
+    while numerator.degree() > m:
+        numerator, denominator = next(approximants)
     return numerator, denominator
 
 
@@ -345,6 +340,12 @@ def pade_approximant(
     >>> pade_exp = pade_approximant(sp.exp(x), x, 0, 2)
     >>> pade_exp
     (x**2/4 + 3*x/2 + 3)/(x**2/4 - 3*x/2 + 3)
+
+    The numerator degree can fall below the requested bound in a single
+    Euclidean algorithm step.
+
+    >>> pade_approximant(1/(1 - x), x, 0, 1, 1)
+    1/(1 - x)
 
     The numerators and denominators of an `[m/n]` pade approximant do not
     necessarily have order `m` and `n` respectively.
