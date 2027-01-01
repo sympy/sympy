@@ -333,3 +333,13 @@ def test_product_spaces():
         'Sum(Piecewise(((1/2)**(-X2 + n + 2)*(2/3)**(X2 - 1)/6, '
         'X2 - n <= 2), (0, True)), (X2, 1, oo), (n, 1, oo))')
     assert P(Eq(X1 + X2, 3)) == Rational(1, 12)
+
+
+def test_geometric_domain():
+    g = Geometric('G', p=Rational(1, 4))
+    assert density(g)(0) == 0
+    assert density(g)(-1) == 0
+    assert density(g)(0.5) == 0
+    assert density(g)(Rational(1, 2)) == 0
+    assert density(g)(1) == Rational(1, 4)
+    assert density(g)(2) == Rational(3, 16)
