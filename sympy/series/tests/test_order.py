@@ -7,8 +7,9 @@ from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.functions.elementary.complexes import (conjugate, transpose)
 from sympy.functions.elementary.exponential import (exp, log)
+from sympy.functions.elementary.integers import floor
 from sympy.functions.elementary.miscellaneous import sqrt
-from sympy.functions.elementary.trigonometric import (cos, sin)
+from sympy.functions.elementary.trigonometric import (cos, sin, tan)
 from sympy.integrals.integrals import Integral
 from sympy.series.order import O, Order
 from sympy.core.expr import unchanged
@@ -510,3 +511,20 @@ def test_issue_29832():
     assert ((1 + O((x + 4)**2, (x, -4))) * (x + 4)).expand() == 4 + x + O((x + 4)**3, (x, -4))
     assert ((1 + O((x - 5)**3, (x, 5))) * (x + 2)).expand() == 2 + x + O((x - 5)**3, (x, 5))
     assert ((1 + O((x - 5)**2, (x, 5))) * (x - 5)**3).expand() == ((x - 5)**3).expand() + O((x - 5)**5, (x, 5))
+
+
+def test_issue_31933():
+    bound = O(1, (x, oo))
+    assert bound.contains(tan(x)) is not True
+    assert O(tan(x), (x, oo)).expr == tan(x)
+    assert tan(x) + bound == tan(x) + O(1, (x, oo))
+
+    n = Symbol('n', positive=True, integer=True)
+    f = 1/(1 + floor(sqrt(n)) - sqrt(n))
+    assert O(1, (n, oo)).contains(f) is not True
+
+
+def test_issue_31933_bounded_accumulation_bounds():
+    assert O(sin(x), (x, oo)) == O(1, (x, oo))
+    assert O(cos(x), (x, oo)) == O(1, (x, oo))
+    assert O(exp(x)*sin(x), (x, oo)).contains(exp(x)) is None

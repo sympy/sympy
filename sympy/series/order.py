@@ -227,6 +227,7 @@ class Order(Expr):
                     expr = Add(*[f.expr for (e, f) in lst])
 
                 elif expr:
+                    previous_expr = expr
                     try:
                         expr = expr.as_leading_term(*args)
                     except PoleError:
@@ -260,6 +261,11 @@ class Order(Expr):
                                 e = expr.exp
                                 b = expr.base
                                 expr = exp(e * log(b))
+
+                    from sympy.calculus.accumulationbounds import AccumBounds
+                    if (isinstance(expr, AccumBounds) and
+                            (expr.min.is_infinite or expr.max.is_infinite)):
+                        expr = previous_expr
 
                     # It would probably be better to handle this somewhere
                     # else. This is needed for a testcase in which there is a
@@ -428,7 +434,11 @@ class Order(Expr):
                 from sympy.series.limits import Limit
                 l = Limit(ratio, s, point).doit(heuristics=False)
                 if not isinstance(l, Limit):
-                    l = l != 0
+                    from sympy.calculus.accumulationbounds import AccumBounds
+                    if isinstance(l, AccumBounds):
+                        l = True if (l.min.is_positive or l.max.is_negative) else None
+                    else:
+                        l = l != 0
                 else:
                     l = None
                 if r is None:
