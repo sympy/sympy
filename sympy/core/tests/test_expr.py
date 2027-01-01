@@ -1904,6 +1904,37 @@ def test_eval_interval_zoo():
     assert Si(1/x)._eval_interval(x, S.Zero, S.One) == -pi/2 + Si(1)
 
 
+def test_eval_interval_jump_singularities():
+    from sympy.functions.elementary.hyperbolic import tanh
+    from sympy.functions.elementary.trigonometric import acot, atan
+    from sympy.functions.special.error_functions import erf, erfc
+    from sympy.integrals.integrals import integrate
+
+    r, p = symbols('r p', real=True)
+
+    assert atan(1/r)._eval_interval(r, -S.One, S.One) == -pi/2
+    assert atan(1/r)._eval_interval(r, S.One, -S.One) == pi/2
+    assert erfc(1/r)._eval_interval(r, -S.One, S.One) == 2*erfc(1)
+    assert Si(1/r)._eval_interval(r, -S.One, S.One) == 2*Si(1) - pi
+
+    # Cancelling jumps across interior poles
+    assert (atan(1/r) - acot(r))._eval_interval(r, -S.One, S.One) == 0
+    assert (erf(1/r) - tanh(1/sin(r)))._eval_interval(r, -S.One, S.One) == (
+        2*erf(1) - 2*tanh(1/sin(1)))
+
+    # Removable singularity at endpoint
+    assert erf((r - 1)/(r**2 - 1))._eval_interval(r, S.Zero, S.One) == erf(S.Half) - erf(1)
+
+    # Poles at integration endpoints
+    f = exp(-1/r**2)/r**2
+    assert integrate(f, (r, 0, 1)) == sqrt(pi)/2 - sqrt(pi)*erf(1)/2
+    assert integrate(sin(1/r)/r, (r, 0, 1)) == pi/2 - Si(1)
+    assert integrate(tanh(1/r).diff(r), (r, 0, 1)) == tanh(1) - 1
+
+    assert integrate(tanh(1/(r - p)).diff(r), (r, -1, 1)).subs(p, 0) == 2*tanh(1)
+    F = erf(1/(r - p)) + tanh(1/(r - p))
+    assert F._eval_interval(r, -S.One, S.One).subs(p, 0) == 2*erf(1) + 2*tanh(1)
+
 def test_primitive():
     assert (3*(x + 1)**2).primitive() == (3, (x + 1)**2)
     assert (6*x + 2).primitive() == (2, 3*x + 1)
