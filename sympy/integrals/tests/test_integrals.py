@@ -1454,6 +1454,7 @@ def test_issue_32086():
     assert integrate(1/x, (x, A, B), meijerg=True) == -I*pi/2
     assert integrate(3/x, (x, B, A), meijerg=True) == 3*I*pi/2
     assert integrate(1/(x + 1), (x, I, 2*I), meijerg=True) == log((3 + I)/2)
+    assert integrate(f.expand(), (x, A, B), meijerg=True) == expected
 
     for start, end in [(A, B), (-1, B), (A, -1)]:
         integral = Integral(1/(x + 1), (x, start, end))

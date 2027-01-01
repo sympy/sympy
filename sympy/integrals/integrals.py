@@ -45,8 +45,8 @@ def _integrate_linear_reciprocal(f, x, start, end):
     if not g.is_Pow or g.exp != -1:
         return None
     b, ax = g.base.as_independent(x, as_Add=True)
-    a, factor = ax.as_independent(x, as_Add=False)
-    if factor != x or a.is_zero is not False:
+    a = ax.as_coefficient(x)
+    if a is None or a.is_zero is not False:
         return None
 
     if not all(z.is_number for z in (start, end, a, b)):
