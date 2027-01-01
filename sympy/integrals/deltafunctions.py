@@ -2,7 +2,7 @@ from __future__ import annotations
 from sympy.core.mul import Mul
 from sympy.core.singleton import S
 from sympy.core.sorting import default_sort_key
-from sympy.functions import DiracDelta, Heaviside
+from sympy.functions import DiracDelta, Heaviside, binomial
 from .integrals import Integral, integrate
 
 
@@ -149,7 +149,7 @@ def deltaintegrate(f, x):
                     return Heaviside(f.args[0])
                 else:
                     return (DiracDelta(f.args[0], f.args[1] - 1) /
-                        f.args[0].as_poly().LC())
+                        f.args[0].diff(x))
         else:  # let's try to integrate the simplified expression
             fh = integrate(h, x)
             return fh
@@ -184,7 +184,11 @@ def deltaintegrate(f, x):
                 # will return y*DiracDelta(x) instead of 0 or DiracDelta(x),
                 # both of which are correct everywhere the value is defined
                 # but give wrong answers for nested integration.
-                n = (0 if len(deltaterm.args)==1 else deltaterm.args[1])
+                n = deltaterm.args[1] if len(deltaterm.args) > 1 else 0
+                if n:
+                    # delta^(n)(a*(x - p)) = delta^(n)(x - p)/(Abs(a)*a**n)
+                    a = deltaterm.args[0].diff(x)
+                    rest_mult /= abs(a)*a**n
                 m = 0
                 while n >= 0:
                     r = S.NegativeOne**n*rest_mult.diff(x, n).subs(x, point)
@@ -195,7 +199,7 @@ def deltaintegrate(f, x):
                         if m == 0:
                             return r*Heaviside(x - point)
                         else:
-                            return r*DiracDelta(x,m-1)
+                            return r*binomial(n + m, m)*DiracDelta(x - point, m - 1)
                 # In some very weak sense, x=0 is still a singularity,
                 # but we hope will not be of any practical consequence.
                 return S.Zero
