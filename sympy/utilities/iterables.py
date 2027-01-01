@@ -193,12 +193,14 @@ def reshape(seq, how):
     def make_group(template, i):
         result = []
         for item in template:
-            if isinstance(item, int):
-                result.extend(seq[i:i + item])
-                i += item
-            else:
+            try:
+                count = as_int(item)
+            except ValueError:
                 group, i = make_group(item, i)
                 result.append(group)
+            else:
+                result.extend(seq[i:i + count])
+                i += count
         return type(template)(result), i
 
     i = 0

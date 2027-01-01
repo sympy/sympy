@@ -735,6 +735,27 @@ def test_reshape_negative_counts():
         raises(ValueError, lambda: reshape([], how))
 
 
+def test_reshape_integer_counts():
+    seq = [1, 2, 3, 4]
+
+    assert reshape(seq, [Integer(2)]) == [
+        [1, 2], [3, 4]
+    ]
+
+    assert reshape(seq, (Integer(2), [Integer(2)])) == [
+        (1, 2, [3, 4])
+    ]
+
+    assert reshape(seq, ([Integer(0)], 4)) == [
+        ([], 1, 2, 3, 4)
+    ]
+
+    raises(
+        ValueError,
+        lambda: reshape(seq, [Integer(-1)])
+    )
+
+
 def test_uniq():
     assert list(uniq(p for p in partitions(4))) == \
         [{4: 1}, {1: 1, 3: 1}, {2: 2}, {1: 2, 2: 1}, {1: 4}]
