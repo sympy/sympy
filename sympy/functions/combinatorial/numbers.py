@@ -2907,6 +2907,7 @@ class stirling(DefinedFunction):
             if signed:
                 result *= S.NegativeOne**m
             return result
+        return self
 
     def _eval_rewrite_as_Sum(self, n, k, d=None, kind=2, signed=False, **kwargs):
         from sympy.concrete.summations import Sum
@@ -2926,14 +2927,12 @@ class stirling(DefinedFunction):
             return self
         if not (k.is_Integer and k.is_nonnegative):
             return self
-
         if k == 0:
             return Piecewise((S.One, Eq(n, 0)), (S.Zero, True))
 
         result = factorial(n - 1)*_stirling1_column(n, int(k))
         if signed:
             result *= S.NegativeOne**(n - k)
-
         return Piecewise((S.Zero, Eq(n, 0)), (result, True))
 
 
