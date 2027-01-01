@@ -1054,37 +1054,67 @@ def _piecewise_to_heaviside(f, t):
     if not t.is_real:
         r = Dummy('r', real=True)
         return _piecewise_to_heaviside(f.xreplace({t: r}), r).xreplace({r: t})
+
+    def _ineq_bound(cond):
+        """Return ``(is_lower, bound)`` if ``cond`` is a strict/non-strict
+        inequality with ``t`` on one side and a ``t``-free bound on the other,
+        else ``None``."""
+        if (
+            isinstance(cond, Relational)
+            and not isinstance(cond, (Eq, Ne))
+            and t in cond.args
+        ):
+            if cond.gts == t and not cond.lts.has(t):
+                return True, cond.lts
+            if cond.lts == t and not cond.gts.has(t):
+                return False, cond.gts
+        return None
+
     x = piecewise_exclusive(f)
+    if not isinstance(x, Piecewise):
+        return x
     r = []
     for fn, cond in x.args:
         # Here we do not need to do many checks because piecewise_exclusive
         # has a clearly predictable output. However, if any of the conditions
         # is not relative to t, this function just returns the input argument.
-        if isinstance(cond, Relational) and t in cond.args:
-            if isinstance(cond, (Eq, Ne)):
-                # We do not cover this case; these would be single-point
-                # exceptions that do not play a role in Laplace practice,
-                # except if they contain Dirac impulses, and then we can
-                # expect users to not try to use Piecewise for writing it.
-                return f
-            else:
-                r.append(Heaviside(cond.gts - cond.lts)*fn)
-        elif isinstance(cond, Or) and len(cond.args) == 2:
-            # Or(t<2, t>4), Or(t>4, t<=2), ... in any order with any <= >=
+        if (bound := _ineq_bound(cond)) is not None:
+            is_lower, val = bound
+            r.append(Heaviside(t - val if is_lower else val - t)*fn)
+        elif isinstance(cond, Or):
+            lowers = []
+            uppers = []
             for c2 in cond.args:
-                if c2.lhs == t:
-                    r.append(Heaviside(c2.gts - c2.lts)*fn)
-                else:
+                if (bound := _ineq_bound(c2)) is None:
                     return f
-        elif isinstance(cond, And) and len(cond.args) == 2:
-            # And(t>2, t<4), And(t>4, t<=2), ...  in any order with any <= >=
-            c0, c1 = cond.args
-            if c0.lhs == t and c1.lhs == t:
-                if '>' in c0.rel_op:
-                    c0, c1 = c1, c0
-                r.append(
-                    (Heaviside(c1.gts - c1.lts) -
-                     Heaviside(c0.lts - c0.gts))*fn)
+                is_lower, val = bound
+                (lowers if is_lower else uppers).append(val)
+            if lowers and uppers:
+                lo = Min(*lowers)
+                hi = Max(*uppers)
+                r.append((Heaviside(Min(hi, lo) - t) + Heaviside(t - lo))*fn)
+            elif lowers:
+                r.append(Heaviside(t - Min(*lowers))*fn)
+            elif uppers:
+                r.append(Heaviside(Max(*uppers) - t)*fn)
+            else:
+                return f
+        elif isinstance(cond, And):
+            lowers = []
+            uppers = []
+            for c2 in cond.args:
+                if (bound := _ineq_bound(c2)) is None:
+                    return f
+                is_lower, val = bound
+                (lowers if is_lower else uppers).append(val)
+            if lowers and uppers:
+                lo = Max(*lowers)
+                hi = Min(*uppers)
+                r.append((Heaviside(t - Min(lo, hi)) - Heaviside(t - hi))*fn)
+            elif lowers:
+                r.append(Heaviside(t - Max(*lowers))*fn)
+            elif uppers:
+                r.append(Heaviside(Min(*uppers) - t)*fn)
             else:
                 return f
         else:
