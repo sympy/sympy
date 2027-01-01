@@ -905,6 +905,64 @@ def _TR11(rv):
     return bottom_up(rv, f)
 
 
+def _TR11i(rv):
+    """Combine matching powers of ``sin(x)*cos(x)`` into ``(sin(2*x)/2)**e``
+    without expanding other factors.
+
+    Examples
+    ========
+
+    >>> from sympy.simplify.fu import _TR11i
+    >>> from sympy import cos, sin
+    >>> from sympy.abc import a, b, c
+    >>> _TR11i(2*sin(a/2)*cos(a/2)*cos(b)*cos(c))
+    sin(a)*cos(b)*cos(c)
+    """
+    def f(rv):
+        if not rv.is_Mul:
+            return rv
+
+        sins = {}
+        coss = {}
+        for a in rv.args:
+            if not a.is_commutative:
+                continue
+            if a.is_Pow:
+                b, e = a.base, a.exp
+            else:
+                b, e = a, S.One
+            if isinstance(b, sin):
+                arg = b.args[0]
+                sins[arg] = None if arg in sins else (a, b, e)
+            elif isinstance(b, cos):
+                arg = b.args[0]
+                coss[arg] = None if arg in coss else (a, b, e)
+
+        if not (sins and coss):
+            return rv
+
+        removed = set()
+        new = []
+        for arg, s_entry in sins.items():
+            c_entry = coss.get(arg)
+            if s_entry is None or c_entry is None:
+                continue
+            sa, sb, se = s_entry
+            ca, cb, ce = c_entry
+            if se == ce and (se.is_integer or (sb.is_positive and cb.is_positive)):
+                removed.add(id(sa))
+                removed.add(id(ca))
+                new.append((sin(2*arg)/2)**se)
+
+        if not new:
+            return rv
+
+        other = [a for a in rv.args if id(a) not in removed]
+        return f(Mul(*(new + other)))
+
+    return bottom_up(rv, f)
+
+
 def TR12(rv, first=True):
     """Separate sums in ``tan``.
 
@@ -1661,8 +1719,9 @@ def fu(rv, measure=lambda x: (L(x), x.count_ops())):
             rv = TR2(rv)
     if rv.has(sin, cos):
         rv1 = fRL2(rv)
-        rv2 = TR8(TRmorrie(rv1))
-        rv = min([was, rv, rv1, rv2], key=measure)
+        rv2 = _TR11i(TRmorrie(rv1))
+        rv3 = TR8(rv2)
+        rv = min([was, rv, rv1, rv2, rv3], key=measure)
     return min(TR2i(rv), rv, key=measure)
 
 

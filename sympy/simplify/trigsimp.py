@@ -21,6 +21,7 @@ from sympy.polys.domains import ZZ
 from sympy.polys.polyerrors import PolificationFailed
 from sympy.polys.polytools import groebner
 from sympy.simplify.cse_main import cse
+from sympy.simplify.fu import _TR11i
 from sympy.strategies.core import identity
 from sympy.strategies.tree import greedy
 from sympy.utilities.iterables import iterable
@@ -1295,7 +1296,7 @@ def _futrig(e):
         [identity, lambda x: _eapply(_mexpand, x, trigs)],
         TR10i,  # sin-cos products > sin-cos of sums
         TRmorrie,
-        [identity, TR8],  # sin-cos products -> sin-cos of sums
+        [identity, TR8, lambda x: _TR11i(x) if x.is_Mul else x],  # sin-cos products -> sin-cos of sums
         [identity, lambda x: TR2i(TR2(x))],  # tan -> sin-cos -> tan
         [
             lambda x: _eapply(expand_mul, TR5(x), trigs),

@@ -10,7 +10,7 @@ from sympy.functions.elementary.miscellaneous import (root, sqrt)
 from sympy.functions.elementary.trigonometric import (atan, cos, cot, csc, sec, sin, tan)
 from sympy.simplify.powsimp import powsimp
 from sympy.simplify.fu import (
-    L, TR1, TR10, TR10i, TR11, _TR11, TR12, TR12i, TR13, TR14, TR15, TR16,
+    L, TR1, TR10, TR10i, TR11, _TR11, _TR11i, TR12, TR12i, TR13, TR14, TR15, TR16,
     TR111, TR2, TR2i, TR3, TR4, TR5, TR6, TR7, TR8, TR9, TRmorrie, _TR56 as T,
     TRpower, hyper_as_trig, fu, process_common_addends, trig_split,
     as_f_sign_1)
@@ -250,6 +250,29 @@ def test__TR11():
     assert _TR11(cos(x/6)/sin(x/3)) == 1/(2*sin(x/6))
     assert _TR11(sin(2*x)*cos(x/8)/sin(x/4)) == sin(2*x)/(2*sin(x/8)), _TR11(sin(2*x)*cos(x/8)/sin(x/4))
     assert _TR11(sin(x)/sin(x/2)) == 2*cos(x/2)
+
+
+def test__TR11i():
+    k = Symbol('k', integer=True)
+    p = Symbol('p')
+    A, B = symbols('A B', commutative=False)
+
+    assert _TR11i(2*sin(a/2)*cos(a/2)*cos(b)*cos(c)) == sin(a)*cos(b)*cos(c)
+    assert _TR11i(4*sin(a/2)*cos(a/2)*cos(a)*cos(b)*cos(c)) == sin(2*a)*cos(b)*cos(c)
+    assert _TR11i(4*sin(a/2)**2*cos(a/2)**2*cos(b)*cos(c)) == sin(a)**2*cos(b)*cos(c)
+    assert _TR11i(1/(2*sin(a/2)*cos(a/2)*cos(b)*cos(c))) == 1/(sin(a)*cos(b)*cos(c))
+    assert _TR11i(sin(a/2)**k*cos(a/2)**k*cos(b)*cos(c)) == (sin(a)/2)**k*cos(b)*cos(c)
+    assert _TR11i(sin(a/2)**p*cos(a/2)**p*cos(b)*cos(c)) == sin(a/2)**p*cos(a/2)**p*cos(b)*cos(c)
+    assert _TR11i(sin(1)**p*cos(1)**p*cos(b)) == (sin(2)/2)**p*cos(b)
+    assert _TR11i(sin(4)**p*cos(4)**p*cos(b)) == sin(4)**p*cos(4)**p*cos(b)
+    assert _TR11i(sin(a/2)**3*cos(a/2)*cos(b)) == sin(a/2)**3*cos(a/2)*cos(b)
+    assert _TR11i(2*sin(pi/4 - a/2)*cos(pi/4 - a/2)*cos(b)*cos(c)) == cos(a)*cos(b)*cos(c)
+    assert _TR11i(2*sin(a/2)*cos(a/2)*cos(b)*A*B) == sin(a)*cos(b)*A*B
+    assert _TR11i(sin(A)*B*cos(A)) == sin(A)*B*cos(A)
+    with evaluate(False):
+        dup = Mul(sin(x), sin(x), cos(x))
+    assert _TR11i(dup) == dup
+    assert fu(2*sin(a/2)*cos(a/2)*cos(b)*cos(c)) == sin(a)*cos(b)*cos(c)
 
 
 def test_TR12():

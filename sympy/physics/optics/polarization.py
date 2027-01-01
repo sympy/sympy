@@ -619,19 +619,20 @@ def mueller_matrix(J):
     A linear_polarizer
 
     >>> pprint(mueller_matrix(linear_polarizer(theta)), use_unicode=True)
-    ⎡            cos(2⋅θ)      sin(2⋅θ)     ⎤
-    ⎢  1/2       ────────      ────────    0⎥
-    ⎢               2             2         ⎥
-    ⎢                                       ⎥
-    ⎢cos(2⋅θ)  cos(4⋅θ)   1    sin(4⋅θ)     ⎥
-    ⎢────────  ──────── + ─    ────────    0⎥
-    ⎢   2         4       4       4         ⎥
-    ⎢                                       ⎥
-    ⎢sin(2⋅θ)    sin(4⋅θ)    1   cos(4⋅θ)   ⎥
-    ⎢────────    ────────    ─ - ────────  0⎥
-    ⎢   2           4        4      4       ⎥
-    ⎢                                       ⎥
-    ⎣   0           0             0        0⎦
+    ⎡            cos(2⋅θ)    sin(2⋅θ)    ⎤
+    ⎢  1/2       ────────    ────────   0⎥
+    ⎢               2           2        ⎥
+    ⎢                                    ⎥
+    ⎢cos(2⋅θ)  cos(4⋅θ)   1  sin(4⋅θ)    ⎥
+    ⎢────────  ──────── + ─  ────────   0⎥
+    ⎢   2         4       4     4        ⎥
+    ⎢                                    ⎥
+    ⎢                           2        ⎥
+    ⎢sin(2⋅θ)    sin(4⋅θ)    sin (2⋅θ)   ⎥
+    ⎢────────    ────────    ─────────  0⎥
+    ⎢   2           4            2       ⎥
+    ⎢                                    ⎥
+    ⎣   0           0            0      0⎦
 
     A half-wave plate
 
@@ -649,17 +650,17 @@ def mueller_matrix(J):
     A quarter-wave plate
 
     >>> pprint(mueller_matrix(quarter_wave_retarder(theta)), use_unicode=True)
-    ⎡1       0             0            0    ⎤
-    ⎢                                        ⎥
-    ⎢   cos(4⋅θ)   1    sin(4⋅θ)             ⎥
-    ⎢0  ──────── + ─    ────────    -sin(2⋅θ)⎥
-    ⎢      2       2       2                 ⎥
-    ⎢                                        ⎥
-    ⎢     sin(4⋅θ)    1   cos(4⋅θ)           ⎥
-    ⎢0    ────────    ─ - ────────  cos(2⋅θ) ⎥
-    ⎢        2        2      2               ⎥
-    ⎢                                        ⎥
-    ⎣0    sin(2⋅θ)     -cos(2⋅θ)        0    ⎦
+    ⎡1       0            0          0    ⎤
+    ⎢                                     ⎥
+    ⎢   cos(4⋅θ)   1  sin(4⋅θ)            ⎥
+    ⎢0  ──────── + ─  ────────   -sin(2⋅θ)⎥
+    ⎢      2       2     2                ⎥
+    ⎢                                     ⎥
+    ⎢     sin(4⋅θ)       2                ⎥
+    ⎢0    ────────    sin (2⋅θ)  cos(2⋅θ) ⎥
+    ⎢        2                            ⎥
+    ⎢                                     ⎥
+    ⎣0    sin(2⋅θ)    -cos(2⋅θ)      0    ⎦
 
     """
     A = Matrix([[1, 0, 0, 1],
