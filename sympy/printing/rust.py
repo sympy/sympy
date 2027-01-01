@@ -408,7 +408,10 @@ class RustCodePrinter(CodePrinter):
             (arg.is_real and not arg.is_integer)
             or isinstance(arg, (float_floor, float_ceiling))
             for arg in expr.args)
-        if contains_floats:
+        promote_integers = (
+            any(arg.is_integer is not True for arg in expr.args)
+            and any(arg.is_integer for arg in expr.args))
+        if contains_floats or promote_integers:
             expr = reduce(operator.mul,(self._cast_to_float(arg) if arg != -1 else arg for arg in expr.args))
 
         return super()._print_Mul(expr)
@@ -418,15 +421,21 @@ class RustCodePrinter(CodePrinter):
             (arg.is_real and not arg.is_integer)
             or isinstance(arg, (float_floor, float_ceiling))
             for arg in expr.args)
-        if contains_floats:
+        promote_integers = (
+            any(arg.is_integer is not True for arg in expr.args)
+            and any(arg.is_integer for arg in expr.args))
+        if contains_floats or promote_integers:
             expr = reduce(operator.add, (self._cast_to_float(arg) for arg in expr.args))
 
         return super()._print_Add(expr, order)
 
     def _print_Pow(self, expr):
-        if expr.base.is_integer and not expr.exp.is_integer:
-            expr = type(expr)(Float(expr.base), expr.exp)
-            return self._print(expr)
+        if expr.base.is_integer and 'Pow' not in self._settings['user_functions']:
+            if expr.exp.is_Integer and expr.exp >= 0:
+                return '%s.pow(%s)' % (self._print_caller_var(expr.base),
+                                       self._print(expr.exp))
+            base = Float(expr.base) if expr.base.is_number else TypeCast(expr.base, real)
+            expr = type(expr)(base, expr.exp, evaluate=False)
         return self._print_Function(expr)
 
     def _print_minmax(self, expr, method):
