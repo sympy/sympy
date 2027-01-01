@@ -249,6 +249,18 @@ def test_ceiling_requires_robust_assumptions():
     assert limit(ceiling(5 + cos(x)), x, 0, "-") == 6
 
 
+def test_issue_31812():
+    assert limit(sin(2*ceiling(x)), x, 0, "+") == sin(2)
+    assert limit(sin(2*ceiling(x)), x, 0, "-") == 0
+    raises(ValueError, lambda: limit(sin(2*ceiling(x)), x, 0, "+-"))
+    assert limit(sin(2*ceiling(x**2)), x, 0, "+-") == sin(2)
+    assert limit(cos(2*ceiling(x)), x, 0, "+") == cos(2)
+    assert limit(cos(2*ceiling(x)), x, 0, "-") == 1
+    assert limit(tan(ceiling(x)), x, 0, "+") == tan(1)
+    assert limit(tan(ceiling(x)), x, 0, "-") == 0
+    assert limit(sin(2*floor(x)), x, 0, "-") == -sin(2)
+
+
 def test_frac():
     assert limit(frac(x), x, oo) == AccumBounds(0, 1)
     assert limit(frac(x)**(1/x), x, oo) == AccumBounds(0, 1)

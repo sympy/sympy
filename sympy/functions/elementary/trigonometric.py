@@ -536,10 +536,10 @@ class sin(TrigonometricFunction):
     def _eval_as_leading_term(self, x, logx, cdir):
         from sympy.calculus.accumulationbounds import AccumBounds
         arg = self.args[0]
-        x0 = arg.subs(x, 0).cancel()
+        x0 = arg.as_leading_term(x, logx=logx, cdir=cdir).subs(x, 0).cancel()
         n = x0/pi
         if n.is_integer:
-            lt = (arg - n*pi).as_leading_term(x)
+            lt = (arg - n*pi).as_leading_term(x, logx=logx, cdir=cdir)
             return (S.NegativeOne**n)*lt
         if x0 is S.ComplexInfinity:
             x0 = arg.limit(x, 0, dir='-' if re(cdir).is_negative else '+')
@@ -919,10 +919,10 @@ class cos(TrigonometricFunction):
     def _eval_as_leading_term(self, x, logx, cdir):
         from sympy.calculus.accumulationbounds import AccumBounds
         arg = self.args[0]
-        x0 = arg.subs(x, 0).cancel()
+        x0 = arg.as_leading_term(x, logx=logx, cdir=cdir).subs(x, 0).cancel()
         n = (x0 + pi/2)/pi
         if n.is_integer:
-            lt = (arg - n*pi + pi/2).as_leading_term(x)
+            lt = (arg - n*pi + pi/2).as_leading_term(x, logx=logx, cdir=cdir)
             return (S.NegativeOne**n)*lt
         if x0 is S.ComplexInfinity:
             x0 = arg.limit(x, 0, dir='-' if re(cdir).is_negative else '+')
@@ -1272,10 +1272,10 @@ class tan(TrigonometricFunction):
         from sympy.calculus.accumulationbounds import AccumBounds
         from sympy.functions.elementary.complexes import re
         arg = self.args[0]
-        x0 = arg.subs(x, 0).cancel()
+        x0 = arg.as_leading_term(x, logx=logx, cdir=cdir).subs(x, 0).cancel()
         n = 2*x0/pi
         if n.is_integer:
-            lt = (arg - n*pi/2).as_leading_term(x)
+            lt = (arg - n*pi/2).as_leading_term(x, logx=logx, cdir=cdir)
             return lt if n.is_even else -1/lt
         if x0 is S.ComplexInfinity:
             x0 = arg.limit(x, 0, dir='-' if re(cdir).is_negative else '+')
