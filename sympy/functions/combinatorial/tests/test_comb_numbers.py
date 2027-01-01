@@ -1181,7 +1181,7 @@ def test_stirling_expand_func():
 
             expanded = expand_func(expr)
             assert expanded == binomial(n, m + 1)*p
-            assert Poly(expanded, n).degree() == 2*m
+            assert Poly(expand_func(expanded), n).degree() == 2*m
             # these are roots of the binomial(n, m + 1) factor
             for i in range(m + 1):
                 assert expanded.subs(n, i) == 0
