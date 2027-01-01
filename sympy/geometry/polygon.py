@@ -1169,170 +1169,17 @@ class Polygon(GeometrySet):
         >>> square._do_poly_distance(triangle)
         sqrt(2)/2
 
-        Description of method used
-        ==========================
-
-        Method:
-        [1] https://web.archive.org/web/20150509035744/http://cgm.cs.mcgill.ca/~orm/mind2p.html
-        Uses rotating calipers:
-        [2] https://en.wikipedia.org/wiki/Rotating_calipers
-        and antipodal points:
-        [3] https://en.wikipedia.org/wiki/Antipodal_point
+        For disjoint boundaries a closest pair includes a vertex
+        of one polygon and a point on an edge of the other.
         """
-        e1 = self
-
-        xmin1, ymin1, xmax1, ymax1 = e1.bounds
+        xmin1, ymin1, xmax1, ymax1 = self.bounds
         xmin2, ymin2, xmax2, ymax2 = e2.bounds
         if xmin1 <= xmax2 and xmin2 <= xmax1 and ymin1 <= ymax2 and ymin2 <= ymax1:
-            sides1, sides2 = e1.sides, e2.sides
+            sides1, sides2 = self.sides, e2.sides
             if any(a.intersection(b) for a in sides1 for b in sides2):
                 return S.Zero
-            # For disjoint edges, a closest pair includes a vertex.
-            return min(min(e1.distance(v) for v in e2.vertices),
-                       min(e2.distance(v) for v in e1.vertices))
-
-        '''
-        Find the upper rightmost vertex of e1 and the lowest leftmost vertex of e2
-        '''
-        e1_ymax = Point(0, -oo)
-        e2_ymin = Point(0, oo)
-
-        for vertex in e1.vertices:
-            if vertex.y > e1_ymax.y or (vertex.y == e1_ymax.y and vertex.x > e1_ymax.x):
-                e1_ymax = vertex
-        for vertex in e2.vertices:
-            if vertex.y < e2_ymin.y or (vertex.y == e2_ymin.y and vertex.x < e2_ymin.x):
-                e2_ymin = vertex
-        min_dist = Point.distance(e1_ymax, e2_ymin)
-
-        '''
-        Produce a dictionary with vertices of e1 as the keys and, for each vertex, the points
-        to which the vertex is connected as its value. The same is then done for e2.
-        '''
-        e1_connections = {}
-        e2_connections = {}
-
-        for side in e1.sides:
-            if side.p1 in e1_connections:
-                e1_connections[side.p1].append(side.p2)
-            else:
-                e1_connections[side.p1] = [side.p2]
-
-            if side.p2 in e1_connections:
-                e1_connections[side.p2].append(side.p1)
-            else:
-                e1_connections[side.p2] = [side.p1]
-
-        for side in e2.sides:
-            if side.p1 in e2_connections:
-                e2_connections[side.p1].append(side.p2)
-            else:
-                e2_connections[side.p1] = [side.p2]
-
-            if side.p2 in e2_connections:
-                e2_connections[side.p2].append(side.p1)
-            else:
-                e2_connections[side.p2] = [side.p1]
-
-        e1_current = e1_ymax
-        e2_current = e2_ymin
-        support_line = Line(Point(S.Zero, S.Zero), Point(S.One, S.Zero))
-
-        '''
-        Determine which point in e1 and e2 will be selected after e2_ymin and e1_ymax,
-        this information combined with the above produced dictionaries determines the
-        path that will be taken around the polygons
-        '''
-        point1 = e1_connections[e1_ymax][0]
-        point2 = e1_connections[e1_ymax][1]
-        angle1 = support_line.angle_between(Line(e1_ymax, point1))
-        angle2 = support_line.angle_between(Line(e1_ymax, point2))
-        if angle1 < angle2:
-            e1_next = point1
-        elif angle2 < angle1:
-            e1_next = point2
-        elif Point.distance(e1_ymax, point1) > Point.distance(e1_ymax, point2):
-            e1_next = point2
-        else:
-            e1_next = point1
-
-        point1 = e2_connections[e2_ymin][0]
-        point2 = e2_connections[e2_ymin][1]
-        angle1 = support_line.angle_between(Line(e2_ymin, point1))
-        angle2 = support_line.angle_between(Line(e2_ymin, point2))
-        if angle1 > angle2:
-            e2_next = point1
-        elif angle2 > angle1:
-            e2_next = point2
-        elif Point.distance(e2_ymin, point1) > Point.distance(e2_ymin, point2):
-            e2_next = point2
-        else:
-            e2_next = point1
-
-        '''
-        Loop which determines the distance between anti-podal pairs and updates the
-        minimum distance accordingly. It repeats until it reaches the starting position.
-        '''
-        while True:
-            e1_angle = support_line.angle_between(Line(e1_current, e1_next))
-            e2_angle = pi - support_line.angle_between(Line(
-                e2_current, e2_next))
-
-            if (e1_angle < e2_angle) is True:
-                support_line = Line(e1_current, e1_next)
-                e1_segment = Segment(e1_current, e1_next)
-                min_dist_current = e1_segment.distance(e2_current)
-
-                if min_dist_current.evalf() < min_dist.evalf():
-                    min_dist = min_dist_current
-
-                if e1_connections[e1_next][0] != e1_current:
-                    e1_current = e1_next
-                    e1_next = e1_connections[e1_next][0]
-                else:
-                    e1_current = e1_next
-                    e1_next = e1_connections[e1_next][1]
-            elif (e1_angle > e2_angle) is True:
-                support_line = Line(e2_next, e2_current)
-                e2_segment = Segment(e2_current, e2_next)
-                min_dist_current = e2_segment.distance(e1_current)
-
-                if min_dist_current.evalf() < min_dist.evalf():
-                    min_dist = min_dist_current
-
-                if e2_connections[e2_next][0] != e2_current:
-                    e2_current = e2_next
-                    e2_next = e2_connections[e2_next][0]
-                else:
-                    e2_current = e2_next
-                    e2_next = e2_connections[e2_next][1]
-            else:
-                support_line = Line(e1_current, e1_next)
-                e1_segment = Segment(e1_current, e1_next)
-                e2_segment = Segment(e2_current, e2_next)
-                min1 = e1_segment.distance(e2_next)
-                min2 = e2_segment.distance(e1_next)
-
-                min_dist_current = min(min1, min2)
-                if min_dist_current.evalf() < min_dist.evalf():
-                    min_dist = min_dist_current
-
-                if e1_connections[e1_next][0] != e1_current:
-                    e1_current = e1_next
-                    e1_next = e1_connections[e1_next][0]
-                else:
-                    e1_current = e1_next
-                    e1_next = e1_connections[e1_next][1]
-
-                if e2_connections[e2_next][0] != e2_current:
-                    e2_current = e2_next
-                    e2_next = e2_connections[e2_next][0]
-                else:
-                    e2_current = e2_next
-                    e2_next = e2_connections[e2_next][1]
-            if e1_current == e1_ymax and e2_current == e2_ymin:
-                break
-        return min_dist
+        return min(min(self.distance(v) for v in e2.vertices),
+                   min(e2.distance(v) for v in self.vertices))
 
     def _svg(self, scale_factor=1., fill_color="#66cc99"):
         """Returns SVG path element for the Polygon.

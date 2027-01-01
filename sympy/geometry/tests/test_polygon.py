@@ -802,3 +802,9 @@ def test_polygon_as_curve():
 def test_centroid_zero_area():
     p = Polygon((0, 2), (2, 2), (0, 0), (2, 0))
     raises(GeometryError, lambda: p.centroid)
+
+
+def test_disjoint_polygon_distance():
+    a = Triangle((2, 2), (3, 1), (1, 1))
+    b = Triangle((2, 7), (5, 6), (4, 8))
+    assert a.distance(b) == b.distance(a) == 3*sqrt(10)/2
