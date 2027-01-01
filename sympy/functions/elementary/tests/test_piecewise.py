@@ -26,6 +26,7 @@ from sympy.matrices.expressions.matexpr import MatrixSymbol
 from sympy.printing import srepr
 from sympy.sets.contains import Contains
 from sympy.sets.sets import Interval
+from sympy.simplify.simplify import simplify
 from sympy.solvers.solvers import solve
 from sympy.testing.pytest import XFAIL, raises, slow
 from sympy.utilities.lambdify import lambdify
@@ -1640,3 +1641,17 @@ def test_piecewise__eval_is_meromorphic():
     assert f.is_meromorphic(x, 2) == True
     assert f.is_meromorphic(x, Symbol('a')) is None
     assert f.is_meromorphic(x, Symbol('a', real=True)) is None
+
+
+def test_issue_32181():
+    # simplify() dropped the lower bound of a branch whose open interval starts
+    # at the right end of an earlier bounded piece, so values below that piece
+    # fell through to the wrong branch.
+    x = Symbol('x', real=True)
+    p = Piecewise((0, (x >= 0) & (x <= 1)), (x, (x > 1) & (x < 2)), (5, True))
+    assert simplify(p) == p
+
+    p = Piecewise((1, (x >= 3) & (x <= 4)), (2, (x > 4) & (x < 6)), (3, x < 10))
+    s = simplify(p)
+    assert s.subs(x, 0) == 3
+    assert s.subs(x, 5) == 2
