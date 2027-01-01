@@ -263,12 +263,17 @@ class EllipticCurve:
         Examples
         ========
 
+        >>> from sympy import Rational
         >>> from sympy.ntheory.elliptic_curve import EllipticCurve
         >>> e2 = EllipticCurve(0, 17)
         >>> e2.discriminant
         -124848
+        >>> EllipticCurve(-Rational(1, 16), 0).discriminant
+        1/64
 
         """
+        if self._domain == QQ and self._domain.denom(self._discrim) != 1:
+            return self._domain.to_sympy(self._discrim)
         return int(self._discrim)
 
     @property
