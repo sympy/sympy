@@ -1150,6 +1150,10 @@ def test_nC_nP_nT():
     assert nP(3, 3, replacement=True) == nP('aabc', 3, replacement=True) == 27
     assert nP(3, 4) == 0
     assert nP('aabc', 5) == 0
+    assert nC('', 2) == 0
+    assert nC([], 2) == 0
+    assert nC({}, 2) == 0
+    raises(ValueError, lambda: nC('abc', -1))
     assert nC(4, 2, replacement=True) == nC('abcdd', 2, replacement=True) == \
         len(list(multiset_combinations('aabbccdd', 2))) == 10
     assert nC('abcdd') == sum(nC('abcdd', i) for i in range(6)) == 24
