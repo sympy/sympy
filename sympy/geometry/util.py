@@ -762,10 +762,17 @@ def intersection(*entities, pairwise=False, **kwargs):
     if not pairwise:
         # find the intersection common to all objects
         res = entities[0].intersection(entities[1])
+        # Coincident ellipses return the ellipse itself.
+        if isinstance(res, GeometryEntity):
+            res = [res]
         for entity in entities[2:]:
             newres = []
             for x in res:
-                newres.extend(x.intersection(entity))
+                hit = x.intersection(entity)
+                if isinstance(hit, GeometryEntity):
+                    newres.append(hit)
+                else:
+                    newres.extend(hit)
             res = newres
     else:
         # find all pairwise intersections

@@ -142,3 +142,13 @@ def test_parabola_intersection():
            Point2D(4*sqrt(17)/3, Rational(59, 9))]
     # parabola with unsupported type
     raises(TypeError, lambda: parabola1.intersection(2))
+
+
+def test_parabola_intersection_symbols():
+    x = symbols('x', real=True)
+    p = Parabola((0, x), Line((0, -x), (1, -x)))
+    assert p.intersection(Line((0, 1), (1, 1))) == [Point(-2*sqrt(x), 1), Point(2*sqrt(x), 1)]
+    p = Parabola((0, 1), Line((0, -1), (1, -1)))
+    assert p.intersection(Parabola((0, 1), Line((2, -1), (0, -1)))) == [p]
+    e = Ellipse((0, 0), 2, 1)
+    assert e.intersection(p) == p.intersection(e)

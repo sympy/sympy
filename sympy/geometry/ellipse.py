@@ -13,11 +13,11 @@ from sympy.core import S, pi, sympify
 from sympy.core.evalf import N
 from sympy.core.parameters import global_parameters
 from sympy.core.logic import fuzzy_bool
-from sympy.core.numbers import Rational, oo
+from sympy.core.numbers import Rational, oo, Float
 from sympy.core.sorting import ordered
 from sympy.core.symbol import Dummy, uniquely_named_symbol, _symbol
 from sympy.external.mpmath import prec_to_dps
-from sympy.simplify.simplify import simplify
+from sympy.simplify.simplify import simplify, nsimplify
 from sympy.simplify.trigsimp import trigsimp
 from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.miscellaneous import sqrt, Max
@@ -110,8 +110,13 @@ class Ellipse(GeometrySet):
 
     def __contains__(self, o):
         if isinstance(o, Point):
+            if any(not c.is_zero for c in o.args[2:]):
+                return False
+            if self.has(Float):
+                exact = self.xreplace({f: nsimplify(f, rational=True) for f in self.atoms(Float)})
+                return o in exact
             res = self.equation(x, y).subs({x: o.x, y: o.y})
-            return trigsimp(simplify(res)) is S.Zero
+            return trigsimp(simplify(res)).is_zero is True
         elif isinstance(o, Ellipse):
             return self == o
         return False
@@ -145,14 +150,14 @@ class Ellipse(GeometrySet):
 
         if eccentricity is not None:
             eccentricity = sympify(eccentricity)
-            if eccentricity.is_negative:
+            if eccentricity.is_real is False or eccentricity.is_negative:
                 raise GeometryError("Eccentricity of ellipse/circle should lie between [0, 1)")
             elif hradius is None:
                 hradius = vradius / sqrt(1 - eccentricity**2)
             elif vradius is None:
                 vradius = hradius * sqrt(1 - eccentricity**2)
 
-        if hradius == vradius:
+        if (hradius - vradius).is_zero:
             return Circle(center, hradius, **kwargs)
 
         if S.Zero in (hradius, vradius):
@@ -283,7 +288,7 @@ class Ellipse(GeometrySet):
 
         """
 
-        h, v = self.hradius, self.vradius
+        h, v = abs(self.hradius), abs(self.vradius)
         return (self.center.x - h, self.center.y - v, self.center.x + h, self.center.y + v)
 
     @property
@@ -431,7 +436,7 @@ class Ellipse(GeometrySet):
             h1, h2 = [f.distance(p) for f in self.foci]
             test = 2*self.major - (h1 + h2)
         else:
-            test = self.radius - self.center.distance(p)
+            test = self.major - self.center.distance(p)
 
         return fuzzy_bool(test.is_positive)
 
@@ -574,7 +579,7 @@ class Ellipse(GeometrySet):
 
         """
         c = self.center
-        hr, vr = self.hradius, self.vradius
+        hr, vr = self._axis_lengths
         if hr == vr:
             return (c, c)
 
@@ -693,6 +698,7 @@ class Ellipse(GeometrySet):
         >>> e.intersection(Ellipse(Point(-1, 0), 3, 4))
         [Point2D(-17/5, -12/5), Point2D(-17/5, 12/5), Point2D(7/5, -12/5), Point2D(7/5, 12/5)]
         """
+        from .parabola import Parabola
         # TODO: Replace solve with nonlinsolve, when nonlinsolve will be able to solve in real domain
 
         if isinstance(o, Point):
@@ -708,11 +714,13 @@ class Ellipse(GeometrySet):
                 set=True)[1]
             return list(ordered([Point(i) for i in result if i in o]))
 
-        elif isinstance(o, Polygon):
+        elif isinstance(o, (Polygon, Parabola)):
             return o.intersection(self)
 
         elif isinstance(o, (Ellipse, Line2D)):
-            if o == self:
+            if isinstance(o, Ellipse) and self.center == o.center and (
+                    self.hradius**2 - o.hradius**2).is_zero and (
+                    self.vradius**2 - o.vradius**2).is_zero:
                 return self
             else:
                 ellipse_equation = self.equation(x, y)
@@ -772,13 +780,10 @@ class Ellipse(GeometrySet):
             else:
                 return False
         elif isinstance(o, Line2D):
-            hit = self.intersection(o)
-            if not hit:
-                return False
-            if len(hit) == 1:
-                return True
-            # might return None if it can't decide
-            return hit[0].equals(hit[1])
+            # The support of the ellipse in the direction normal to the line.
+            a, b, c = o.coefficients
+            d = a*self.center.x + b*self.center.y + c
+            return simplify(d**2 - (a*self.hradius)**2 - (b*self.vradius)**2).is_zero
         elif isinstance(o, (Segment2D, Ray2D)):
             intersect = self.intersection(o)
             if len(intersect) == 1:
@@ -791,6 +796,11 @@ class Ellipse(GeometrySet):
             raise TypeError('Entity must be two dimensional, not three dimensional')
         else:
             raise TypeError('Is_tangent not handled for %s' % func_name(o))
+
+    @property
+    def _axis_lengths(self):
+        # Negative radii encode orientation, not a negative length.
+        return tuple(-r if r.is_negative else r for r in (self.hradius, self.vradius))
 
     @property
     def major(self):
@@ -828,8 +838,8 @@ class Ellipse(GeometrySet):
         m + 1
 
         """
-        ab = self.args[1:3]
-        if len(ab) == 1:
+        ab = self._axis_lengths
+        if isinstance(self, Circle):
             return ab[0]
         a, b = ab
         o = b - a < 0
@@ -875,8 +885,8 @@ class Ellipse(GeometrySet):
         m
 
         """
-        ab = self.args[1:3]
-        if len(ab) == 1:
+        ab = self._axis_lengths
+        if isinstance(self, Circle):
             return ab[0]
         a, b = ab
         o = a - b < 0
@@ -1158,7 +1168,7 @@ class Ellipse(GeometrySet):
         # simplify this now or else the Float will turn s into a Float
         r = Rational(rng.random())
         c = 2*r - 1
-        s = sqrt(1 - c**2)
+        s = rng.choice((-1, 1))*sqrt(1 - c**2)
         return Point(x.subs(cos(t), c), y.subs(sin(t), s))
 
     def reflect(self, line):
@@ -1488,9 +1498,7 @@ class Ellipse(GeometrySet):
         x_c, y_c = self.center
         if point is None:
             # taking x and y as maximum distances from centroid
-            x_min, y_min, x_max, y_max = self.bounds
-            y = max(y_c - y_min, y_max - y_c)
-            x = max(x_c - x_min, x_max - x_c)
+            x, y = self.hradius, self.vradius
         else:
             # taking x and y as distances of the given point from the center
             point = Point2D(point)
@@ -1644,7 +1652,7 @@ class Circle(Ellipse):
         12*pi
 
         """
-        return 2 * S.Pi * self.radius
+        return 2 * S.Pi * self.major
 
     def equation(self, x='x', y='y'):
         """The equation of the circle.

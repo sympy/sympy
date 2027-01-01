@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from sympy.core import S
 from sympy.core.sorting import ordered
-from sympy.core.symbol import _symbol, symbols
+from sympy.core.symbol import _symbol, Dummy
 from sympy.geometry.entity import GeometryEntity, GeometrySet
 from sympy.geometry.point import Point, Point2D
 from sympy.geometry.line import Line, Line2D, Ray2D, Segment2D, LinearEntity3D
@@ -318,27 +318,20 @@ class Parabola(GeometrySet):
         []
 
         """
-        x, y = symbols('x y', real=True)
-        parabola_eq = self.equation()
-        if isinstance(o, Parabola):
-            if o in self:
-                return [o]
-            else:
-                return list(ordered([Point(i) for i in solve(
-                    [parabola_eq, o.equation()], [x, y], set=True)[1]]))
-        elif isinstance(o, Point2D):
-            if simplify(parabola_eq.subs([(x, o._args[0]), (y, o._args[1])])) == 0:
-                return [o]
-            else:
-                return []
-        elif isinstance(o, (Segment2D, Ray2D)):
-            result = solve([parabola_eq,
-                Line2D(o.points[0], o.points[1]).equation()],
-                [x, y], set=True)[1]
-            return list(ordered([Point2D(i) for i in result if i in o]))
-        elif isinstance(o, (Line2D, Ellipse)):
-            return list(ordered([Point2D(i) for i in solve(
-                [parabola_eq, o.equation()], [x, y], set=True)[1]]))
+        from .polygon import Polygon
+        if isinstance(o, Polygon):
+            return o.intersection(self)
+        if (isinstance(o, Parabola) and self.focus.equals(o.focus)
+                and self.directrix.equals(o.directrix)):
+            return [self]
+        x, y = Dummy('x', real=True), Dummy('y', real=True)
+        if isinstance(o, Point2D):
+            return [o] if simplify(self.equation(x, y).xreplace({x: o.x, y: o.y})) == 0 else []
+        if isinstance(o, (Segment2D, Ray2D)):
+            return [p for p in self.intersection(Line2D(*o.points)) if p in o]
+        if isinstance(o, (Line2D, Ellipse, Parabola)):
+            result = solve([self.equation(x, y), o.equation(x, y)], [x, y], set=True)[1]
+            return list(ordered(Point2D(i) for i in result))
         elif isinstance(o, LinearEntity3D):
             raise TypeError('Entity must be two dimensional, not three dimensional')
         else:

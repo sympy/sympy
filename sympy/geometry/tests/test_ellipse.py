@@ -626,3 +626,26 @@ def test_evolute():
 def test_svg():
     e1 = Ellipse(Point(1, 0), 3, 2)
     assert e1._svg(2, "#FFAAFF") == '<ellipse fill="#FFAAFF" stroke="#555555" stroke-width="4.0" opacity="0.6" cx="1.00000000000000" cy="0" rx="3.00000000000000" ry="2.00000000000000"/>'
+
+
+def test_ellipse_intersection_consistency():
+    c = Circle((0, 0), 1)
+    l = Line((0, 0), (1, 0))
+    assert c.intersection(c.reflect(l)) == c
+    assert c.reflect(l).encloses_point(c.center)
+    assert c.reflect(l).circumference == 2*pi
+    assert c.reflect(l).bounds == c.bounds
+    f = Ellipse((0, 0), 2.5, 1.5)
+    assert Point(2.5, 0) in f
+    assert f.tangent_lines((2.5, 0))[0].is_parallel(Line((0, 0), (0, 1)))
+    assert intersection(c, c, l) == intersection(l, c, c)
+    assert Point(1, 0, 5) not in c
+    assert Point(1, 0, 0) in c
+    a, b = symbols('a b')
+    assert c.is_tangent(Line((0, a), (1, a))) is None
+    assert Ellipse((1, 1), a, b).section_modulus() == (pi*a*b**2/4, pi*a**2*b/4)
+    assert isinstance(Ellipse((0, 0), 3, 3.0), Circle)
+    raises(GeometryError, lambda: Ellipse((0, 0), hradius=3, eccentricity=S.ImaginaryUnit))
+    e = Ellipse((0, 0), 2, 1)
+    assert e.intersection(Ellipse((0, 0), 2., 1.)) == e
+    assert {e.random_point(seed=i).y.is_negative for i in range(10)} == {True, False}
