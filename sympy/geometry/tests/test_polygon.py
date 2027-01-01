@@ -848,6 +848,10 @@ def test_split_x():
     assert p.split_x(S.Half, k=S.Half) == Rational(7, 4)
     assert q.split_x(S.Half, k=S.Half) == Rational(7, 4)
     assert p.split_x(S.Half, k=-S.Half) == -S.One/4
+    for poly in (p, q):
+        for k in (S.Half, -S.Half):
+            u = poly.split_x(S.Half, k)
+            assert poly.cumulative_area(u, k) == poly.area/2
     assert p.split_x(0, k=S.Half) == 0
     assert p.split_x(1, k=S.Half) == 4
     raises(ValueError, lambda: p.split_x(-S.Half))

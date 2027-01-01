@@ -234,13 +234,14 @@ class Polygon(GeometrySet):
             events[bx][1] += m
         return events
 
-    def cumulative_area(self, x):
+    def cumulative_area(self, x, k=0):
         """
-        Returns the signed area of the polygon to the left of the vertical
-        line at ``x``.
+        Return the signed area of the polygon where ``X + k*Y <= x``
+        for points ``(X, Y)``. By default, ``k=0`` gives the area to the
+        left of the vertical line at ``x``.
 
-        The x-coordinates of the vertices must be orderable. The sign
-        convention is the same as for the area of the polygon, so regions
+        The values of ``X + k*Y`` at the vertices must be orderable.
+        The sign convention is the same as for the polygon's area, so regions
         of a self-intersecting polygon can contribute opposite signs.
 
         Examples
@@ -253,6 +254,8 @@ class Polygon(GeometrySet):
         Piecewise((0, x <= 0), (2*x, x <= 3), (6, True))
         >>> p.cumulative_area(2)
         4
+        >>> p.cumulative_area(2, k=1)
+        2
 
         See Also
         ========
@@ -261,7 +264,7 @@ class Polygon(GeometrySet):
 
         """
         x = sympify(x)
-        events = self._area_events()
+        events = self._area_events(k)
 
         xs = sorted(events)
         if not xs:
