@@ -3870,3 +3870,20 @@ def test_issue_23276():
 def test_issue_27225():
     # https://github.com/sympy/sympy/issues/27225
     raises(TypeError, lambda : floor(Matrix([1, 1, 0])))
+
+
+def test_matrix_from_multidimensional_array():
+    # One-dimensional arrays should produce column matrices.
+    a = Array([1, 2, 3])
+    assert Matrix(a) == Matrix([[1], [2], [3]])
+
+    # Two-dimensional arrays should preserve their shape and values.
+    b = Array([[1, 2], [3, 4]])
+    assert Matrix(b) == Matrix([[1, 2], [3, 4]])
+
+    # Higher-dimensional arrays cannot be directly converted to matrices.
+    c = Array(range(24)).reshape(2, 3, 4)
+    raises(ValueError, lambda: Matrix(c))
+
+    d = Array(range(16)).reshape(2, 2, 2, 2)
+    raises(ValueError, lambda: Matrix(d))
