@@ -2159,6 +2159,13 @@ def test_sympy__functions__combinatorial__numbers__lucas():
     assert _test_args(lucas(x))
 
 
+def test_sympy__functions__combinatorial__numbers__stirling():
+    from sympy.functions.combinatorial.numbers import stirling
+    assert _test_args(stirling(x, y))
+    assert _test_args(stirling(x, y, kind=1))
+    assert _test_args(stirling(x, y, signed=True))
+
+
 def test_sympy__functions__elementary__complexes__Abs():
     from sympy.functions.elementary.complexes import Abs
     assert _test_args(Abs(x))
