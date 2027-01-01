@@ -6,6 +6,7 @@ from sympy.simplify.trigsimp import trigsimp
 from sympy.physics.vector.vector import Vector, _check_vector
 from sympy.utilities.misc import translate
 
+from collections import deque
 from warnings import warn
 
 __all__ = ['CoordinateSym', 'ReferenceFrame']
@@ -595,13 +596,13 @@ class ReferenceFrame:
 
         else:
             # Check for loops and raise warning accordingly.
-            visited = []
-            queue = list(frames)
+            visited = set()
+            queue = deque(frames)
             cont = True  # Flag to control queue loop.
             while queue and cont:
-                node = queue.pop(0)
+                node = queue.popleft()
                 if node not in visited:
-                    visited.append(node)
+                    visited.add(node)
                     neighbors = node._dcm_dict.keys()
                     for neighbor in neighbors:
                         if neighbor == parent:

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from collections import deque
 from itertools import pairwise
 from sympy.ntheory.primetest import isprime
 from sympy.combinatorics.perm_groups import PermutationGroup
@@ -650,9 +651,9 @@ class Collector(DefaultPrinting):
 
         """
         z = [1]*len(self.pcgs)
-        G = gens
+        G = deque(gens)
         while G:
-            g = G.pop(0)
+            g = G.popleft()
             h = self._sift(z, g)
             d = self.depth(h)
             if d <= len(self.pcgs) and z[d-1] == 1:

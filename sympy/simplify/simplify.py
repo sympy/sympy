@@ -1119,10 +1119,9 @@ def logcombine(expr, force=False):
         # let the user decide
         for o, e, l in logs:
             l = list(ordered(l))
-            e = log(l.pop(0).args[0]**Mul(*e))
-            while l:
-                li = l.pop(0)
-                e = log(li.args[0]**e)
+            e = log(l[0].args[0]**Mul(*e))
+            for i in range(1, len(l)):
+                e = log(l[i].args[0]**e)
             c, l = Mul(*o), e
             if isinstance(l, log):  # it should be, but check to be sure
                 log1[(c,)].append(([], l))

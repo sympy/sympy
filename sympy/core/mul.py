@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING, ClassVar, overload, Literal
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from functools import reduce
 from itertools import product
 import operator
@@ -317,7 +317,7 @@ class Mul(Expr, AssocOp):
         c_part = []         # out: commutative factors
         nc_part = []        # out: non-commutative factors
 
-        nc_seq = []
+        nc_seq: deque[Expr] | None = None
 
         coeff = S.One       # standalone term
                             # e.g. 3 * ...
@@ -362,6 +362,8 @@ class Mul(Expr, AssocOp):
                         if q.is_commutative:
                             seq.append(q)
                         else:
+                            if nc_seq is None:
+                                nc_seq = deque()
                             nc_seq.append(q)
 
                     # append non-commutative marker, so we don't forget to
@@ -441,11 +443,13 @@ class Mul(Expr, AssocOp):
             # TODO: Make non-commutative exponents not combine automatically
             else:
                 if o is not NC_Marker:
+                    if nc_seq is None:
+                        nc_seq = deque()
                     nc_seq.append(o)
 
                 # process nc_seq (if any)
                 while nc_seq:
-                    o = nc_seq.pop(0)
+                    o = nc_seq.popleft()
                     if not nc_part:
                         nc_part.append(o)
                         continue
@@ -460,7 +464,7 @@ class Mul(Expr, AssocOp):
                     # not an Add. This allow things like a**2*b**3 == a**5
                     # if a.is_commutative == False, but prohibits
                     # a**x*a**y and x**a*x**b from combining (x,y commute).
-                    if b1 == b2 and (not new_exp.is_Add):
+                    if b1 == b2 and not new_exp.is_Add:
                         o12 = b1 ** new_exp
 
                         # now o12 could be a commutative object
@@ -468,7 +472,7 @@ class Mul(Expr, AssocOp):
                             seq.append(o12)
                             continue
                         else:
-                            nc_seq.insert(0, o12)
+                            nc_seq.appendleft(o12)
 
                     else:
                         nc_part.extend([o1, o])
@@ -668,7 +672,7 @@ class Mul(Expr, AssocOp):
         # handle -1 and I
         if neg1e:
             # treat I as (-1)**(1/2) and compute -1's total exponent
-            p, q =  neg1e.as_numer_denom()
+            p, q = neg1e.p, neg1e.q
             # if the integer part is odd, extract -1
             n, p = divmod(p, q)
             if n % 2:
@@ -886,7 +890,8 @@ class Mul(Expr, AssocOp):
 
     def as_real_imag(self, deep=True, **hints):
         from sympy.functions.elementary.complexes import Abs, im, re
-        other = []
+        other: dict[Expr, int] = {}
+        other_nc: list[Expr] | None = None
         coeffr = []
         coeffi = []
         addterms = S.One
@@ -897,21 +902,29 @@ class Mul(Expr, AssocOp):
             elif r.is_zero:
                 coeffi.append(i*S.ImaginaryUnit)
             elif a.is_commutative:
-                aconj = a.conjugate() if other else None
-                # search for complex conjugate pairs:
-                for i, x in enumerate(other):
-                    if x == aconj:
-                        coeffr.append(Abs(x)**2)
-                        del other[i]
-                        break
+                if other:
+                    aconj = a.conjugate()
+                    count = other.get(aconj)
+                    if count is not None:
+                        if count == 1:
+                            del other[aconj]
+                        else:
+                            other[aconj] = count - 1
+                        coeffr.append(Abs(aconj)**2)
+                        continue
+                if a.is_Add:
+                    addterms *= a
                 else:
-                    if a.is_Add:
-                        addterms *= a
-                    else:
-                        other.append(a)
+                    other[a] = other.get(a, 0) + 1
             else:
-                other.append(a)
-        m = self.func(*other)
+                if other_nc is None:
+                    other_nc = []
+                other_nc.append(a)
+        other_args = [a for a, count in other.items() for _ in range(count)]
+        if other_nc:
+            other_args.extend(other_nc)
+
+        m = self.func(*other_args)
         if hints.get('ignore') == m:
             return
         if len(coeffi) % 2:

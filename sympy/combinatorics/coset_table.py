@@ -2,6 +2,7 @@ from __future__ import annotations
 from sympy.combinatorics.free_groups import free_group
 from sympy.printing.defaults import DefaultPrinting
 
+from collections import deque
 from itertools import chain, product
 from bisect import bisect_left
 
@@ -261,10 +262,10 @@ class CosetTable(DefaultPrinting):
         A_dict_inv = self.A_dict_inv
         table = self.table
         # behaves as a queue
-        q = []
+        q = deque()
         self.merge(alpha, beta, q)
         while len(q) > 0:
-            gamma = q.pop(0)
+            gamma = q.popleft()
             for x in A_dict:
                 delta = table[gamma][A_dict[x]]
                 if delta is not None:
@@ -558,13 +559,13 @@ class CosetTable(DefaultPrinting):
         A_dict_inv = self.A_dict_inv
         table = self.table
         # behaves as a queue
-        q = []
+        q = deque()
         if modified:
             self.modified_merge(alpha, beta, w, q)
         else:
             self.merge(alpha, beta, q)
         while len(q) > 0:
-            gamma = q.pop(0)
+            gamma = q.popleft()
             for x in A_dict:
                 delta = table[gamma][A_dict[x]]
                 if delta is not None:
