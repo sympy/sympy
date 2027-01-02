@@ -272,7 +272,16 @@ def test_PolyRing_index():
     w = Symbol('w')
     raises(ValueError, lambda: R.index(w))
     raises(ValueError, lambda: R.index("u"))
-    raises(ValueError, lambda: R.index("x"))
+    assert R.index("x") == 0
+    assert R.index("y") == 1
+    assert R.index("z") == 2
+
+    R0 = PolyRing([], ZZ, lex)
+    raises(ValueError, lambda: R0.index("x"))
+
+    f = 1 + x + x**2
+    assert f.diff("x") == 1 + 2*x
+    assert R.drop("x") == PolyRing("y,z", ZZ, lex)
 
     R1 = PolyRing(symbols('x,y'), ZZ, lex)
     R2 = PolyRing(symbols('z,w'), ZZ, lex)
