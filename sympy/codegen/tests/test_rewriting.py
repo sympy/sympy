@@ -1,4 +1,5 @@
 from __future__ import annotations
+import math
 import tempfile
 from sympy.core.numbers import pi, Rational
 from sympy.core.power import Pow
@@ -6,6 +7,7 @@ from sympy.core.singleton import S
 from sympy.core.symbol import Symbol, symbols
 from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.exponential import (exp, log)
+from sympy.functions.elementary.miscellaneous import Max, Min
 from sympy.functions.elementary.trigonometric import (cos, sin, sinc)
 from sympy.matrices.expressions.matexpr import MatrixSymbol
 from sympy.assumptions import assuming, Q
@@ -17,7 +19,7 @@ from sympy.codegen.numpy_nodes import logaddexp, logaddexp2
 from sympy.codegen.scipy_nodes import cosm1, powm1
 from sympy.codegen.rewriting import (
     optimize, cosm1_opt, log2_opt, exp2_opt, expm1_opt, log1p_opt, powm1_opt, optims_c99,
-    create_expand_pow_optimization, matinv_opt, logaddexp_opt, logaddexp2_opt,
+    create_expand_pow_optimization, matinv_opt, logaddexp_opt, logaddexp2_opt, logsumexp_2terms_opt,
     optims_numpy, optims_scipy, sinc_opts, FuncMinusOneOptim
 )
 from sympy.testing.pytest import XFAIL, skip
@@ -361,6 +363,23 @@ def test_logaddexp_opt():
     assert logaddexp(x, y) - opt1 == 0
     assert logaddexp(y, x) - opt1 == 0
     assert opt1.rewrite(log) == expr1
+
+
+def test_logsumexp_2terms_opt():
+    x, y = map(Symbol, 'x y'.split())
+    expr1 = log(exp(x) + exp(y))
+    opt1 = optimize(expr1, [logsumexp_2terms_opt])
+    tgt1 = Max(x, y) + log1p(exp(Min(x, y) - Max(x, y)))
+    assert opt1 == tgt1
+
+    f = lambdify((x, y), opt1, 'math')
+    for xv, yv in [(1, 2), (2, 1), (1, 1), (1000, 999)]:
+        ref = expr1.evalf(subs={x: xv, y: yv})
+        assert math.isclose(f(xv, yv), ref, rel_tol=1e-15)
+    assert abs((opt1.rewrite(log) - expr1).subs({x: 1, y: 2}).evalf()) < 1e-15
+
+    expr2 = log(exp(x) + y)
+    assert optimize(expr2, [logsumexp_2terms_opt]) == expr2
 
 
 def test_logaddexp2_opt():

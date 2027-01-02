@@ -170,15 +170,18 @@ log2_opt = ReplaceOptim(_v*log(_w)/log(2), _v*log2(_w), cost_function=lambda exp
 
 log2const_opt = ReplaceOptim(log(2)*log2(_w), log(_w))
 
+
+def _stable_logsumexp2(a, b):
+    m = Max(a, b)
+    return m + log1p(exp(Min(a, b) - m))
+
+
 logsumexp_2terms_opt = ReplaceOptim(
     lambda l: (isinstance(l, log)
                and l.args[0].is_Add
                and len(l.args[0].args) == 2
                and all(isinstance(t, exp) for t in l.args[0].args)),
-    lambda l: (
-        Max(*[e.args[0] for e in l.args[0].args]) +
-        log1p(exp(Min(*[e.args[0] for e in l.args[0].args])))
-    )
+    lambda l: _stable_logsumexp2(*[e.args[0] for e in l.args[0].args])
 )
 
 
