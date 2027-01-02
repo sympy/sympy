@@ -1513,8 +1513,9 @@ class Ray(LinearEntity):
             return False
         elif isinstance(other, Ray):
             if Point.is_collinear(self.p1, self.p2, other.p1, other.p2):
-                return (self._span_test(other.p1) >= 0 and
-                        bool(self.direction.dot(other.direction) > S.Zero))
+                d = self.direction
+                return bool(d.dot(other.p1 - self.p1) >= S.Zero and
+                            d.dot(other.direction) > S.Zero)
             return False
         elif isinstance(other, Segment):
             return other.p1 in self and other.p2 in self

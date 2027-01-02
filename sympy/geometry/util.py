@@ -16,7 +16,6 @@ from collections import deque
 from functools import cmp_to_key
 from itertools import combinations, product
 
-from sympy import nsimplify
 from .entity import GeometryEntity
 from .exceptions import GeometryError
 from .point import Point, Point3D
@@ -279,17 +278,19 @@ def centroid(*args):
         return c.func(*[i.simplify() for i in c.args])
 
 
+def _roundtrip_rational(f):
+    """Use the decimal value only if it round-trips at the Float's precision."""
+    decimal = to_str(f._mpf_, prec_to_dps(f._prec))
+    if Float(decimal, precision=f._prec) == f:
+        return Rational(decimal)
+    return Rational(f)
+
+
 def _original_points(points):
     """Group distinct input points by their coordinates for distance calculations."""
     points = dict.fromkeys(points)
-    replacements = {}
-    for f in {f for p in points for f in p.atoms(Float)}:
-        # Use the decimal value only if it round-trips at this Float's precision.
-        decimal = to_str(f._mpf_, prec_to_dps(f._prec))
-        if Float(decimal, precision=f._prec) == f:
-            replacements[f] = Rational(decimal)
-        else:
-            replacements[f] = Rational(f)
+    floats = {f for p in points for f in p.atoms(Float)}
+    replacements = {f: _roundtrip_rational(f) for f in floats}
 
     originals = {}
     for p in points:
@@ -763,7 +764,7 @@ def intersection(*entities, pairwise=False, **kwargs):
         d = {}
         for f in e.atoms(Float):
             prec = f._prec if prec is None else min(f._prec, prec)
-            d.setdefault(f, nsimplify(f, rational=True))
+            d[f] = _roundtrip_rational(f)
         entities[i] = e.xreplace(d)
 
     if not pairwise:

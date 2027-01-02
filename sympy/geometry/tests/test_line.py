@@ -985,3 +985,19 @@ def test_float_intersection_3d():
     t = Segment3D(Point3D(.3, .1, .2, evaluate=False),
                   Point3D(.1, .3, .2, evaluate=False))
     assert s.intersection(t) == t.intersection(s) == [Point3D(.2, .2, .2, evaluate=False)]
+    z = Float('0.333333333333333')
+    s = Line3D((0, 0, S.One/3), (1, 0, S.One/3))
+    t = Line3D(Point3D(0, 1, z, evaluate=False),
+               Point3D(0, -1, z, evaluate=False))
+    assert s.intersection(t) == t.intersection(s) == []
+    assert intersection(s, t) == []
+
+
+def test_ray_containment_nonnegative_source():
+    a = Symbol('a', nonnegative=True)
+    for p, q in ((Point(0, 0), Point(1, 0)),
+                 (Point(0, 0, 0), Point(1, 0, 0))):
+        r = Ray(p, q)
+        d = q - p
+        assert r.contains(Ray(p + a*d, p + (a + 1)*d)) is True
+        assert r.contains(Ray(p + a*d, p + (a - 1)*d)) is False

@@ -13,6 +13,7 @@ from sympy.geometry.entity import GeometryEntity, GeometrySet
 from sympy.geometry.point import Point, Point2D
 from sympy.geometry.line import Line, Line2D, Ray2D, Segment2D, LinearEntity3D
 from sympy.geometry.ellipse import Ellipse
+from sympy.geometry.polygon import Polygon
 from sympy.functions import sign
 from sympy.simplify.simplify import simplify
 from sympy.solvers.solvers import solve
@@ -339,7 +340,6 @@ class Parabola(GeometrySet):
         []
 
         """
-        from .polygon import Polygon
         if isinstance(o, Polygon):
             return o.intersection(self)
         if (isinstance(o, Parabola) and self.focus.equals(o.focus)
