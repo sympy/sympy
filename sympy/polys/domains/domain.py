@@ -1332,7 +1332,7 @@ class Domain(Generic[Er]):
 
         >>> ZZ(4) / ZZ(2)
         2.0
-        >>> ZZ(5) / ZZ(2)
+        >>> ZZ(5) / ZZ(2) # doctest: +SKIP
         2.5
 
         On the other hand with ``SYMPY_GROUND_TYPES=flint`` elements of :ref:`ZZ`
