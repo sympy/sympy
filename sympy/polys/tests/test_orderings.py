@@ -6,9 +6,10 @@ from sympy.polys.orderings import (
     LexOrder, InverseOrder, ProductOrder, build_product_order,
 )
 
-from sympy.abc import x, y, z, t
+from sympy.abc import x, y, z, t, symbols
 from sympy.core import S
 from sympy.testing.pytest import raises
+from sympy import groebner
 
 def test_lex_order():
     assert lex((1, 2, 3)) == (1, 2, 3)
@@ -123,3 +124,12 @@ def test_build_product_order():
 
     assert build_product_order((("grlex", x, y), ("grlex", z, t)), [x, y, z, t]) == \
         build_product_order((("grlex", x, y), ("grlex", z, t)), [x, y, z, t])
+
+def test_product_order_hash():
+    x, y, z = symbols('x y z')
+    O1 = build_product_order((("lex", x), ("grlex", y, z)), [x, y, z])
+    O2 = build_product_order((("lex", x), ("grlex", y, z)), [x, y, z])
+    assert O1 == O2
+    assert hash(O1) == hash(O2)
+    G = groebner([x*y - z, y**2 - x], x, y, z, order=O1)
+    assert G.exprs == [x - y**2, y**3 - z]
