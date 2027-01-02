@@ -17,10 +17,21 @@ from sympy.utilities.iterables import iterable
 
 if TYPE_CHECKING:
 
+    from decimal import Decimal
+    from fractions import Fraction
+
     from sympy.core.basic import Basic
+    from sympy.core.containers import Dict, Tuple
     from sympy.core.expr import Expr
-    from sympy.core.numbers import Integer, Float
+    from sympy.core.numbers import Integer, Float, Rational
     from sympy.logic.boolalg import BooleanTrue, BooleanFalse
+    from sympy.matrices.dense import DenseMatrix
+    from sympy.matrices.immutable import (ImmutableDenseMatrix,
+        ImmutableRepMatrix, ImmutableSparseMatrix)
+    from sympy.matrices.matrixbase import MatrixBase
+    from sympy.matrices.sparse import SparseRepMatrix
+    from sympy.sets.fancysets import Range
+    from sympy.sets.sets import Set
 
     Tbasic = TypeVar('Tbasic', bound=Basic)
 
@@ -127,8 +138,38 @@ def sympify(a: float, locals: dict[str, Any] | None = None, convert_xor: bool = 
 def sympify(a: Expr | complex, locals: dict[str, Any] | None = None, convert_xor: bool = True,
              strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> Expr: ...
 @overload
+def sympify(a: Fraction, locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> Rational: ...
+@overload
+def sympify(a: Decimal, locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> Float: ...
+@overload
+def sympify(a: tuple[Any, ...], locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> Tuple: ...
+@overload
+def sympify(a: dict[Any, Any], locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> Dict: ...
+@overload
+def sympify(a: set[Any] | frozenset[Any], locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> Set: ...
+@overload
+def sympify(a: range, locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> Range: ...
+@overload
+def sympify(a: DenseMatrix, locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> ImmutableDenseMatrix: ...
+@overload
+def sympify(a: SparseRepMatrix, locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> ImmutableSparseMatrix: ...
+@overload
+def sympify(a: MatrixBase, locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> ImmutableRepMatrix: ...
+@overload
 def sympify(a: None, locals: dict[str, Any] | None = None, convert_xor: bool = True,
              strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> None: ...
+@overload
+def sympify(a: list[Tbasic], locals: dict[str, Any] | None = None, convert_xor: bool = True,
+             strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> list[Tbasic]: ...
 @overload
 def sympify(a: list[Any], locals: dict[str, Any] | None = None, convert_xor: bool = True,
              strict: bool = False, rational: bool = False, evaluate: bool | None = None) -> list[Any]: ...
