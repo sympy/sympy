@@ -915,6 +915,39 @@ def test_solveset_real_exp():
     assert invert_real((-2)**(2*x) - 16, 0, x) == (x, FiniteSet(2))
 
 
+def test_issue_19866():
+    k = Dummy('k', integer=True)
+    neg = Symbol('neg', negative=True)
+
+    assert solveset((-2)**x - I*sqrt(2), x, S.Rationals) == FiniteSet(S.Half)
+    assert solveset((-4)**x - 8*I, x, S.Rationals) == S.EmptySet
+    assert solveset((-4)**x + 8*I, x, S.Rationals) == FiniteSet(Rational(3, 2))
+    assert solveset((-2*I)**x - 8*I, x, S.Rationals) == FiniteSet(3)
+    assert solveset((1 + I)**x - 2*I, x, S.Rationals) == FiniteSet(2)
+    assert solveset((-2)**(2*x + 1) + 8, x, S.Rationals) == FiniteSet(1)
+    assert solveset((-4)**(x**2 - 1) + 8*I, x, S.Reals) == FiniteSet(
+        -sqrt(10)/2, sqrt(10)/2)
+    assert solveset((-4)**(x**2 - 1) + 8*I, x, S.Rationals) == S.EmptySet
+    assert solveset((-2)**x - (-2)**pi, x, S.Reals) == FiniteSet(pi)
+    assert solveset((-2)**x - (-2)**pi, x, S.Rationals) == S.EmptySet
+    assert solveset((-2)**x, x, S.Reals) == S.EmptySet
+    assert solveset((-2)**(I*x) - 4, x, S.Reals) == ConditionSet(
+        x, Eq((-2)**(I*x) - 4, 0), S.Reals)
+    assert solveset((-2)**x - y, x, S.Reals) == ConditionSet(
+        x, Eq((-2)**x - y, 0), S.Reals)
+    assert solveset(neg**x - 4, x, S.Reals) == ConditionSet(
+        x, Eq(neg**x - 4, 0), S.Reals)
+
+    assert dumeq(solveset((-1)**x - 1, x, S.Integers),
+        ImageSet(Lambda(k, 2*k), S.Integers))
+    assert dumeq(solveset((-1)**x - I, x, S.Reals),
+        ImageSet(Lambda(k, 2*k + S.Half), S.Integers))
+    assert solveset((-1)**x - I, x, S.Integers) == S.EmptySet
+    assert solveset((-1)**x - 2, x, S.Reals) == S.EmptySet
+    assert dumeq(solveset(((1 + I*sqrt(3))/2)**x + 1, x, S.Reals),
+        ImageSet(Lambda(k, 6*k + 3), S.Integers))
+
+
 def test_solve_complex_log():
     assert solveset_complex(log(x), x) == FiniteSet(1)
     assert solveset_complex(1 - log(a + 4*x**2), x) == \

@@ -19,7 +19,6 @@ from sympy.core.function import (Lambda, expand_complex, AppliedUndef,
                                 nfloat, expand_power_exp)
 from sympy.core.mod import Mod
 from sympy.core.numbers import I, Number, Rational, oo
-from sympy.core.intfunc import integer_log
 from sympy.core.relational import Eq, Ne, Relational
 from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.symbol import Symbol, _uniquely_named_symbol
@@ -53,7 +52,7 @@ from sympy.ntheory.factor_ import divisors
 from sympy.ntheory.generate import cycle_length
 from sympy.ntheory.residue_ntheory import discrete_log, nthroot_mod
 from sympy.polys import (roots, Poly, degree, together, PolynomialError,
-                         RootOf, factor, lcm, gcd)
+                         RootOf, factor, lcm, gcd, cancel)
 from sympy.polys.polyerrors import CoercionFailed
 from sympy.polys.polytools import invert, groebner, poly
 from sympy.polys.solvers import (sympy_eqs_to_ring, solve_lin_sys,
@@ -303,26 +302,71 @@ def _invert_real(f, g_ys, symbol):
                 pass  # use default return
 
         if not base_has_sym:
-            rhs = g_ys.args[0]
             if base.is_positive:
                 return _invert_real(expo,
                     imageset(Lambda(n, log(n, base, evaluate=False)), g_ys), symbol)
-            elif base.is_negative:
-                s, b = integer_log(rhs, base)
-                if b:
-                    return _invert_real(expo, FiniteSet(s), symbol)
-                else:
-                    return (expo, S.EmptySet)
             elif base.is_zero:
-                one = Eq(rhs, 1)
-                if one == S.true:
-                    # special case: 0**x - 1
-                    return _invert_real(expo, FiniteSet(0), symbol)
-                elif one == S.false:
-                    return (expo, S.EmptySet)
+                if isinstance(g_ys, FiniteSet) and len(g_ys) == 1:
+                    rhs = g_ys.args[0]
+                    one = Eq(rhs, 1)
+                    if one == S.true:
+                        # special case: 0**x - 1
+                        return _invert_real(expo, FiniteSet(0), symbol)
+                    elif one == S.false:
+                        return (expo, S.EmptySet)
+            else:
+                return _invert_real_pow_const_base(f, base, expo, g_ys, symbol)
 
     if isinstance(f, (TrigonometricFunction, HyperbolicFunction)):
         return _invert_trig_hyp_real(f, g_ys, symbol)
+
+    return (f, g_ys)
+
+
+def _invert_real_pow_const_base(f, base, expo, g_ys, symbol):
+    if not isinstance(g_ys, FiniteSet):
+        return (f, g_ys)
+    if not expo.xreplace({symbol: Dummy('r', real=True)}).is_real:
+        return (f, g_ys)
+    if not (base.is_finite and base.is_positive is False and base.is_zero is False):
+        return (f, g_ys)
+
+    abs_base = Abs(base)
+    is_unit = Eq(abs_base, 1)
+    if is_unit == S.false:
+        valid = []
+        for rhs in g_ys.args:
+            if rhs.is_zero or rhs.is_finite is False:
+                continue
+            if not (base.is_number and rhs.is_number):
+                return (f, g_ys)
+            cand = simplify(log(Abs(rhs)) / log(abs_base))
+            eq = rhs.equals(base**cand)
+            if eq is None:
+                return (f, g_ys)
+            if eq:
+                valid.append(cand)
+        return _invert_real(expo, FiniteSet(*valid), symbol)
+
+    if is_unit == S.true:
+        arg_base = arg(base)
+        if Eq(arg_base, 0) != S.false:
+            return (f, g_ys)
+        k = Dummy('k', integer=True)
+        unit_sets = []
+        for rhs in g_ys.args:
+            if rhs.is_zero or rhs.is_finite is False:
+                continue
+            if not (base.is_number and rhs.is_number):
+                return (f, g_ys)
+            rhs_unit = Eq(Abs(rhs), 1)
+            if rhs_unit == S.false:
+                continue
+            if rhs_unit != S.true:
+                return (f, g_ys)
+            expr = cancel((arg(rhs) + 2*pi*k)/arg_base)
+            unit_sets.append(imageset(Lambda(k, expr), S.Integers))
+        return _invert_real(expo, Union(*unit_sets), symbol)
 
     return (f, g_ys)
 
