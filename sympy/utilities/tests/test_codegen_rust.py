@@ -57,6 +57,22 @@ def test_simple_code_with_header():
     assert source == expected
 
 
+def test_integer_power_result_type():
+    # gh-26967: (n + 1)**2 is integer-valued, so the generated function
+    # is declared to return i32 and the body must use the integer pow
+    # method, not an f64 cast with powi.
+    n = symbols('n', integer=True)
+    result, = codegen(("test", (n + 1)**2), "Rust", header=False, empty=False)
+    source = result[1]
+    expected = (
+        "fn test(n: i32) -> i32 {\n"
+        "    let out1 = (n + 1).pow(2);\n"
+        "    out1\n"
+        "}\n"
+    )
+    assert source == expected
+
+
 def test_simple_code_nameout():
     expr = Equality(z, (x + y))
     name_expr = ("test", expr)
@@ -150,7 +166,7 @@ def test_results_named_unordered():
         "fn test(x: f64, y: f64, z: f64) -> (f64, f64, f64) {\n"
         "    let C = z*(x + y);\n"
         "    let A = z*(x - y);\n"
-        "    let B = 2*x;\n"
+        "    let B = 2.0*x;\n"
         "    (C, A, B)\n"
         "}\n"
     )
@@ -171,7 +187,7 @@ def test_results_named_ordered():
         "fn test(x: f64, z: f64, y: f64) -> (f64, f64, f64) {\n"
         "    let C = z*(x + y);\n"
         "    let A = z*(x - y);\n"
-        "    let B = 2*x;\n"
+        "    let B = 2.0*x;\n"
         "    (C, A, B)\n"
         "}\n"
     )
@@ -189,11 +205,11 @@ def test_complicated_rs_codegen():
     source = result[0][1]
     expected = (
         "fn testlong(x: f64, y: f64, z: f64) -> (f64, f64) {\n"
-        "    let out1 = x.sin().powi(3) + 3*x.sin().powi(2)*y.cos()"
-        " + 3*x.sin().powi(2)*z.tan() + 3*x.sin()*y.cos().powi(2)"
-        " + 6*x.sin()*y.cos()*z.tan() + 3*x.sin()*z.tan().powi(2)"
-        " + y.cos().powi(3) + 3*y.cos().powi(2)*z.tan()"
-        " + 3*y.cos()*z.tan().powi(2) + z.tan().powi(3);\n"
+        "    let out1 = x.sin().powi(3) + 3.0*y.cos()*x.sin().powi(2)"
+        " + 3.0*z.tan()*x.sin().powi(2) + 3.0*x.sin()*y.cos().powi(2)"
+        " + 6.0*x.sin()*y.cos()*z.tan() + 3.0*x.sin()*z.tan().powi(2)"
+        " + y.cos().powi(3) + 3.0*z.tan()*y.cos().powi(2)"
+        " + 3.0*y.cos()*z.tan().powi(2) + z.tan().powi(3);\n"
         "    let out2 = (x + y + z).cos().cos().cos().cos()"
         ".cos().cos().cos().cos();\n"
         "    (out1, out2)\n"
@@ -212,10 +228,10 @@ def test_output_arg_mixed_unordered():
     source = result[1]
     expected = (
         "fn foo(x: f64) -> (f64, f64, f64, f64) {\n"
-        "    let out1 = (2*x).cos();\n"
+        "    let out1 = (2.0*x).cos();\n"
         "    let y = x.sin();\n"
         "    let out3 = x.cos();\n"
-        "    let a = (2*x).sin();\n"
+        "    let a = (2.0*x).sin();\n"
         "    (out1, y, out3, a)\n"
         "}\n"
     )
@@ -234,7 +250,7 @@ def test_piecewise_():
         "    } else if (x <= 1.0) {\n"
         "        x.powi(2)\n"
         "    } else if (x > 1.0) {\n"
-        "        2 - x\n"
+        "        -x + 2.0\n"
         "    } else {\n"
         "        1\n"
         "    };\n"
@@ -269,13 +285,13 @@ def test_multifcns_per_file():
     source = result[0][1]
     expected = (
         "fn foo(x: f64, y: f64) -> (f64, f64) {\n"
-        "    let out1 = 2*x;\n"
-        "    let out2 = 3*y;\n"
+        "    let out1 = 2.0*x;\n"
+        "    let out2 = 3.0*y;\n"
         "    (out1, out2)\n"
         "}\n"
         "fn bar(y: f64) -> (f64, f64) {\n"
         "    let out1 = y.powi(2);\n"
-        "    let out2 = 4*y;\n"
+        "    let out2 = 4.0*y;\n"
         "    (out1, out2)\n"
         "}\n"
     )
@@ -298,13 +314,13 @@ def test_multifcns_per_file_w_header():
         " *                       This file is part of 'project'\n"
         " */\n"
         "fn foo(x: f64, y: f64) -> (f64, f64) {\n"
-        "    let out1 = 2*x;\n"
-        "    let out2 = 3*y;\n"
+        "    let out1 = 2.0*x;\n"
+        "    let out2 = 3.0*y;\n"
         "    (out1, out2)\n"
         "}\n"
         "fn bar(y: f64) -> (f64, f64) {\n"
         "    let out1 = y.powi(2);\n"
-        "    let out2 = 4*y;\n"
+        "    let out2 = 4.0*y;\n"
         "    (out1, out2)\n"
         "}\n"
     ) % {'version_line': version_line}

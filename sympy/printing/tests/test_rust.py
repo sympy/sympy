@@ -93,6 +93,23 @@ def test_Pow():
     g = implemented_function('g', Lambda(x, 2*x))
     assert rust_code(1/(g(x)*3.5)**(x - y**x)/(x**2 + y)) == \
         "(3.5*2.0*x).powf(-x + y.powf(x))/(x.powi(2) + y)"
+
+    # gh-26967: integer literals are promoted when mixed with floats, and
+    # integer bases do not use the float powi method
+    a = Symbol('a')
+    assert rust_code(2.0 + 16/a**2) == "16.0*a.powi(-2) + 2.0"
+    assert rust_code(n**2) == "n.pow(2)"
+    assert rust_code(n**-2) == "(n as f64).powi(-2)"
+    assert rust_code(n**-2.0) == "(n as f64).powf(-2.0)"
+    # An integer-typed base stays on the integer pow path, matching the
+    # i32 result type inferred by code generation; casting it to f64
+    # would not compile in a function declared to return i32.
+    assert rust_code((n + 1)**2) == "(n + 1).pow(2)"
+    assert rust_code((n + 1)**m) == "(n + 1).pow(m as u32)"
+    # sign(x) is integer-valued but printed as f64, so it needs powi,
+    # with the result cast back to i32.  (sign(x)**2 evaluates to 1.)
+    assert rust_code(sign(x)**3) == \
+        "(((if (x == 0.0) { 0.0 } else { (x).signum() }) as f64).powi(3) as i32)"
     _cond_cfunc = [(lambda base, exp: exp.is_integer, "dpowi", 1),
                    (lambda base, exp: not exp.is_integer, "pow", 1)]
     assert rust_code(x**3, user_functions={'Pow': _cond_cfunc}) == 'x.dpowi(3)'
@@ -327,7 +344,7 @@ def test_settings():
 def test_inline_function():
     x = symbols('x')
     g = implemented_function('g', Lambda(x, 2*x))
-    assert rust_code(g(x)) == "2*x"
+    assert rust_code(g(x)) == "2.0*x"
 
     g = implemented_function('g', Lambda(x, 2*x/Catalan))
     assert rust_code(g(x)) == (
@@ -338,7 +355,7 @@ def test_inline_function():
     g = implemented_function('g', Lambda(x, x*(1 + x)*(2 + x)))
     assert rust_code(g(A[i]), assign_to=A[i]) == (
         "for i in 0..n {\n"
-        "    A[i] = (A[i] + 1)*(A[i] + 2)*A[i];\n"
+        "    A[i] = (A[i] + 1.0)*(A[i] + 2.0)*A[i];\n"
         "}")
 
 
