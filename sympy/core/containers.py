@@ -112,6 +112,13 @@ class Tuple(Basic):
     def _to_mpmath(self, prec):
         return tuple(a._to_mpmath(prec) for a in self.args)
 
+    def evalf(self, n=15, **options):
+        """Evaluate each element numerically."""
+        return self.func(*(arg.evalf(n, **options) if hasattr(arg, 'evalf')
+                           else arg for arg in self.args))
+
+    n = evalf
+
     def __lt__(self, other):
         return _sympify(self.args < other.args)
 

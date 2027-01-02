@@ -210,7 +210,7 @@ an expression when customizing a printer. Mistakes include:
 
 from __future__ import annotations
 import sys
-from typing import Any
+from typing import Any, Generic, TypeVar
 import inspect
 from contextlib import contextmanager
 from functools import cmp_to_key, update_wrapper
@@ -233,10 +233,14 @@ def printer_context(printer, **kwargs):
         printer._context = original
 
 
-class Printer:
+_T_co = TypeVar('_T_co', covariant=True)
+
+
+class Printer(Generic[_T_co]):
     """ Generic printer
 
-    Its job is to provide infrastructure for implementing new printers easily.
+    The type parameter is the result of the internal ``_print`` dispatcher.
+    ``doprint`` can convert this to a different type for the user.
 
     If you want to define your custom Printer or your custom printing method
     for your custom class then see the example above: printer_example_ .
@@ -305,7 +309,7 @@ class Printer:
         """Returns printer's representation for expr (as a string)"""
         return self._str(self._print(expr))
 
-    def _print(self, expr, **kwargs) -> str:
+    def _print(self, expr, **kwargs) -> _T_co:
         """Internal dispatcher
 
         Tries the following concepts to print an expression:
@@ -348,7 +352,7 @@ class Printer:
         finally:
             self._print_level -= 1
 
-    def emptyPrinter(self, expr):
+    def emptyPrinter(self, expr) -> Any:
         return str(expr)
 
     def _as_ordered_terms(self, expr, order=None):
@@ -431,7 +435,7 @@ class _PrintFunction:
     """
     Function wrapper to replace ``**settings`` in the signature with printer defaults
     """
-    def __init__(self, f, print_cls: type[Printer]):
+    def __init__(self, f, print_cls: type[Printer[object]]):
         # find all the non-setting arguments
         params = list(inspect.signature(f).parameters.values())
         assert params.pop(-1).kind == inspect.Parameter.VAR_KEYWORD
