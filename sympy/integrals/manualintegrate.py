@@ -1890,6 +1890,8 @@ def parts_rule(integral):
             debug("Cyclic integration {} with v: {}, du: {}, integrand: {}".format(_, v, du, integrand))
             coefficient = ((v * du) / integrand).cancel()
             if coefficient == 1:
+                if len(steps) > 1:
+                    steps.pop()
                 break
             if symbol not in coefficient.free_symbols:
                 rule = CyclicPartsRule(integrand, symbol,
@@ -1901,7 +1903,7 @@ def parts_rule(integral):
                 return rule
 
             # _parts_rule is sensitive to constants, factor it out
-            next_constant, next_integrand = (v * du).as_coeff_Mul()
+            next_constant, next_integrand = (v * du).as_independent(symbol, as_Add=False)
             result = yield from _parts_rule_gen(next_integrand, symbol)
 
             if result:
@@ -3171,9 +3173,9 @@ def trig_product_to_sum_rule(integral: IntegralInfo):
     def _is_linear(expr):
         return expr.is_polynomial(symbol) and Poly(expr, symbol).degree() <= 1
 
-    if _is_linear(A) and _is_linear(B):
+    if _is_linear(A) and _is_linear(B) and not any(isinstance(r, exp) for r in rest):
         # Both arguments are linear in symbol; other, cheaper rules already
-        # handle this case, so don't pay for the recursive rewrite below.
+        # handle this case unless combined with an exponential factor.
         return
 
     replacement = sincos_to_sum(f1*f2)
