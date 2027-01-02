@@ -5,6 +5,7 @@ from sympy.tensor.tensor import tensor_indices, TensorHead, tensor_heads, \
 from sympy.physics.hep.gamma_matrices import GammaMatrix as G, LorentzIndex, \
     kahane_simplify, gamma_trace, _simplify_single_line, simplify_gamma_expression
 from sympy import Symbol
+from sympy.testing.pytest import raises
 
 
 def _is_tensor_eq(arg1, arg2):
@@ -192,6 +193,13 @@ def test_kahane_algorithm():
         return _simplify_single_line(e)
 
     execute_gamma_simplify_tests_for_function(tfunc, D=4)
+
+
+def test_kahane_simplify_invalid_input():
+    i0 = tensor_indices('i0', LorentzIndex)
+    p = TensorHead('p', [LorentzIndex])
+    raises(ValueError, lambda: kahane_simplify(G(i0)*p(-i0)))
+    raises(TypeError, lambda: kahane_simplify(Symbol('x')**2))
 
 
 def test_kahane_simplify1():
