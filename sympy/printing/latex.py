@@ -2862,7 +2862,7 @@ class LatexPrinter(Printer[str]):
         for i in range(grid.height):
             for j in range(grid.width):
                 if grid[i, j]:
-                    latex_result += latex(grid[i, j])
+                    latex_result += self._print(grid[i, j])
                 latex_result += " "
                 if j != grid.width - 1:
                     latex_result += "& "
