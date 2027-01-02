@@ -1417,6 +1417,7 @@ def _solve(f, *symbols, **flags):
     # recursive call; the variables `checkdens` and `check` are
     # captured here (for reference below) in case flag value changes
     flags['check'] = checkdens = check = flags.pop('check', True)
+    root_constant = None
 
     # build up solutions if f is a Mul
     if f.is_Mul:
@@ -1701,6 +1702,7 @@ def _solve(f, *symbols, **flags):
                             soln = None
                     else:
                         check = False  # only dens need to be checked
+                        root_constant = poly.terms()[-1][1]
                     if soln is not None:
                         if len(soln) > 2:
                             # if the flag wasn't set then unset it since high-order
@@ -1770,6 +1772,19 @@ def _solve(f, *symbols, **flags):
         # reject any result that makes any denom. affirmatively 0 or
         # non-finite; if in doubt, keep it
         dens = _simple_dens(f, symbols)
+        if root_constant is not None and symbol in dens:
+            coefficient, factors = root_constant.as_coeff_mul()
+            if coefficient.is_Rational and coefficient != 0 and all(
+                base.is_Symbol and base != symbol
+                and base in flags.get('_denominators', dens)
+                and exponent.is_Integer and exponent > 0
+                for base, exponent in (factor.as_base_exp() for factor in factors)
+            ):
+                # After removing its zero roots, the polynomial cannot vanish
+                # at zero on the original domain.
+                result = [r for r in result if r[symbol] != 0 and not (
+                    r[symbol].is_number and r[symbol].is_finite is False)]
+                dens.remove(symbol)
         result = [r for r in result if
                   not any(_reject_by_denominator(d, r, **flags)
                           for d in dens)]
