@@ -15,7 +15,7 @@ from sympy.simplify.simplify import simplify
 from sympy.matrices.immutable import ImmutableMatrix, ImmutableSparseMatrix
 from sympy.testing.pytest import slow
 from sympy.testing.matrices import allclose
-from sympy import expand
+from sympy import expand, zeros
 
 
 def test_eigen():
@@ -531,6 +531,39 @@ def test_jordan_form_float_atoms():
         assert type(J) is type(A)
         assert allclose(P*J, A*P)
         assert J == cls([[Float('0.5'), Float(1)], [0, Float('0.5')]])
+
+
+def test_jordan_form_preserves_type():
+    x = Symbol('x')
+    cases = [
+        ([[2, 1], [0, 2]], True),
+        ([[1, 0], [0, 2]], True),
+        ([[0, -1], [1, 0]], True),
+        ([[2, 1, 0], [0, 2, 0], [0, 0, 3]], True),
+        ([[2, 1], [0, x]], False),
+    ]
+    for data, exact_eq in cases:
+        for cls in (Matrix, SparseMatrix, ImmutableMatrix, ImmutableSparseMatrix):
+            A = cls(data)
+            P, J = A.jordan_form()
+            assert type(P) is type(A)
+            assert type(J) is type(A)
+            if cls in (ImmutableMatrix, ImmutableSparseMatrix):
+                hash(P)
+                hash(J)
+            if exact_eq:
+                assert P*J == A*P
+            else:
+                assert simplify(P*J - A*P) == zeros(*A.shape)
+            J_only = A.jordan_form(calc_transform=False)
+            assert type(J_only) is type(A)
+            assert J_only == J
+
+    for cls in (Matrix, SparseMatrix, ImmutableMatrix, ImmutableSparseMatrix):
+        empty = cls(0, 0, [])
+        P, J = empty.jordan_form()
+        assert type(P) is type(empty)
+        assert type(J) is type(empty)
 
 
 def test_singular_values():
