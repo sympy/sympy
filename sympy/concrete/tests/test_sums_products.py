@@ -580,6 +580,37 @@ def test_telescopic_sums():
     assert v == s.subs(k, 10**100)
 
 
+def test_telescopic_parameter_obstruction():
+    from unittest.mock import patch
+    from sympy import Add, Mul
+    from sympy.concrete.summations import _telescopic_obstruction
+
+    n, a, h, x = symbols('n a h x')
+    denominator = a**2*h**2 + pi**2*n**2
+    left = (-1)**n*a*h*cos(pi*n*x/h)/denominator
+    right = -(-1)**n*pi*n*sin(pi*n*x/h)/denominator
+    with patch('sympy.solvers.solvers.solve', side_effect=AssertionError):
+        assert telescopic(left, right, (n, 1, oo)) is None
+    summation = Sum(left + right, (n, 1, oo))
+    assert summation.doit() == summation
+
+    # A forbidden parameter value or a hidden pole is not a certificate.
+    positive = Symbol('positive', positive=True)
+    assert not _telescopic_obstruction(exp(n), positive, n)
+    assert not _telescopic_obstruction(exp(n), x*sin(1/x), n)
+    assert not _telescopic_obstruction(exp(n), x*f(1/x), n)
+    assert not _telescopic_obstruction(exp(n), x*Integral(1/x, x), n)
+    # Floating-point cancellation at a trial point is not an exact witness.
+    large = Float('1e100', 15)
+    held = Add(Add(large, a, evaluate=False), -large, evaluate=False)
+    left = Mul(exp(n), held, evaluate=False)
+    right = -a*exp(n + 1)
+    assert (left.subs(n, n + 1) + right).expand() == 0
+    assert not _telescopic_obstruction(left, right, n)
+    # The match can fail here, so the general solver must remain available.
+    assert telescopic(exp(n), -E*exp(n), (n, 1, k)) == E - E*exp(k)
+
+
 def test_sum_reconstruct():
     s = Sum(n**2, (n, -1, 1))
     assert s == Sum(*s.args)

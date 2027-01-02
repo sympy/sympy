@@ -6,10 +6,13 @@ from sympy.calculus.accumulationbounds import AccumulationBounds
 from .expr_with_intlimits import ExprWithIntLimits
 from .expr_with_limits import AddWithLimits
 from .gosper import gosper_sum
+from sympy.core.assumptions import check_assumptions
 from sympy.core.add import Add
 from sympy.core.containers import Tuple
 from sympy.core.function import Derivative, expand, expand_mul
 from sympy.core.mul import Mul
+from sympy.core.power import Pow
+from sympy.core.traversal import preorder_traversal
 from sympy.core.numbers import Float, _illegal
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
@@ -20,7 +23,8 @@ from sympy.functions.combinatorial.numbers import bernoulli, harmonic
 from sympy.functions.elementary.complexes import re
 from sympy.functions.elementary.exponential import exp, log
 from sympy.functions.elementary.piecewise import Piecewise
-from sympy.functions.elementary.trigonometric import tan, sin, cot, csc
+from sympy.functions.elementary.trigonometric import tan, sin, cos, cot, csc
+from sympy.functions.elementary.hyperbolic import sinh, cosh
 from sympy.functions.special.hyper import hyper
 from sympy.functions.special.tensor_functions import KroneckerDelta
 from sympy.functions.special.zeta_functions import zeta
@@ -1031,6 +1035,35 @@ def telescopic_direct(L, R, n, limits):
     return Add(*[L.subs(i, a + m) + R.subs(i, b - m) for m in range(n)])
 
 
+def _telescopic_obstruction(L, R, i):
+    """Prove that no constant integer shift can cancel the two terms."""
+    parameters = list(ordered((L.free_symbols | R.free_symbols) - {i}))
+    if not parameters or L.has(Float) or R.has(Float):
+        return False
+    nodes = list(preorder_traversal(L)) + list(preorder_traversal(R))
+    allowed = (Add, Mul, Pow, sin, cos, exp, sinh, cosh)
+    if any(not (node.is_Atom or isinstance(node, allowed)) for node in nodes):
+        return False
+    n = Dummy('n', integer=True)
+    for zero in (None, *parameters):
+        values = {p: S.Zero if p == zero else S.One for p in parameters}
+        if not all(check_assumptions(v, against=p) is True
+                   for p, v in values.items()):
+            continue
+        values[i] = n
+        # Check original subexpressions before zero multiplication can hide
+        # a pole or another undefined operation at the chosen parameters.
+        if not all(node.subs(values).is_finite is True for node in nodes):
+            continue
+        l, r = L.subs(values), R.subs(values)
+        # Integer translation is a bijection: a term nonzero at every integer
+        # cannot cancel a term zero at every integer, for any fixed shift.
+        if ((l.is_zero is False and r.is_zero is True) or
+                (l.is_zero is True and r.is_zero is False)):
+            return True
+    return False
+
+
 def telescopic(L, R, limits):
     '''
     Tries to perform the summation using the telescopic property.
@@ -1059,6 +1092,8 @@ def telescopic(L, R, limits):
     # can do, e.g. determine that 1/(x + m) = 1/(1 - x) when m = 1
 
     if s is None:
+        if _telescopic_obstruction(L, R, i):
+            return None
         m = Dummy('m')
         try:
             from sympy.solvers.solvers import solve
