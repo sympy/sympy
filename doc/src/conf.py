@@ -117,7 +117,11 @@ copybutton_prompt_is_regexp = True
 nitpicky = True
 
 nitpick_ignore = [
-    ('py:class', 'sympy.logic.boolalg.Boolean')
+    ('py:class', 'sympy.logic.boolalg.Boolean'),
+    ('py:class', 'Fraction'),
+    ('py:class', 'Decimal'),
+    ('py:class', 'SparseRepMatrix'),
+    ('py:class', 'ImmutableRepMatrix'),
 ]
 
 # To stop docstrings inheritance.
