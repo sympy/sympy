@@ -93,6 +93,18 @@ def test_GeometricDistribution():
     assert coskewness(X, X + Y, X + 2*Y).simplify() == sqrt(230)*Rational(81, 1150)
 
 
+
+def test_geometric_pdf_invalid_domain():
+    g = Geometric('G', S(1)/4)
+    assert density(g)(0) == 0
+    assert density(g)(-1) == 0
+    assert density(g)(-2) == 0
+    assert density(g)(0.5) == 0
+    assert density(g)(S(1)/2) == 0
+    assert density(g)(S(3)/2) == 0
+    assert density(g)(1) == S(1)/4
+
+
 def test_Hermite():
     a1 = Symbol("a1", positive=True)
     a2 = Symbol("a2", negative=True)
