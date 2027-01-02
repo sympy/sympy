@@ -471,3 +471,4 @@ def test_parse_expr_max_exponent():
     raises(ValueError, lambda: parse_expr("2**100", evaluate=False, max_exponent=10))
     raises(ValueError, lambda: parse_expr("2**2", max_exponent=-1))
     raises(ValueError, lambda: parse_expr("2**2", max_exponent=True))
+    raises(ValueError, lambda: parse_expr("x**((((2**30)**30)**30)**30)", max_exponent=10))

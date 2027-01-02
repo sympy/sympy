@@ -911,34 +911,44 @@ def eval_expr(code, local_dict: DICT, global_dict: DICT):
     return expr
 
 
-def _extract_int_bound(node: ast.AST) -> int | None:
-    """Return a conservative integer upper bound on the magnitude of an AST node."""
+_OVERFLOW = object()
+
+
+def _extract_int_bound(node: ast.AST, limit: int) -> int | object | None:
+    """Return an integer upper bound on the magnitude of ``node`` up to ``limit``."""
     if isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
-        return abs(node.value)
+        val = abs(node.value)
+        return _OVERFLOW if val > limit else val
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-        return _extract_int_bound(node.operand)
+        return _extract_int_bound(node.operand, limit)
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
         if node.func.id in ('Integer', 'int') and len(node.args) == 1:
-            return _extract_int_bound(node.args[0])
+            return _extract_int_bound(node.args[0], limit)
         if node.func.id in ('Pow', 'pow') and len(node.args) >= 2:
-            base = _extract_int_bound(node.args[0])
-            exp = _extract_int_bound(node.args[1])
-            if base is not None and exp is not None:
+            base = _extract_int_bound(node.args[0], limit)
+            exp = _extract_int_bound(node.args[1], limit)
+            if base is _OVERFLOW or exp is _OVERFLOW:
+                return _OVERFLOW
+            if isinstance(base, int) and isinstance(exp, int):
                 if base in (0, 1):
                     return base
-                if exp > 30:
-                    return None
-                return base ** exp
+                if exp > limit.bit_length():
+                    return _OVERFLOW
+                res = base ** exp
+                return _OVERFLOW if res > limit else res
             return None
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
-        base = _extract_int_bound(node.left)
-        exp = _extract_int_bound(node.right)
-        if base is not None and exp is not None:
+        base = _extract_int_bound(node.left, limit)
+        exp = _extract_int_bound(node.right, limit)
+        if base is _OVERFLOW or exp is _OVERFLOW:
+            return _OVERFLOW
+        if isinstance(base, int) and isinstance(exp, int):
             if base in (0, 1):
                 return base
-            if exp > 30:
-                return None
-            return base ** exp
+            if exp > limit.bit_length():
+                return _OVERFLOW
+            res = base ** exp
+            return _OVERFLOW if res > limit else res
         return None
     return None
 
@@ -958,7 +968,7 @@ def _check_max_exponent(code: str, max_exponent: int) -> None:
                 exp_node = node.args[1]
 
         if exp_node is not None:
-            bound = _extract_int_bound(exp_node)
+            bound = _extract_int_bound(exp_node, max_exponent)
             is_power = (
                 (isinstance(exp_node, ast.BinOp) and isinstance(exp_node.op, ast.Pow))
                 or (
@@ -968,8 +978,8 @@ def _check_max_exponent(code: str, max_exponent: int) -> None:
                     and len(exp_node.args) >= 2
                 )
             )
-            if bound is not None and bound > max_exponent:
-                raise ValueError(f"Exponent {bound} exceeds max_exponent={max_exponent}")
+            if bound is _OVERFLOW:
+                raise ValueError(f"Exponent exceeds max_exponent={max_exponent}")
             if bound is None and is_power:
                 raise ValueError(f"Nested exponentiation exceeds max_exponent={max_exponent}")
 
