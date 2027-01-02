@@ -1182,13 +1182,12 @@ def parse_expr(s: str, local_dict: DICT | None = None,
 
     code = stringify_expr(s, local_dict, global_dict, _transformations)
 
-    if max_exponent is not None:
-        _check_max_exponent(code, max_exponent)
-
-    if not evaluate:
-        code = compile(evaluateFalse(code), '<string>', 'eval') # type: ignore
 
     try:
+        if max_exponent is not None:
+            _check_max_exponent(code, max_exponent)
+        if not evaluate:
+            code = compile(evaluateFalse(code), '<string>', 'eval') # type: ignore
         rv = eval_expr(code, local_dict, global_dict)
         # restore neutral definitions for names
         for i in local_dict.pop(null, ()):

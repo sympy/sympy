@@ -456,6 +456,8 @@ def test_evaluate_false_literal_fractions():
 
 def test_parse_expr_max_exponent():
     # issue 32196
+    local_dict = {'x': ''}
+    
     assert parse_expr("2 + 3", max_exponent=10) == 5
     assert parse_expr("2**10", max_exponent=10) == 1024
     assert parse_expr("2**-10", max_exponent=10) == Rational(1, 1024)
@@ -464,6 +466,8 @@ def test_parse_expr_max_exponent():
     assert parse_expr("x**y", max_exponent=10) == Symbol('x')**Symbol('y')
     assert parse_expr("2**(3+4)", max_exponent=10) == 128
     assert parse_expr("x**(y + 1)", max_exponent=10) == Symbol('x')**(Symbol('y') + 1)
+    assert local_dict == {'x': ''}
+    assert parse_expr("x + 2**3", local_dict=local_dict, max_exponent=10) == Symbol('x') + 8
 
     raises(ValueError, lambda: parse_expr("2**11", max_exponent=10))
     raises(ValueError, lambda: parse_expr("2**-11", max_exponent=10))
@@ -478,3 +482,5 @@ def test_parse_expr_max_exponent():
     raises(ValueError, lambda: parse_expr("2**(6+5)", max_exponent=10))
     raises(ValueError, lambda: parse_expr("x**(-(2**31))", max_exponent=100))
     raises(ValueError, lambda: parse_expr("2**(-(x**y))", max_exponent=100))
+    raises(ValueError, lambda: parse_expr("x + 2**11", local_dict=local_dict, max_exponent=10))
+    
