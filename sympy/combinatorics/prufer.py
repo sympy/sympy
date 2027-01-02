@@ -161,6 +161,7 @@ class Prufer(Basic):
         prufer_repr: returns Prufer sequence of a Prufer object.
 
         """
+        tree = list(tree)
         d = defaultdict(int)
         L = []
         for edge in tree:
