@@ -2628,7 +2628,7 @@ def test_substitution_incorrect():
     # should have no free symbols
     assert substitution([-k*y + 6*x - 4*y, -81*k + 49*y**2 - 270,
                          -3*k*z + k + z**3, k**2 - 2*k + 4],
-                        [x, y, z, k]).free_symbols == {z}
+                        [x, y, z, k]).free_symbols == set()
 
 
 def test_substitution_redundant():
@@ -3667,8 +3667,12 @@ def test_issue_17580():
 
 def test_issue_17566_actual():
     sys = [2**x + 2**y - 3, 4**x + 9**y - 5]
-    # Not clear this is the correct result, but at least no recursion error
-    assert nonlinsolve(sys, x, y) == FiniteSet((log(3 - 2**y)/log(2), y))
+    expected = ConditionSet(
+        (x, y),
+        Eq(2**x + 2**y - 3, 0) & Eq(4**x + 9**y - 5, 0),
+        S.Complexes**2,
+    )
+    assert nonlinsolve(sys, x, y) == expected
 
 
 def test_issue_17565():
@@ -3732,11 +3736,10 @@ def test_issue_19144():
 
 
 def test_issue_22413():
-    res =  nonlinsolve((4*y*(2*x + 2*exp(y) + 1)*exp(2*x),
-                         4*x*exp(2*x) + 4*y*exp(2*x + y) + 4*exp(2*x + y) + 1),
-                        x, y)
-    # First solution is not correct, but the issue was an exception
-    sols = FiniteSet((x, S.Zero), (-exp(y) - S.Half, y))
+    eq1 = 4*y*(2*x + 2*exp(y) + 1)*exp(2*x)
+    eq2 = 4*x*exp(2*x) + 4*y*exp(2*x + y) + 4*exp(2*x + y) + 1
+    res = nonlinsolve((eq1, eq2), x, y)
+    sols = ConditionSet((x, y), Eq(eq1, 0) & Eq(eq2, 0), S.Complexes**2)
     assert res == sols
 
 
