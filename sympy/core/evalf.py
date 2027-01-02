@@ -1449,9 +1449,6 @@ def _create_evalf_table():
         ceiling: evalf_ceiling,
 
         Integral: evalf_integral,
-        # NonElementaryIntegral is an Integral subclass; evalf dispatches on the
-        # exact type, so it needs its own entry to be evaluated numerically
-        # instead of being returned unevaluated (see issue #29833).
         NonElementaryIntegral: evalf_integral,
         Sum: evalf_sum,
         Product: evalf_prod,

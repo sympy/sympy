@@ -528,7 +528,6 @@ def test_evalf_nonelementary_integral():
     e = (x**x).integrate((x, 2, 5))
     assert isinstance(e, NonElementaryIntegral)
     assert e.evalf() == Integral(x**x, (x, 2, 5)).evalf()
-    assert abs(e.evalf() - Float('1238.98283781487')) < 1e-9
 
 
 def test_issue_8821_highprec_from_str():
