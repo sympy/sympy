@@ -212,10 +212,13 @@ class Polygon(GeometrySet):
             area += x1*y2 - x2*y1
         return simplify(area) / 2
 
-    def _area_events(self, k=0):
+    def _area_events(self, k=0, *, horizontal=False):
         """Signed height and slope jumps at the projected vertex coordinates."""
         events = defaultdict(lambda: [S.Zero, S.Zero])
         vertices = self.vertices
+        if horizontal:
+            # Rotate clockwise so the lower section becomes the left one.
+            vertices = [(y, -x) for x, y in vertices]
         if k:
             k = sympify(k)
             # An area-preserving shear makes the requested cut vertical.
@@ -624,8 +627,7 @@ class Polygon(GeometrySet):
             I_yy += (x1**2 + x1*x2 + x2**2)*v
             I_xy += (x1*y2 + 2*x1*y1 + 2*x2*y2 + x2*y1)*v
         A = self.area
-        c_x = self.centroid[0]
-        c_y = self.centroid[1]
+        c_x, c_y = self.centroid
         # parallel axis theorem
         I_xx_c = (I_xx/12) - (A*(c_y**2))
         I_yy_c = (I_yy/12) - (A*(c_x**2))
@@ -645,14 +647,11 @@ class Polygon(GeometrySet):
         Returns the first moment of area of a two-dimensional polygon with
         respect to a certain point of interest.
 
-        First moment of area is a measure of the distribution of the area
-        of a polygon in relation to an axis. The first moment of area of
-        the entire polygon about its own centroid is always zero. Therefore,
-        here it is calculated for an area, above or below a certain point
-        of interest, that makes up a smaller portion of the polygon. This
-        area is bounded by the point of interest and the extreme end
-        (top or bottom) of the polygon. The first moment for this area is
-        is then determined about the centroidal axis of the initial polygon.
+        The horizontal and vertical lines through the point each divide
+        the polygon into two sections. For each cut, the first moment of
+        the smaller section is taken about the corresponding centroidal
+        axis of the whole polygon. For equal areas, the upper or right
+        section is used. A cut at an extreme gives zero.
 
         References
         ==========
@@ -673,8 +672,8 @@ class Polygon(GeometrySet):
         Q_x, Q_y: number or SymPy expressions
             Q_x is the first moment of area about the x-axis
             Q_y is the first moment of area about the y-axis
-            A negative sign indicates that the section modulus is
-            determined for a section below (or left of) the centroidal axis
+            For counterclockwise vertices the lower and left sections
+            have negative moments. Reversing the vertices reverses the signs.
 
         Examples
         ========
@@ -688,25 +687,31 @@ class Polygon(GeometrySet):
         >>> p.first_moment_of_area(point=Point(30, 7))
         (525, 3000)
         """
-        if point:
-            xc, yc = self.centroid
-        else:
-            point = self.centroid
-            xc, yc = point
+        xc, yc = self.centroid
+        x, y = (xc, yc) if point is None else Point(point, dim=2)
+        total = self.area
 
-        h_line = Line(point, slope=0)
-        v_line = Line(point, slope=S.Infinity)
+        def moment(t, center, horizontal=False):
+            events = self._area_events(horizontal=horizontal)
+            if not events:
+                return S.Zero
+            if point is not None and not min(events) <= t <= max(events):
+                raise ValueError("This line does not intersect the polygon")
 
-        h_poly = self.cut_section(h_line)
-        v_poly = self.cut_section(v_line)
+            # Each jump contributes a linear height dh + dm*s from u
+            # to the cut. Integrate its area and moment about the cut.
+            area = offset = S.Zero
+            for u, (dh, dm) in events.items():
+                h = t - u
+                if h > 0:
+                    area += h*(dh + dm*h/2)
+                    offset += h**2*(dh/2 + dm*h/6)
 
-        poly_1 = h_poly[0] if h_poly[0].area <= h_poly[1].area else h_poly[1]
-        poly_2 = v_poly[0] if v_poly[0].area <= v_poly[1].area else v_poly[1]
+            # The two moments about the centroid are equal and opposite.
+            q = (t - center)*area - offset
+            return q if abs(area) < abs(total - area) else -q
 
-        Q_x = (poly_1.centroid.y - yc)*poly_1.area
-        Q_y = (poly_2.centroid.x - xc)*poly_2.area
-
-        return Q_x, Q_y
+        return moment(y, yc, horizontal=True), moment(x, xc)
 
 
     def polar_second_moment_of_area(self):

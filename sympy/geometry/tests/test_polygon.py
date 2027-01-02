@@ -685,6 +685,18 @@ def test_first_moment():
     p2 = Polygon((0, 0), (12, 0), (12, 30))
     assert p2.first_moment_of_area() == (S(1600)/3, -S(640)/3)
 
+    # The horizontal cut leaves two disconnected unit squares above it.
+    u = Polygon((0, 0), (3, 0), (3, 3), (2, 3), (2, 1), (1, 1), (1, 3), (0, 3))
+    cut = Point(S(3)/2, 2)
+    assert u.first_moment_of_area(cut) == (S(16)/7, S(25)/8)
+    assert Polygon(*reversed(u.vertices)).first_moment_of_area(cut) == (
+        -S(16)/7, -S(25)/8)
+    assert u.first_moment_of_area((0, 3)) == (0, 0)
+    raises(ValueError, lambda: u.first_moment_of_area((4, 2)))
+
+    diamond = RegularPolygon((0, 0), -1, 4)
+    assert diamond.first_moment_of_area((S.Half, 0)) == (-S.One/3, -S.One/6)
+
 
 def test_section_modulus_and_polar_second_moment_of_area():
     a, b = symbols('a, b', positive=True)
