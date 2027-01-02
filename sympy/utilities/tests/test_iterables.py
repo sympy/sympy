@@ -6,6 +6,7 @@ from sympy.core.basic import Basic
 from sympy.core.numbers import Integer
 from sympy.core.sorting import ordered
 from sympy.core.symbol import (Dummy, symbols)
+from sympy.external import import_module
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.matrices.dense import Matrix
 from sympy.combinatorics import RGS_enum, RGS_unrank, Permutation
@@ -26,7 +27,7 @@ from sympy.utilities.enumerative import (
     factoring_visitor, multiset_partitions_taocp )
 
 from sympy.core.singleton import S
-from sympy.testing.pytest import raises, warns_deprecated_sympy
+from sympy.testing.pytest import raises, skip, warns_deprecated_sympy
 
 w, x, y, z = symbols('w,x,y,z')
 
@@ -735,7 +736,49 @@ def test_reshape_negative_counts():
         raises(ValueError, lambda: reshape([], how))
 
 
+def test_uniq_propagates_truth_conversion_error():
+    class Comparison:
+        def __bool__(self):
+            raise ValueError("failed comparison")
+
+    class Unhashable:
+        def __eq__(self, other):
+            return Comparison()
+
+    value = Unhashable()
+    for items in ([1, value], [value, 1]):
+        raises(ValueError, lambda: list(uniq(items)))
+        raises(ValueError, lambda: has_dups(items))
+
+
+def test_uniq_mixed_numpy_array():
+    np = import_module('numpy')
+    if np is None:
+        skip("numpy not installed.")
+
+    array = np.array([2, 3])
+
+    for items in ([1, array], [array, 1]):
+        unique = list(uniq(items))
+        assert len(unique) == 2
+        assert all(a is b for a, b in zip(unique, items))
+        assert has_dups(items) is False
+
+        for duplicate in items:
+            repeated = items + [duplicate]
+            assert len(list(uniq(repeated))) == 2
+            assert has_dups(repeated) is True
+
+
 def test_uniq():
+    mixed = [1, [2], 1, [2], 3]
+    assert list(uniq(mixed)) == [1, [2], 3]
+    assert list(uniq(iter(mixed))) == [1, [2], 3]
+    assert list(uniq([[1], 2, [1], 2])) == [[1], 2]
+    for pair in [(b'a', bytearray(b'a')), (bytearray(b'a'), b'a')]:
+        first, = uniq(pair)
+        assert first is pair[0]
+
     assert list(uniq(p for p in partitions(4))) == \
         [{4: 1}, {1: 1, 3: 1}, {2: 2}, {1: 2, 2: 1}, {1: 4}]
     assert list(uniq(x % 2 for x in range(5))) == [0, 1]
@@ -831,6 +874,8 @@ def test_kbins():
 
 
 def test_has_dups():
+    assert has_dups([1, [2], 1]) is True
+    assert has_dups([1, [2], 3]) is False
     assert has_dups(set()) is False
     assert has_dups(list(range(3))) is False
     assert has_dups([1, 2, 1]) is True
