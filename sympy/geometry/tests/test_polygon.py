@@ -927,6 +927,22 @@ def test_split_x():
     raises(ValueError, lambda: RegularPolygon((0, 0), 0, 4).split_x(S.Half))
 
 
+def test_symbolic_area_comparisons():
+    # Comparing the accumulated areas may require simplifying their
+    # difference, even when all vertex positions relative to the cut
+    # are known.
+    a = Symbol('a', positive=True)
+    p = Polygon((0, 0), (3*a + 1, 0), (3*a + 1, 2 + 1/a),
+                (2*a + 1, 2 + 1/a), (2*a + 1, 1), (0, 1))
+    cx, cy = p.centroid
+    Qx, Qy = p.first_moment_of_area((a + S.Half, S.Half))
+    assert (Qx - (3*a + 1)/2*(S.One/4 - cy)).simplify() == 0
+    assert (Qy - (a + S.Half)*(a/2 + S.One/4 - cx)).simplify() == 0
+    u = p.split_x(S(3)/4)
+    assert (u - (5*a/2 + 1)).simplify() == 0
+    assert (p.cumulative_area(u) - 3*p.area/4).simplify() == 0
+
+
 def test_area_integral_invariants():
     p = Polygon((0, 0), (2, 0), (2, 1), (1, 1),
                 (1, 3), (2, 3), (2, 4), (0, 4))

@@ -223,6 +223,13 @@ class Polygon(GeometrySet):
                      if a is not None else None
                      for a in (self, *map(sympify, args)))
 
+    @staticmethod
+    def _refine_area_comparison(rel):
+        """Simplify the difference only if a comparison is undecided."""
+        if rel is S.true or rel is S.false:
+            return rel
+        return rel.func(simplify(rel.lhs - rel.rhs), S.Zero)
+
     def _area_events(self, k=0, *, horizontal=False):
         """Signed height and slope jumps at the projected vertex coordinates."""
         events = defaultdict(lambda: [S.Zero, S.Zero])
@@ -399,6 +406,7 @@ class Polygon(GeometrySet):
             return xs[-1]
 
         area = height = slope = S.Zero
+        compare = self._refine_area_comparison
         for a, b in zip(xs, xs[1:]):
             dh, dm = events[a]
             height += orientation*dh
@@ -409,9 +417,9 @@ class Polygon(GeometrySet):
             end_area = area + d*(height + slope*d/2)
             # For a self-intersecting polygon, a strip can reach the
             # target at an interior maximum before falling below it.
-            if end_area >= target or (
-                height > 0 and end_height < 0 and
-                area - height**2/(2*slope) >= target
+            if compare(end_area >= target) or (
+                compare(height > 0) and compare(end_height < 0) and
+                compare(area - height**2/(2*slope) >= target)
             ):
                 delta = target - area
                 if slope.is_zero:
@@ -749,7 +757,7 @@ class Polygon(GeometrySet):
             left = right = left_offset = right_offset = S.Zero
             for u, (dh, dm) in events.items():
                 h = t - u
-                if h.is_nonpositive or h < 0:
+                if h.is_nonpositive or self._refine_area_comparison(h < 0):
                     h = -h
                     right += h*(-dh + dm*h/2)
                     right_offset += h**2*(-dh/2 + dm*h/6)
@@ -759,7 +767,7 @@ class Polygon(GeometrySet):
 
             # Compute the smaller section's moment without subtracting
             # large complementary integrals.
-            if abs(left) < abs(right):
+            if self._refine_area_comparison(abs(left) < abs(right)):
                 return (t - center)*left - left_offset
             return (t - center)*right + right_offset
 
