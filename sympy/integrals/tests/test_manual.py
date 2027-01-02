@@ -1,4 +1,5 @@
 from __future__ import annotations
+from sympy.core.cache import clear_cache
 from sympy.core.function import (Derivative, Function, diff, expand)
 from sympy.core.numbers import (I, Rational, pi)
 from sympy.core.relational import Ne, Eq
@@ -19,7 +20,7 @@ from sympy.functions.special.zeta_functions import polylog
 from sympy.integrals.integrals import (Integral, integrate)
 from sympy.logic.boolalg import And
 from sympy.integrals.manualintegrate import (manualintegrate, find_substitutions,
-    _parts_rule, bioche_substitution, integral_steps, manual_subs, IntegrationSolver)
+    _parts_rule, bioche_substitution, integral_steps, manual_subs, IntegrationSolver,ArcsinRule, LegendreRule)
 from sympy.testing.pytest import raises, slow
 from typing import TYPE_CHECKING
 
@@ -1471,3 +1472,37 @@ def test_manualintegrate_trig_log_hang():
     expr = log((cos(x)/2 + 1) / (1 - cos(x)/2)) / cos(x)
     res = manualintegrate(expr, x)
     assert res is not None
+
+
+def test_manualintegrate_orthogonal_poly_symbol_equality():
+    x1 = Symbol("x_cache", real=True)
+    n = Symbol("n")
+    integrand = legendre(n, x1)
+
+    clear_cache()
+    x2 = Symbol("x_cache", real=True)
+
+    assert x1 == x2
+    assert x1 is not x2
+
+    assert integral_steps(integrand, x2) == LegendreRule(
+        integrand, x2, n)
+
+
+def test_manualintegrate_inverse_trig_symbol_equality():
+    x1 = Symbol("x_cache", real=True)
+    integrand = 1/sqrt(1 - x1**2)
+
+    clear_cache()
+    x2 = Symbol("x_cache", real=True)
+
+    assert x1 == x2
+    assert x1 is not x2
+
+    # Prime the subtraction cache with the original symbol.
+    assert x1 - S.Zero == x1
+
+    assert integral_steps(integrand, x2) == ArcsinRule(
+        integrand, x2)
+
+    assert manualintegrate(integrand, x2) == asin(x2)
