@@ -31,7 +31,7 @@ def _printable_function_arg(value):
         Basic, FunctionClass, str, bytes, int, range))
 
 
-class ReprPrinter(Printer):
+class ReprPrinter(Printer[str]):
     printmethod = "_sympyrepr"
 
     _default_settings: dict[str, Any] = {
@@ -45,7 +45,7 @@ class ReprPrinter(Printer):
         """
         return sep.join([self.doprint(item) for item in args])
 
-    def emptyPrinter(self, expr):
+    def emptyPrinter(self, expr) -> str:
         """
         The fallback printer.
         """
