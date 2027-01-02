@@ -44,7 +44,7 @@ LaplaceTransform(sin(t), t, s)
 1/(s**2 + 1)
 ```
 
-If the intention is to calculate a transform, it is better to use the funtions `laplace_transform` and `inverse_laplace_transform`:
+If the intention is to calculate a transform, it is better to use the functions `laplace_transform` and `inverse_laplace_transform`:
 
 ```py
 >>> from sympy import laplace_transform, sin, symbols
@@ -54,7 +54,7 @@ If the intention is to calculate a transform, it is better to use the funtions `
 (1/(s**2 + 1), 0, True)
 ```
 
-This also returns the convergence plane and possible additional conditions. Calling `laplace_transform` with the additional argument `noconds=True` will return `1/(s**2+1)`, while using the method `.doit(noconds=False)` further above will return `(1/(s**2+1), 0, True)`.  (The inverse Laplace transform does not output conditions by defult.)
+This also returns the convergence plane and possible additional conditions. Calling `laplace_transform` with the additional argument `noconds=True` will return `1/(s**2+1)`, while using the method `.doit(noconds=False)` further above will return `(1/(s**2+1), 0, True)`.  (The inverse Laplace transform does not output conditions by default.)
 
 The actual work is done for both object and function by the functions `_laplace_transform` and `_inverse_laplace_transform`.
 
@@ -97,7 +97,7 @@ It is very advisable, when reading the texts below, to look at several such exam
 
 ## Implementation of the Laplace Transform
 
-The front-end function `laplace_transform` is able to do a Laplace transform of a matrix by doing element-wise Laplace transforms and collecting all conditions. For a non-matrix element, it simply hands the arguments to the `LaplaceTransform` object and executes `.doit(noconds=False, simplify=_simplify)`, which we will describe below. Then it returns either only the transformed function, or also the conditions, depending on its own setting of the parameter `noconds`. This was a conscious design decision: it is much easier (and not computationally costly) to write all functions such that they always return conditions than to propagate `noconds` throught the recursion.
+The front-end function `laplace_transform` is able to do a Laplace transform of a matrix by doing element-wise Laplace transforms and collecting all conditions. For a non-matrix element, it simply hands the arguments to the `LaplaceTransform` object and executes `.doit(noconds=False, simplify=_simplify)`, which we will describe below. Then it returns either only the transformed function, or also the conditions, depending on its own setting of the parameter `noconds`. This was a conscious design decision: it is much easier (and not computationally costly) to write all functions such that they always return conditions than to propagate `noconds` through the recursion.
 
 The object `LaplaceTransform` uses the method `doit()` to run `_laplace_transform`, giving it the function, both variables, and only one key, `simplify`. It decides by itself, basing on its own setting of `noconds`, whether it should return conditions or not.
 
@@ -197,7 +197,7 @@ If all of the above fail, `_laplace_expand` by using, in this order,
 - `expand_mul(f)`,
 - `expand(f)`,
 - `expand(expand_trig(f))`.
-If any of these return an `Add` object (i.e., a sum), it calls `_laplace_transform` recursively. If `expand(f)` canges the input (this is one of the design decisions that prevents infinite recursion), it also calls `_laplace_transform` recursively.
+If any of these return an `Add` object (i.e., a sum), it calls `_laplace_transform` recursively. If `expand(f)` changes the input (this is one of the design decisions that prevents infinite recursion), it also calls `_laplace_transform` recursively.
 
 ### Calculate an integral: `_laplace_transform_integration`
 
