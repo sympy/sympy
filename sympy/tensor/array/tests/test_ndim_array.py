@@ -1,4 +1,5 @@
 from __future__ import annotations
+from sympy.combinatorics.permutations import Permutation
 from sympy.testing.pytest import raises
 from sympy.functions.elementary.trigonometric import sin, cos
 from sympy.matrices.dense import Matrix
@@ -22,6 +23,25 @@ array_types = [
     MutableDenseNDimArray,
     MutableSparseNDimArray
 ]
+
+
+def test_permutation_elements():
+    p = Permutation(0, 1)
+    q = Permutation(0, 1, 2)
+    for array_type in array_types:
+        scalar = array_type(p)
+        assert scalar.shape == ()
+        assert scalar[()] == p
+        row = array_type([[p, q]])
+        assert row.shape == (1, 2)
+        assert row[0, 0] == p
+        assert row[0, 1] == q
+        assert row == array_type([p, q], (1, 2))
+
+    for array_type in mutable_array_types:
+        values = array_type([0])
+        values[0] = p
+        assert values[0] == p
 
 
 def test_array_negative_indices():

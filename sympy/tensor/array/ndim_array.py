@@ -1,5 +1,5 @@
 from __future__ import annotations
-from sympy.core.basic import Basic
+from sympy.core.basic import Atom, Basic
 from sympy.core.containers import (Dict, Tuple)
 from sympy.core.expr import Expr
 from sympy.core.kind import Kind, NumberKind, UndefinedKind
@@ -193,13 +193,13 @@ class NDimArray(Printable):
 
     def _setter_iterable_check(self, value):
         from sympy.matrices.matrixbase import MatrixBase
-        if isinstance(value, (Iterable, MatrixBase, NDimArray)):
+        if not isinstance(value, Atom) and isinstance(value, (Iterable, MatrixBase, NDimArray)):
             raise NotImplementedError
 
     @classmethod
     def _scan_iterable_shape(cls, iterable):
         def f(pointer):
-            if not isinstance(pointer, Iterable):
+            if isinstance(pointer, Atom) or not isinstance(pointer, Iterable):
                 return [pointer], ()
 
             if len(pointer) == 0:
