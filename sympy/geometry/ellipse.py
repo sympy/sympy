@@ -13,7 +13,7 @@ from sympy.core import S, pi, sympify
 from sympy.core.evalf import N
 from sympy.core.parameters import global_parameters
 from sympy.core.logic import fuzzy_bool
-from sympy.core.numbers import Rational, oo
+from sympy.core.numbers import Rational, oo, Float
 from sympy.core.sorting import ordered
 from sympy.core.symbol import Dummy, uniquely_named_symbol, _symbol
 from sympy.external.mpmath import prec_to_dps
@@ -27,7 +27,7 @@ from .entity import GeometryEntity, GeometrySet
 from .exceptions import GeometryError
 from .line import Line, Segment, Ray2D, Segment2D, Line2D, LinearEntity3D
 from .point import Point, Point2D, Point3D
-from .util import idiff, find
+from .util import idiff, find, _roundtrip_rational
 from sympy.polys import DomainError, Poly, PolynomialError
 from sympy.polys.polyutils import _not_a_coeff, _nsort
 from sympy.solvers import solve
@@ -110,8 +110,13 @@ class Ellipse(GeometrySet):
 
     def __contains__(self, o):
         if isinstance(o, Point):
+            if any(not c.is_zero for c in o.args[2:]):
+                return False
+            if self.has(Float) or o.has(Float):
+                exact = {f: _roundtrip_rational(f) for f in self.atoms(Float) | o.atoms(Float)}
+                return o.xreplace(exact) in self.xreplace(exact)
             res = self.equation(x, y).subs({x: o.x, y: o.y})
-            return trigsimp(simplify(res)) is S.Zero
+            return trigsimp(simplify(res)).is_zero is True
         elif isinstance(o, Ellipse):
             return self == o
         return False
@@ -145,14 +150,14 @@ class Ellipse(GeometrySet):
 
         if eccentricity is not None:
             eccentricity = sympify(eccentricity)
-            if eccentricity.is_negative:
+            if eccentricity.is_real is False or eccentricity.is_negative:
                 raise GeometryError("Eccentricity of ellipse/circle should lie between [0, 1)")
             elif hradius is None:
                 hradius = vradius / sqrt(1 - eccentricity**2)
             elif vradius is None:
                 vradius = hradius * sqrt(1 - eccentricity**2)
 
-        if hradius == vradius:
+        if hradius == vradius or (hradius - vradius).is_zero:
             return Circle(center, hradius, **kwargs)
 
         if S.Zero in (hradius, vradius):
@@ -283,7 +288,7 @@ class Ellipse(GeometrySet):
 
         """
 
-        h, v = self.hradius, self.vradius
+        h, v = abs(self.hradius), abs(self.vradius)
         return (self.center.x - h, self.center.y - v, self.center.x + h, self.center.y + v)
 
     @property
@@ -431,7 +436,7 @@ class Ellipse(GeometrySet):
             h1, h2 = [f.distance(p) for f in self.foci]
             test = 2*self.major - (h1 + h2)
         else:
-            test = self.radius - self.center.distance(p)
+            test = self.major - self.center.distance(p)
 
         return fuzzy_bool(test.is_positive)
 
@@ -574,7 +579,7 @@ class Ellipse(GeometrySet):
 
         """
         c = self.center
-        hr, vr = self.hradius, self.vradius
+        hr, vr = self._axis_lengths
         if hr == vr:
             return (c, c)
 
@@ -693,6 +698,7 @@ class Ellipse(GeometrySet):
         >>> e.intersection(Ellipse(Point(-1, 0), 3, 4))
         [Point2D(-17/5, -12/5), Point2D(-17/5, 12/5), Point2D(7/5, -12/5), Point2D(7/5, 12/5)]
         """
+        from .parabola import Parabola
         # TODO: Replace solve with nonlinsolve, when nonlinsolve will be able to solve in real domain
 
         if isinstance(o, Point):
@@ -702,17 +708,25 @@ class Ellipse(GeometrySet):
                 return []
 
         elif isinstance(o, (Segment2D, Ray2D)):
+            # A chord already supplies both roots, including their exact
+            # representation at shared polygon vertices.
+            if o.p1 in self and o.p2 in self:
+                return list(ordered(o.points))
             ellipse_equation = self.equation(x, y)
             result = solve([ellipse_equation, Line(
                 o.points[0], o.points[1]).equation(x, y)], [x, y],
                 set=True)[1]
             return list(ordered([Point(i) for i in result if i in o]))
 
-        elif isinstance(o, Polygon):
+        elif isinstance(o, (Polygon, Parabola)):
             return o.intersection(self)
 
         elif isinstance(o, (Ellipse, Line2D)):
             if o == self:
+                return self
+            if isinstance(o, Ellipse) and self.center == o.center and (
+                    self.hradius**2 - o.hradius**2).is_zero and (
+                    self.vradius**2 - o.vradius**2).is_zero:
                 return self
             else:
                 ellipse_equation = self.equation(x, y)
@@ -772,13 +786,10 @@ class Ellipse(GeometrySet):
             else:
                 return False
         elif isinstance(o, Line2D):
-            hit = self.intersection(o)
-            if not hit:
-                return False
-            if len(hit) == 1:
-                return True
-            # might return None if it can't decide
-            return hit[0].equals(hit[1])
+            # The support of the ellipse in the direction normal to the line.
+            a, b, c = o.coefficients
+            d = a*self.center.x + b*self.center.y + c
+            return simplify(d**2 - (a*self.hradius)**2 - (b*self.vradius)**2).is_zero
         elif isinstance(o, (Segment2D, Ray2D)):
             intersect = self.intersection(o)
             if len(intersect) == 1:
@@ -791,6 +802,15 @@ class Ellipse(GeometrySet):
             raise TypeError('Entity must be two dimensional, not three dimensional')
         else:
             raise TypeError('Is_tangent not handled for %s' % func_name(o))
+
+    @property
+    def _axis_lengths(self):
+        # Orientation has no effect on the lengths of the axes.
+        if isinstance(self, Circle):
+            r = self.radius
+            r = -r if r.is_negative else r
+            return r, r
+        return tuple(-r if r.is_negative else r for r in (self.hradius, self.vradius))
 
     @property
     def major(self):
@@ -828,8 +848,8 @@ class Ellipse(GeometrySet):
         m + 1
 
         """
-        ab = self.args[1:3]
-        if len(ab) == 1:
+        ab = self._axis_lengths
+        if isinstance(self, Circle):
             return ab[0]
         a, b = ab
         o = b - a < 0
@@ -875,8 +895,8 @@ class Ellipse(GeometrySet):
         m
 
         """
-        ab = self.args[1:3]
-        if len(ab) == 1:
+        ab = self._axis_lengths
+        if isinstance(self, Circle):
             return ab[0]
         a, b = ab
         o = a - b < 0
@@ -897,7 +917,7 @@ class Ellipse(GeometrySet):
         Returns
         =======
 
-        normal_lines : list with 1, 2 or 4 Lines
+        normal_lines : list of up to four lines
 
         Examples
         ========
@@ -905,7 +925,9 @@ class Ellipse(GeometrySet):
         >>> from sympy import Point, Ellipse
         >>> e = Ellipse((0, 0), 2, 3)
         >>> c = e.center
-        >>> e.normal_lines(c + Point(1, 0))
+        >>> len(e.normal_lines(c + Point(1, 0)))
+        3
+        >>> e.normal_lines(c + Point(3, 0))
         [Line2D(Point2D(0, 0), Point2D(1, 0))]
         >>> e.normal_lines(c)
         [Line2D(Point2D(0, 0), Point2D(0, 1)), Line2D(Point2D(0, 0), Point2D(1, 0))]
@@ -924,19 +946,29 @@ class Ellipse(GeometrySet):
         """
         p = Point(p, dim=2)
 
-        # XXX change True to something like self.angle == 0 if the arbitrarily
-        # rotated ellipse is introduced.
-        # https://github.com/sympy/sympy/issues/2815)
-        if True:
-            rv = []
-            if p.x == self.center.x:
-                rv.append(Line(self.center, slope=oo))
-            if p.y == self.center.y:
-                rv.append(Line(self.center, slope=0))
-            if rv:
-                # at these special orientations of p either 1 or 2 normals
-                # exist and we are done
+        dx, dy = p - self.center
+        if dx.is_zero or dy.is_zero:
+            if dx.is_zero and dy.is_zero:
+                return [Line(self.center, slope=oo), Line(self.center, slope=0)]
+            vertical = dx.is_zero
+            rv = [Line(self.center, slope=oo if vertical else 0)]
+            a, b = self.hradius, self.vradius
+            d = dx
+            if vertical:
+                a, b, d = b, a, dy
+            # Besides the axial normal, an off-axis foot (u, v) has
+            # d = u*(1 - b**2/a**2) in coordinates along the given axis.
+            delta = a**2 - b**2
+            if delta.is_zero:
                 return rv
+            u = d*a**2/delta
+            v2 = b**2*(1 - u**2/a**2)
+            if v2.is_positive:
+                for v in (sqrt(v2), -sqrt(v2)):
+                    foot = self.center + Point(v, u) if vertical else self.center + Point(u, v)
+                    normal = Line(p, foot)
+                    rv.append(normal.n(prec) if prec is not None else normal)
+            return rv
 
         # find the 4 normal points and construct lines through them with
         # the corresponding slope
@@ -1158,7 +1190,7 @@ class Ellipse(GeometrySet):
         # simplify this now or else the Float will turn s into a Float
         r = Rational(rng.random())
         c = 2*r - 1
-        s = sqrt(1 - c**2)
+        s = rng.choice((-1, 1))*sqrt(1 - c**2)
         return Point(x.subs(cos(t), c), y.subs(sin(t), s))
 
     def reflect(self, line):
@@ -1488,9 +1520,10 @@ class Ellipse(GeometrySet):
         x_c, y_c = self.center
         if point is None:
             # taking x and y as maximum distances from centroid
-            x_min, y_min, x_max, y_max = self.bounds
-            y = max(y_c - y_min, y_max - y_c)
-            x = max(x_c - x_min, x_max - x_c)
+            if isinstance(self, Circle):
+                modulus = S.Pi*self.major**3/4
+                return modulus, modulus
+            x, y = self.hradius, self.vradius
         else:
             # taking x and y as distances of the given point from the center
             point = Point2D(point)
@@ -1644,7 +1677,7 @@ class Circle(Ellipse):
         12*pi
 
         """
-        return 2 * S.Pi * self.radius
+        return 2 * S.Pi * self.major
 
     def equation(self, x='x', y='y'):
         """The equation of the circle.

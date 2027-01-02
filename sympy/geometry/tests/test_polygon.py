@@ -35,8 +35,8 @@ def test_polygon():
     t = Triangle(a, b, c)
     assert Polygon(Point(0, 0)) == Point(0, 0)
     assert Polygon(a, Point(1, 0), b, c) == t
-    assert Polygon(Point(1, 0), b, c, a) == t
-    assert Polygon(b, c, a, Point(1, 0)) == t
+    assert Polygon(Point(1, 0), b, c, a).equals(t)
+    assert Polygon(b, c, a, Point(1, 0)).equals(t)
     # 2 "remove folded" tests
     assert Polygon(a, Point(3, 0), b, c) == t
     assert Polygon(a, b, Point(3, -1), b, c) == t
@@ -44,8 +44,8 @@ def test_polygon():
     assert Polygon(Point(-4, 15), Point(-11, 15), Point(-15, 15),
         Point(-15, 33/5), Point(-15, -87/10), Point(-15, -15),
         Point(-42/5, -15), Point(-2, -15), Point(7, -15), Point(15, -15),
-        Point(15, -3), Point(15, 10), Point(15, 15)) == \
-        Polygon(Point(-15, -15), Point(15, -15), Point(15, 15), Point(-15, 15))
+        Point(15, -3), Point(15, 10), Point(15, 15)).equals(
+        Polygon(Point(-15, -15), Point(15, -15), Point(15, 15), Point(-15, 15)))
 
     p1 = Polygon(
         Point(0, 0), Point(3, -1),
@@ -91,7 +91,7 @@ def test_polygon():
     #
     # General polygon
     #
-    assert p1 == p2
+    assert p1 != p2 and p1.equals(p2)
     assert len(p1.args) == 6
     assert len(p1.sides) == 6
     assert p1.perimeter == 5 + 2*sqrt(10) + sqrt(29) + sqrt(8)
@@ -119,10 +119,9 @@ def test_polygon():
     assert Triangle((0, 0), (1, 0), (1, 1)).distance(
         Triangle((0, 0), (0, 1), (1, 1))) == 0
     assert hash(p5) == hash(Polygon(Point(0, 0), Point(4, 4), Point(0, 4)))
-    assert hash(p1) == hash(p2)
-    assert hash(p7) == hash(p8)
-    assert hash(p3) != hash(p9)
-    assert p5 == Polygon(Point(4, 4), Point(0, 4), Point(0, 0))
+    assert p7 != p8 and p7.equals(p8)
+    assert p3 != p9 and not p3.equals(p9)
+    assert p5.equals(Polygon(Point(4, 4), Point(0, 4), Point(0, 0)))
     assert Polygon(Point(4, 4), Point(0, 4), Point(0, 0)) in p5
     assert p5 != Point(0, 4)
     assert Point(0, 1) in p5
@@ -293,7 +292,7 @@ def test_polygon():
     assert m[p1] == Segment(p1, Point(Rational(5, 2), Rational(5, 2)))
     assert t3.medians[p1] == Segment(p1, Point(x1/2, x1/2))
     assert intersection(m[p1], m[p2], m[p3]) == [t1.centroid]
-    assert t1.medial == Triangle(Point(2.5, 0), Point(0, 2.5), Point(2.5, 2.5))
+    assert t1.medial == Triangle(Point(2.5, 0), Point(2.5, 2.5), Point(0, 2.5))
 
     # Nine-point circle
     assert t1.nine_point_circle == Circle(Point(2.5, 0),
@@ -404,6 +403,12 @@ def test_triangle_kwargs():
     assert Triangle(sas=(1, 45, 2)) == \
         Triangle(Point(0, 0), Point(2, 0), Point(sqrt(2)/2, sqrt(2)/2))
     assert Triangle(sss=(1, 2, 5)) is None
+    assert Triangle(sss=(3, -4, 5)) is None
+    assert Triangle(asa=(60, 1, 120)) is None
+    assert Triangle(asa=(120, 1, 100)) is None
+    assert Triangle(sas=(3, 0, 5)) is None
+    a, b, c = symbols('a b c', positive=True)
+    assert Triangle(sss=(a, b, c)).vertices[2].x == (a**2 - b**2 + c**2)/(2*a)
     assert deg(rad(180)) == 180
 
 
@@ -802,3 +807,106 @@ def test_polygon_as_curve():
 def test_centroid_zero_area():
     p = Polygon((0, 2), (2, 2), (0, 0), (2, 0))
     raises(GeometryError, lambda: p.centroid)
+
+
+def test_polygon_degenerate_path():
+    path = [(0, 0), (4, 0), (4, 4), (0, 4), (2, 2), (0, 4)]
+    for i in range(len(path)):
+        assert Polygon(*rotate_left(path, i)).area == 16
+    assert Polygon((0, 0), (3, 0), (1, 0), (2, 0)) == Segment((0, 0), (3, 0))
+    assert Polygon((0, 0), (1, 0), (0, 0), (1, 0)) == Segment((0, 0), (1, 0))
+
+
+def test_convexity_crossings():
+    # The star and the repeated triangle turn consistently but wind twice.
+    star = [(0, 3), (2, -3), (-3, 1), (3, 1), (-2, -3)]
+    twice = [(0, 0), (2, 0), (0, 2)]*2
+    bowtie = [(0, 0), (0, 2), (1, 1), (2, 1)]
+    for path in (star, twice, bowtie):
+        assert not Polygon(*path).is_convex()
+        assert not Polygon(*reversed(path)).is_convex()
+
+
+def test_disjoint_polygon_distance():
+    a = Triangle((2, 2), (3, 1), (1, 1))
+    b = Triangle((2, 7), (5, 6), (4, 8))
+    assert a.distance(b) == b.distance(a) == 3*sqrt(10)/2
+    c = Triangle((2, 1), (3, 1), (3, 2))
+    d = Triangle((5, 4), (4, 6), (2, 4))
+    assert c.distance(d) == d.distance(c) == 2
+
+    # The two supporting edges are parallel and overlap only in projection.
+    p = Polygon((0, 0), (0, 1), (3, 1), (3, 0))
+    q = Polygon((2, 3), (5, 3), (5, 4), (2, 4))
+    assert p.distance(q) == q.distance(p) == 2
+
+
+
+def test_polygon_orientation_and_moments():
+    p = Polygon((0, 0), (1, 1), (2, 0), (2, 3), (0, 3))
+    q = Polygon(*reversed(p.vertices))
+    assert p.bisectors() == q.bisectors()
+    r = RegularPolygon((0, 0), 1, 4)
+    assert all(r.center in ray for ray in r.bisectors().values())
+    assert r.encloses_point(Point(Symbol('q'), 0)) is None
+    square = Polygon((0, 0), (4, 0), (4, 4), (0, 4))
+    assert square.first_moment_of_area(Point(4, 2)) == (8, 0)
+    assert square.first_moment_of_area(Point(0, 0)) == (0, 0)
+    assert square.section_modulus((1, 1)) == square.section_modulus(Point(1, 1))
+
+
+def test_triangle_equal_lengths():
+    t = Triangle((0, 0), (4, 0), (2, sqrt(5) + 1))
+    assert t.is_isosceles() and not t.is_scalene()
+    assert not t.is_similar(Polygon((0, 0), (1, 0), (1, 1), (0, 1)))
+    t = Triangle((0, 0), (1, 1), ((1 - sqrt(3))/2, (1 + sqrt(3))/2))
+    assert t.is_equilateral() and t.is_isosceles() and not t.is_scalene()
+
+
+def test_regular_polygon_orientation():
+    p = RegularPolygon((0, 0), 1, 4)
+    line = Line((1, 1), (2, 5))
+    assert p.reflect(line).reflect(line) == p
+    p = RegularPolygon((0, 0), -1, 4)
+    assert p.length == sqrt(2)
+    assert p.inradius == sqrt(2)/2
+    assert p.circumcircle == Circle((0, 0), 1)
+    p.spin(pi/2)
+    assert p.rotation == 0
+    hash(p)
+    p.spin(pi/7)
+    assert hash(p) == hash(RegularPolygon((0, 0), -1, 4, pi/7))
+    p = RegularPolygon((0, 0), 1, 3, pi/4)
+    assert set(p.intersection(Circle((0, 0), 1))) == set(p.vertices)
+
+
+def test_polygon_equality():
+    a = Symbol('a', positive=True)
+    p = Triangle((0, 0), (a, 0), (0, 1))
+    q = Polygon(*reversed(p.vertices))
+    r = Polygon(*rotate_left(p.vertices, 1))
+    assert len({p, q, r}) == 3
+    assert p.equals(q) and q.equals(p) and p.equals(r)
+    assert p.area == -q.area == r.area
+    # Cached substitutions must preserve the orientation and starting vertex.
+    assert p.subs(a, 2).area == 1
+    assert q.subs(a, 2).area == -1
+    assert r.subs(a, 2).vertices[0] == Point(2, 0)
+    assert not p.equals(Point(0, 0))
+
+    p = Triangle((0, 0), ((a + 1)**2, 0), (0, 1))
+    q = Triangle((0, 0), (a**2 + 2*a + 1, 0), (0, 1))
+    assert p != q and p.equals(q)
+
+    p = RegularPolygon((0, 0), 1, 4)
+    q = RegularPolygon((0, 0), -1, 4)
+    r = Polygon(*p.vertices)
+    assert len({p, q, r}) == 3
+    assert p.equals(q) and q.equals(p)
+    assert p.equals(r) and r.equals(p)
+    assert q.equals(r) and r.equals(q)
+    assert not p.equals(p.rotate(pi/4))
+    assert p != p.rotate(pi/4)
+    n = Symbol('n', positive=True, integer=True)
+    assert RegularPolygon((0, 0), 1, n).equals(
+        RegularPolygon((0, 0), -1, n, 2*pi/n))

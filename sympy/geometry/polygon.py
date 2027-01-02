@@ -6,7 +6,7 @@ from sympy.core.symbol import _symbol, Dummy, Symbol
 from sympy.external.mpmath import prec_to_dps
 from sympy.functions.elementary.complexes import sign
 from sympy.functions.elementary.piecewise import Piecewise
-from sympy.functions.elementary.trigonometric import cos, sin, tan
+from sympy.functions.elementary.trigonometric import atan2, cos, sin, tan
 from .curve import Curve
 from .ellipse import Circle
 from .entity import GeometryEntity, GeometrySet
@@ -17,7 +17,7 @@ from sympy.logic import And
 from sympy.matrices import Matrix
 from sympy.simplify.simplify import simplify
 from sympy.solvers.solvers import solve
-from sympy.utilities.iterables import has_dups, has_variety, uniq, rotate_left, least_rotation
+from sympy.utilities.iterables import uniq, rotate_left, least_rotation
 from sympy.utilities.misc import as_int, func_name, Undecidable
 
 
@@ -139,16 +139,23 @@ class Polygon(GeometrySet):
         if len(nodup) > 1 and nodup[-1] == nodup[0]:
             nodup.pop()  # last point was same as first
 
-        # remove collinear points
-        i = -3
-        while i < len(nodup) - 3 and len(nodup) > 2:
-            a, b, c = nodup[i], nodup[i + 1], nodup[i + 2]
+        # Keep indices nonnegative when deleting a vertex. Removing a
+        # backtrack a, b, a also makes the two copies of a consecutive.
+        i = 0
+        while len(nodup) > 2 and i < len(nodup):
+            a, b, c = nodup[i - 1], nodup[i], nodup[(i + 1) % len(nodup)]
             if Point.is_collinear(a, b, c):
-                nodup.pop(i + 1)
+                nodup.pop(i)
                 if a == c:
-                    nodup.pop(i)
+                    nodup.pop(i % len(nodup))
+                i = max(0, i - 1)
             else:
                 i += 1
+
+        if len(nodup) <= 2 and len(vertices) > 2 and Point.is_collinear(*vertices):
+            # A degenerate polygon spans the extreme points on its line.
+            if all(p.is_number for v in vertices for p in v):
+                return Segment(min(vertices, key=tuple), max(vertices, key=tuple))
 
         vertices = list(nodup)
 
@@ -523,12 +530,14 @@ class Polygon(GeometrySet):
         h_poly = self.cut_section(h_line)
         v_poly = self.cut_section(v_line)
 
-        poly_1 = h_poly[0] if h_poly[0].area <= h_poly[1].area else h_poly[1]
-        poly_2 = v_poly[0] if v_poly[0].area <= v_poly[1].area else v_poly[1]
+        def moment(parts, axis, center):
+            if None in parts:
+                return S.Zero
+            poly = min(parts, key=lambda p: abs(p.area))
+            return (poly.centroid[axis] - center)*poly.area
 
-        Q_x = (poly_1.centroid.y - yc)*poly_1.area
-        Q_y = (poly_2.centroid.x - xc)*poly_2.area
-
+        Q_x = moment(h_poly, 1, yc)
+        Q_y = moment(v_poly, 0, xc)
         return Q_x, Q_y
 
 
@@ -613,6 +622,7 @@ class Polygon(GeometrySet):
             x = max(x_c - x_min, x_max - x_c)
         else:
             # taking x and y as distances of the given point from the centroid
+            point = Point(point, dim=2)
             y = point.y - y_c
             x = point.x - x_c
 
@@ -695,23 +705,20 @@ class Polygon(GeometrySet):
         True
 
         """
-        # Determine orientation of points
-        args = self.vertices
-        cw = self._is_clockwise(args[-2], args[-1], args[0])
-        for i in range(1, len(args)):
-            if cw ^ self._is_clockwise(args[i - 2], args[i - 1], args[i]):
+        # Start with a counterclockwise triangle. Adding a vertex replaces
+        # the closing edge, so only three corners change. The new vertex
+        # must lie outside that edge and both endpoints must stay convex.
+        cw = self._is_clockwise
+        v = self.vertices
+        if cw(*v[:3]):
+            v = v[::-1]
+            if cw(*v[:3]):
                 return False
-        # check for intersecting sides
-        sides = self.sides
-        for i, si in enumerate(sides):
-            pts = si.args
-            # exclude the sides connected to si
-            for j in range(1 if i == len(sides) - 1 else 0, i - 1):
-                sj = sides[j]
-                if sj.p1 not in pts and sj.p2 not in pts:
-                    hit = si.intersection(sj)
-                    if hit:
-                        return False
+        for i in range(3, len(v)):
+            if (cw(v[i - 2], v[i - 1], v[i]) or
+                    cw(v[i - 1], v[i], v[0]) or
+                    cw(v[i], v[0], v[1])):
+                return False
         return True
 
     def encloses_point(self, p):
@@ -1169,170 +1176,67 @@ class Polygon(GeometrySet):
         >>> square._do_poly_distance(triangle)
         sqrt(2)/2
 
-        Description of method used
-        ==========================
-
-        Method:
-        [1] https://web.archive.org/web/20150509035744/http://cgm.cs.mcgill.ca/~orm/mind2p.html
-        Uses rotating calipers:
-        [2] https://en.wikipedia.org/wiki/Rotating_calipers
-        and antipodal points:
-        [3] https://en.wikipedia.org/wiki/Antipodal_point
+        Rotating calipers visit each polygon's edges in order and
+        track the supporting vertex of the other polygon. Both
+        polygons are traversed counterclockwise.
         """
-        e1 = self
+        def ccw(poly):
+            v = poly.vertices
+            return v[::-1] if self._is_clockwise(*v[:3]) else v
 
-        xmin1, ymin1, xmax1, ymax1 = e1.bounds
-        xmin2, ymin2, xmax2, ymax2 = e2.bounds
-        if xmin1 <= xmax2 and xmin2 <= xmax1 and ymin1 <= ymax2 and ymin2 <= ymax1:
-            sides1, sides2 = e1.sides, e2.sides
-            if any(a.intersection(b) for a in sides1 for b in sides2):
-                return S.Zero
-            # For disjoint edges, a closest pair includes a vertex.
-            return min(min(e1.distance(v) for v in e2.vertices),
-                       min(e2.distance(v) for v in e1.vertices))
+        def supports(a, b, extreme):
+            # Signed area is proportional to distance from the directed
+            # edge, positive on the inside. As the edge turns, its
+            # supporting vertex advances at most once around b.
+            n = len(b)
+            for i, q in enumerate(a):
+                p = a[i - 1]
+                dx, dy = q.x - p.x, q.y - p.y
 
-        '''
-        Find the upper rightmost vertex of e1 and the lowest leftmost vertex of e2
-        '''
-        e1_ymax = Point(0, -oo)
-        e2_ymin = Point(0, oo)
+                def area(j):
+                    v = b[j % n]
+                    return dx*(v.y - p.y) - dy*(v.x - p.x)
 
-        for vertex in e1.vertices:
-            if vertex.y > e1_ymax.y or (vertex.y == e1_ymax.y and vertex.x > e1_ymax.x):
-                e1_ymax = vertex
-        for vertex in e2.vertices:
-            if vertex.y < e2_ymin.y or (vertex.y == e2_ymin.y and vertex.x < e2_ymin.x):
-                e2_ymin = vertex
-        min_dist = Point.distance(e1_ymax, e2_ymin)
+                if i == 0:
+                    j = extreme(range(n), key=area)
+                value = area(j)
+                while True:
+                    following = area(j + 1)
+                    if extreme(value, following) == value:
+                        break
+                    j += 1
+                    value = following
+                yield p, q, b[j % n], value
+                # Parallel edges have two supporting vertices.
+                if following == value:
+                    j += 1
+                    yield p, q, b[j % n], value
+                elif i == 0 and area(j - 1) == value:
+                    yield p, q, b[j - 1], value
 
-        '''
-        Produce a dictionary with vertices of e1 as the keys and, for each vertex, the points
-        to which the vertex is connected as its value. The same is then done for e2.
-        '''
-        e1_connections = {}
-        e2_connections = {}
+        a, b = ccw(self), ccw(e2)
+        distance = oo
+        separated = False
+        for first, second in ((a, b), (b, a)):
+            for p, q, v, value in supports(first, second, max):
+                if value < 0:
+                    separated = True
+                distance = min(distance, Segment(p, q).distance(v))
+        if separated:
+            return distance
 
-        for side in e1.sides:
-            if side.p1 in e1_connections:
-                e1_connections[side.p1].append(side.p2)
+        # With no separating edge, the boundaries intersect unless one
+        # polygon lies strictly inside every edge of the other. In that
+        # case the smallest inward clearance is the boundary distance.
+        for outer, inner in ((a, b), (b, a)):
+            clearance = oo
+            for p, q, _, value in supports(outer, inner, min):
+                if value <= 0:
+                    break
+                clearance = min(clearance, value/p.distance(q))
             else:
-                e1_connections[side.p1] = [side.p2]
-
-            if side.p2 in e1_connections:
-                e1_connections[side.p2].append(side.p1)
-            else:
-                e1_connections[side.p2] = [side.p1]
-
-        for side in e2.sides:
-            if side.p1 in e2_connections:
-                e2_connections[side.p1].append(side.p2)
-            else:
-                e2_connections[side.p1] = [side.p2]
-
-            if side.p2 in e2_connections:
-                e2_connections[side.p2].append(side.p1)
-            else:
-                e2_connections[side.p2] = [side.p1]
-
-        e1_current = e1_ymax
-        e2_current = e2_ymin
-        support_line = Line(Point(S.Zero, S.Zero), Point(S.One, S.Zero))
-
-        '''
-        Determine which point in e1 and e2 will be selected after e2_ymin and e1_ymax,
-        this information combined with the above produced dictionaries determines the
-        path that will be taken around the polygons
-        '''
-        point1 = e1_connections[e1_ymax][0]
-        point2 = e1_connections[e1_ymax][1]
-        angle1 = support_line.angle_between(Line(e1_ymax, point1))
-        angle2 = support_line.angle_between(Line(e1_ymax, point2))
-        if angle1 < angle2:
-            e1_next = point1
-        elif angle2 < angle1:
-            e1_next = point2
-        elif Point.distance(e1_ymax, point1) > Point.distance(e1_ymax, point2):
-            e1_next = point2
-        else:
-            e1_next = point1
-
-        point1 = e2_connections[e2_ymin][0]
-        point2 = e2_connections[e2_ymin][1]
-        angle1 = support_line.angle_between(Line(e2_ymin, point1))
-        angle2 = support_line.angle_between(Line(e2_ymin, point2))
-        if angle1 > angle2:
-            e2_next = point1
-        elif angle2 > angle1:
-            e2_next = point2
-        elif Point.distance(e2_ymin, point1) > Point.distance(e2_ymin, point2):
-            e2_next = point2
-        else:
-            e2_next = point1
-
-        '''
-        Loop which determines the distance between anti-podal pairs and updates the
-        minimum distance accordingly. It repeats until it reaches the starting position.
-        '''
-        while True:
-            e1_angle = support_line.angle_between(Line(e1_current, e1_next))
-            e2_angle = pi - support_line.angle_between(Line(
-                e2_current, e2_next))
-
-            if (e1_angle < e2_angle) is True:
-                support_line = Line(e1_current, e1_next)
-                e1_segment = Segment(e1_current, e1_next)
-                min_dist_current = e1_segment.distance(e2_current)
-
-                if min_dist_current.evalf() < min_dist.evalf():
-                    min_dist = min_dist_current
-
-                if e1_connections[e1_next][0] != e1_current:
-                    e1_current = e1_next
-                    e1_next = e1_connections[e1_next][0]
-                else:
-                    e1_current = e1_next
-                    e1_next = e1_connections[e1_next][1]
-            elif (e1_angle > e2_angle) is True:
-                support_line = Line(e2_next, e2_current)
-                e2_segment = Segment(e2_current, e2_next)
-                min_dist_current = e2_segment.distance(e1_current)
-
-                if min_dist_current.evalf() < min_dist.evalf():
-                    min_dist = min_dist_current
-
-                if e2_connections[e2_next][0] != e2_current:
-                    e2_current = e2_next
-                    e2_next = e2_connections[e2_next][0]
-                else:
-                    e2_current = e2_next
-                    e2_next = e2_connections[e2_next][1]
-            else:
-                support_line = Line(e1_current, e1_next)
-                e1_segment = Segment(e1_current, e1_next)
-                e2_segment = Segment(e2_current, e2_next)
-                min1 = e1_segment.distance(e2_next)
-                min2 = e2_segment.distance(e1_next)
-
-                min_dist_current = min(min1, min2)
-                if min_dist_current.evalf() < min_dist.evalf():
-                    min_dist = min_dist_current
-
-                if e1_connections[e1_next][0] != e1_current:
-                    e1_current = e1_next
-                    e1_next = e1_connections[e1_next][0]
-                else:
-                    e1_current = e1_next
-                    e1_next = e1_connections[e1_next][1]
-
-                if e2_connections[e2_next][0] != e2_current:
-                    e2_current = e2_next
-                    e2_next = e2_connections[e2_next][0]
-                else:
-                    e2_current = e2_next
-                    e2_next = e2_connections[e2_next][1]
-            if e1_current == e1_ymax and e2_current == e2_ymin:
-                break
-        return min_dist
+                return clearance
+        return S.Zero
 
     def _svg(self, scale_factor=1., fill_color="#66cc99"):
         """Returns SVG path element for the Polygon.
@@ -1353,26 +1257,52 @@ class Polygon(GeometrySet):
             'stroke-width="{0}" opacity="0.6" d="{1}" />'
             ).format(2. * scale_factor, path, fill_color)
 
-    def _hashable_content(self):
+    def equals(self, other):
+        """Return whether the polygons have the same cyclically ordered
+        vertices in either direction.
 
-        D = {}
-        def ref_list(point_list):
-            kee = {}
-            for i, p in enumerate(ordered(set(point_list))):
-                kee[p] = i
-                D[i] = p
-            return [kee[p] for p in point_list]
+        Unlike structural equality, this ignores the starting vertex and
+        orientation.
 
-        S1 = ref_list(self.args)
-        r_nor = rotate_left(S1, least_rotation(S1))
-        S2 = ref_list(list(reversed(self.args)))
-        r_rev = rotate_left(S2, least_rotation(S2))
-        if r_nor < r_rev:
-            r = r_nor
-        else:
-            r = r_rev
-        canonical_args = [ D[order] for order in r ]
-        return tuple(canonical_args)
+        Examples
+        ========
+
+        >>> from sympy import Polygon
+        >>> p = Polygon((0, 0), (2, 0), (0, 1))
+        >>> q = Polygon(*reversed(p.vertices))
+        >>> p == q
+        False
+        >>> p.equals(q)
+        True
+        >>> p.area == -q.area
+        True
+        """
+        if not isinstance(other, Polygon):
+            return False
+        if self == other:
+            return True
+        if isinstance(other, RegularPolygon):
+            return other.equals(self)
+        a, b = self.vertices, other.vertices
+        if len(a) != len(b):
+            return False
+
+        # Compare cyclic sequences of vertex indices without sorting points.
+        ranks = {p: i for i, p in enumerate(a)}
+        try:
+            v = [ranks[p] for p in b]
+        except KeyError:
+            # The coordinates may agree mathematically but not structurally.
+            return any(all(p.equals(b[(i + step*j) % len(b)])
+                           for j, p in enumerate(a))
+                       for i, q in enumerate(b) if a[0].equals(q)
+                       for step in (1, -1))
+        u = [ranks[p] for p in a]
+        u = rotate_left(u, least_rotation(u))
+        if u == rotate_left(v, least_rotation(v)):
+            return True
+        v.reverse()
+        return u == rotate_left(v, least_rotation(v))
 
     def __contains__(self, o):
         """
@@ -1414,7 +1344,7 @@ class Polygon(GeometrySet):
         """
 
         if isinstance(o, Polygon):
-            return self == o
+            return self.equals(o)
         elif isinstance(o, Segment):
             return any(o in s for s in self.sides)
         elif isinstance(o, Point):
@@ -1444,10 +1374,9 @@ class Polygon(GeometrySet):
          Point2D(2, 0): Ray2D(Point2D(2, 0), Point2D(1.1, 0.38))}
         """
         b = {}
-        pts = list(p.args)
+        pts = list(p.vertices)
         pts.append(pts[0])  # close it
-        cw = Polygon._is_clockwise(*pts[:3])
-        if cw:
+        if p.area.is_negative:
             pts = list(reversed(pts))
         for v, a in p.angles.items():
             i = pts.index(v)
@@ -1607,7 +1536,7 @@ class RegularPolygon(Polygon):
         True
 
         """
-        return self.radius*2*sin(pi/self._n)
+        return self.circumradius*2*sin(pi/self._n)
 
     @property
     def center(self):
@@ -1684,7 +1613,7 @@ class RegularPolygon(Polygon):
     @property
     def circumradius(self):
         """
-        Alias for radius.
+        The absolute value of the signed radius.
 
         Examples
         ========
@@ -1694,9 +1623,9 @@ class RegularPolygon(Polygon):
         >>> radius = Symbol('r')
         >>> rp = RegularPolygon(Point(0, 0), radius, 4)
         >>> rp.circumradius
-        r
+        Abs(r)
         """
-        return self.radius
+        return abs(self.radius)
 
     @property
     def rotation(self):
@@ -1750,10 +1679,10 @@ class RegularPolygon(Polygon):
         >>> radius = Symbol('r')
         >>> rp = RegularPolygon(Point(0, 0), radius, 4)
         >>> rp.apothem
-        sqrt(2)*r/2
+        sqrt(2)*Abs(r)/2
 
         """
-        return self.radius * cos(S.Pi/self._n)
+        return self.circumradius * cos(S.Pi/self._n)
 
     @property
     def inradius(self):
@@ -1768,7 +1697,7 @@ class RegularPolygon(Polygon):
         >>> radius = Symbol('r')
         >>> rp = RegularPolygon(Point(0, 0), radius, 4)
         >>> rp.inradius
-        sqrt(2)*r/2
+        sqrt(2)*Abs(r)/2
         """
         return self.apothem
 
@@ -1845,7 +1774,7 @@ class RegularPolygon(Polygon):
         Circle(Point2D(0, 0), 4)
 
         """
-        return Circle(self.center, self.radius)
+        return Circle(self.center, self.circumradius)
 
     @property
     def incircle(self):
@@ -1943,10 +1872,10 @@ class RegularPolygon(Polygon):
         """
 
         c = self.center
-        d = Segment(c, p).length
-        if d >= abs(self.radius):
+        d = c.distance(p)
+        if (d >= abs(self.radius)) is S.true:
             return False
-        elif d < abs(self.inradius):
+        elif (d < abs(self.inradius)) is S.true:
             return True
         else:
             # now enumerate the RegularPolygon like a general polygon.
@@ -1972,7 +1901,8 @@ class RegularPolygon(Polygon):
         rotate : Creates a copy of the RegularPolygon rotated about a Point
 
         """
-        self._rot += angle
+        self._rot = self.func(self.center, self.radius, self._n, self._rot + angle).rotation
+        self._mhash = None
 
     def rotate(self, angle, pt=None):
         """Override GeometryEntity.rotate to first rotate the RegularPolygon
@@ -2041,19 +1971,14 @@ class RegularPolygon(Polygon):
 
         """
         c, r, n, rot = self.args
-        v = self.vertices[0]
-        d = v - c
-        cc = c.reflect(line)
-        vv = v.reflect(line)
-        dd = vv - cc
-        # calculate rotation about the new center
-        # which will align the vertices
-        l1 = Ray((0, 0), dd)
-        l2 = Ray((0, 0), d)
-        ang = l1.closing_angle(l2)
-        rot += ang
-        # change sign of radius as point traversal is reversed
-        return self.func(cc, -r, n, rot)
+        # Reflection in a line at angle a sends the direction t to
+        # 2*a - t. Reduce the reflected reference direction first so
+        # that a second reflection in the same line cancels exactly.
+        dx, dy = line.direction
+        angle = atan2(2*dx*dy, dx**2 - dy**2)
+        if angle.is_number:
+            angle %= 2*pi/n
+        return self.func(c.reflect(line), -r, n, angle - rot)
 
     @property
     def vertices(self):
@@ -2097,15 +2022,25 @@ class RegularPolygon(Polygon):
                 c.y + abs_r*cos(k*v)*sin_rot + r*sin(k*v)*cos_rot,
             ) for k in range(self._n)]
 
-    def __eq__(self, o):
-        if not isinstance(o, Polygon):
-            return False
-        elif not isinstance(o, RegularPolygon):
-            return Polygon.__eq__(o, self)
-        return self.args == o.args
+    def _hashable_content(self):
+        return self.args
 
-    def __hash__(self):
-        return super().__hash__()
+    def equals(self, other):
+        """Return whether the polygons have the same boundary, ignoring
+        the starting vertex and orientation.
+        """
+        if isinstance(other, RegularPolygon):
+            if self == other:
+                return True
+            c, r, n, rot = self.args
+            d, s, m, angle = other.args
+            return (c.equals(d) and abs(r).equals(abs(s)) and
+                    (r.is_zero is True or
+                     (n.equals(m) and
+                      ((rot - angle)*n/(2*pi)).is_integer is True)))
+        if not isinstance(other, Polygon) or self._n != len(other.vertices):
+            return False
+        return super().equals(other)
 
 
 class Triangle(Polygon):
@@ -2273,7 +2208,7 @@ class Triangle(Polygon):
         False
 
         """
-        if not isinstance(t2, Polygon):
+        if not isinstance(t2, Polygon) or len(t2.vertices) != 3:
             return False
 
         s1_1, s1_2, s1_3 = [side.length for side in t1.sides]
@@ -2321,7 +2256,8 @@ class Triangle(Polygon):
         True
 
         """
-        return not has_variety(s.length for s in self.sides)
+        a, b, c = self.sides
+        return a.length.equals(b.length) and a.length.equals(c.length)
 
     def is_isosceles(self):
         """Are two or more of the sides the same length?
@@ -2345,7 +2281,8 @@ class Triangle(Polygon):
         True
 
         """
-        return has_dups(s.length for s in self.sides)
+        a, b, c = [side.length for side in self.sides]
+        return any(u.equals(v) for u, v in ((a, b), (b, c), (c, a)))
 
     def is_scalene(self):
         """Are all the sides of the triangle of different lengths?
@@ -2369,7 +2306,7 @@ class Triangle(Polygon):
         True
 
         """
-        return not has_dups(s.length for s in self.sides)
+        return not self.is_isosceles()
 
     def is_right(self):
         """Is the triangle right-angled.
@@ -2931,6 +2868,8 @@ def _slope(d):
 
 def _asa(d1, l, d2):
     """Return triangle having side with length l on the x-axis."""
+    if any(sympify(v).is_nonpositive for v in (l, d1, d2, 180 - d1 - d2)):
+        return None
     xy = Line((0, 0), slope=_slope(d1)).intersection(
         Line((l, 0), slope=_slope(180 - d2)))[0]
     return Triangle((0, 0), (l, 0), xy)
@@ -2938,17 +2877,20 @@ def _asa(d1, l, d2):
 
 def _sss(l1, l2, l3):
     """Return triangle having side of length l1 on the x-axis."""
-    c1 = Circle((0, 0), l3)
-    c2 = Circle((l1, 0), l2)
-    inter = [a for a in c1.intersection(c2) if a.y.is_nonnegative]
-    if not inter:
+    if any(sympify(v).is_nonpositive for v in (l1, l2, l3)):
         return None
-    pt = inter[0]
-    return Triangle((0, 0), (l1, 0), pt)
+    # Subtract the two circle equations and choose the upper vertex.
+    x = (l1**2 - l2**2 + l3**2)/(2*l1)
+    h2 = l3**2 - x**2
+    if h2.is_negative:
+        return None
+    return Triangle((0, 0), (l1, 0), (x, h2**S.Half))
 
 
 def _sas(l1, d, l2):
     """Return triangle having side with length l2 on the x-axis."""
+    if any(sympify(v).is_nonpositive for v in (l1, l2, d, 180 - d)):
+        return None
     p1 = Point(0, 0)
     p2 = Point(l2, 0)
     p3 = Point(cos(rad(d))*l1, sin(rad(d))*l1)

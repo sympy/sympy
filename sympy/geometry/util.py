@@ -16,7 +16,6 @@ from collections import deque
 from functools import cmp_to_key
 from itertools import combinations, product
 
-from sympy import nsimplify
 from .entity import GeometryEntity
 from .exceptions import GeometryError
 from .point import Point, Point3D
@@ -100,49 +99,26 @@ def are_coplanar(*e):
     False
 
     """
-    from .line import LinearEntity3D
+    from .line import LinearEntity
     from .plane import Plane
-    # XXX update tests for coverage
 
-    e = set(e)
-    # first work with a Plane if present
-    for i in list(e):
-        if isinstance(i, Plane):
-            e.remove(i)
-            return all(p.is_coplanar(i) for p in e)
+    for obj in e:
+        if isinstance(obj, Plane):
+            return all(obj.is_coplanar(other) for other in e if other is not obj)
 
-    if all(isinstance(i, Point3D) for i in e):
-        if len(e) < 3:
-            return False
-
-        # remove pts that are collinear with 2 pts
-        a, b = e.pop(), e.pop()
-        for i in list(e):
-            if Point3D.are_collinear(a, b, i):
-                e.remove(i)
-
-        if not e:
-            return False
+    points = []
+    for obj in e:
+        if isinstance(obj, Point):
+            points.append(obj)
+        elif isinstance(obj, LinearEntity):
+            points.extend(obj.points)
+        elif isinstance(obj, GeometryEntity) and obj.ambient_dimension == 2:
+            # A nondegenerate planar figure determines the xy-plane.
+            xy = Plane((0, 0, 0), (0, 0, 1))
+            return all(xy.is_coplanar(other) for other in e)
         else:
-            # define a plane
-            p = Plane(a, b, e.pop())
-            for i in e:
-                if i not in p:
-                    return False
-            return True
-    else:
-        pt3d = []
-        for i in e:
-            if isinstance(i, Point3D):
-                pt3d.append(i)
-            elif isinstance(i, LinearEntity3D):
-                pt3d.extend(i.args)
-            elif isinstance(i, GeometryEntity):  # XXX we should have a GeometryEntity3D class so we can tell the difference between 2D and 3D -- here we just want to deal with 2D objects; if new 3D objects are encountered that we didn't handle above, an error should be raised
-                # all 2D objects have some Point that defines them; so convert those points to 3D pts by making z=0
-                for p in i.args:
-                    if isinstance(p, Point):
-                        pt3d.append(Point3D(*(p.args + (0,))))
-        return are_coplanar(*pt3d)
+            raise TypeError('Expected a geometric entity')
+    return len(e) >= 2 and Point.are_coplanar(*(Point3D(p) for p in points))
 
 
 def are_similar(e1, e2):
@@ -302,17 +278,19 @@ def centroid(*args):
         return c.func(*[i.simplify() for i in c.args])
 
 
+def _roundtrip_rational(f):
+    """Use the decimal value only if it round-trips at the Float's precision."""
+    decimal = to_str(f._mpf_, prec_to_dps(f._prec))
+    if Float(decimal, precision=f._prec) == f:
+        return Rational(decimal)
+    return Rational(f)
+
+
 def _original_points(points):
     """Group distinct input points by their coordinates for distance calculations."""
     points = dict.fromkeys(points)
-    replacements = {}
-    for f in {f for p in points for f in p.atoms(Float)}:
-        # Use the decimal value only if it round-trips at this Float's precision.
-        decimal = to_str(f._mpf_, prec_to_dps(f._prec))
-        if Float(decimal, precision=f._prec) == f:
-            replacements[f] = Rational(decimal)
-        else:
-            replacements[f] = Rational(f)
+    floats = {f for p in points for f in p.atoms(Float)}
+    replacements = {f: _roundtrip_rational(f) for f in floats}
 
     originals = {}
     for p in points:
@@ -512,11 +490,15 @@ def convex_hull(*args, polygon=True):
     if any(len(x) != 2 for x in p):
         raise ValueError('Can only compute the convex hull in two dimensions')
 
-    p = list(p)
+    # Evaluate orientations on exact coordinates, retaining the input
+    # points for the hull, as in closest_points and farthest_points.
+    originals = _original_points(p)
+    p = list(originals)
     if len(p) == 1:
-        return p[0] if polygon else (p[0], None)
+        point = originals[p[0]][0]
+        return point if polygon else (point, None)
     elif len(p) == 2:
-        s = Segment(p[0], p[1])
+        s = Segment(*(originals[v][0] for v in p))
         return s if polygon else (s, None)
 
     def _orientation(p, q, r):
@@ -538,7 +520,8 @@ def convex_hull(*args, polygon=True):
             L.pop()
         U.append(p_i)
         L.append(p_i)
-    U.reverse()
+    U = [originals[v][0] for v in reversed(U)]
+    L = [originals[v][0] for v in L]
     convexHull = tuple(L + U[1:-1])
 
     if len(convexHull) == 2:
@@ -698,6 +681,8 @@ def idiff(eq, y, x, n=1):
         deq = eq.diff(x)
         b = deq.xreplace({dydx: S.Zero})
         a = (deq - b).xreplace({dydx: S.One})
+        if a.is_zero:
+            raise ValueError("The equation does not determine the requested derivative")
         yp = factor_terms(expand_mul(cancel((-b/a).subs(derivs)), deep=False))
         if i == n - 1:
             return yp.subs([(v, k) for k, v in f.items()])
@@ -779,16 +764,23 @@ def intersection(*entities, pairwise=False, **kwargs):
         d = {}
         for f in e.atoms(Float):
             prec = f._prec if prec is None else min(f._prec, prec)
-            d.setdefault(f, nsimplify(f, rational=True))
+            d[f] = _roundtrip_rational(f)
         entities[i] = e.xreplace(d)
 
     if not pairwise:
         # find the intersection common to all objects
         res = entities[0].intersection(entities[1])
+        # Coincident ellipses return the ellipse itself.
+        if isinstance(res, GeometryEntity):
+            res = [res]
         for entity in entities[2:]:
             newres = []
             for x in res:
-                newres.extend(x.intersection(entity))
+                hit = x.intersection(entity)
+                if isinstance(hit, GeometryEntity):
+                    newres.append(hit)
+                else:
+                    newres.extend(hit)
             res = newres
     else:
         # find all pairwise intersections

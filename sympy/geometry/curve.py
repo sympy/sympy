@@ -298,7 +298,10 @@ class Curve(GeometrySet):
 
         """
         integrand = sqrt(sum(diff(func, self.limits[0])**2 for func in self.functions))
-        return integrate(integrand, self.limits)
+        t, a, b = self.limits
+        if (b - a).is_negative:
+            a, b = b, a
+        return integrate(integrand, (t, a, b))
 
     @property
     def normalized(self):
@@ -364,6 +367,11 @@ class Curve(GeometrySet):
         """
         t = _symbol(parameter, self.parameter, real=True)
         return [t] + list(self.limits[1:])
+
+    def reflect(self, line):
+        """Reflect the parametric point in a line, preserving the parameter limits."""
+        point = Point(*self.functions, evaluate=False).reflect(line)
+        return self.func(point.args, self.limits)
 
     def rotate(self, angle=0, pt=None):
         """This function is used to rotate a curve along given point ``pt`` at given angle(in radian).

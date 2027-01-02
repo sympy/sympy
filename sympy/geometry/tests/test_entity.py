@@ -125,3 +125,31 @@ def test_geometry_EvalfMixin():
             Triangle((0, 0), (x, 0), (x, x)),
             ]:
         assert str(g).replace('pi', '3.1') == str(g.n(2))
+
+
+def test_geometry_transform_dimensions():
+    l = Line((0, 0), (1, 1))
+    p = Point3D(1, 2, 3)
+    assert p.reflect(l) == Point3D(2, 1, 3)
+    assert Point(1, 2).reflect(Ray(*l.points)) == Point(2, 1)
+    raises(NotImplementedError, lambda: p.rotate(pi/2))
+    raises(NotImplementedError, lambda: Point(1, 2, 3, 4).translate(2, 3))
+    plane = Plane(p, (1, 0, 0))
+    raises(NotImplementedError, lambda: plane.reflect(l))
+    raises(NotImplementedError, lambda: plane.scale(2))
+
+
+def test_concave_enclosure():
+    p = Polygon((0, 0), (6, 0), (6, 6), (4, 6), (4, 2), (2, 2), (2, 6), (0, 6))
+    assert not p.encloses(Segment((1, 4), (5, 4)))
+    assert not p.encloses(Triangle((1, 4), (5, 4), (3, 1)))
+    assert p.encloses(Segment((1, 1), (5, 1)))
+
+
+def test_parameter_domain():
+    t = Symbol('t')
+    raises(ValueError, lambda: Segment((0, 0), (1, 1)).parameter_value((2, 2), t))
+    raises(ValueError, lambda: Ray((0, 0), (1, 1)).parameter_value((-1, -1), t))
+    c = Curve((t, t**2), (t, 0, 1))
+    raises(ValueError, lambda: c.parameter_value((2, 4), t))
+    assert Curve((t**2, 0), (t, 0, 2)).parameter_value((1, 0), t) == {t: 1}

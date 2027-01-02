@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from sympy.core import S
 from sympy.core.sorting import ordered
-from sympy.core.symbol import _symbol, symbols
+from sympy.core.symbol import _symbol, Dummy
 from sympy.geometry.entity import GeometryEntity, GeometrySet
 from sympy.geometry.point import Point, Point2D
 from sympy.geometry.line import Line, Line2D, Ray2D, Segment2D, LinearEntity3D
 from sympy.geometry.ellipse import Ellipse
+from sympy.geometry.polygon import Polygon
 from sympy.functions import sign
 from sympy.simplify.simplify import simplify
 from sympy.solvers.solvers import solve
@@ -290,6 +291,27 @@ class Parabola(GeometrySet):
         """
         return self.args[0]
 
+    def scale(self, x=1, y=1, pt=None):
+        """Scale a parabola about a point by nonzero coordinate factors."""
+        if not x or not y:
+            raise ValueError("Scaling by zero does not give a parabola")
+        if x == y:
+            return super().scale(x, y, pt)
+        # A parabola with vertex V and focal vector f has the form
+        # V + 2*t*u + t**2*f, where u is f rotated a quarter turn.
+        vertex = self.vertex
+        f = self.focus - vertex
+        u = Point(-f.y, f.x).scale(x, y)
+        f = f.scale(x, y)
+        # Shift t to make the linear and quadratic terms orthogonal
+        # again, then restore the focal length by rescaling t.
+        f2 = f.dot(f)
+        t = -u.dot(f)/f2
+        v = vertex.scale(x, y, pt) + 2*t*u + t**2*f
+        tangent = u + t*f
+        delta = f*(tangent.dot(tangent)/f2)
+        return self.func(v + delta, Line(v - delta, v - delta + tangent))
+
     def intersection(self, o):
         """The intersection of the parabola and another geometrical entity `o`.
 
@@ -318,27 +340,19 @@ class Parabola(GeometrySet):
         []
 
         """
-        x, y = symbols('x y', real=True)
-        parabola_eq = self.equation()
-        if isinstance(o, Parabola):
-            if o in self:
-                return [o]
-            else:
-                return list(ordered([Point(i) for i in solve(
-                    [parabola_eq, o.equation()], [x, y], set=True)[1]]))
-        elif isinstance(o, Point2D):
-            if simplify(parabola_eq.subs([(x, o._args[0]), (y, o._args[1])])) == 0:
-                return [o]
-            else:
-                return []
-        elif isinstance(o, (Segment2D, Ray2D)):
-            result = solve([parabola_eq,
-                Line2D(o.points[0], o.points[1]).equation()],
-                [x, y], set=True)[1]
-            return list(ordered([Point2D(i) for i in result if i in o]))
-        elif isinstance(o, (Line2D, Ellipse)):
-            return list(ordered([Point2D(i) for i in solve(
-                [parabola_eq, o.equation()], [x, y], set=True)[1]]))
+        if isinstance(o, Polygon):
+            return o.intersection(self)
+        if (isinstance(o, Parabola) and self.focus.equals(o.focus)
+                and self.directrix.equals(o.directrix)):
+            return [self]
+        x, y = Dummy('x', real=True), Dummy('y', real=True)
+        if isinstance(o, Point2D):
+            return [o] if simplify(self.equation(x, y).xreplace({x: o.x, y: o.y})) == 0 else []
+        if isinstance(o, (Segment2D, Ray2D)):
+            return [p for p in self.intersection(Line2D(*o.points)) if p in o]
+        if isinstance(o, (Line2D, Ellipse, Parabola)):
+            result = solve([self.equation(x, y), o.equation(x, y)], [x, y], set=True)[1]
+            return list(ordered(Point2D(i) for i in result))
         elif isinstance(o, LinearEntity3D):
             raise TypeError('Entity must be two dimensional, not three dimensional')
         else:

@@ -24,7 +24,6 @@ from sympy.core.expr import Expr
 from sympy.core.numbers import Rational, oo, Float
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
-from sympy.core.sorting import ordered
 from sympy.core.symbol import _symbol, Dummy, uniquely_named_symbol
 from sympy.core.sympify import sympify
 from sympy.functions.elementary.miscellaneous import Max, Min, sqrt
@@ -104,7 +103,7 @@ class LinearEntity(GeometrySet):
         A point x is 'in front' of a point y if x.dot(y) >= 0.  Return
         -1 if `other` is behind `self.p1`, 0 if `other` is `self.p1` and
         and 1 if `other` is in front of `self.p1`."""
-        if self.p1 == other:
+        if self.p1.equals(other):
             return 0
 
         rel_pos = other - self.p1
@@ -476,8 +475,11 @@ class LinearEntity(GeometrySet):
             # order the segments so seg1 is "behind" seg2
             if seg1._span_test(seg2.p1) < 0:
                 seg1, seg2 = seg2, seg1
-            if seg2._span_test(seg1.p2) < 0:
+            st = seg2._span_test(seg1.p2)
+            if st < 0:
                 return []
+            if st == 0:
+                return [seg2.p1]
             return [Segment(seg2.p1, seg1.p2)]
 
         if not isinstance(other, GeometryEntity):
@@ -488,6 +490,11 @@ class LinearEntity(GeometrySet):
             else:
                 return []
         elif isinstance(other, LinearEntity):
+            # Use the same rationalization as the geometry intersection
+            # utility before testing coplanarity and reducing a 3D system.
+            if max(self.ambient_dimension, other.ambient_dimension) == 3 and (
+                    self.has(Float) or other.has(Float)):
+                return intersection(self, other)
             # break into cases based on whether
             # the lines are parallel, non-parallel intersecting, or skew
             pts = Point._normalize_dimension(self.p1, self.p2, other.p1, other.p2)
@@ -825,7 +832,7 @@ class LinearEntity(GeometrySet):
         True
         """
         p = Point(p, dim=self.ambient_dimension)
-        if p in self:
+        if Point.is_collinear(self.p1, self.p2, p):
             p = p + self.direction.orthogonal_direction
         return Line(p, self.projection(p))
 
@@ -986,7 +993,7 @@ class LinearEntity(GeometrySet):
             p1, p2 = proj_point(other.p1), proj_point(other.p2)
             # test to see if we're degenerate
             if p1 == p2:
-                return p1
+                return p1 if p1 in self else S.EmptySet
             projected = other.__class__(p1, p2)
             projected = Intersection(self, projected)
             if projected.is_empty:
@@ -1096,8 +1103,9 @@ class LinearEntity(GeometrySet):
         else:
             pt = point[0]
             if isinstance(pt, Line):
-                # Intersection is a line because both lines are coincident
                 return [self]
+            if l1.is_parallel(l2):
+                raise GeometryError("Collinear entities do not determine unique bisectors")
 
 
         d1 = l1.direction.unit
@@ -1182,6 +1190,8 @@ class Line(LinearEntity):
     Line2D(Point2D(0, -18), Point2D(1, -21))
     """
     def __new__(cls, *args, **kwargs):
+        if not args:
+            raise ValueError("Line requires a point or an equation")
         if len(args) == 1 and isinstance(args[0], (Expr, Eq)):
             missing = uniquely_named_symbol('?', args)
             if not kwargs:
@@ -1334,6 +1344,8 @@ class Line(LinearEntity):
             return Piecewise((parallel, Eq(det, 0)), (S.Zero, True))
         if self.contains(other):
             return S.Zero
+        if not isinstance(other, Point):
+            raise NotImplementedError("Distance to %s is not implemented" % type(other).__name__)
         return self.perpendicular_segment(other).length
 
     def equals(self, other):
@@ -1501,7 +1513,9 @@ class Ray(LinearEntity):
             return False
         elif isinstance(other, Ray):
             if Point.is_collinear(self.p1, self.p2, other.p1, other.p2):
-                return bool((self.p2 - self.p1).dot(other.p2 - other.p1) > S.Zero)
+                d = self.direction
+                return bool(d.dot(other.p1 - self.p1) >= S.Zero and
+                            d.dot(other.direction) > S.Zero)
             return False
         elif isinstance(other, Segment):
             return other.p1 in self and other.p2 in self
@@ -1560,7 +1574,8 @@ class Ray(LinearEntity):
         """Returns True if self and other are the same mathematical entities"""
         if not isinstance(other, Ray):
             return False
-        return self.source == other.source and other.p2 in self
+        return self.source.equals(other.source) and (
+            self.p2.equals(other.p2) or other.p2 in self)
 
     def plot_interval(self, parameter='t'):
         """The plot interval for the default geometric plot of the Ray. Gives
@@ -1677,6 +1692,8 @@ class Segment(LinearEntity):
         p1, p2 = Point._normalize_dimension(Point(p1), Point(p2))
         dim = len(p1)
 
+        if p1 == p2:
+            return p1
         if dim == 2:
             return Segment2D(p1, p2, **kwargs)
         elif dim == 3:
@@ -1723,16 +1740,15 @@ class Segment(LinearEntity):
                         isin = (self.p1.y - other.y)*(self.p2.y - other.y) <= 0
                         if isin in (True, False):
                             return isin
-                # use the triangle inequality
+                # For collinear points the vectors to the two endpoints
+                # point in opposite directions exactly inside the segment.
                 d1, d2 = other - self.p1, other - self.p2
-                d = self.p2 - self.p1
-                # without the call to simplify, SymPy cannot tell that an expression
-                # like (a+b)*(a/2+b/2) is always non-negative.  If it cannot be
-                # determined, raise an Undecidable error
                 try:
-                    # the triangle inequality says that |d1|+|d2| >= |d| and is strict
-                    # only if other lies in the line segment
-                    return bool(simplify(Eq(abs(d1) + abs(d2) - abs(d), 0)))
+                    inside = simplify(d1.dot(d2) <= 0)
+                    if inside in (True, False):
+                        return bool(inside)
+                    # The sign may be unknown for unrestricted symbols.
+                    return bool(simplify(Eq(abs(d1) + abs(d2), abs(self.direction))))
                 except TypeError:
                     raise Undecidable("Cannot determine if {} is in {}".format(other, self))
         if isinstance(other, Segment):
@@ -1742,8 +1758,9 @@ class Segment(LinearEntity):
 
     def equals(self, other):
         """Returns True if self and other are the same mathematical entities"""
-        return isinstance(other, self.func) and list(
-            ordered(self.args)) == list(ordered(other.args))
+        return isinstance(other, self.func) and (
+            (self.p1.equals(other.p1) and self.p2.equals(other.p2)) or
+            (self.p1.equals(other.p2) and self.p2.equals(other.p1)))
 
     def distance(self, other):
         """
@@ -1881,7 +1898,7 @@ class Segment(LinearEntity):
         l = self.perpendicular_line(self.midpoint)
         if p is not None:
             p2 = Point(p, dim=self.ambient_dimension)
-            if p2 in l:
+            if (p2 - self.midpoint).dot(self.direction).equals(0):
                 return Segment(p2, self.midpoint)
         return l
 
@@ -2280,14 +2297,14 @@ class Ray2D(LinearEntity2D, Ray):
                         elif c.p == 1:
                             p2 = p1 + Point(-1, 0)
                 if p2 is None:
-                    c *= S.Pi
+                    c = (c % 2)*S.Pi
             else:
                 c = angle % (2*S.Pi)
             if not p2:
                 m = 2*c/S.Pi
                 left = And(1 < m, m < 3)  # is it in quadrant 2 or 3?
-                x = Piecewise((-1, left), (Piecewise((0, Eq(m % 1, 0)), (1, True)), True))
-                y = Piecewise((-tan(c), left), (Piecewise((1, Eq(m, 1)), (-1, Eq(m, 3)), (tan(c), True)), True))
+                x = Piecewise((-1, left), (0, Eq(m, 1) | Eq(m, 3)), (1, True))
+                y = Piecewise((1, Eq(m, 1)), (-1, Eq(m, 3)), (-tan(c), left), (tan(c), True))
                 p2 = p1 + Point(x, y)
         else:
             raise ValueError('A 2nd point or keyword "angle" must be used.')
@@ -2625,7 +2642,8 @@ class Line3D(LinearEntity3D, Line):
         >>> solve(eq.subs(z, 0), (x, y, z))
         {x: 4*y/3 + 1}
         """
-        x, y, z, k = [_symbol(i, real=True) for i in (x, y, z, 'k')]
+        x, y, z = [_symbol(i, real=True) for i in (x, y, z)]
+        k = Dummy('k', real=True)
         p1, p2 = self.points
         d1, d2, d3 = p1.direction_ratio(p2)
         x1, y1, z1 = p1
