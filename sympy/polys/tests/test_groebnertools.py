@@ -1,7 +1,9 @@
 """Tests for Groebner bases. """
 from __future__ import annotations
 
+from sympy import groebner as poly_groebner, symbols
 from sympy.polys.groebnertools import (
+    _buchberger, _is_coupled_system, _is_fglm_suitable,
     groebner, sig, sig_key,
     lbp, lbp_key, critical_pair,
     cp_key, is_rewritable_or_comparable,
@@ -10,11 +12,11 @@ from sympy.polys.groebnertools import (
     is_reduced
 )
 
-from sympy.polys.fglmtools import _representing_matrices
-from sympy.polys.orderings import lex, grlex
+from sympy.polys.fglmtools import _representing_matrices, matrix_fglm
+from sympy.polys.orderings import lex, grlex, grevlex
 
 from sympy.polys.rings import ring, xring
-from sympy.polys.domains import ZZ, QQ
+from sympy.polys.domains import ZZ, QQ, RR, GF
 
 from sympy.testing.pytest import slow
 from sympy.polys import polyconfig as config
@@ -532,3 +534,76 @@ def test_is_reduced():
     assert is_reduced([f, g], R) ==  False
     G = groebner([f, g], R)
     assert is_reduced(G, R) == True
+
+
+def test_groebner_fglm_issue_30609():
+    x, y, z, b, c = symbols("x y z b c")
+    F1 = (1 + x * y) ** 3 * z + y**2 * (1 + x * y) * (4 + 3 * x * y)
+    F2 = y + 3 * x * (1 + x * y) ** 2 * z + 3 * x * y**2 * (4 + 3 * x * y)
+    F3 = 2 * x - 3 * x**2 * y - x**3 * z
+
+    gb_auto = poly_groebner([F1, F2 - b, F3 - c], x, y, z, order="lex")
+    gb_ref = poly_groebner([F1, F2 - b, F3 - c], x, y, z, order="grevlex", method="f5b").fglm("lex")
+    assert gb_auto.polys == gb_ref.polys
+    assert gb_auto.domain == gb_ref.domain
+    assert gb_auto.is_zero_dimensional
+
+    gb_f5b = poly_groebner([F1, F2 - b, F3 - c], x, y, z, order="lex", method="f5b")
+    assert gb_f5b == gb_ref
+
+    # Decoupled high-degree system must skip FGLM path completely.
+    R_dec, xd, yd, zd = ring("x,y,z", QQ, lex)
+    dec_sys = [xd**50 - 1, yd**50 - 1, zd**2 - 1]
+    assert _is_coupled_system(dec_sys, R_dec) is False
+    gb_dec = groebner(dec_sys, R_dec)
+    assert gb_dec == [xd**50 - 1, yd**50 - 1, zd**2 - 1]
+
+    # Positive-dimensional 3-var system (twisted cubic) must fail _is_fglm_suitable and fall back cleanly.
+    R_pos, xp, yp, zp = ring("x,y,z", QQ, grevlex)
+    pos_sys = [xp**2 - yp, xp**3 - zp, yp**2 - xp * zp]
+    G_pos = groebner(pos_sys, R_pos)
+    assert _is_fglm_suitable(G_pos, R_pos) is False
+    R_pos_lex, xp, yp, zp = ring("x,y,z", QQ, lex)
+    assert is_groebner(groebner([xp**2 - yp, xp**3 - zp, yp**2 - xp * zp], R_pos_lex), R_pos_lex)
+
+    # Zero-dimensional coupled systems over QQ, ZZ, and GF(7) must match fglm('lex').
+    for dom in (QQ, ZZ, GF(7)):
+        R_g, u, v, w = ring("u,v,w", dom, grevlex)
+        R_l, ul, vl, wl = ring("u,v,w", dom, lex)
+        sys_g = [u**2 + v + w - 1, v**2 + u + w - 1, w**2 + u + v - 1]
+        sys_l = [ul**2 + vl + wl - 1, vl**2 + ul + wl - 1, wl**2 + ul + vl - 1]
+        got = groebner(sys_l, R_l)
+        ref_g = groebner(sys_g, R_g)
+        if dom.is_Field:
+            assert is_groebner(got, R_l)
+            assert is_reduced(list(got), R_l)
+            assert got == matrix_fglm(ref_g, R_g, lex)
+        else:
+            R_gf = R_g.clone(domain=dom.get_field())
+            ref_f = matrix_fglm([p.set_ring(R_gf) for p in ref_g], R_gf, lex)
+            assert got == [p.clear_denoms()[1].set_ring(R_l) for p in ref_f]
+
+    # Quotient dimension exceeding max_dim must fail _is_fglm_suitable cleanly.
+    R_big, a, b_, c_ = ring("a,b,c", QQ, grevlex)
+    G_big = groebner([a**5 - 1, b_**5 - 1, c_**3 - 1], R_big)  # D = 75 > 64
+    assert _is_fglm_suitable(G_big, R_big, max_dim=64) is False
+
+    # Inexact fields (e.g. RR) must stay on the direct path without error.
+    R_rr, xr, yr, zr = ring("x,y,z", RR, lex)
+    sys_rr = [xr**2 + yr + zr - 1, yr**2 + xr + zr - 1, zr**2 + xr + yr - 1]
+    assert not R_rr.domain.is_Exact
+    assert groebner(sys_rr, R_rr) == _buchberger(sys_rr, R_rr)
+
+    # Large (ngens > 6) and heavily overdetermined (> 2 * ngens) systems stay on the direct path
+    # because grevlex can delay elimination and blow up intermediate S-polynomial queues.
+    R_lg, xs = xring([f"v{i}" for i in range(7)], QQ, lex)
+    sys_lg = [xs[i] * xs[(i + 1) % 7] - 1 for i in range(7)]
+    assert _is_coupled_system(sys_lg, R_lg) is False
+
+    R_ov, ox, oy, oz = ring("x,y,z", QQ, lex)
+    sys_ov = [
+        ox + oy + oz, ox**2 + oy, oy**2 + oz, oz**2 + ox,
+        ox*oy + 1, oy*oz + 1, oz*ox + 1,
+    ]
+    assert len(sys_ov) > 2 * R_ov.ngens
+    assert _is_coupled_system(sys_ov, R_ov) is False

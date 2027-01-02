@@ -3,10 +3,109 @@ from __future__ import annotations
 
 
 from sympy.core.symbol import Dummy
+from sympy.polys.fglmtools import matrix_fglm
 from sympy.polys.monomials import monomial_mul, monomial_lcm, monomial_divides, term_div
-from sympy.polys.orderings import lex
+from sympy.polys.orderings import grevlex, lex
 from sympy.polys.polyerrors import DomainError
 from sympy.polys.polyconfig import query
+
+
+def _is_coupled_system(seq, ring, max_gens=6):
+    """Return True if ``seq`` is a small, moderately determined coupled system
+    (``ngens <= nonzero <= 2 * ngens``, ``3 <= ngens <= max_gens``) with
+    non-constant generators coupling at least 3 variables in one component.
+
+    Large or heavily overdetermined systems (e.g. graph-coloring ideals) can
+    blow up under ``grevlex`` while collapsing quickly under direct ``lex``.
+    """
+    ngens = ring.ngens
+    if ngens < 3 or ngens > max_gens:
+        return False
+    zero_monom = ring.zero_monom
+    parent = list(range(ngens))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    nonzero = 0
+    for poly in seq:
+        if not poly:
+            continue
+        if poly.LM == zero_monom:
+            return False
+        nonzero += 1
+        if nonzero > 2 * ngens:
+            return False
+        vars_in_poly = set()
+        for monom in poly.monoms():
+            for i, exp in enumerate(monom):
+                if exp:
+                    vars_in_poly.add(i)
+        if len(vars_in_poly) > 1:
+            it = iter(vars_in_poly)
+            root = find(next(it))
+            for v in it:
+                rv = find(v)
+                if rv != root:
+                    parent[rv] = root
+
+    if nonzero < ngens:
+        return False
+
+    sizes = {}
+    for i in range(ngens):
+        r = find(i)
+        sizes[r] = sizes.get(r, 0) + 1
+    return max(sizes.values(), default=0) >= 3
+
+
+def _is_fglm_suitable(G, ring, max_dim=64):
+    """Return True if the reduced Groebner basis ``G`` generates a
+    zero-dimensional ideal whose quotient dimension is at most ``max_dim``."""
+    if not G or G == [ring.one]:
+        return False
+
+    ngens = ring.ngens
+    lms = [g.LM for g in G]
+
+    # Check zero-dimensionality: each variable needs a pure-power leading monomial.
+    has_pure = [False] * ngens
+    for lm in lms:
+        nonzero_idx = -1
+        is_pure = True
+        for i, exp in enumerate(lm):
+            if exp:
+                if nonzero_idx != -1:
+                    is_pure = False
+                    break
+                nonzero_idx = i
+        if is_pure and nonzero_idx != -1:
+            has_pure[nonzero_idx] = True
+
+    if not all(has_pure):
+        return False
+
+    # Count standard monomials with an early exit once max_dim is exceeded.
+    seen = {ring.zero_monom}
+    stack = [ring.zero_monom]
+    while stack:
+        t = stack.pop()
+        for k in range(ngens):
+            nxt = list(t)
+            nxt[k] += 1
+            nxt_t = tuple(nxt)
+            if nxt_t in seen:
+                continue
+            if not any(monomial_divides(lm, nxt_t) for lm in lms):
+                seen.add(nxt_t)
+                if len(seen) > max_dim:
+                    return False
+                stack.append(nxt_t)
+
+    return True
 
 def groebner(seq, ring, method=None):
     """
@@ -41,7 +140,24 @@ def groebner(seq, ring, method=None):
         else:
             seq = [ s.set_ring(ring) for s in seq ]
 
-    G = _groebner(seq, ring)
+    if (
+        ring.order == lex
+        and 3 <= ring.ngens <= 6
+        and ring.domain.is_Field
+        and ring.domain.is_Exact
+        and _is_coupled_system(seq, ring)
+    ):
+        grevlex_ring = ring.clone(order=grevlex)
+        seq_grevlex = [s.set_ring(grevlex_ring) for s in seq]
+        G_grevlex = _groebner(seq_grevlex, grevlex_ring)
+        if not G_grevlex or G_grevlex == [grevlex_ring.one]:
+            G = [g.set_ring(ring) for g in G_grevlex]
+        elif _is_fglm_suitable(G_grevlex, grevlex_ring):
+            G = matrix_fglm(G_grevlex, grevlex_ring, ring.order)
+        else:
+            G = _groebner(seq, ring)
+    else:
+        G = _groebner(seq, ring)
 
     if orig is not None:
         G = [ g.clear_denoms()[1].set_ring(orig) for g in G ]
