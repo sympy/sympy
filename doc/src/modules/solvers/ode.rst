@@ -35,6 +35,10 @@ intended for use by ordinary users of SymPy.
 
 .. autofunction:: sympy.solvers.ode::constantsimp
 
+.. autofunction:: sympy.solvers.ode::p_curvature
+
+.. autofunction:: sympy.solvers.ode::is_p_curvature_zero
+
 .. _hints:
 
 Hint Functions
