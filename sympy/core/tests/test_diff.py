@@ -160,3 +160,9 @@ def test_issue_16160():
         Derivative(x**3, (x, 2)), x, 2)
     assert Derivative(1 + x**3, (x, x)).subs(x, 0
         ) == Derivative(1 + y**3, (y, 0)).subs(y, 0)
+
+
+def test_diff_nan():
+    x = Symbol('x')
+    assert diff(S.NaN, x) is S.NaN
+    assert diff(S.NaN, x, 2) is S.NaN
