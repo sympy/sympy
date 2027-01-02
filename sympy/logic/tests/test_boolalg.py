@@ -838,6 +838,7 @@ def test_ITE():
     raises(TypeError, lambda: ITE(1, (), y))
     raises(TypeError, lambda: ITE(1, y, []))
     assert ITE(1, 1, 1) is S.true
+
     assert isinstance(ITE(1, 1, 1, evaluate=False), ITE)
 
     assert ITE(Eq(x, True), y, x) == ITE(x, y, x)
@@ -870,8 +871,13 @@ def test_is_literal():
     assert is_literal(Not(Q.zero(A))) is True
     assert is_literal(Or(A, B)) is False
     assert is_literal(And(Q.zero(A), Q.zero(B))) is False
-    assert is_literal(x < 3)
-    assert not is_literal(x + y < 3)
+    assert is_literal(x < 3) is True
+    assert is_literal(x + y < 3) is True
+    assert is_literal(x + y < 3) is True
+    assert is_literal(Not(x + y < 3)) is True
+    assert is_literal(A + B) is True
+    assert is_literal(x**2 + 1) is False
+
 
 
 def test_operators():

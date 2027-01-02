@@ -2071,9 +2071,8 @@ def is_literal(expr):
         return is_literal(expr.args[0])
     elif expr in (True, False) or isinstance(expr, AppliedPredicate) or expr.is_Atom:
         return True
-    elif not isinstance(expr, BooleanFunction) and all(
-            (isinstance(expr, AppliedPredicate) or a.is_Atom) for a in expr.args):
-        return True
+    elif not isinstance(expr, BooleanFunction):
+      return isinstance(expr, Boolean) or all(a.is_Atom for a in expr.args)
     return False
 
 
@@ -2847,7 +2846,6 @@ def _find_predicates(expr):
         return {expr}
     return set().union(*(map(_find_predicates, expr.args)))
 
-
 def simplify_logic(expr, form=None, deep=True, force=False, dontcare=None):
     """
     This function simplifies a boolean function to its simplified version
@@ -2905,24 +2903,26 @@ def simplify_logic(expr, form=None, deep=True, force=False, dontcare=None):
     if form not in (None, 'cnf', 'dnf'):
         raise ValueError("form can be cnf or dnf only")
     expr = sympify(expr)
+    from sympy.core.relational import Relational
+    if deep:
+        variables = expr.atoms(Relational)
+        if variables:
+            from sympy.simplify.simplify import simplify
+            s = tuple(map(simplify, variables))
+            expr = expr.xreplace(dict(zip(variables, s)))
     # check for quick exit if form is given: right form and all args are
     # literal and do not involve Not
-    if form:
+    if form and dontcare is None:
         form_ok = False
         if form == 'cnf':
             form_ok = is_cnf(expr)
         elif form == 'dnf':
             form_ok = is_dnf(expr)
 
-        if form_ok and dontcare is None and all(is_literal(a)
-               for a in expr.args):
-           return expr
-    from sympy.core.relational import Relational
-    if deep:
-        variables = expr.atoms(Relational)
-        from sympy.simplify.simplify import simplify
-        s = tuple(map(simplify, variables))
-        expr = expr.xreplace(dict(zip(variables, s)))
+        if form_ok and all(is_literal(a)
+                for a in expr.args):
+            return expr
+
     if not isinstance(expr, BooleanFunction) and dontcare is None:
         return expr
     # Replace Relationals with Dummys to possibly
@@ -2977,7 +2977,6 @@ def simplify_logic(expr, form=None, deep=True, force=False, dontcare=None):
     if form == 'dnf' or form is None and big:
         return _sop_form(variables, truthtable, dctruthtable).xreplace(undo)
     return POSform(variables, truthtable, dctruthtable).xreplace(undo)
-
 
 def _get_truthtable(variables, expr, const):
     """ Return a list of all combinations leading to a True result for ``expr``.
