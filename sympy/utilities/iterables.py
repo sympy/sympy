@@ -1707,23 +1707,23 @@ def partitions(n, m=None, k=None, size=False):
     The numbers appearing in the partition (the key of the returned dict)
     are limited with k:
 
-    >>> for p in partitions(6, k=2):  # doctest: +SKIP
+    >>> for p in partitions(6, k=2):
     ...     print(p)
     {2: 3}
-    {1: 2, 2: 2}
-    {1: 4, 2: 1}
+    {2: 2, 1: 2}
+    {2: 1, 1: 4}
     {1: 6}
 
     The maximum number of parts in the partition (the sum of the values in
     the returned dict) are limited with m (default value, None, gives
     partitions from 1 through n):
 
-    >>> for p in partitions(6, m=2):  # doctest: +SKIP
+    >>> for p in partitions(6, m=2):
     ...     print(p)
     ...
     {6: 1}
-    {1: 1, 5: 1}
-    {2: 1, 4: 1}
+    {5: 1, 1: 1}
+    {4: 1, 2: 1}
     {3: 2}
 
     References
