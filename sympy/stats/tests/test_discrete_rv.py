@@ -328,8 +328,25 @@ def test_product_spaces():
     X1 = Geometric('X1', S.Half)
     X2 = Geometric('X2', Rational(1, 3))
     assert str(P(X1 + X2 < 3).rewrite(Sum)) == (
-        "Sum(Piecewise(((1/2)**n/4, n >= -1), (0, True)), (n, -oo, -1))/3")
+        "Sum(Piecewise(((1/2)**_n/4, _n >= -1), (0, True)), (_n, -oo, -1))/3")
     assert str(P(X1 + X2 > 3).rewrite(Sum)) == (
-        'Sum(Piecewise(((1/2)**(-X2 + n + 2)*(2/3)**(X2 - 1)/6, '
-        'X2 - n <= 2), (0, True)), (X2, 1, oo), (n, 1, oo))')
+        'Sum(Piecewise(((1/2)**(_n - X2 + 2)*(2/3)**(X2 - 1)/6, '
+        '_n - X2 >= -2), (0, True)), (X2, 1, oo), (_n, 1, oo))')
     assert P(Eq(X1 + X2, 3)) == Rational(1, 12)
+
+
+def test_eval_prob_dummy_n_issue_32194():
+    n = Symbol('n', integer=True)
+    m = Symbol('m', integer=True)
+    assert P(Poisson('X', n) <= 1) == (n + 1)*exp(-n)
+    g_n = P(Geometric('G', 1/n) > 2)
+    g_m = P(Geometric('G', 1/m) > 2)
+    assert g_n.dummy_eq(g_m.subs(m, n))
+    assert g_n.subs(n, 3).doit() == Rational(4, 9)
+
+    S1 = Skellam('S', 1, 2)
+    cond_prob = P(S1 <= 0, Or(S1 < 0, S1 > 3))
+    assert isinstance(cond_prob, Sum)
+    outer_dummy = cond_prob.limits[0][0]
+    inner_dummies = {s.limits[0][0] for s in cond_prob.function.atoms(Sum)}
+    assert inner_dummies and outer_dummy not in inner_dummies
