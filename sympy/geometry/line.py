@@ -916,6 +916,131 @@ class LinearEntity(GeometrySet):
         """
         return (self.p1, self.p2)
 
+    def closest_points(self, other):
+        """Return a pair of points, one on each entity, at minimum distance.
+
+        Parameters
+        ==========
+
+        other : Point, Line, Ray or Segment
+
+        Returns
+        =======
+
+        tuple of Points
+            The first point belongs to self and the second to other.
+            If there are multiple closest pairs, a representative pair
+            is returned. For two parallel lines, the first point is
+            self.p1. For two linear entities, any floating-point coordinates
+            are treated as their exact stored rational values.
+
+        Raises
+        ======
+
+        Undecidable
+            If a closest pair cannot be determined.
+
+        Examples
+        ========
+
+        >>> from sympy import Line, Ray, Segment, Point
+        >>> l = Line((0, 0, 0), (1, 2, 3))
+        >>> l.closest_points(Line((0, 1, 0), (2, 2, 1)))
+        (Point3D(1/7, 2/7, 3/7), Point3D(0, 1, 0))
+        >>> r = Ray((0, 0), (1, 0))
+        >>> r.closest_points(Segment((-1, 1), (-1, 2)))
+        (Point2D(0, 0), Point2D(-1, 1))
+        >>> r.closest_points(Point(-1, 1))
+        (Point2D(0, 0), Point2D(-1, 1))
+
+        See Also
+        ========
+
+        sympy.geometry.point.Point.closest_points
+
+        """
+        if not isinstance(other, GeometryEntity):
+            other = Point(other, dim=self.ambient_dimension)
+
+        def boundaries(entity):
+            if isinstance(entity, Line):
+                return ()
+            if isinstance(entity, Ray):
+                return (S.Zero,)
+            return (S.Zero, S.One)
+
+        def clamp(t, bounds):
+            if bounds:
+                t = Max(bounds[0], t)
+                if len(bounds) == 2:
+                    t = Min(t, bounds[1])
+            return t
+
+        sb = boundaries(self)
+        if isinstance(other, Point):
+            p, u, q = Point._normalize_dimension(
+                self.p1, self.direction, other)
+            s = clamp(u.dot(q - p)/u.dot(u), sb)
+            return p + s*u, q
+
+        if not isinstance(other, LinearEntity):
+            raise NotImplementedError()
+
+        # Use stored binary values exactly, before forming differences.
+        floats = self.atoms(Float) | other.atoms(Float)
+        if floats:
+            replacements = {f: Rational(f) for f in floats}
+            return self.xreplace(replacements).closest_points(
+                other.xreplace(replacements))
+
+        tb = boundaries(other)
+        p, u, q, v = Point._normalize_dimension(
+            self.p1, self.direction, other.p1, other.direction)
+        w = q - p
+        uu, uv, vv = u.dot(u), u.dot(v), v.dot(v)
+        uw, vw = u.dot(w), v.dot(w)
+
+        def best_s(t):
+            return clamp((uw + uv*t)/uu, sb)
+
+        def best_t(s):
+            return clamp((uv*s - vw)/vv, tb)
+
+        def points(s, t):
+            return p + s*u, q + t*v
+
+        det = uu*vv - uv**2
+        zero = det.is_zero
+        if zero is None:
+            zero = simplify(det).is_zero
+        if zero is False:
+            s = (vv*uw - uv*vw)/det
+            t = (uv*uw - uu*vw)/det
+            sc, tc = clamp(s, sb), clamp(t, tb)
+            if sc == s and tc == t:
+                return points(s, t)
+            if not sb:
+                return points(best_s(tc), tc)
+            if not tb:
+                return points(sc, best_t(sc))
+        elif zero is True:
+            if not tb:
+                return points(S.Zero, best_t(S.Zero))
+            if not sb:
+                return points(best_s(S.Zero), S.Zero)
+
+        # On the boundary, mutual clamped projections certify a minimum.
+        for s in sb:
+            t = best_t(s)
+            if (best_s(t) - s).is_zero:
+                return points(s, t)
+        for t in tb:
+            s = best_s(t)
+            if (best_t(s) - t).is_zero:
+                return points(s, t)
+
+        raise Undecidable("Cannot determine a pair of closest points")
+
     def projection(self, other):
         """Project a point, line, ray, or segment onto this linear entity.
 

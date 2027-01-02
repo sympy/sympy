@@ -385,6 +385,32 @@ class Point(GeometryEntity):
         points = list(uniq(points))
         return Point.affine_rank(*points) <= 2
 
+    def closest_points(self, other):
+        """Return the point and a closest point of the other entity.
+
+        Examples
+        ========
+
+        >>> from sympy import Point, Segment
+        >>> p = Point(2, 1)
+        >>> p.closest_points(Segment((0, 0), (1, 0)))
+        (Point2D(2, 1), Point2D(1, 0))
+
+        See Also
+        ========
+
+        sympy.geometry.line.LinearEntity.closest_points
+
+        """
+        from .line import LinearEntity
+        if not isinstance(other, GeometryEntity):
+            other = Point(other, dim=self.ambient_dimension)
+        if isinstance(other, Point):
+            return tuple(Point._normalize_dimension(self, other))
+        if isinstance(other, LinearEntity):
+            return other.closest_points(self)[::-1]
+        raise NotImplementedError()
+
     def distance(self, other):
         """The Euclidean distance between self and another GeometricEntity.
 
