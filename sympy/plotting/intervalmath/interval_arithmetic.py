@@ -33,9 +33,11 @@ The module uses numpy for speed which cannot be achieved with mpmath.
 # arithmetic.
 from __future__ import annotations
 
+from fractions import Fraction
+from math import isclose, isfinite
+
 from sympy.core.numbers import int_valued
 from sympy.core.logic import fuzzy_and
-from sympy.simplify.simplify import nsimplify
 
 from .interval_membership import intervalMembership
 
@@ -343,19 +345,21 @@ class interval:
             if not self.is_valid:
                 #Don't do anything
                 return self
+            elif other == 0:
+                return _pow_zero_base(self)
             elif other < 0:
                 if self.width > 0:
                     return interval(-float('inf'), float('inf'), is_valid=False)
                 else:
-                    power_rational = nsimplify(self.start)
-                    num, denom = power_rational.as_numer_denom()
-                    if denom % 2 == 0:
+                    ratio = _as_ratio(self.start)
+                    if ratio is None or ratio[1] % 2 == 0:
                         return interval(-float('inf'), float('inf'),
                                         is_valid=False)
                     else:
-                        start = -abs(other)**self.start
-                        end = start
-                        return interval(start, end)
+                        value = abs(other)**self.start
+                        if ratio[0] % 2:
+                            value = -value
+                        return interval(value, value)
             else:
                 return interval(other**self.start, other**self.end)
         elif isinstance(other, interval):
@@ -367,10 +371,47 @@ class interval:
         return hash((self.is_valid, self.start, self.end))
 
 
+def _pow_zero_base(power):
+    """Evaluates zero raised to an interval."""
+    if power.end < 0:
+        return interval(-float('inf'), float('inf'), is_valid=False)
+    if power.start > 0:
+        return interval(0, 0, is_valid=power.is_valid)
+    if power.start == power.end == 0:
+        return interval(1, 1, is_valid=power.is_valid)
+    # 0**x is not defined for negative x
+    is_valid = None if power.start < 0 else power.is_valid
+    return interval(0, 1, is_valid=is_valid)
+
+
+def _as_ratio(power):
+    """Returns (numerator, denominator) of the fraction that the float
+    ``power`` stands for, or None if there is no plausible one.
+
+    This decides whether a power of a negative number is real. It is called
+    for every box of a plot, hence it must be fast.
+    """
+    power = float(power)
+    if not isfinite(power):
+        return None
+    # a simple fraction such as 1/3, allowing for rounding errors
+    ratio = Fraction(power).limit_denominator(10**6)
+    simple = abs(ratio.numerator)*ratio.denominator <= 10**12
+    if not (simple and isclose(float(ratio), power, rel_tol=1e-15)):
+        # otherwise the decimal number as printed, whose denominator is
+        # almost always even for an irrational number
+        ratio = Fraction(repr(power))
+        if ratio.denominator > 10**8:
+            return None
+    return ratio.numerator, ratio.denominator
+
+
 def _pow_float(inter, power):
     """Evaluates an interval raised to a floating point."""
-    power_rational = nsimplify(power)
-    num, denom = power_rational.as_numer_denom()
+    ratio = _as_ratio(power)
+    # an irrational power is not real for negative numbers, which is the
+    # same behaviour as an even denominator
+    num, denom = ratio if ratio is not None else (1, 2)
     if num % 2 == 0:
         start = abs(inter.start)**power
         end = abs(inter.end)**power
