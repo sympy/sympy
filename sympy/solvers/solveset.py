@@ -3704,8 +3704,13 @@ def substitution(system, symbols, result=[{}], known_symbols=[],
         # eg. {x: y+2} then final soln {x: y+2, y: y}
         if len(res) < len(all_symbols):
             if total_conditionset > 0:
-                if not all(
-                    (sub := eq.subs(res)).is_zero or sub.simplify() == 0
+                subs_res = {
+                    k: (v.lamda.expr if isinstance(v, ImageSet) else v)
+                    for k, v in res.items()
+                    if not isinstance(v, Set) or isinstance(v, ImageSet)
+                }
+                if len(subs_res) == len(res) and not all(
+                    (sub := eq.subs(subs_res)).is_zero or sub.simplify() == 0
                     for eq in eqs_in_better_order
                 ):
                     return _return_conditionset(eqs_in_better_order, all_symbols, exclude)
