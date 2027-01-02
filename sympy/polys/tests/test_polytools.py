@@ -3502,6 +3502,19 @@ def test_same_root():
     raises(MultivariatePolynomialError,
            lambda: Poly(x * y + 1, domain=ZZ).same_root(0, 0))
 
+    # Repeated roots over ZZ and QQ (gh-32061 FR16)
+    g_zz = Poly((x - 1)**2 * (x - 2), x)
+    assert g_zz.same_root(1, S.One) is True
+    assert g_zz.same_root(1, 2) is False
+    assert g_zz.same_root(sqrt(2)**2, 2) is True
+
+    g_qq = Poly((x - S.Half)**3 * (x + S(3)/2), x, domain=QQ)
+    assert g_qq.same_root(S.Half, Rational(1, 2)) is True
+    assert g_qq.same_root(S.Half, Rational(-3, 2)) is False
+
+    raises(PolynomialError, lambda: Poly((x - 1)**2, x).same_root(1, 1))
+    raises(PolynomialError, lambda: Poly(0, x).same_root(0, 0))
+
 
 def test_torational_factor_list():
     p = expand(((x**2-1)*(x-2)).subs({x:x*(1 + sqrt(2))}))
