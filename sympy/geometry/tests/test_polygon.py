@@ -942,6 +942,13 @@ def test_symbolic_area_comparisons():
     assert (u - (5*a/2 + 1)).simplify() == 0
     assert (p.cumulative_area(u) - 3*p.area/4).simplify() == 0
 
+    # A symbolically zero strip slope must use the linear inverse.
+    a = Symbol('a', real=True)
+    q = (a + 1)**2
+    p = Polygon((0, q), (1, q + 1), (1, q + 2), (0, a**2 + 2*a + 2))
+    assert p.split_x(S.Half) == S.Half
+    assert p.cumulative_area(S.Half).simplify() == p.area/2
+
 
 def test_area_integral_invariants():
     p = Polygon((0, 0), (2, 0), (2, 1), (1, 1),

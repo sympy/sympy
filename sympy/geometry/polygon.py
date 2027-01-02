@@ -422,6 +422,10 @@ class Polygon(GeometrySet):
                 compare(area - height**2/(2*slope) >= target)
             ):
                 delta = target - area
+                if slope.is_zero is None:
+                    slope = simplify(slope)
+                if height.is_positive is None:
+                    height = simplify(height)
                 if slope.is_zero:
                     u = a + delta/height
                 else:
