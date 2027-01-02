@@ -273,6 +273,7 @@ def test_issue_5565():
 
 
 def test_find_unit():
+    assert 'meter' in find_unit('met')
     assert find_unit('coulomb') == ['coulomb', 'coulombs', 'coulomb_constant']
     assert find_unit(coulomb) == ['C', 'coulomb', 'coulombs', 'planck_charge', 'elementary_charge']
     assert find_unit(charge) == ['C', 'coulomb', 'coulombs', 'planck_charge', 'elementary_charge']
