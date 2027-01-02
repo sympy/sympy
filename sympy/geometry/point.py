@@ -313,6 +313,24 @@ class Point(GeometryEntity):
         return [Point(i, **kwargs) for i in points]
 
     @staticmethod
+    def _normalize_exact_points(args):
+        """Match dimensions and preserve the stored binary values of Floats."""
+        points = Point._normalize_dimension(*[Point(i) for i in args])
+        floats = {f for p in points for f in p.atoms(Float)}
+        if floats:
+            replacements = {f: Rational(f) for f in floats}
+            points = [p.xreplace(replacements) for p in points]
+        return points
+
+    @staticmethod
+    def _affine_rank(points):
+        """Compute the affine rank of normalized, exact points."""
+        origin = points[0]
+        m = Matrix([[x - y for x, y in zip(p, origin)]
+                    for p in points[1:]])
+        return m.rank()
+
+    @staticmethod
     def affine_rank(*args):
         """The affine rank of a set of points is the dimension
         of the smallest affine space containing all the points.
@@ -323,16 +341,7 @@ class Point(GeometryEntity):
 
         if len(args) == 0:
             return -1
-        points = Point._normalize_dimension(*[Point(i) for i in args])
-        # Use the stored binary values exactly to avoid roundoff in translation.
-        floats = {f for p in points for f in p.atoms(Float)}
-        if floats:
-            replacements = {f: Rational(f) for f in floats}
-            points = [p.xreplace(replacements) for p in points]
-        origin = points[0]
-        m = Matrix([[x - y for x, y in zip(p, origin)]
-                    for p in points[1:]])
-        return m.rank()
+        return Point._affine_rank(Point._normalize_exact_points(args))
 
     @property
     def ambient_dimension(self):
@@ -599,10 +608,9 @@ class Point(GeometryEntity):
         False
 
         """
-        points = (self,) + args
-        points = Point._normalize_dimension(*[Point(i) for i in points])
+        points = Point._normalize_exact_points((self,) + args)
         points = list(uniq(points))
-        if not Point.affine_rank(*points) <= 2:
+        if Point._affine_rank(points) > 2:
             return False
         origin = points[0]
         points = [p - origin for p in points]
