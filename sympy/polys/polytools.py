@@ -6022,7 +6022,7 @@ def gcd_list(seq, *gens, **args):
     seq = sympify(seq)
 
     def try_non_polynomial_gcd(seq):
-        if not gens and not args:
+        if not gens and not args and not any(isinstance(e, Poly) for e in seq):
             domain, numbers = construct_domain(seq)
 
             if not numbers:
@@ -6159,7 +6159,7 @@ def lcm_list(seq, *gens, **args):
     seq = sympify(seq)
 
     def try_non_polynomial_lcm(seq) -> Expr | None:
-        if not gens and not args:
+        if not gens and not args and not any(isinstance(e, Poly) for e in seq):
             domain, numbers = construct_domain(seq)
 
             if not numbers:
