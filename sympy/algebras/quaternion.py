@@ -16,7 +16,7 @@ from sympy.integrals.integrals import integrate
 from sympy.matrices.dense import MutableDenseMatrix as Matrix
 from sympy.core.expr import Expr
 from sympy.core.sympify import sympify, _sympify
-from sympy.core.logic import fuzzy_not, fuzzy_or
+from sympy.core.logic import fuzzy_and, fuzzy_not, fuzzy_or
 from sympy.utilities.misc import as_int
 
 
@@ -1481,7 +1481,7 @@ class Quaternion(Expr):
 
         """
 
-        return self.norm().is_zero
+        return fuzzy_and([c.is_zero for c in self.args])
 
     def angle(self) -> Expr:
         r"""
