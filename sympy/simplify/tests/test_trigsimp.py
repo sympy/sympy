@@ -20,7 +20,8 @@ from sympy.simplify.trigsimp import (exptrigsimp, trigsimp)
 from sympy.testing.pytest import XFAIL
 
 from sympy.abc import x, y
-
+from sympy.core.relational import Eq
+from sympy.vector import CoordSys3D
 
 
 def test_trigsimp1():
@@ -579,3 +580,7 @@ def test_trigsimp_inverse():
             assert angle_inverted != angle  # assures simplification happened
             assert sin(angle_inverted) == trigsimp(sin(angle))
             assert cos(angle_inverted) == trigsimp(cos(angle))
+    N = CoordSys3D('N')
+    assert trigsimp(Matrix([asin(sin(x))]), inverse=True) == Matrix([x])
+    assert trigsimp(Eq(asin(sin(x)), y), inverse=True) == Eq(x, y)
+    assert trigsimp(asin(sin(x))*N.i, inverse=True) == x*N.i
