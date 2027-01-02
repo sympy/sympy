@@ -919,10 +919,12 @@ def _extract_int_bound(node: ast.AST, limit: int) -> int | object | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
         val = abs(node.value)
         return _OVERFLOW if val > limit else val
+
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
         return _extract_int_bound(node.operand, limit)
+
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-        if node.func.id in ('Integer', 'int') and len(node.args) == 1:
+        if node.func.id in ('Integer', 'int') and len(node.args) == 1 and not node.keywords:
             return _extract_int_bound(node.args[0], limit)
         if node.func.id in ('Pow', 'pow') and len(node.args) >= 2:
             base = _extract_int_bound(node.args[0], limit)
@@ -937,20 +939,50 @@ def _extract_int_bound(node: ast.AST, limit: int) -> int | object | None:
                 res = base ** exp
                 return _OVERFLOW if res > limit else res
             return None
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
-        base = _extract_int_bound(node.left, limit)
-        exp = _extract_int_bound(node.right, limit)
-        if base is _OVERFLOW or exp is _OVERFLOW:
+
+    if isinstance(node, ast.BinOp):
+        left = _extract_int_bound(node.left, limit)
+        if left is _OVERFLOW:
             return _OVERFLOW
-        if isinstance(base, int) and isinstance(exp, int):
-            if base in (0, 1):
-                return base
-            if exp > limit.bit_length():
+        right = _extract_int_bound(node.right, limit)
+        if right is _OVERFLOW:
+            return _OVERFLOW
+        if not (isinstance(left, int) and isinstance(right, int)):
+            return None
+
+        if isinstance(node.op, (ast.Add, ast.Sub)):
+            total = left + right
+            return _OVERFLOW if total > limit else total
+        if isinstance(node.op, ast.Mult):
+            if left == 0 or right == 0:
+                return 0
+            if left > limit or right > limit or left * right > limit:
                 return _OVERFLOW
-            res = base ** exp
+            return left * right
+        if isinstance(node.op, ast.Pow):
+            if left in (0, 1):
+                return left
+            if right > limit.bit_length():
+                return _OVERFLOW
+            res = left ** right
             return _OVERFLOW if res > limit else res
-        return None
+
     return None
+
+
+def _contains_power(node: ast.AST) -> bool:
+    """Return True if ``node`` contains any power operation."""
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.Pow):
+            return True
+        if (
+            isinstance(sub, ast.Call)
+            and isinstance(sub.func, ast.Name)
+            and sub.func.id in ('Pow', 'pow')
+            and len(sub.args) >= 2
+        ):
+            return True
+    return False
 
 
 def _check_max_exponent(code: str, max_exponent: int) -> None:
@@ -969,18 +1001,9 @@ def _check_max_exponent(code: str, max_exponent: int) -> None:
 
         if exp_node is not None:
             bound = _extract_int_bound(exp_node, max_exponent)
-            is_power = (
-                (isinstance(exp_node, ast.BinOp) and isinstance(exp_node.op, ast.Pow))
-                or (
-                    isinstance(exp_node, ast.Call)
-                    and isinstance(exp_node.func, ast.Name)
-                    and exp_node.func.id in ('Pow', 'pow')
-                    and len(exp_node.args) >= 2
-                )
-            )
             if bound is _OVERFLOW:
                 raise ValueError(f"Exponent exceeds max_exponent={max_exponent}")
-            if bound is None and is_power:
+            if bound is None and _contains_power(exp_node):
                 raise ValueError(f"Nested exponentiation exceeds max_exponent={max_exponent}")
 
 
