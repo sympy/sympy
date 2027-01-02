@@ -2792,6 +2792,21 @@ def test_diff():
     assert A.diff(x, evaluate=False) == ArrayDerivative(A, x, evaluate=False)
     assert diff(A, x, evaluate=False) == ArrayDerivative(A, x, evaluate=False)
 
+    k = Symbol('k', integer=True, positive=True)
+    for cls in all_classes:
+        M = cls([[sin(x), x**2]])
+        expected = ArrayDerivative(M, (x, k))
+        assert M.diff((x, k)) == expected
+        assert diff(M, (x, k)) == expected
+        M_mixed = cls([[sin(x)*y, x**2]])
+        expected_mixed = ArrayDerivative(M_mixed, x, (y, k), evaluate=True)
+        assert M_mixed.diff(x, (y, k)) == expected_mixed
+        assert diff(M_mixed, x, (y, k)) == expected_mixed
+        assert isinstance(M.diff((x, 0)), cls)
+        assert M.diff((x, 0)) == M
+        assert isinstance(M.diff(x, 2), cls)
+        assert M.diff(x, 2) == cls([[-sin(x), 2]])
+
 
 def test_diff_by_matrix():
 
