@@ -324,6 +324,9 @@ class PolyRing(DefaultPrinting, IPolys[Er], Generic[Er]):
     leading_expv: Callable[[PolyElement[Er]], Mon]
     zero_monom: Mon
 
+    if TYPE_CHECKING:
+        def __getattr__(self, name: str) -> PolyElement[Er]: ...
+
     @overload
     def __new__(
         cls,
