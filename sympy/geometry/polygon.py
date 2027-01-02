@@ -1257,26 +1257,52 @@ class Polygon(GeometrySet):
             'stroke-width="{0}" opacity="0.6" d="{1}" />'
             ).format(2. * scale_factor, path, fill_color)
 
-    def _hashable_content(self):
+    def equals(self, other):
+        """Return whether the polygons have the same cyclically ordered
+        vertices in either direction.
 
-        D = {}
-        def ref_list(point_list):
-            kee = {}
-            for i, p in enumerate(ordered(set(point_list))):
-                kee[p] = i
-                D[i] = p
-            return [kee[p] for p in point_list]
+        Unlike structural equality, this ignores the starting vertex and
+        orientation.
 
-        S1 = ref_list(self.args)
-        r_nor = rotate_left(S1, least_rotation(S1))
-        S2 = ref_list(list(reversed(self.args)))
-        r_rev = rotate_left(S2, least_rotation(S2))
-        if r_nor < r_rev:
-            r = r_nor
-        else:
-            r = r_rev
-        canonical_args = [ D[order] for order in r ]
-        return tuple(canonical_args)
+        Examples
+        ========
+
+        >>> from sympy import Polygon
+        >>> p = Polygon((0, 0), (2, 0), (0, 1))
+        >>> q = Polygon(*reversed(p.vertices))
+        >>> p == q
+        False
+        >>> p.equals(q)
+        True
+        >>> p.area == -q.area
+        True
+        """
+        if not isinstance(other, Polygon):
+            return False
+        if self == other:
+            return True
+        if isinstance(other, RegularPolygon):
+            return other.equals(self)
+        a, b = self.vertices, other.vertices
+        if len(a) != len(b):
+            return False
+
+        # Compare cyclic sequences of vertex indices without sorting points.
+        ranks = {p: i for i, p in enumerate(a)}
+        try:
+            v = [ranks[p] for p in b]
+        except KeyError:
+            # The coordinates may agree mathematically but not structurally.
+            return any(all(p.equals(b[(i + step*j) % len(b)])
+                           for j, p in enumerate(a))
+                       for i, q in enumerate(b) if a[0].equals(q)
+                       for step in (1, -1))
+        u = [ranks[p] for p in a]
+        u = rotate_left(u, least_rotation(u))
+        if u == rotate_left(v, least_rotation(v)):
+            return True
+        v.reverse()
+        return u == rotate_left(v, least_rotation(v))
 
     def __contains__(self, o):
         """
@@ -1318,7 +1344,7 @@ class Polygon(GeometrySet):
         """
 
         if isinstance(o, Polygon):
-            return self == o
+            return self.equals(o)
         elif isinstance(o, Segment):
             return any(o in s for s in self.sides)
         elif isinstance(o, Point):
@@ -1996,15 +2022,25 @@ class RegularPolygon(Polygon):
                 c.y + abs_r*cos(k*v)*sin_rot + r*sin(k*v)*cos_rot,
             ) for k in range(self._n)]
 
-    def __eq__(self, o):
-        if not isinstance(o, Polygon):
-            return False
-        elif not isinstance(o, RegularPolygon):
-            return Polygon.__eq__(o, self)
-        return self.args == o.args
+    def _hashable_content(self):
+        return self.args
 
-    def __hash__(self):
-        return super().__hash__()
+    def equals(self, other):
+        """Return whether the polygons have the same boundary, ignoring
+        the starting vertex and orientation.
+        """
+        if isinstance(other, RegularPolygon):
+            if self == other:
+                return True
+            c, r, n, rot = self.args
+            d, s, m, angle = other.args
+            return (c.equals(d) and abs(r).equals(abs(s)) and
+                    (r.is_zero is True or
+                     (n.equals(m) and
+                      ((rot - angle)*n/(2*pi)).is_integer is True)))
+        if not isinstance(other, Polygon) or self._n != len(other.vertices):
+            return False
+        return super().equals(other)
 
 
 class Triangle(Polygon):
