@@ -406,8 +406,8 @@ def construct_domain(obj, **args):
     ZZ
     >>> elements
     [2, 3, 4]
-    >>> type(elements[0])  # doctest: +SKIP
-    <class 'int'>
+    >>> K.of_type(elements[0])
+    True
     >>> type(expressions[0])
     <class 'sympy.core.numbers.Integer'>
 
