@@ -1764,16 +1764,6 @@ class RegularPolygon(Polygon):
         c, r, n, rot = self.args
         return sign(r)*n*self.length**2/(4*tan(pi/n))
 
-    def _area_events(self, k=0):
-        events = super()._area_events(k)
-        # The vertices are counterclockwise even for a negative radius.
-        orientation = sign(self.radius)
-        if orientation != 1:
-            for jump in events.values():
-                jump[0] *= orientation
-                jump[1] *= orientation
-        return events
-
     @property
     def length(self):
         """Returns the length of the sides.
