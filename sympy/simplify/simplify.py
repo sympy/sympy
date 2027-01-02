@@ -160,7 +160,7 @@ def _separatevars(expr, force):
         args = list(expr.args)
         changed = False
         for i, a in enumerate(args):
-            args[i] = separatevars(a, force)
+            args[i] = separatevars(a, force=force)
             changed = changed or args[i] != a
         if changed:
             expr = expr.func(*args)

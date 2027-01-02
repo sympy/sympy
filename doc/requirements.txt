@@ -1,6 +1,6 @@
 furo
 intersphinx-registry
-linkify-it-py
+linkify-it-py < 3
 matplotlib
 matplotlib-inline
 mpmath

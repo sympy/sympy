@@ -82,7 +82,7 @@ if theano:
     }
 
 
-class TheanoPrinter(Printer):
+class TheanoPrinter(Printer[Any]):
     """ Code printer which creates Theano symbolic expression graphs.
 
     Parameters
@@ -109,6 +109,7 @@ class TheanoPrinter(Printer):
         created only once. Symbols are differentiated only by name and type. The
         format of the cache's contents should be considered opaque to the user.
     """
+
     printmethod = "_theano"
 
     def __init__(self, *args, **kwargs):
