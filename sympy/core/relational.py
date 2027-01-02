@@ -107,7 +107,7 @@ from .evalf import EvalfMixin
 from .function import AppliedUndef
 from .numbers import int_valued
 from .singleton import S
-from .sympify import _sympify, SympifyError
+from .sympify import _sympify, sympify, SympifyError
 from .parameters import global_parameters
 from .logic import fuzzy_bool, fuzzy_xor, fuzzy_and, fuzzy_not
 from sympy.logic.boolalg import Boolean, BooleanAtom
@@ -277,6 +277,8 @@ class Relational(Boolean, EvalfMixin):
     __slots__ = ()
 
     ValidRelationOperator: dict[str | None, type[Relational]] = {}
+
+    _reversed_class: dict[type[Relational], type[Relational]] = {}
 
     rel_op: ClassVar[str]
 
@@ -498,6 +500,42 @@ class Relational(Boolean, EvalfMixin):
                 return r.reversed.reversedsign
 
         return r
+
+    def matches(self, expr, repl_dict=None, old=False):
+        """Match ``self`` against ``expr``, allowing reversed equivalents.
+
+        Tries a direct structural match first and falls back to matching
+        against the reversed relation (for example ``x < y`` against
+        ``p > x``, or ``Eq(x, y)`` against ``Eq(p, x)``). Unlike
+        :meth:`~sympy.core.basic.Basic.match`, a successful match may
+        substitute to ``expr.reversed`` rather than structurally equal
+        ``expr``.
+
+        Examples
+        ========
+
+        >>> from sympy import Wild
+        >>> from sympy.abc import x, y
+        >>> p = Wild('p')
+        >>> (x < y).match(x < p)
+        {p_: y}
+        >>> (y > x).match(p > x)
+        {p_: y}
+        """
+        expr = sympify(expr)
+        if not isinstance(expr, Relational):
+            return None
+
+        match = super().matches(expr, repl_dict, old=old)
+        if match is not None:
+            return match
+
+        rev_cls = self._reversed_class.get(expr.func)
+        if rev_cls is None or not issubclass(rev_cls, self.__class__):
+            return None
+
+        rev_expr = rev_cls(expr.rhs, expr.lhs, evaluate=False)
+        return super().matches(rev_expr, repl_dict, old=old)
 
     def equals(self, other, failing_expression=False):
         """Return True if the sides of the relationship are mathematically
@@ -1587,6 +1625,15 @@ Relational.ValidRelationOperator = {
     'gt': StrictGreaterThan,
     '<': StrictLessThan,
     'lt': StrictLessThan,
+}
+
+Relational._reversed_class = {
+    Equality: Equality,
+    Unequality: Unequality,
+    GreaterThan: LessThan,
+    LessThan: GreaterThan,
+    StrictGreaterThan: StrictLessThan,
+    StrictLessThan: StrictGreaterThan,
 }
 
 
