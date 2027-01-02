@@ -367,6 +367,12 @@ def test_ranking():
     assert Permutation([3, 2, 0, 1]).next_nonlex() == Permutation([1, 3, 0, 2])
     assert [Permutation(pa).rank_nonlex() for pa in a] == list(range(24))
 
+    p = Permutation([0, 1, 3, 2])
+    inv = (~p).array_form
+    assert p.rank_nonlex(inv) == 22
+    assert inv == [0, 1, 3, 2]
+    assert p.rank_nonlex(inv) == 22
+
 
 def test_mul():
     a, b = [0, 2, 1, 3], [0, 1, 3, 2]

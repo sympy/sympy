@@ -57,6 +57,13 @@ def test_tree_repr_aliasing():
     assert p.tree_repr == [[0, 1], [1, 2], [1, 3]]
 
 
+def test_to_prufer_does_not_mutate_input():
+    tree = [[0, 1], [0, 2], [0, 3]]
+    assert Prufer.to_prufer(tree, 4) == [0, 0]
+    assert tree == [[0, 1], [0, 2], [0, 3]]
+    assert Prufer.to_prufer(tree, 4) == [0, 0]
+
+
 def test_round_trip():
     def doit(t, b):
         e, n = Prufer.edges(*t)

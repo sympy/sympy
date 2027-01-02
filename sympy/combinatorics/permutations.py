@@ -1857,6 +1857,8 @@ class Permutation(Atom):
 
         if inv_perm is None:
             inv_perm = (~self).array_form
+        else:
+            inv_perm = list(inv_perm)
         if not inv_perm:
             return 0
         perm = self.array_form[:]
