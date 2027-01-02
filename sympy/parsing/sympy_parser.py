@@ -911,8 +911,11 @@ def eval_expr(code, local_dict: DICT, global_dict: DICT):
         code, global_dict, local_dict)  # take local objects in preference
     return expr
 
+class _OverflowType:
+    pass
 
-_OVERFLOW = object()
+_OVERFLOW = _OverflowType()
+_DIV_EVAL_CAP = 1 << 1024
 
 
 def _extract_pow_call_args(node: ast.AST) -> tuple[ast.expr | None, ast.expr | None] | None:
@@ -939,7 +942,11 @@ def _extract_pow_call_args(node: ast.AST) -> tuple[ast.expr | None, ast.expr | N
     return base_node, exp_node
 
 
-def _bound_pow(base: int | Fraction | object | None, exp: int | Fraction | object | None, limit: int) -> int | Fraction | object | None:
+def _bound_pow(
+    base: int | Fraction | _OverflowType | None,
+    exp: int | Fraction | _OverflowType | None,
+    limit: int,
+) -> int | Fraction | _OverflowType | None:
     """Evaluate a bounded signed power ``base ** exp`` up to ``limit``."""
     # Check exp == 0 before base overflow so e.g. 11**0 -> 1 is allowed
     if isinstance(exp, (int, Fraction)) and exp == 0:
@@ -977,7 +984,7 @@ def _bound_pow(base: int | Fraction | object | None, exp: int | Fraction | objec
     return _OVERFLOW if abs(res) > limit else res
 
 
-def _extract_int_bound(node: ast.AST, limit: int) -> int | Fraction | object | None:
+def _extract_int_bound(node: ast.AST, limit: int) -> int | Fraction | _OverflowType | None:
     """Return the exact signed value of ``node`` if its magnitude is within ``limit``."""
     if isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
         return _OVERFLOW if abs(node.value) > limit else node.value
@@ -1002,11 +1009,27 @@ def _extract_int_bound(node: ast.AST, limit: int) -> int | Fraction | object | N
             return _extract_int_bound(node.args[0], limit)
 
     if isinstance(node, ast.BinOp):
+        if isinstance(node.op, ast.Pow):
+            left = _extract_int_bound(node.left, limit)
+            right = _extract_int_bound(node.right, limit)
+            return _bound_pow(left, right, limit)
+
+        if isinstance(node.op, (ast.Div, ast.FloorDiv)):
+            left = _extract_int_bound(node.left, _DIV_EVAL_CAP)
+            right = _extract_int_bound(node.right, _DIV_EVAL_CAP)
+            if left is _OVERFLOW or right is _OVERFLOW:
+                return _OVERFLOW
+            if not (isinstance(left, (int, Fraction)) and isinstance(right, (int, Fraction))):
+                return None
+            if right == 0:
+                return None
+            quot: int | Fraction = (
+                left // right if isinstance(node.op, ast.FloorDiv) else Fraction(left, right)
+            )
+            return _OVERFLOW if abs(quot) > limit else quot
+
         left = _extract_int_bound(node.left, limit)
         right = _extract_int_bound(node.right, limit)
-
-        if isinstance(node.op, ast.Pow):
-            return _bound_pow(left, right, limit)
 
         if left is _OVERFLOW or right is _OVERFLOW:
             return _OVERFLOW

@@ -465,7 +465,10 @@ def test_parse_expr_max_exponent():
     assert parse_expr("2**(3+4)", max_exponent=10) == 128
     assert parse_expr("x**(y + 1)", max_exponent=10) == Symbol('x')**(Symbol('y') + 1)
     assert parse_expr("Pow(2, e=10)", max_exponent=10) == 1024
+    assert parse_expr("2**(1/100)", max_exponent=10) == 2**Rational(1, 100)
+    assert parse_expr("2**(100/100)", max_exponent=10) == 2
 
+    raises(ValueError, lambda: parse_expr("2**(1000/10)", max_exponent=10))
     raises(ValueError, lambda: parse_expr("2**11", max_exponent=10))
     raises(ValueError, lambda: parse_expr("2**-11", max_exponent=10))
     raises(ValueError, lambda: parse_expr("9**9**9", max_exponent=1000))
