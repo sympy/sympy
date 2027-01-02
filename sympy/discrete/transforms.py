@@ -49,7 +49,7 @@ def _fourier_transform(
         if i < j:
             a[i], a[j] = a[j], a[i]
 
-    ang = -2*pi/n if inverse else 2*pi/n
+    ang = 2*pi/n if inverse else -2*pi/n
 
     if dps is not None:
         ang = ang.evalf(dps + 2)
@@ -96,17 +96,17 @@ def fft(seq: Sequence[Expr | complex], dps: int | None = None) -> list[Expr]:
     >>> from sympy import fft, ifft
 
     >>> fft([1, 2, 3, 4])
-    [10, -2 - 2*I, -2, -2 + 2*I]
+    [10, -2 + 2*I, -2, -2 - 2*I]
     >>> ifft(_)
     [1, 2, 3, 4]
 
     >>> ifft([1, 2, 3, 4])
-    [5/2, -1/2 + I/2, -1/2, -1/2 - I/2]
+    [5/2, -1/2 - I/2, -1/2, -1/2 + I/2]
     >>> fft(_)
     [1, 2, 3, 4]
 
     >>> ifft([1, 7, 3, 4], dps=15)
-    [3.75, -0.5 - 0.75*I, -1.75, -0.5 + 0.75*I]
+    [3.75, -0.5 + 0.75*I, -1.75, -0.5 - 0.75*I]
     >>> fft(_)
     [1.0, 7.0, 3.0, 4.0]
 
