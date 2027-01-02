@@ -8,6 +8,7 @@ from sympy.core.function import (Application, Derivative, Function)
 from sympy.core.mul import Mul
 from sympy.core.power import Pow
 from sympy.core.singleton import S
+from sympy.core.symbol import Dummy
 from sympy.physics.units.dimensions import _QuantityMapper
 
 from .dimensions import Dimension
@@ -189,7 +190,22 @@ class UnitSystem(_QuantityMapper):
             factor, dim = self._collect_factor_and_dimension(expr.args[0])
             for independent, count in expr.variable_count:
                 ifactor, idim = self._collect_factor_and_dimension(independent)
-                factor /= ifactor**count
+                if isinstance(independent, Quantity) or (
+                    isinstance(independent, Derivative)
+                    and not expr.args[0].has(independent)
+                ):
+                    factor /= ifactor**count
+                else:
+                    scale, core = (
+                        ifactor.as_coeff_Mul()
+                        if isinstance(independent, Derivative)
+                        else (S.One, ifactor)
+                    )
+                    dummy = Dummy()
+                    factor = (
+                        factor.subs(core, dummy).diff((dummy, count)).subs(dummy, core)
+                        / scale**count
+                    )
                 dim /= idim**count
             return factor, dim
         elif isinstance(expr, Application):

@@ -2,7 +2,7 @@ from __future__ import annotations
 import warnings
 
 from sympy.core.add import Add
-from sympy.core.function import (Function, diff)
+from sympy.core.function import (Derivative, Function, diff)
 from sympy.core.numbers import (Number, Rational)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
@@ -649,3 +649,36 @@ def test_si_scale_factor_dimension_check_uses_instance_method():
     assert ds.equivalent_dims(Dimension('voltage'), Dimension('current')) is False
     raises(TypeError, lambda: DimensionSystem.equivalent_dims(
         Dimension('voltage'), Dimension('current')))
+
+
+def test_collect_factor_and_dimension_derivative_with_symbol():
+    x = Symbol('x')
+    f = Function('f')
+    assert SI._collect_factor_and_dimension(Derivative(f(x) * km, x)) == (
+        1000 * Derivative(f(x), x),
+        length,
+    )
+    assert SI._collect_factor_and_dimension(Derivative(f(x), x) * km) == (
+        1000 * Derivative(f(x), x),
+        length,
+    )
+    assert SI._collect_factor_and_dimension(Derivative(x**2 * km, x)) == (
+        2000 * x,
+        length,
+    )
+    assert SI._collect_factor_and_dimension(Derivative(km, x)) == (0, length)
+    assert SI._collect_factor_and_dimension(Derivative(f(x) * km, (x, 2))) == (
+        1000 * Derivative(f(x), (x, 2)),
+        length,
+    )
+    assert SI._collect_factor_and_dimension(Derivative(f(km), f(km))) == (
+        1,
+        Dimension(1),
+    )
+    assert SI._collect_factor_and_dimension(Derivative(f(km) + km, f(km))) == (
+        1,
+        Dimension(1),
+    )
+    v = Derivative(f(km), km)
+    assert SI._collect_factor_and_dimension(Derivative(v, v)) == (1, Dimension(1))
+    assert SI._collect_factor_and_dimension(Derivative(km * v, v)) == (1000, length)
