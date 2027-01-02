@@ -4,7 +4,8 @@ from __future__ import annotations
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.printing import sstr
-from sympy.core.sympify import sympify
+from sympy.core.sympify import sympify, SympifyError
+from sympy.polys.polyerrors import CoercionFailed
 
 
 def RecurrenceOperators(base, generator):
@@ -140,15 +141,20 @@ class RecurrenceOperator:
         # the parent ring for this operator
         # must be an RecurrenceOperatorAlgebra object
         self.parent = parent
+        base = self.parent.base
         # sequence of polynomials in n for each power of Sn
         # represents the operator
         # convert the expressions into ring elements using from_sympy
         if isinstance(list_of_poly, list):
-            for i, j in enumerate(list_of_poly):
-                if isinstance(j, int):
-                    list_of_poly[i] = self.parent.base.from_sympy(S(j))
-                elif not isinstance(j, self.parent.base.dtype):
-                    list_of_poly[i] = self.parent.base.from_sympy(j)
+            list_of_poly = [
+                j if isinstance(j, base.dtype)
+                else base.from_sympy(sympify(j))
+                for j in list_of_poly
+            ]
+            while len(list_of_poly) > 1 and list_of_poly[-1] == base.zero:
+                list_of_poly.pop()
+            if not list_of_poly:
+                list_of_poly = [base.zero]
 
             self.listofpoly = list_of_poly
         self.order = len(self.listofpoly) - 1
@@ -205,12 +211,8 @@ class RecurrenceOperator:
 
     def __rmul__(self, other):
         if not isinstance(other, RecurrenceOperator):
-
-            if isinstance(other, int):
-                other = S(other)
-
             if not isinstance(other, self.parent.base.dtype):
-                other = (self.parent.base).from_sympy(other)
+                other = self.parent.base.from_sympy(sympify(other))
 
             sol = [other * j for j in self.listofpoly]
             return RecurrenceOperator(sol, self.parent)
@@ -221,18 +223,14 @@ class RecurrenceOperator:
             sol = _add_lists(self.listofpoly, other.listofpoly)
             return RecurrenceOperator(sol, self.parent)
 
+        list_self = self.listofpoly
+        if not isinstance(other, self.parent.base.dtype):
+            list_other = [self.parent.base.from_sympy(sympify(other))]
         else:
+            list_other = [other]
+        sol = [list_self[0] + list_other[0]] + list_self[1:]
 
-            if isinstance(other, int):
-                other = S(other)
-            list_self = self.listofpoly
-            if not isinstance(other, self.parent.base.dtype):
-                list_other = [((self.parent).base).from_sympy(other)]
-            else:
-                list_other = [other]
-            sol = [list_self[0] + list_other[0]] + list_self[1:]
-
-            return RecurrenceOperator(sol, self.parent)
+        return RecurrenceOperator(sol, self.parent)
 
     __radd__ = __add__
 
@@ -241,6 +239,12 @@ class RecurrenceOperator:
 
     def __rsub__(self, other):
         return (-1) * self + other
+
+    def __neg__(self):
+        return -1 * self
+
+    def __truediv__(self, other):
+        return self * (S.One / other)
 
     def __pow__(self, n):
         if n == 1:
@@ -280,10 +284,10 @@ class RecurrenceOperator:
                 print_str += ' + '
 
             if i == 1:
-                print_str += '(' + sstr(j) + ')Sn'
+                print_str += '(' + sstr(j) + ')%s' % self.parent.gen_symbol
                 continue
 
-            print_str += '(' + sstr(j) + ')' + 'Sn**' + sstr(i)
+            print_str += '(' + sstr(j) + ')' + '%s**' % self.parent.gen_symbol + sstr(i)
 
         return print_str
 
@@ -291,12 +295,16 @@ class RecurrenceOperator:
 
     def __eq__(self, other):
         if isinstance(other, RecurrenceOperator):
-            if self.listofpoly == other.listofpoly and self.parent == other.parent:
-                return True
-            else:
+            return self.listofpoly == other.listofpoly and \
+                   self.parent == other.parent
+        base = self.parent.base
+        if not isinstance(other, base.dtype):
+            try:
+                other = base.from_sympy(sympify(other))
+            except (SympifyError, CoercionFailed, TypeError):
                 return False
         return self.listofpoly[0] == other and \
-            all(i is self.parent.base.zero for i in self.listofpoly[1:])
+            all(i == base.zero for i in self.listofpoly[1:])
 
 
 class HolonomicSequence:

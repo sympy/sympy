@@ -850,3 +850,23 @@ def test_DifferentialOperatorPow():
     for n in range(10):
         assert a == do**n
         a *= do
+
+
+def test_DifferentialOperator_normalization_and_to_sequence_lb():
+    x = symbols('x')
+    R, Dx = DifferentialOperators(QQ.old_poly_ring(x), 'Dx')
+    A = Dx**2 + Dx - Dx**2
+    assert A.order == 1
+    assert A == Dx
+    assert (Dx - Dx).order == 0
+    assert (Dx - Dx) == 0
+    assert Dx**0 == 1
+    assert DifferentialOperator([], R) == 0
+    assert not (Dx == 'not_an_op')
+
+    h1 = HolonomicFunction(A - 1, x, 0, [1])
+    assert abs(h1.evalf(1) - 2.71828169) < 1e-5
+    assert h1 + HolonomicFunction(Dx - 2, x, 0, [1]) == HolonomicFunction(
+        (Dx - 1) * (Dx - 2), x, 0, [2, 3])
+    assert (HolonomicFunction(Dx - 1, x, 1, [1]).to_sequence(lb=False) ==
+            HolonomicFunction(Dx - 1, x, 0, [1]).to_sequence(lb=False))

@@ -40,3 +40,16 @@ def test_RecurrenceOperatorPow():
     for m in range(10):
         assert a == rr**m
         a *= rr
+
+
+def test_RecurrenceOperator_normalization_and_ops():
+    n = symbols('n', integer=True)
+    _, T = RecurrenceOperators(QQ.old_poly_ring(n), 'T')
+    assert (T - T).order == 0
+    assert (T - T) == 0
+    assert T**0 == 1
+    assert str(T**2 + 1) == '(1) + (1)T**2'
+    assert str(-T) == '(-1)T'
+    assert T / 2 == 0.5 * T
+    assert (T + 0.5) == T + QQ(1, 2)
+    assert not (T == 'not_an_op')
