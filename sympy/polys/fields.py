@@ -133,6 +133,9 @@ class FracField(DefaultPrinting, Generic[Er]):
     _hash: int
     _hash_tuple: Any
 
+    if TYPE_CHECKING:
+        def __getattr__(self, name: str) -> FracElement[Er]: ...
+
     def __new__(cls,
                 symbols,
                 domain: Domain[Er],
