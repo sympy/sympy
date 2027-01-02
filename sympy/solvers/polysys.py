@@ -283,6 +283,50 @@ def solve_generic(polys, opt, strict=False):
 
         return p
 
+    def _linear_triangular_relations(basis, gens):
+        """Return univariate ``Poly`` relations for ``gens[:-1]`` in
+        ``gens[-1]`` if ``basis`` has the exact linear triangular form
+        ``c_i*gens[i] + p_i(gens[-1])`` with nonzero constant ``c_i`` over
+        ``ZZ`` or ``QQ`` and ``basis[-1]`` depending only on ``gens[-1]``.
+        Otherwise return ``None``.
+        """
+        if len(basis) != len(gens):
+            return None
+
+        gen = gens[-1]
+        num_gens = len(gens)
+        relations = []
+
+        for i, b in enumerate(basis[:-1]):
+            dom = b.domain
+            if not (dom.is_ZZ or dom.is_QQ):
+                return None
+
+            expected_monom = tuple(1 if k == i else 0 for k in range(num_gens))
+            lead_coeff = None
+            tail_dict = {}
+
+            for monom, coeff in b.terms():
+                if monom == expected_monom:
+                    lead_coeff = coeff
+                elif any(monom[:-1]):
+                    return None
+                else:
+                    tail_dict[(monom[-1],)] = coeff
+
+            if lead_coeff is None or not lead_coeff:
+                return None
+
+            field = dom.get_field()
+            rel = Poly.from_dict(
+                {d: field.from_sympy(-c / lead_coeff) for d, c in tail_dict.items()},
+                gen,
+                domain=field,
+            )
+            relations.append(rel)
+
+        return relations
+
     def _solve_reduced_system(system, gens, entry=False):
         """Recursively solves reduced polynomial systems. """
         if len(system) == len(gens) == 1:
@@ -327,6 +371,14 @@ def solve_generic(polys, opt, strict=False):
 
         if len(basis) == 1:
             return [(zero,) for zero in zeros]
+
+        if basis[-1] == f:
+            relations = _linear_triangular_relations(basis, gens)
+            if relations is not None:
+                return [
+                    tuple(rel.as_expr({gen: zero}) for rel in relations) + (zero,)
+                    for zero in zeros
+                ]
 
         solutions = []
 
