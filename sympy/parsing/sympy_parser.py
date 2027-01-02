@@ -77,12 +77,19 @@ def _add_factorial_tokens(name: str, result: list[TOKEN]) -> list[TOKEN]:
             diff -= 1
 
         if diff == 0:
-            if i - 1 >= 0 and result[i - 1][0] == NAME:
+            if (i - 1 >= 0 and result[i - 1][0] == NAME
+                    and not isinstance(result[i], _ImplicitGroupToken)):
                 return result[:i - 1] + beginning + result[i - 1:] + end
             else:
                 return result[:i] + beginning + result[i:] + end
 
     return result
+
+
+class _ImplicitGroupToken(tuple):
+    """Parenthesis token inserted by transforms, not by explicit user syntax."""
+
+    __slots__ = ()
 
 
 class ParenthesisGroup(list[TOKEN]):
@@ -183,7 +190,8 @@ def _apply_functions(tokens: list[TOKEN | ParenthesisGroup], local_dict: DICT, g
     symbol = None
     for tok in tokens:
         if isinstance(tok, ParenthesisGroup):
-            if symbol and _token_callable(symbol, local_dict, global_dict):
+            if (symbol and not isinstance(tok[0], _ImplicitGroupToken)
+                    and _token_callable(symbol, local_dict, global_dict)):
                 result[-1] = AppliedFunction(symbol, tok)
                 symbol = None
             else:
@@ -268,11 +276,13 @@ def _implicit_application(tokens: list[TOKEN | AppliedFunction], local_dict: DIC
     appendParen = 0  # number of closing parentheses to add
     skip = 0  # number of tokens to delay before adding a ')' (to
               # capture **, ^, etc.)
+    group_depth = 0  # open parenthesis depth inside an implicit argument
     exponentSkip = False  # skipping tokens before inserting parentheses to
                           # work with function exponentiation
     for tok, nextTok in pairwise(tokens):
         result.append(tok)
-        if (tok[0] == NAME and nextTok[0] not in [OP, ENDMARKER, NEWLINE]):
+        if (tok[0] == NAME and (nextTok[0] not in [OP, ENDMARKER, NEWLINE]
+                or isinstance(nextTok, _ImplicitGroupToken))):
             if _token_callable(tok, local_dict, global_dict, nextTok):  # type: ignore
                 result.append((OP, '('))
                 appendParen += 1
@@ -291,11 +301,19 @@ def _implicit_application(tokens: list[TOKEN | AppliedFunction], local_dict: DIC
                 # or if there's already a parenthesis (if parenthesis, still
                 # stop skipping tokens)
                 if not (nextTok[0] == OP and nextTok[1] == '*'):
-                    if not(nextTok[0] == OP and nextTok[1] == '('):
+                    if not (nextTok[0] == OP and nextTok[1] == '('
+                            and not isinstance(nextTok, _ImplicitGroupToken)):
                         result.append((OP, '('))
                         appendParen += 1
                     exponentSkip = False
         elif appendParen:
+            if tok[0] == OP and tok[1] == '(':
+                group_depth += 1
+                continue
+            if tok[0] == OP and tok[1] == ')' and group_depth > 0:
+                group_depth -= 1
+            if group_depth > 0:
+                continue
             if nextTok[0] == OP and nextTok[1] in ('^', '**', '*'):
                 skip = 1
                 continue
@@ -629,7 +647,8 @@ def factorial_notation(tokens: list[TOKEN], local_dict: DICT, global_dict: DICT)
     """Allows standard notation for factorial."""
     result: list[TOKEN] = []
     nfactorial = 0
-    for toknum, tokval in tokens:
+    for tok in tokens:
+        toknum, tokval = tok
         if toknum == OP and tokval == "!":
             # In Python 3.12 "!" are OP instead of ERRORTOKEN
             nfactorial += 1
@@ -648,21 +667,19 @@ def factorial_notation(tokens: list[TOKEN], local_dict: DICT, global_dict: DICT)
             elif nfactorial > 2:
                 raise TokenError
             nfactorial = 0
-            result.append((toknum, tokval))
+            result.append(tok)
     return result
 
 
 def convert_xor(tokens: list[TOKEN], local_dict: DICT, global_dict: DICT):
     """Treats XOR, ``^``, as exponentiation, ``**``."""
     result: list[TOKEN] = []
-    for toknum, tokval in tokens:
-        if toknum == OP:
-            if tokval == '^':
-                result.append((OP, '**'))
-            else:
-                result.append((toknum, tokval))
+    for tok in tokens:
+        toknum, tokval = tok
+        if toknum == OP and tokval == '^':
+            result.append((OP, '**'))
         else:
-            result.append((toknum, tokval))
+            result.append(tok)
 
     return result
 
@@ -782,7 +799,15 @@ def auto_number(tokens: list[TOKEN], local_dict: DICT, global_dict: DICT):
                 seq = [(NAME, 'Integer'), (OP, '('), (
                     NUMBER, number), (OP, ')')]
 
-            result.extend(seq + postfix)
+            if postfix:
+                result.extend([
+                    _ImplicitGroupToken((OP, '(')),
+                    *seq,
+                    *postfix,
+                    _ImplicitGroupToken((OP, ')')),
+                ])
+            else:
+                result.extend(seq)
         else:
             result.append((toknum, tokval))
 
@@ -793,17 +818,16 @@ def rationalize(tokens: list[TOKEN], local_dict: DICT, global_dict: DICT):
     """Converts floats into ``Rational``. Run AFTER ``auto_number``."""
     result: list[TOKEN] = []
     passed_float = False
-    for toknum, tokval in tokens:
-        if toknum == NAME:
-            if tokval == 'Float':
-                passed_float = True
-                tokval = 'Rational'
-            result.append((toknum, tokval))
+    for tok in tokens:
+        toknum, tokval = tok
+        if toknum == NAME and tokval == 'Float':
+            passed_float = True
+            result.append((toknum, 'Rational'))
         elif passed_float and toknum == NUMBER:
             passed_float = False
             result.append((STRING, tokval))
         else:
-            result.append((toknum, tokval))
+            result.append(tok)
 
     return result
 

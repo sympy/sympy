@@ -8,6 +8,7 @@ import types
 from sympy.assumptions import Q
 from sympy.core import Symbol, Function, Float, Rational, Integer, I, Mul, Pow, Eq, Lt, Le, Gt, Ge, Ne
 from sympy.core.singleton import S
+from sympy.core.sympify import sympify
 from sympy.functions import exp, factorial, factorial2, sin, cos, Min, Max
 from sympy.logic import And, Xor
 from sympy.series import Limit
@@ -452,3 +453,33 @@ def test_evaluate_false_literal_fractions():
     # issue 24112
     assert str(parse_expr('-sqrt(7)/2 + 1/3 - 1/2', evaluate=False)) == (
         '-sqrt(7)/2 - 1/2 + 1/3')
+
+
+def test_complex_literal_precedence():
+    x = Symbol('x')
+    assert parse_expr('1/2j') == -I/2
+    assert parse_expr('2j**2') == -Integer(4)
+    assert parse_expr('-2j**2') == Integer(4)
+    assert parse_expr('2j**-1') == -I/2
+    assert parse_expr('x**2j') == x**(2*I)
+    assert parse_expr('2j/2j') == Integer(1)
+    assert parse_expr('1/2.5j') == -Float(0.4)*I
+    assert parse_expr('2j!') == factorial(2*I)
+    assert parse_expr('2J**2') == -Integer(4)
+    assert sympify('1/2j') == -I/2
+    assert parse_expr('1/2j', evaluate=False) == Pow(
+        Mul(Integer(2), I, evaluate=False), Integer(-1), evaluate=False
+    )
+    assert parse_expr('2j**2', evaluate=False) == Pow(
+        Mul(Integer(2), I, evaluate=False), Integer(2), evaluate=False
+    )
+    assert parse_expr(
+        '1/2.5j', transformations=standard_transformations + (rationalize,)
+    ) == Rational(-2, 5)*I
+    assert parse_expr('sin 2j*x', transformations='implicit') == sin(2*I*x)
+    assert parse_expr('sin 2j x', transformations='implicit') == sin(2*I*x)
+    assert parse_expr('sin(2j)*x', transformations='implicit') == sin(2*I)*x
+    assert parse_expr('sin 2j**2', transformations='implicit') == sin(-Integer(4))
+    assert parse_expr('sin 2j!', transformations='implicit') == sin(factorial(2*I))
+    assert parse_expr('2j sin x', transformations='implicit') == 2*I*sin(x)
+    assert parse_expr('sin^2 2j', transformations='all') == sin(2*I)**2
