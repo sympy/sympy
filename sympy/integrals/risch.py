@@ -1023,11 +1023,16 @@ def splitfactor_sqf(p, DE, coefficientD=False, z=None, basic=False):
         return (((p, 1),), ())
 
     for pi, i in p_sqf:
-        Si = pi.as_poly(*kkinv).gcd(derivation(pi, DE,
-            coefficientD=coefficientD,basic=basic).as_poly(*kkinv)).as_poly(DE.t)
-        pi = Poly(pi, DE.t)
-        Si = Poly(Si, DE.t)
-        Ni = pi.exquo(Si)
+        pk = pi.as_poly(*kkinv)
+        Sk = pk.gcd(derivation(pi, DE,
+            coefficientD=coefficientD,basic=basic).as_poly(*kkinv))
+        Si = Poly(Sk.as_poly(DE.t), DE.t)
+        if z:
+            # Divide in k[z]: in k[t] both are constants, and a quotient such
+            # as (sqrt(2)*z + 1)/(z + sqrt(2)/2) is not reduced to sqrt(2).
+            Ni = Poly(pk.exquo(Sk), DE.t)
+        else:
+            Ni = Poly(pi, DE.t).exquo(Si)
         if not Si.is_one:
             S.append((Si, i))
         if not Ni.is_one:

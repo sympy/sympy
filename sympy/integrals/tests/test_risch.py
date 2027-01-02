@@ -100,6 +100,10 @@ def test_splitfactor():
     assert splitfactor(Poly(0, t), DE) == (Poly(0, t), Poly(1, t))
     assert splitfactor_sqf(Poly(0, t), DE) == (((Poly(0, t), 1),), ())
 
+    DE = DifferentialExtension(extension={'D': [Poly(1, x), Poly(t, t)]})
+    assert splitfactor_sqf(Poly(sqrt(2)*z + 1, z), DE, coefficientD=True, z=z) == \
+        (((Poly(sqrt(2), t), 1),), ((Poly(z + sqrt(2)/2, t), 1),))
+
 
 def test_canonical_representation():
     DE = DifferentialExtension(extension={'D': [Poly(1, x), Poly(1 + t**2, t)]})
@@ -239,6 +243,7 @@ def test_recognize_log_derivative():
     d = Poly((2*x + t)*(t + x**2), t)
     DE = DifferentialExtension(extension={'D': [Poly(1, x), Poly(t, t)]})
     assert recognize_log_derivative(a, d, DE, z) == True
+    assert recognize_log_derivative(Poly(1, t), Poly(t + sqrt(2), t), DE) == False
     DE = DifferentialExtension(extension={'D': [Poly(1, x), Poly(1/x, t)]})
     # These two used to wrongly return True: their Rothstein-Trager
     # resultants have the nonconstant roots -x*(x - 1)/(x + 1) and -x, x,
@@ -830,6 +835,19 @@ def test_risch_integrate():
     # sin(x).rewrite(exp)
     expr = -I*(exp(I*x) - exp(-I*x))/2
     assert risch_integrate(expr, x) == -exp(I*x)/2 - exp(-I*x)/2
+
+
+def test_risch_integrate_algebraic_constants():
+    assert risch_integrate(1/(exp(x) + sqrt(2)), x) == \
+        sqrt(2)*x/2 - sqrt(2)*log(exp(x) + sqrt(2))/2
+    assert risch_integrate(sqrt(2)*exp(x)/(exp(x) + sqrt(2)), x) == \
+        sqrt(2)*log(exp(x) + sqrt(2))
+    f = 1/(x*(log(x) + 1)) + sqrt(3)/(x*(log(x) + sqrt(2)))
+    assert not risch_integrate(f, x).has(NonElementaryIntegral)
+
+    f = exp(x)/(x + sqrt(2))
+    assert risch_integrate(f, x) == NonElementaryIntegral(f, x)
+
 
 def test_risch_integrate_float():
     assert risch_integrate((-60*exp(x) - 19.2*exp(4*x))*exp(4*x), x) == -2.4*exp(8*x) - 12.0*exp(5*x)
