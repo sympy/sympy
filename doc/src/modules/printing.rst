@@ -23,6 +23,10 @@ The main class responsible for printing is ``Printer`` (see also its
 
    .. autoattribute:: Printer.printmethod
 
+.. py:class:: _T_co
+
+   Type variable for the return type of ``Printer._print``.
+
 
 PrettyPrinter Class
 -------------------

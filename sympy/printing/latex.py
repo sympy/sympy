@@ -140,7 +140,7 @@ def latex_escape(s: str) -> str:
     return s
 
 
-class LatexPrinter(Printer):
+class LatexPrinter(Printer[str]):
     printmethod = "_latex"
 
     _default_settings: dict[str, Any] = {
@@ -175,7 +175,7 @@ class LatexPrinter(Printer):
     }
 
     def __init__(self, settings=None):
-        Printer.__init__(self, settings)
+        super().__init__(settings)
 
         if 'mode' in self._settings:
             valid_modes = ['inline', 'plain', 'equation',
@@ -267,7 +267,7 @@ class LatexPrinter(Printer):
         return s
 
     def doprint(self, expr) -> str:
-        tex = Printer.doprint(self, expr)
+        tex = super().doprint(expr)
 
         if self._settings['mode'] == 'plain':
             return tex
@@ -3067,7 +3067,7 @@ class LatexPrinter(Printer):
         args_latex = ', '.join([self._print(a) for a in args])
         return '%s(%s)' % (pred_latex, args_latex)
 
-    def emptyPrinter(self, expr):
+    def emptyPrinter(self, expr) -> str:
         # default to just printing as monospace, like would normally be shown
         s = super().emptyPrinter(expr)
 
