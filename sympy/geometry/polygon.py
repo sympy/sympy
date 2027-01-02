@@ -213,6 +213,16 @@ class Polygon(GeometrySet):
             area += x1*y2 - x2*y1
         return simplify(area) / 2
 
+    def _exact_area_inputs(self, *args):
+        """Return the polygon and cut parameters without inexact numbers.
+
+        Use the stored binary values of Floats before making any
+        geometric decisions or transforming coordinates.
+        """
+        return tuple(a.xreplace({f: Rational(f) for f in a.atoms(Float)})
+                     if a is not None else None
+                     for a in (self, *map(sympify, args)))
+
     def _area_events(self, k=0, *, horizontal=False):
         """Signed height and slope jumps at the projected vertex coordinates."""
         events = defaultdict(lambda: [S.Zero, S.Zero])
@@ -244,9 +254,12 @@ class Polygon(GeometrySet):
         for points ``(X, Y)``. By default, ``k=0`` gives the area to the
         left of the vertical line at ``x``.
 
-        The values of ``X + k*Y`` at the vertices must be orderable.
-        The sign convention is the same as for the polygon's area, so regions
+        The values of ``X + k*Y`` at the vertices must be orderable
+        unless each vertex can be placed relative to the cut. The sign
+        convention is the same as for the polygon's area, so regions
         of a self-intersecting polygon can contribute opposite signs.
+        Floating-point inputs are treated as exact rationals of their
+        stored values; call ``evalf()`` on the result if desired.
 
         Examples
         ========
@@ -267,12 +280,28 @@ class Polygon(GeometrySet):
         area, cut_section, split_x
 
         """
-        x = sympify(x)
-        events = self._area_events(k)
-
-        xs = sorted(events)
-        if not xs:
+        p, x, k = self._exact_area_inputs(x, k)
+        if x is S.Infinity:
+            return p.area
+        if x is S.NegativeInfinity:
             return S.Zero
+        events = p._area_events(k)
+
+        # For a known cut, the contributions can be integrated without
+        # ordering vertices relative to each other.
+        area = S.Zero
+        for u, (dh, dm) in events.items():
+            h = x - u
+            if (h <= 0) is S.true:
+                continue
+            if (h >= 0) is not S.true:
+                break
+            area += h*(dh + dm*h/2)
+        else:
+            return area
+
+        # An undetermined cut needs the ordered piecewise expression.
+        xs = sorted(events)
 
         area = height = slope = S.Zero
         cond = x <= xs[0]
@@ -312,9 +341,10 @@ class Polygon(GeometrySet):
         for self-intersecting polygons), return the smallest such ``u``.
 
         The coordinates, fraction and k must permit the comparisons needed
-        to locate the cut. For interior cuts, floating-point inputs are
-        converted to exact rationals for the calculation and the result
-        is evaluated at the greatest input floating-point precision.
+        to locate the cut. Floating-point inputs are treated as exact
+        rationals of their stored values. The cut is returned without
+        rounding so that distinct projected coordinates stay distinct.
+        Call ``evalf()`` on the result if an approximation is desired.
 
         Examples
         ========
@@ -352,22 +382,9 @@ class Polygon(GeometrySet):
         cumulative_area, cut_section
 
         """
-        fraction = sympify(fraction)
+        p, fraction, k = self._exact_area_inputs(fraction, k)
         if not 0 <= fraction <= 1:
             raise ValueError("fraction must be between 0 and 1")
-        p = self
-        prec = None
-        if 0 < fraction < 1:
-            k = sympify(k)
-            floats = self.atoms(Float) | fraction.atoms(Float) | k.atoms(Float)
-            if floats:
-                # Work with exact stored values until the cut is located.
-                # Rounding can otherwise lose roots, especially at extrema.
-                exact = {f: Rational(f) for f in floats}
-                p = self.xreplace(exact)
-                fraction = fraction.xreplace(exact)
-                k = k.xreplace(exact)
-                prec = prec_to_dps(max(f._prec for f in floats))
         total = p.area
         if total.is_zero:
             raise ValueError("polygon has zero signed area")
@@ -402,11 +419,11 @@ class Polygon(GeometrySet):
                 else:
                     root = sqrt(height**2 + 2*slope*delta)
                     # Avoid cancellation when evaluating the root.
-                    if prec is not None and height.is_positive:
+                    if height.is_positive:
                         u = a + 2*delta/(root + height)
                     else:
                         u = a + (root - height)/slope
-                return u.evalf(prec) if prec is not None else u
+                return u
 
             area = end_area
             height = end_height
@@ -674,7 +691,9 @@ class Polygon(GeometrySet):
         the polygon into two sections. For each cut, the first moment of
         the smaller section is taken about the corresponding centroidal
         axis of the whole polygon. For equal areas, the upper or right
-        section is used. A cut at an extreme gives zero.
+        section is used. A cut at an extreme gives zero. Floating-point
+        inputs are treated as exact rationals of their stored values;
+        evaluate the resulting moments numerically if desired.
 
         References
         ==========
@@ -710,32 +729,39 @@ class Polygon(GeometrySet):
         >>> p.first_moment_of_area(point=Point(30, 7))
         (525, 3000)
         """
-        xc, yc = self.centroid
-        x, y = (xc, yc) if point is None else Point(point, dim=2)
-        total = self.area
+        if point is not None:
+            point = Point(point, dim=2, evaluate=False)
+        p, point = self._exact_area_inputs(point)
+        xc, yc = p.centroid
+        x, y = (xc, yc) if point is None else point
 
         def moment(t, center, horizontal=False):
-            events = self._area_events(horizontal=horizontal)
+            events = p._area_events(horizontal=horizontal)
             if not events:
                 return S.Zero
             if point is not None and (all((u < t) is S.true for u in events) or
                                       all((u > t) is S.true for u in events)):
                 raise ValueError("This line does not intersect the polygon")
 
-            # Each jump contributes a linear height dh + dm*s from u
-            # to the cut. Integrate its area and moment about the cut.
-            area = offset = S.Zero
+            # Integrate on each side of the cut independently. A jump
+            # contributes dh + dm*s to the left integral and its
+            # negative to the right integral, extended in reverse.
+            left = right = left_offset = right_offset = S.Zero
             for u, (dh, dm) in events.items():
                 h = t - u
-                if h.is_nonpositive:
-                    continue
-                if h >= 0:
-                    area += h*(dh + dm*h/2)
-                    offset += h**2*(dh/2 + dm*h/6)
+                if h.is_nonpositive or h < 0:
+                    h = -h
+                    right += h*(-dh + dm*h/2)
+                    right_offset += h**2*(-dh/2 + dm*h/6)
+                else:
+                    left += h*(dh + dm*h/2)
+                    left_offset += h**2*(dh/2 + dm*h/6)
 
-            # The two moments about the centroid are equal and opposite.
-            q = (t - center)*area - offset
-            return q if abs(area) < abs(total - area) else -q
+            # Compute the smaller section's moment without subtracting
+            # large complementary integrals.
+            if abs(left) < abs(right):
+                return (t - center)*left - left_offset
+            return (t - center)*right + right_offset
 
         return moment(y, yc, horizontal=True), moment(x, xc)
 
