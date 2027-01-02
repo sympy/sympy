@@ -12,7 +12,7 @@ from sympy.physics.units.dimensions import Dimension
 from sympy.physics.units.definitions.dimension_definitions import (
     length, time, mass, force, pressure, angle
 )
-from sympy.physics.units import foot
+from sympy.physics.units import foot, percent, permille
 from sympy.testing.pytest import raises
 
 
@@ -23,6 +23,11 @@ def test_Dimension_definition():
 
     halflength = sqrt(length)
     assert dimsys_SI.get_dimensional_dependencies(halflength) == {length: S.Half}
+
+
+def test_dimensionless_relative_quantities():
+    assert dimsys_SI.get_quantity_dimension(percent) == Dimension(1)
+    assert dimsys_SI.get_quantity_dimension(permille) == Dimension(1)
 
 
 def test_Dimension_error_definition():
