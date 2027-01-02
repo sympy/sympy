@@ -172,6 +172,13 @@ def test_subrange():
     subrange_exercise(mult, lb, ub)
 
 
+def test_enum_range_empty():
+    m = MultisetPartitionTraverser()
+    assert list(m.enum_range([2, 2], 1, 1)) == []
+    assert list(m.enum_range([2, 2], 2, 1)) == []
+    assert len(list(m.enum_range([2, 2], 0, 1))) == 1
+
+
 def test_subrange_large():
     # takes a second or so, depending on cpu, Python version, etc.
     mult = [6,3,2,1]

@@ -950,7 +950,7 @@ class MultisetPartitionTraverser():
         # combine the constraints of the _large and _small
         # enumerations.
         self.discarded = 0
-        if ub <= 0 or lb >= sum(multiplicities):
+        if ub <= 0 or lb >= ub or lb >= sum(multiplicities):
             return
         self._initialize_enumeration(multiplicities)
         self.decrement_part_large(self.top_part(), 0, lb)
