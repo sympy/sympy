@@ -93,6 +93,27 @@ def test_matchpy_optional():
     assert replacer.replace(expr4) == sin(y)*cos(z)
 
 
+def test_replacer_lambdified_replacement():
+    if matchpy is None:
+        skip("matchpy not installed")
+
+    a_ = WildDot("a_")
+    replacer = Replacer(lambdify=True)
+    replacer.add(a_*x, a_ + 1)
+    assert replacer.replace(3*x) == 4
+
+
+def test_replacer_conditions_true():
+    if matchpy is None:
+        skip("matchpy not installed")
+
+    a_ = WildDot("a_")
+    replacer = Replacer()
+    replacer.add(a_*x, a_ + 1, conditions_true=[a_ > 2])
+    assert replacer.replace(3*x) == 4
+    assert replacer.replace(2*x) == 2*x
+
+
 def test_replacer():
     if matchpy is None:
         skip("matchpy not installed")
