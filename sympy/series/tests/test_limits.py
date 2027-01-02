@@ -1510,3 +1510,24 @@ def test_issue_30568():
     assert limit(Max(x, sin(x)), x, 0) == 0
     assert limit(Min(exp(x), exp(2*x)), x, oo) == oo
     assert limit(Max(1/x, 1/x**2), x, oo) == 0
+
+
+def test_issue_31871():
+    x = Symbol('x', real=True)
+    assert limit(Abs((1 + (-2)**x)/(1 + (3*I)**x)), x, oo) == 0
+    assert limit(Abs((1 + (-2)**x)/(1 + (2*I)**x)), x, oo) == 1
+    assert limit(Abs((1 + (-2)**x)/(1 + (Rational(3, 2)*I)**x)), x, oo) is oo
+    assert limit(Abs(1 + (3*I)**x)/2**x, x, oo) is oo
+    assert limit((1 + (-2)**x)/3**x, x, oo) == 0
+    y = (-2)**x
+    assert limit((1 + y)/(1 + I*y), x, oo) == -I
+    y = exp(x + I*exp(x**2))
+    assert limit((1 + y)/(1 + I*y), x, oo) == -I
+
+
+def test_limit_negative_base_symbolic_exponent():
+    h, k = symbols('h k', positive=True)
+    result = limit((-h)**(-k), h, 0, '+')
+    assert result.subs(k, 1) == -oo
+    assert result.subs(k, 2) == oo
+    assert result.subs(k, S.Half) == -I*oo
