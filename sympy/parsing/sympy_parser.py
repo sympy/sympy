@@ -914,11 +914,53 @@ def eval_expr(code, local_dict: DICT, global_dict: DICT):
 _OVERFLOW = object()
 
 
+def _extract_pow_call_args(node: ast.AST) -> tuple[ast.AST | None, ast.AST | None] | None:
+    """Return ``(base_node, exp_node)`` if ``node`` is a ``Pow`` or ``pow`` call."""
+    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
+        return None
+    if node.func.id not in ('Pow', 'pow'):
+        return None
+
+    exp_kw = 'e' if node.func.id == 'Pow' else 'exp'
+    base_kw = 'b' if node.func.id == 'Pow' else 'base'
+
+    base_node = node.args[0] if len(node.args) >= 1 else None
+    exp_node = node.args[1] if len(node.args) >= 2 else None
+
+    for kw in node.keywords:
+        if kw.arg == base_kw and base_node is None:
+            base_node = kw.value
+        elif kw.arg == exp_kw and exp_node is None:
+            exp_node = kw.value
+
+    if base_node is None and exp_node is None:
+        return None
+    return base_node, exp_node
+
+
 def _extract_int_bound(node: ast.AST, limit: int) -> int | object | None:
     """Return an integer upper bound on the magnitude of ``node`` up to ``limit``."""
     if isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
         val = abs(node.value)
         return _OVERFLOW if val > limit else val
+
+    pow_args = _extract_pow_call_args(node)
+    if pow_args is not None:
+        base_node, exp_node = pow_args
+        if base_node is None or exp_node is None:
+            return None
+        base = _extract_int_bound(base_node, limit)
+        exp = _extract_int_bound(exp_node, limit)
+        if base is _OVERFLOW or exp is _OVERFLOW:
+            return _OVERFLOW
+        if isinstance(base, int) and isinstance(exp, int):
+            if base in (0, 1):
+                return base
+            if exp > limit.bit_length():
+                return _OVERFLOW
+            res = base ** exp
+            return _OVERFLOW if res > limit else res
+        return None
 
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
         return _extract_int_bound(node.operand, limit)
@@ -926,19 +968,6 @@ def _extract_int_bound(node: ast.AST, limit: int) -> int | object | None:
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
         if node.func.id in ('Integer', 'int') and len(node.args) == 1 and not node.keywords:
             return _extract_int_bound(node.args[0], limit)
-        if node.func.id in ('Pow', 'pow') and len(node.args) >= 2:
-            base = _extract_int_bound(node.args[0], limit)
-            exp = _extract_int_bound(node.args[1], limit)
-            if base is _OVERFLOW or exp is _OVERFLOW:
-                return _OVERFLOW
-            if isinstance(base, int) and isinstance(exp, int):
-                if base in (0, 1):
-                    return base
-                if exp > limit.bit_length():
-                    return _OVERFLOW
-                res = base ** exp
-                return _OVERFLOW if res > limit else res
-            return None
 
     if isinstance(node, ast.BinOp):
         left = _extract_int_bound(node.left, limit)
@@ -975,12 +1004,7 @@ def _contains_power(node: ast.AST) -> bool:
     for sub in ast.walk(node):
         if isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.Pow):
             return True
-        if (
-            isinstance(sub, ast.Call)
-            and isinstance(sub.func, ast.Name)
-            and sub.func.id in ('Pow', 'pow')
-            and len(sub.args) >= 2
-        ):
+        if _extract_pow_call_args(sub) is not None:
             return True
     return False
 
@@ -995,9 +1019,10 @@ def _check_max_exponent(code: str, max_exponent: int) -> None:
         exp_node = None
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
             exp_node = node.right
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            if node.func.id in ('Pow', 'pow') and len(node.args) >= 2:
-                exp_node = node.args[1]
+        else:
+            pow_args = _extract_pow_call_args(node)
+            if pow_args is not None:
+                _, exp_node = pow_args
 
         if exp_node is not None:
             bound = _extract_int_bound(exp_node, max_exponent)
