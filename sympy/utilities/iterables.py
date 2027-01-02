@@ -936,7 +936,8 @@ def topological_sort(graph, key=None):
     V, E = graph
 
     L = []
-    S = set(V)
+    order = {v: i for i, v in enumerate(dict.fromkeys(V))}
+    S = set(order)
     E = list(E)
 
     S.difference_update(u for v, u in E)
@@ -945,7 +946,10 @@ def topological_sort(graph, key=None):
         def key(value):
             return value
 
-    S = sorted(S, key=key, reverse=True)
+    def sort_key(value):
+        return (key(value), order[value])
+
+    S = sorted(S, key=sort_key, reverse=True)
 
     while S:
         node = S.pop()
@@ -959,10 +963,10 @@ def topological_sort(graph, key=None):
                     if v == _v:
                         break
                 else:
-                    kv = key(v)
+                    kv = sort_key(v)
 
                     for i, s in enumerate(S):
-                        ks = key(s)
+                        ks = sort_key(s)
 
                         if kv > ks:
                             S.insert(i, v)
