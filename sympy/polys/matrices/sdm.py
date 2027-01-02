@@ -1421,7 +1421,7 @@ class SDM(dict[int, dict[int, Er]], Generic[Er]):
             assert Bk.domain == domain
 
             for i, Bki in Bk.items():
-                Anew[i + rows] = Bki
+                Anew[i + rows] = Bki.copy()
             rows += Bkrows
 
         return A.new(Anew, (rows, cols), A.domain)

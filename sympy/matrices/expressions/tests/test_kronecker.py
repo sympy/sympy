@@ -89,6 +89,15 @@ def test_KroneckerProduct_determinant():
     kp = kronecker_product(W, Z)
     assert det(kp) == det(W)**n * det(Z)**m
 
+    K = MatrixSymbol('K', k, k)
+    assert det(KroneckerProduct(W, Z, K)) == det(W)**(n*k) * det(Z)**(m*k) * det(K)**(m*n)
+
+    # 0x0 factors should not produce 0/0 -> nan
+    E = MatrixSymbol('E', 0, 0)
+    assert det(KroneckerProduct(W, Identity(0))) == 1
+    assert det(KroneckerProduct(W, E)) == det(E)**m
+    assert det(KroneckerProduct(E, Identity(0))) == 1
+
 
 def test_KroneckerProduct_trace():
     from sympy.matrices.expressions.trace import Trace

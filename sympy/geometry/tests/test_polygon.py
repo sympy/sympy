@@ -389,6 +389,13 @@ def test_encloses():
     assert s.encloses(Point(Rational(3, 4), S.Half)) is True
 
 
+def test_triangle_small_rational_coordinates():
+    h = Rational(1, 10**7)
+    t = Triangle((0, 0), (h, 0), (0, h))
+    assert isinstance(t, Triangle)
+    assert t.area == h**2/2
+
+
 def test_triangle_kwargs():
     assert Triangle(sss=(3, 4, 5)) == \
         Triangle(Point(0, 0), Point(3, 0), Point(3, 4))
@@ -409,6 +416,55 @@ def test_transform():
     # Checks for symmetric scaling
     assert RegularPolygon((0, 0), 1, 4).scale(2, 2) == \
         RegularPolygon(Point2D(0, 0), 2, 4, 0)
+
+
+def test_regular_polygon_uniform_scale():
+    p = RegularPolygon((1, 2), 1, 4)
+    assert p.scale(2, 2) == RegularPolygon((2, 4), 2, 4)
+    assert p.scale(2, 2, (1, 1)) == RegularPolygon((1, 3), 2, 4)
+    assert p.scale(-2, -2) == RegularPolygon((-2, -4), 2, 4)
+
+
+def test_regular_polygon_real_valued_complex_scale():
+    p = RegularPolygon((1, 2), 1, 3)
+    for k in (2 + 0j, -2 + 0j):
+        assert p.scale(k, k) == p.scale(k.real, k.real)
+
+
+def test_regular_polygon_negative_scale():
+    p = RegularPolygon((0, 0), 1, 3)
+    q = p.scale(-1, -1)
+    assert q.rotation == pi/3
+    assert q.area == p.area
+    assert q.encloses_point(Point(Rational(3, 4), 0)) is False
+
+    p = RegularPolygon((1, 2), -1, 3, pi/6)
+    q = p.scale(-2, -2, (1, 1))
+    assert q.area == 4*p.area
+    assert set(q.vertices) == {v.scale(-2, -2, (1, 1)) for v in p.vertices}
+
+
+def test_regular_polygon_negative_scale_symbolic_rotation():
+    theta = Symbol('theta', real=True)
+    p = RegularPolygon((0, 0), 1, 4, theta)
+    q = p.scale(-2, -2)
+    assert q.rotation == theta + pi
+    assert q.vertices == [v.scale(-2, -2) for v in p.vertices]
+    assert q.subs(theta, pi/6).rotation == pi/6
+
+
+def test_regular_polygon_symbolic_scale():
+    k = Symbol('k', real=True)
+    for r in (1, -1):
+        p = RegularPolygon((1, 2), r, 3, pi/6)
+        q = p.scale(k, k)
+        for factor in (2, -2, 0):
+            scaled = q.subs(k, factor)
+            assert scaled == p.scale(factor, factor)
+            assert scaled.area == factor**2*p.area
+            assert set(scaled.vertices) == {
+                v.scale(factor, factor) for v in p.vertices}
+
 
 def test_reflect():
     x = Symbol('x', real=True)
@@ -431,6 +487,21 @@ def test_reflect():
         == Triangle(Point(1, 6), Point(2, 6), Point(2, 4))
     assert Polygon((1, 0), (2, 0), (2, 2)).reflect(Line((3, 0), slope=0)) \
         == Triangle(Point(1, 0), Point(2, 0), Point(2, -2))
+
+    p = RegularPolygon((0, 0), 1, 4)
+    q = RegularPolygon((0, 0), -1, 4)
+    assert q.vertices == [Point(1, 0), Point(0, -1), Point(-1, 0), Point(0, 1)]
+    assert p.area == Polygon(*p.vertices).area
+    assert q.area == Polygon(*q.vertices).area
+    assert q.encloses_point(Point(0, 0)) is True
+    assert q.encloses_point(Point(Rational(4, 5), 0)) is True
+    assert q.encloses_point(Point(2, 0)) is False
+    r = Symbol('r')
+    assert RegularPolygon((0, 0), r, 4).vertices == [
+        Point(abs(r), 0), Point(0, r),
+        Point(-abs(r), 0), Point(0, -r)]
+    ref = p.reflect(Line((0, 0), (1, 0)))
+    assert ref.vertices == [Point(1, 0), Point(0, -1), Point(-1, 0), Point(0, 1)]
 
 @slow
 def test_bisectors():
@@ -707,6 +778,25 @@ def test_rectangle_boundary_distance():
     outer = Polygon((-5, -5), (5, -5), (5, 5), (-5, 5))
     assert horizontal.distance(vertical) == vertical.distance(horizontal) == 0
     assert horizontal.distance(outer) == outer.distance(horizontal) == 2
+
+
+def test_polygon_as_curve():
+    t, a = symbols('t polygon_dummy', real=True)
+    poly = Polygon((0, 0), (a, 0), (a, 2), (0, 2))
+    for shape in (poly, Polygon(*reversed(poly.vertices)),
+                  Triangle((0, 0), (2, 0), (1, 4)),
+                  RegularPolygon((0, 0), 2, 4)):
+        curve = shape.as_curve(t)
+        assert curve.limits == (t, 0, len(shape.vertices))
+        for i, side in enumerate(shape.sides):
+            assert curve(i) == side.p1
+            assert curve(i + S.Half) == side.midpoint
+        assert curve(len(shape.vertices)) == curve(0)
+    assert poly.as_curve()(3.5) == Point(0, 1)
+    raises(ValueError, lambda: poly.as_curve(a))
+
+    p = Polygon((0, 0), (3, 0), (0, 4))
+    assert p.as_curve().length == p.perimeter
 
 
 def test_centroid_zero_area():

@@ -115,26 +115,25 @@ class Collector(DefaultPrinting):
         ((x2, 2),)
 
         """
-        # To handle the case word = <identity>
         if not word:
             return None
+        return self._minimal_uncollected_subword(word.array_form)[1]
 
-        array = word.array_form
+    def _minimal_uncollected_subword(self, array):
+        """Return the run index and minimal uncollected subword."""
         re = self.relative_order
         index = self.index
 
-        for i in range(len(array)):
-            s1, e1 = array[i]
-
+        for i, (s1, e1) in enumerate(array):
             if re[index[s1]] and (e1 < 0 or e1 > re[index[s1]]-1):
-                return ((s1, e1), )
+                return i, ((s1, e1),)
 
-        for (s1, e1), (s2, e2) in pairwise(array):
+        for i, ((s1, e1), (s2, e2)) in enumerate(pairwise(array)):
             if index[s1] > index[s2]:
                 e = 1 if e2 > 0 else -1
-                return ((s1, e1), (s2, e))
+                return i, ((s1, e1), (s2, e))
 
-        return None
+        return None, None
 
     def relations(self):
         """
@@ -218,14 +217,13 @@ class Collector(DefaultPrinting):
         (-1, -1)
 
         """
-        low = -1
-        high = -1
-        for i in range(len(word)-len(w)+1):
-            if word.subword(i, i+len(w)) == w:
-                low = i
-                high = i+len(w)
-                break
-        return low, high
+        if word.group != w.group:
+            return -1, -1
+        try:
+            i = word.subword_index(w)
+        except ValueError:
+            return -1, -1
+        return i, i + len(w)
 
     def map_relation(self, w):
         """
@@ -333,52 +331,31 @@ class Collector(DefaultPrinting):
         """
         free_group = self.free_group
         while True:
-            w = self.minimal_uncollected_subword(word)
-            if not w:
+            array = word.array_form
+            i, w = self._minimal_uncollected_subword(array)
+            if w is None:
                 break
-
-            low, high = self.subword_index(word, free_group.dtype(w))
-            if low == -1:
-                continue
 
             s1, e1 = w[0]
             if len(w) == 1:
                 re = self.relative_order[self.index[s1]]
-                q = e1 // re
-                r = e1-q*re
-
-                key = ((w[0][0], re), )
-                key = free_group.dtype(key)
-                if self.pc_presentation[key]:
-                    presentation = self.pc_presentation[key].array_form
-                    sym, exp = presentation[0]
-                    word_ = ((w[0][0], r), (sym, q*exp))
-                    word_ = free_group.dtype(word_)
-                else:
-                    if r != 0:
-                        word_ = ((w[0][0], r), )
-                        word_ = free_group.dtype(word_)
-                    else:
-                        word_ = None
-                word = word.eliminate_word(free_group.dtype(w), word_)
-
-            if len(w) == 2 and w[1][1] > 0:
+                q, r = divmod(e1, re)
+                key = free_group.dtype(((s1, re),))
+                word_ = free_group.dtype(((s1, r),)) if r else free_group.identity
+                relation = self.pc_presentation[key]
+                if relation:
+                    word_ *= relation**q
+                tail = array[i+1:]
+            else:
                 s2, e2 = w[1]
-                s2 = ((s2, 1), )
-                s2 = free_group.dtype(s2)
-                word_ = self.map_relation(free_group.dtype(w))
-                word_ = s2*word_**e1
-                word_ = free_group.dtype(word_)
-                word = word.substituted_word(low, high, word_)
+                word_ = free_group.dtype(((s2, e2),))*self.map_relation(free_group.dtype(w))**e1
+                # Only one letter of the second run is consumed.
+                tail = array[i+2:]
+                remaining = array[i+1][1] - e2
+                if remaining:
+                    tail = ((s2, remaining),) + tail
 
-            elif len(w) == 2 and w[1][1] < 0:
-                s2, e2 = w[1]
-                s2 = ((s2, 1), )
-                s2 = free_group.dtype(s2)
-                word_ = self.map_relation(free_group.dtype(w))
-                word_ = s2**-1*word_**e1
-                word_ = free_group.dtype(word_)
-                word = word.substituted_word(low, high, word_)
+            word = free_group.dtype(array[:i] + word_.array_form + tail)
 
         return word
 

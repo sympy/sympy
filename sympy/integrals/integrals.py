@@ -36,7 +36,13 @@ from sympy.utilities.misc import filldedent
 
 if TYPE_CHECKING:
     from sympy.core.containers import Tuple
-    SymbolLimits = Expr | tuple[Expr, Expr] | tuple[Expr, Expr, Expr]
+    SymbolLimits = (
+        Expr
+        | tuple[Expr]
+        | tuple[Expr, Expr | complex]
+        | tuple[Expr, Expr | complex, Expr | complex]
+        | list[Expr | complex]
+    )
 
 
 def _add_atan_floor_terms(antideriv, x):
@@ -333,6 +339,8 @@ class Integral(AddWithLimits):
                     got_none = True
             # take integration symbol out of free since it will be replaced
             # with the free symbols in the limits
+            if xab[0] in free:
+                got_none = True
             free.discard(xab[0])
             # add in the new symbols
             for i in xab[1:]:
@@ -1208,9 +1216,8 @@ class Integral(AddWithLimits):
                     # the Risch algorithm, then use the original function to
                     # integrate, instead of re-written one
                     if result == 0:
-                        return NonElementaryIntegral(f, x).doit(risch=False)
-                    else:
-                        return result + i.doit(risch=False)
+                        i = NonElementaryIntegral(f, x)
+                    return result + i.doit(**dict(eval_kwargs, risch=False))
                 else:
                     return result
 
@@ -1314,7 +1321,7 @@ class Integral(AddWithLimits):
                         h = None
                     else:
                         if i:
-                            h = h + i.doit(risch=False)
+                            h = h + i.doit(**dict(eval_kwargs, risch=False))
 
                         parts.append(coeff*h)
                         continue

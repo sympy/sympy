@@ -748,9 +748,9 @@ def smp_zippel_gcd_mod(
     a, A = smp_primitive_wrt_last(A, n, ZZ, p)
     b, B = smp_primitive_wrt_last(B, n, ZZ, p)
 
-    c = gf_gcd(a, b, p, ZZ)  # here c is a list poly
+    c_list = gf_gcd(a, b, p, ZZ)  # here c is a list poly
     # here c is elevated to a dict poly with all variables
-    c = {(0,) * (n - 1) + (i,): coeff for i, coeff in enumerate(c[::-1]) if coeff != 0}
+    c = {(0,) * (n - 1) + (i,): coeff for i, coeff in enumerate(c_list[::-1]) if coeff != 0}
 
     max_gcd_deg = min(smp_degree(A, n - 1, n, ZZ), smp_degree(B, n - 1, n, ZZ))
 

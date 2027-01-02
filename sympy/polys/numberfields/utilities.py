@@ -184,17 +184,18 @@ class AlgIntPowers:
     Examples
     ========
 
-    >>> from sympy import Poly, cyclotomic_poly
+    >>> from sympy import Poly, cyclotomic_poly, sstr
     >>> from sympy.polys.numberfields.utilities import AlgIntPowers
     >>> T = Poly(cyclotomic_poly(5))
     >>> zeta_pow = AlgIntPowers(T)
-    >>> print(zeta_pow[0])
+    >>> show = lambda x: print(sstr(x))
+    >>> show(zeta_pow[0])
     [1, 0, 0, 0]
-    >>> print(zeta_pow[1])
+    >>> show(zeta_pow[1])
     [0, 1, 0, 0]
-    >>> print(zeta_pow[4])  # doctest: +SKIP
+    >>> show(zeta_pow[4])
     [-1, -1, -1, -1]
-    >>> print(zeta_pow[24])  # doctest: +SKIP
+    >>> show(zeta_pow[24])
     [-1, -1, -1, -1]
 
     References
@@ -249,7 +250,8 @@ class AlgIntPowers:
         if e < 0:
             raise ValueError('Exponent must be non-negative.')
         elif e < n:
-            return [1 if i == e else 0 for i in range(n)]
+            K = self.T.rep.dom
+            return [K.one if i == e else K.zero for i in range(n)]
         else:
             self.compute_up_through(e)
             return self.powers_n_and_up[e - n]
@@ -410,7 +412,7 @@ def isolate(alg, eps=None, fast=False):
     ========
 
     >>> from sympy import isolate, sqrt, Rational
-    >>> print(isolate(sqrt(2)))  # doctest: +SKIP
+    >>> print(isolate(sqrt(2)))
     (1, 2)
     >>> print(isolate(sqrt(2), eps=Rational(1, 100)))
     (24/17, 17/12)

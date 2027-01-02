@@ -7,6 +7,7 @@ from sympy.external.mpmath import prec_to_dps
 from sympy.functions.elementary.complexes import sign
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import cos, sin, tan
+from .curve import Curve
 from .ellipse import Circle
 from .entity import GeometryEntity, GeometrySet
 from .exceptions import GeometryError
@@ -858,6 +859,54 @@ class Polygon(GeometrySet):
                 (pt, (And(perim_fraction_start <= t, t <= perim_fraction_end))))
             perim_fraction_start = perim_fraction_end
         return Piecewise(*sides)
+
+    def as_curve(self, parameter='t'):
+        """Return the polygon boundary as a piecewise linear Curve.
+
+        Each side spans one unit of the parameter. On the closed interval
+        from 0 to the number of sides, integer values visit the vertices
+        in order, ending at the first vertex again.
+
+        Examples
+        ========
+
+        >>> from sympy import Polygon, S
+        >>> p = Polygon((0, 0), (4, 0), (4, 2), (0, 2))
+        >>> c = p.as_curve()
+        >>> all(c(i + S.Half) == s.midpoint for i, s in enumerate(p.sides))
+        True
+
+        On the normalized interval [0, 1], each side of this rectangle
+        takes one quarter of the interval, regardless of its length.
+
+        >>> n = p.as_curve().normalized
+        >>> fourth = S(1)/4
+        >>> n(fourth)
+        Point2D(4, 0)
+
+        By contrast, ``arbitrary_point`` parameterizes the perimeter by
+        fraction of its length.
+
+        >>> from sympy.abc import t
+        >>> p.arbitrary_point(t).subs(t, fourth)
+        Point2D(3, 0)
+
+        See Also
+        ========
+
+        arbitrary_point : Parameterize by fraction of perimeter.
+        """
+        t = _symbol(parameter, real=True)
+        if any(t.name == s.name for s in self.free_symbols):
+            raise ValueError(f"Symbol {t} already appears in the polygon.")
+        sides = self.sides
+        coordinates = []
+        for axis in range(2):
+            pieces = [(s.p1[axis] + (t - i)*(s.p2[axis] - s.p1[axis]),
+                       t <= i + 1 if i < len(sides) - 1 else True)
+                      for i, s in enumerate(sides)]
+            coordinates.append(Piecewise(*pieces))
+        return Curve(coordinates, (t, 0, len(sides)))
 
     def parameter_value(self, other, t):
         if not isinstance(other,GeometryEntity):
@@ -1895,9 +1944,9 @@ class RegularPolygon(Polygon):
 
         c = self.center
         d = Segment(c, p).length
-        if d >= self.radius:
+        if d >= abs(self.radius):
             return False
-        elif d < self.inradius:
+        elif d < abs(self.inradius):
             return True
         else:
             # now enumerate the RegularPolygon like a general polygon.
@@ -1949,30 +1998,34 @@ class RegularPolygon(Polygon):
         return GeometryEntity.rotate(r, angle, pt)
 
     def scale(self, x=1, y=1, pt=None):
-        """Override GeometryEntity.scale since it is the radius that must be
-        scaled (if x == y) or else a new Polygon must be returned.
+        """Scale the polygon about ``pt``, which defaults to the origin.
+
+        Nonzero uniform scaling preserves the vertex traversal direction.
+        A negative uniform factor adds a half-turn about the scaled center.
+        Numerical rotations are reduced modulo ``2*pi/n``, so the starting
+        vertex may change.
+
+        Examples
+        ========
+
+        Uniform scaling returns a RegularPolygon.
 
         >>> from sympy import RegularPolygon
+        >>> RegularPolygon((1, 2), 1, 4).scale(2, 2)
+        RegularPolygon(Point2D(2, 4), 2, 4, 0)
 
-        Symmetric scaling returns a RegularPolygon:
-
-        >>> RegularPolygon((0, 0), 1, 4).scale(2, 2)
-        RegularPolygon(Point2D(0, 0), 2, 4, 0)
-
-        Asymmetric scaling returns a kite as a Polygon:
+        Scaling the axes by different factors can produce an irregular polygon.
 
         >>> RegularPolygon((0, 0), 1, 4).scale(2, 1)
         Polygon(Point2D(2, 0), Point2D(0, 1), Point2D(-2, 0), Point2D(0, -1))
 
         """
-        if pt:
-            pt = Point(pt, dim=2)
-            return self.translate(*(-pt).args).scale(x, y).translate(*pt.args)
         if x != y:
-            return Polygon(*self.vertices).scale(x, y)
+            return Polygon(*self.vertices).scale(x, y, pt)
+        y = x = sympify(x, strict=True)
         c, r, n, rot = self.args
-        r *= x
-        return self.func(c, r, n, rot)
+        rot += Piecewise((pi, x < 0), (0, True))
+        return self.func(c.scale(x, y, pt), r*abs(x), n, rot)
 
     def reflect(self, line):
         """Override GeometryEntity.reflect since this is not made of only
@@ -2027,12 +2080,22 @@ class RegularPolygon(Polygon):
 
         """
         c = self._center
-        r = abs(self._radius)
+        r = self._radius
+        abs_r = abs(r)
         rot = self._rot
         v = 2*S.Pi/self._n
+        if abs_r == r:
+            return [Point(c.x + r*cos(k*v + rot), c.y + r*sin(k*v + rot))
+                    for k in range(self._n)]
+        if abs_r == -r:
+            return [Point(c.x + abs_r*cos(-k*v + rot), c.y + abs_r*sin(-k*v + rot))
+                    for k in range(self._n)]
+        cos_rot, sin_rot = cos(rot), sin(rot)
 
-        return [Point(c.x + r*cos(k*v + rot), c.y + r*sin(k*v + rot))
-                for k in range(self._n)]
+        return [Point(
+                c.x + abs_r*cos(k*v)*cos_rot - r*sin(k*v)*sin_rot,
+                c.y + abs_r*cos(k*v)*sin_rot + r*sin(k*v)*cos_rot,
+            ) for k in range(self._n)]
 
     def __eq__(self, o):
         if not isinstance(o, Polygon):
