@@ -8,14 +8,14 @@ from sympy.core.function import Function, expand_mul
 from sympy.core import EulerGamma, Subs, Derivative, diff
 from sympy.core.exprtools import factor_terms
 from sympy.core.numbers import I, oo, pi
-from sympy.core.relational import Eq
+from sympy.core.relational import Eq, Ne
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol, symbols
 from sympy.simplify.simplify import simplify
 from sympy.functions.elementary.complexes import Abs, re
 from sympy.functions.elementary.exponential import exp, log, exp_polar
 from sympy.functions.elementary.hyperbolic import cosh, sinh, coth, asinh
-from sympy.functions.elementary.miscellaneous import sqrt
+from sympy.functions.elementary.miscellaneous import Min, sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import atan, cos, sin
 from sympy.functions.elementary.complexes import sign
@@ -811,3 +811,77 @@ def test_expint():
             (s - log(s + 1))/s**2, s, x,
             simplify=True).rewrite(expint).expand() ==
         (expint(2, x)*Heaviside(x)).rewrite(Ei).rewrite(expint).expand())
+
+
+def test_piecewise_to_heaviside_issue_32173():
+    t = Symbol('t')
+    a, b, c = symbols('a b c', positive=True)
+
+    # LT1: symbolic multi-piece Piecewise whose exclusive branches contain
+    # same-direction And inequalities (e.g. (a <= t) & (b <= t)).
+    f1 = Piecewise((1, t < a), (2, t < b), (3, True))
+    F1, plane1, cond1 = laplace_transform(f1, t, s)
+    assert plane1 == 0
+    assert cond1 == S.true
+    assert F1.subs({a: 1, b: 2}).expand() == 1/s + exp(-s)/s + exp(-2*s)/s
+    assert F1.subs({a: 2, b: 1}).expand() == 1/s + 2*exp(-2*s)/s
+    assert F1.subs({a: 2, b: 2}).expand() == 1/s + 2*exp(-2*s)/s
+
+    # 4-piece symbolic Piecewise (3-argument And in exclusive branches)
+    f4 = Piecewise((1, t < a), (2, t < b), (3, t < c), (4, True))
+    F4, _, cond4 = laplace_transform(f4, t, s)
+    assert cond4 == S.true
+    assert (F4.subs({a: 1, b: 2, c: 3}).expand() ==
+            1/s + exp(-s)/s + exp(-2*s)/s + exp(-3*s)/s)
+    assert (F4.subs({a: 3, b: 1, c: 2}).expand() ==
+            1/s + 3*exp(-3*s)/s)
+
+    # LT8: symbolic window (t > a) & (t < b) must remain valid for a >= b
+    f8 = Piecewise((1, (t > a) & (t < b)), (0, True))
+    F8, plane8, cond8 = laplace_transform(f8, t, s)
+    assert (F8, plane8, cond8) == (exp(-s*Min(a, b))/s - exp(-b*s)/s, 0, True)
+    assert F8.subs({a: 1, b: 3}) == exp(-s)/s - exp(-3*s)/s
+    assert F8.subs({a: 3, b: 1}) == 0
+    assert F8.subs({a: 2, b: 2}) == 0
+
+    # Non-zero default branch with symbolic Or complement (overlapping vs disjoint)
+    f8_nz = Piecewise((1, (t > a) & (t < b)), (2, True))
+    F8_nz, _, cond8_nz = laplace_transform(f8_nz, t, s)
+    assert cond8_nz == S.true
+    assert F8_nz.subs({a: 1, b: 3}).expand() == 2/s - exp(-s)/s + exp(-3*s)/s
+    assert F8_nz.subs({a: 3, b: 1}).expand() == 2/s
+
+    f_or = Piecewise((1, (t < a) | (t > b)), (0, True))
+    F_or, _, cond_or = laplace_transform(f_or, t, s)
+    assert cond_or == S.true
+    assert F_or.subs({a: 1, b: 3}).expand() == 1/s - exp(-s)/s + exp(-3*s)/s
+    assert F_or.subs({a: 3, b: 1}).expand() == 1/s
+
+    # Collapsed non-Piecewise expression returned by piecewise_exclusive
+    assert laplace_transform(
+        Piecewise((1, (t > 3) & (t < 1)), (2, True)), t, s) == (2/s, 0, True)
+    assert laplace_transform(
+        Piecewise((1, (t > 3) & (t < 1)), (sin(t), True)), t, s) == (
+            1/(s**2 + 1), 0, True)
+
+    # LT12: nested Or/And and Eq/Ne inside Or/And must not raise AttributeError
+    F12_1 = laplace_transform(
+        Piecewise((1, (t < 1) | ((t > 2) & (t < 3))), (0, True)), t, s)[0]
+    assert F12_1.subs(s, 1).expand() == 1 - exp(-1) + exp(-2) - exp(-3)
+
+    F12_2 = laplace_transform(
+        Piecewise((1, (t > 1) & ((t < 2) | (t > 3))), (0, True)), t, s)[0]
+    assert F12_2 == LaplaceTransform(
+        Piecewise((1, (t > 1) & ((t < 2) | (t > 3))), (0, True)), t, s)
+
+    F12_3 = laplace_transform(
+        Piecewise((1, (t < 1) | Eq(t, 2)), (0, True)), t, s)[0]
+    assert F12_3.subs(s, 1).expand() == 1 - exp(-1)
+
+    F12_4 = laplace_transform(
+        Piecewise((1, (t < 1) & Ne(t, 2)), (0, True)), t, s)[0]
+    assert F12_4.subs(s, 1).expand() == 1 - exp(-1)
+
+    assert laplace_transform(
+        Piecewise((1, (t > 1) & (t < 2*t)), (0, True)), t, s) == (
+            exp(-s)/s, 0, True)
