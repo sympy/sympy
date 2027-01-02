@@ -35,8 +35,9 @@ from sympy.core.add import Add
 from sympy.core.cache import cacheit
 from sympy.core.containers import Tuple
 from sympy.core.exprtools import factor_terms
-from sympy.core.function import (expand, expand_mul, expand_power_base,
-                                 expand_trig, DefinedFunction, Function)
+from sympy.core.function import (Derivative, expand, expand_mul,
+                                 expand_power_base, expand_trig,
+                                 DefinedFunction, Function)
 from sympy.core.mul import Mul
 from sympy.core.intfunc import ilcm
 from sympy.core.numbers import Rational, pi
@@ -1916,6 +1917,46 @@ def meijerint_definite(f, x, a, b):
         return next(ordered(results))
 
 
+def _combine_scalar_exps(expr, x=None):
+    if expr.is_Add and x is None:
+        return Add(*(_combine_scalar_exps(a) for a in expr.args))
+    if not expr.is_Mul:
+        return expr
+    exps = [arg for arg in expr.args
+            if (isinstance(arg, exp) and arg.is_commutative
+                and not arg.exp.is_Matrix
+                and not arg.has(S.Infinity, S.NegativeInfinity,
+                                S.ComplexInfinity, S.NaN)
+                and (x is None or x in arg.free_symbols))]
+    if len(exps) < 2:
+        return expr
+    exp_ids = {id(e) for e in exps}
+    rest = [arg for arg in expr.args if id(arg) not in exp_ids]
+    if x is not None:
+        from sympy.simplify.radsimp import collect
+        exp_sum = expand(Add(*(e.exp for e in exps)))
+        for term in Add.make_args(exp_sum):
+            for fac in Mul.make_args(term):
+                deriv = fac.base if fac.is_Pow else fac
+                while isinstance(deriv, Derivative):
+                    vc = deriv.variable_count
+                    if (not vc
+                            or any(not c.is_Integer or c <= 0
+                                   for _, c in vc)
+                            or len({v for v, _ in vc}) > 1):
+                        return expr
+                    deriv = deriv.expr
+        collected = collect(exp_sum, x, evaluate=False)
+        if len(collected) >= len(exps):
+            return expr
+        return Mul(*rest, *(
+            exp(factor_terms(v)*k) for k, v in collected.items()))
+    exp_sum = expand(Add(*(e.exp for e in exps)))
+    if exp_sum.is_zero:
+        return Mul(*rest)
+    return expr
+
+
 def _guess_expansion(f, x):
     """ Try to guess sensible rewritings for integrand f(x). """
     res = [(f, 'original integrand')]
@@ -1928,6 +1969,10 @@ def _guess_expansion(f, x):
         saw.add(expanded)
 
     expanded = expand(orig)
+    combined = _combine_scalar_exps(expanded, x)
+    if combined not in saw:
+        res += [(combined, 'combine exp by powers of x')]
+        saw.add(combined)
     if expanded not in saw:
         res += [(expanded, 'expand')]
         saw.add(expanded)
@@ -2054,8 +2099,18 @@ def _meijerint_definite_4(f, x, only_double=False):
             res = S.Zero
             for C1, s1, f1 in g1:
                 for C2, s2, f2 in g2:
+                    g1_, g2_ = f1, f2
+                    if (not f1.an and not f1.aother and not f1.bother
+                            and f1.bm == (S.Zero,)
+                            and not f2.an and not f2.aother and not f2.bother
+                            and f2.bm == (S.Zero,)):
+                        a1, b1 = _get_coeff_exp(f1.argument, x)
+                        a2, b2 = _get_coeff_exp(f2.argument, x)
+                        if (unpolarify(a1).is_nonzero is not True
+                                and (b1 > 0) == True and (b1 < b2) == True):
+                            g1_, g2_ = f2, f1
                     r = _rewrite_saxena(fac*C1*C2, po*x**(s1 + s2),
-                                        f1, f2, x, full_pb)
+                                        g1_, g2_, x, full_pb)
                     if r is None:
                         _debug('Non-rational exponents.')
                         return
@@ -2075,7 +2130,7 @@ def _meijerint_definite_4(f, x, only_double=False):
                 _debugf('Result before branch substitutions is: %s', (res, ))
                 if only_double:
                     return res, cond
-                return _my_unpolarify(hyperexpand(res)), cond
+                return _combine_scalar_exps(_my_unpolarify(hyperexpand(res))), cond
 
 
 def meijerint_inversion(f, x, t):
