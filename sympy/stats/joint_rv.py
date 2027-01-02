@@ -389,8 +389,8 @@ class MarginalDistribution(Distribution):
         marginalise_out = [i for i in random_symbols(expr) if i not in rvs]
         if isinstance(expr, JointDistribution):
             count = len(expr.domain.args)
-            x = Dummy('x', real=True)
-            syms = tuple(Indexed(x, i) for i in count)
+            x_dummy = Dummy('x', real=True)
+            syms = tuple(Indexed(x_dummy, i) for i in range(count))
             expr = expr.pdf(syms)
         else:
             syms = tuple(rv.pspace.symbol if isinstance(rv, RandomSymbol) else rv.args[0] for rv in rvs)
