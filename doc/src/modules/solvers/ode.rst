@@ -129,6 +129,9 @@ the various ODE solving methods. For this reason, they are documented here.
 .. autoclass:: sympy.solvers.ode.single::SeparableReduced
    :members:
 
+.. autoclass:: sympy.solvers.ode.single::FirstAutonomousExplicitDep
+   :members:
+
 .. autoclass:: sympy.solvers.ode.single::LieGroup
    :members:
 
