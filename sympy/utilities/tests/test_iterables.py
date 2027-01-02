@@ -753,11 +753,44 @@ def test_uniq():
 
 
 def test_kbins():
-    assert len(list(kbins('1123', 2, ordered=1))) == 24
+    assert len(list(kbins('1123', 2, ordered=1))) == 18
     assert len(list(kbins('1123', 2, ordered=11))) == 36
     assert len(list(kbins('1123', 2, ordered=10))) == 10
     assert len(list(kbins('1123', 2, ordered=0))) == 5
     assert len(list(kbins('1123', 2, ordered=None))) == 3
+
+    assert list(kbins([0, 1], 2, ordered=1)) == [[[0], [1]]]
+    assert list(kbins([0, 0], 2, ordered=1)) == [[[0], [0]]]
+    assert list(kbins([0]*1000, 1, ordered=1)) == [[[0]*1000]]
+    assert len(list(kbins([0]*999 + [1], 1, ordered=1))) == 1000
+    assert next(kbins([0]*998 + [1, 2], 2, ordered=1)) == [[0], [0]*997 + [1, 2]]
+    assert list(kbins([0, 1, 2], 3, ordered=1)) == [[[0], [1], [2]]]
+    assert list(kbins([[1], [2]], 2, ordered=1)) == [[[[1]], [[2]]]]
+    assert list(kbins([], 0, ordered=1)) == [[]]
+    assert list(kbins([0, 1], 0, ordered=1)) == [[]]
+    assert list(kbins([0, 1], 3, ordered=1)) == []
+    assert list(kbins([0, 1], -1, ordered=1)) == []
+    assert len(list(kbins([0, 1, 2, 3], 1, ordered=1))) == 24
+
+    for seq, k, expected in [
+        ([0, 1, 2, 3], 2, 36),
+        ('1123', 2, 18),
+        ([0, 0, 1, 1], 2, 10),
+        ([0, 1, 2, 3, 4, 5], 3, 1200),
+    ]:
+        res = list(kbins(seq, k, ordered=1))
+        assert len(res) == expected
+        assert len({tuple(sorted(tuple(b) for b in p)) for p in res}) == expected
+        if seq == [0, 0, 1, 1]:
+            assert res.count([[0, 1], [0, 1]]) == 1
+            assert res.count([[0, 1], [1, 0]]) + res.count([[1, 0], [0, 1]]) == 1
+
+    assert len(list(kbins([x, y, z, w], 2, ordered=1))) == 36
+    assert len(list(kbins([1, 'a', 2, 'b'], 2, ordered=1))) == 36
+
+    res = list(kbins([0, 1, 2], 2, ordered=1))
+    res[0][0].append(99)
+    assert res[1][0] == [0]
 
     def test1():
         for orderedval in [None, 0, 1, 10, 11]:

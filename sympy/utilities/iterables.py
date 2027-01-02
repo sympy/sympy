@@ -3003,19 +3003,62 @@ def kbins(l, k, ordered=None):
             for perm in permutations(p):
                 yield list(perm)
     elif ordered == 1:
-        for kgot, p in partitions(len(l), k, size=True):
-            if kgot != k:
+        from sympy.core.sorting import ordered as _ordered
+
+        n = len(l)
+        if k == 0:
+            yield []
+            return
+        if not 0 < k <= n:
+            return
+        items = list(_ordered(l))
+        if k == n:
+            yield [[v] for v in items]
+            return
+        values, counts = map(list, zip(*group(items, multiple=False)))
+        if k == 1 and len(values) == n:
+            for p in permutations(values):
+                yield [list(p)]
+            return
+        for sizes in ordered_partitions(n, k):
+            if len(values) == 1:
+                yield [values*s for s in sizes]
                 continue
-            for li in multiset_permutations(l):
-                rv = []
-                i = j = 0
-                li = list(li)
-                for size, multiplicity in sorted(p.items()):
-                    for m in range(multiplicity):
-                        j = i + size
-                        rv.append(li[i: j])
-                        i = j
-                yield rv
+            # Each slot holds a rank. Compare prefixes only for equal-sized bins.
+            bins, slots = [], []
+            for size, mult in group(sizes, multiple=False):
+                prev = None
+                for left in reversed(range(mult)):
+                    b = [-1]*size
+                    bins.append(b)
+                    slots.extend((b, j, prev, left) for j in range(size))
+                    prev = b
+            # left counts later bins of this size. Each will need a
+            # first rank at least as large as the current first rank.
+            pos = 0
+            while pos >= 0:
+                b, j, prev, left = slots[pos]
+                r = b[j]
+                # On revisiting a slot, release its rank and try the next.
+                # On first entry, match or exceed the preceding bin.
+                if r >= 0:
+                    counts[r] += 1
+                    r += 1
+                else:
+                    r = prev[j] if prev and (not j or b[:j] == prev[:j]) else 0
+                while r < len(counts) and not counts[r]:
+                    r += 1
+                if r == len(counts) or (j == 0 and left and
+                                        sum(counts[r:]) <= left):
+                    b[j] = -1
+                    pos -= 1
+                    continue
+                counts[r] -= 1
+                b[j] = r
+                if pos == n - 1:
+                    yield [[values[t] for t in part] for part in bins]
+                else:
+                    pos += 1
     else:
         raise ValueError(
             'ordered must be one of 00, 01, 10 or 11, not %s' % ordered)
