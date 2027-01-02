@@ -19,6 +19,7 @@ False
 from __future__ import annotations
 
 import warnings
+from typing import Any, overload
 
 from sympy.core import S, sympify, Expr
 from sympy.core.add import Add
@@ -106,6 +107,15 @@ class Point(GeometryEntity):
     """
 
     is_Point = True
+
+    @overload
+    def __new__(cls, x: Expr | float, y: Expr | float, /, *,
+                evaluate: bool = ..., on_morph: str = ...) -> Point2D: ...
+    @overload
+    def __new__(cls, x: Expr | float, y: Expr | float, z: Expr | float, /, *,
+                evaluate: bool = ..., on_morph: str = ...) -> Point3D: ...
+    @overload
+    def __new__(cls, *args: Any, **kwargs: Any) -> Point: ...
 
     def __new__(cls, *args, **kwargs):
         evaluate = kwargs.get('evaluate', global_parameters.evaluate)
