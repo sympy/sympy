@@ -925,8 +925,8 @@ def test_XXM_qr_mixed_signs(DM):
     A = DM(lol)
     Q, R = A.qr()
     assert Q.matmul(R) == A
-    assert (Q.transpose().matmul(Q)).is_diagonal
-    assert R.is_upper
+    assert (Q.transpose().matmul(Q)).is_diagonal()
+    assert R.is_upper()
 
 
 @pytest.mark.parametrize('DM', DMQ_all)
@@ -935,8 +935,8 @@ def test_XXM_qr_large_matrix(DM):
     A = DM(lol)
     Q, R = A.qr()
     assert Q.matmul(R) == A
-    assert (Q.transpose().matmul(Q)).is_diagonal
-    assert R.is_upper
+    assert (Q.transpose().matmul(Q)).is_diagonal()
+    assert R.is_upper()
 
 
 @pytest.mark.parametrize('DM', DMQ_all)
@@ -946,8 +946,8 @@ def test_XXM_qr_identity_matrix(DM):
     Q, R = A.qr()
     assert Q == A
     assert R == A
-    assert (Q.transpose().matmul(Q)).is_diagonal
-    assert R.is_upper
+    assert (Q.transpose().matmul(Q)).is_diagonal()
+    assert R.is_upper()
     assert Q.shape == (3, 3)
     assert R.shape == (3, 3)
 
@@ -958,8 +958,8 @@ def test_XXM_qr_square_matrix(DM):
     A = DM(lol)
     Q, R = A.qr()
     assert Q.matmul(R) == A
-    assert (Q.transpose().matmul(Q)).is_diagonal
-    assert R.is_upper
+    assert (Q.transpose().matmul(Q)).is_diagonal()
+    assert R.is_upper()
 
 
 @pytest.mark.parametrize('DM', DMQ_all)
@@ -968,8 +968,8 @@ def test_XXM_qr_matrix_with_zero_columns(DM):
     A = DM(lol)
     Q, R = A.qr()
     assert Q.matmul(R) == A
-    assert (Q.transpose().matmul(Q)).is_diagonal
-    assert R.is_upper
+    assert (Q.transpose().matmul(Q)).is_diagonal()
+    assert R.is_upper()
 
 
 @pytest.mark.parametrize('DM', DMQ_all)
@@ -978,8 +978,8 @@ def test_XXM_qr_linearly_dependent_columns(DM):
     A = DM(lol)
     Q, R = A.qr()
     assert Q.matmul(R) == A
-    assert (Q.transpose().matmul(Q)).is_diagonal
-    assert R.is_upper
+    assert (Q.transpose().matmul(Q)).is_diagonal()
+    assert R.is_upper()
 
 
 @pytest.mark.parametrize('DM', DMZ_all)
@@ -996,8 +996,8 @@ def test_XXM_qr_field(DM):
     A = DM(lol)
     Q, R = A.qr()
     assert Q.matmul(R) == A
-    assert (Q.transpose().matmul(Q)).is_diagonal
-    assert R.is_upper
+    assert (Q.transpose().matmul(Q)).is_diagonal()
+    assert R.is_upper()
 
 
 @pytest.mark.parametrize('DM', DMQ_all)
@@ -1006,8 +1006,8 @@ def test_XXM_qr_tall_matrix(DM):
     A = DM(lol)
     Q, R = A.qr()
     assert Q.matmul(R) == A
-    assert (Q.transpose().matmul(Q)).is_diagonal
-    assert R.is_upper
+    assert (Q.transpose().matmul(Q)).is_diagonal()
+    assert R.is_upper()
 
 
 @pytest.mark.parametrize('DM', DMQ_all)
@@ -1016,8 +1016,8 @@ def test_XXM_qr_wide_matrix(DM):
     A = DM(lol)
     Q, R = A.qr()
     assert Q.matmul(R) == A
-    assert (Q.transpose().matmul(Q)).is_diagonal
-    assert R.is_upper
+    assert (Q.transpose().matmul(Q)).is_diagonal()
+    assert R.is_upper()
 
 
 @pytest.mark.parametrize('DM', DMQ_all)
@@ -1026,8 +1026,8 @@ def test_XXM_qr_empty_matrix_0x0(DM):
     A = T.zeros((0, 0), QQ)
     Q, R = A.qr()
     assert Q.matmul(R).shape == A.shape
-    assert (Q.transpose().matmul(Q)).is_diagonal
-    assert R.is_upper
+    assert (Q.transpose().matmul(Q)).is_diagonal()
+    assert R.is_upper()
     assert Q.shape == (0, 0)
     assert R.shape == (0, 0)
 
@@ -1038,8 +1038,8 @@ def test_XXM_qr_empty_matrix_2x0(DM):
     A = T.zeros((2, 0), QQ)
     Q, R = A.qr()
     assert Q.matmul(R).shape == A.shape
-    assert (Q.transpose().matmul(Q)).is_diagonal
-    assert R.is_upper
+    assert (Q.transpose().matmul(Q)).is_diagonal()
+    assert R.is_upper()
     assert Q.shape == (2, 0)
     assert R.shape == (0, 0)
 
@@ -1050,8 +1050,8 @@ def test_XXM_qr_empty_matrix_0x2(DM):
     A = T.zeros((0, 2), QQ)
     Q, R = A.qr()
     assert Q.matmul(R).shape == A.shape
-    assert (Q.transpose().matmul(Q)).is_diagonal
-    assert R.is_upper
+    assert (Q.transpose().matmul(Q)).is_diagonal()
+    assert R.is_upper()
     assert Q.shape == (0, 0)
     assert R.shape == (0, 2)
 
