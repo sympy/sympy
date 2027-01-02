@@ -3,7 +3,7 @@ A MathML printer.
 """
 
 from __future__ import annotations
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from sympy.core.mul import Mul
 from sympy.core.singleton import S
@@ -17,7 +17,11 @@ from sympy.printing.pretty.pretty_symbology import greek_unicode
 from sympy.printing.printer import Printer, print_function
 
 
-class MathMLPrinterBase(Printer):
+if TYPE_CHECKING:
+    from xml.dom.minidom import Element
+
+
+class MathMLPrinterBase(Printer['Element']):
     """Contains common code required for MathMLContentPrinter and
     MathMLPresentationPrinter.
     """
@@ -41,7 +45,7 @@ class MathMLPrinterBase(Printer):
     }
 
     def __init__(self, settings=None):
-        Printer.__init__(self, settings)
+        super().__init__(settings)
         from xml.dom.minidom import Document, Text
 
         self.dom = Document()
@@ -63,11 +67,11 @@ class MathMLPrinterBase(Printer):
 
         self.dom.createTextNode = createRawTextNode
 
-    def doprint(self, expr):
+    def doprint(self, expr) -> str:
         """
         Prints the expression as MathML.
         """
-        mathML = Printer._print(self, expr)
+        mathML = super()._print(expr)
         unistr = mathML.toxml()
         xmlbstr = unistr.encode('ascii', 'xmlcharrefreplace')
         res = xmlbstr.decode()
@@ -468,7 +472,7 @@ class MathMLContentPrinter(MathMLPrinterBase):
             x.appendChild(self._print(arg))
         return x
 
-    def _print_Basic(self, e):
+    def _print_Basic(self, e) -> Element:
         x = self.dom.createElement(self.mathml_tag(e))
         for arg in e.args:
             x.appendChild(self._print(arg))
@@ -1250,7 +1254,7 @@ class MathMLPresentationPrinter(MathMLPrinterBase):
         mrow.appendChild(brac)
         return mrow
 
-    def _print_Basic(self, e):
+    def _print_Basic(self, e) -> Element:
         mrow = self.dom.createElement('mrow')
         mi = self.dom.createElement('mi')
         mi.appendChild(self.dom.createTextNode(self.mathml_tag(e)))

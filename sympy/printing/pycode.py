@@ -721,7 +721,6 @@ def pycode(expr, **settings):
 
 
 from itertools import chain
-from sympy.printing.pycode import PythonCodePrinter
 
 _known_functions_cmath = {
     'exp': 'exp',

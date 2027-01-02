@@ -63,7 +63,7 @@ def timethis(name) -> Callable[[_CallableT], _CallableT]:
             from time import time
             global _timestack
             oldtimestack = _timestack
-            _timestack = [func.func_name, [], 0, args]
+            _timestack = [func.__name__, [], 0, args]
             t1 = time()
             r = func(*args, **kwargs)
             t2 = time()

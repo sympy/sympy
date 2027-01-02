@@ -1,10 +1,13 @@
 """Tests for simple tools for timing functions' execution. """
 from __future__ import annotations
 
+import io
 import timeit
+from contextlib import redirect_stdout
 from unittest import mock
 
-from sympy.utilities.timeutils import timed
+from sympy.utilities import timeutils
+from sympy.utilities.timeutils import timed, timethis
 
 
 def test_timed():
@@ -43,3 +46,24 @@ def test_timed_units():
         assert result[1] == duration
         assert abs(result[2] - expected_scaled) < 1e-12 * max(1.0, expected_scaled)
         assert result[3] == expected_unit, (duration, result)
+
+
+def test_timethis():
+    name = "test_timethis"
+    timeutils._do_timings.add(name)
+
+    try:
+        @timethis(name)
+        def sample_func(x):
+            return x + 1
+
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            result = sample_func(2)
+
+        assert result == 3
+        assert "sample_func" in output.getvalue()
+
+    finally:
+        timeutils._do_timings.discard(name)
