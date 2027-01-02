@@ -1132,6 +1132,12 @@ def test_bounded():
     assert _ask_recursive(Q.finite(x**y), Q.nonzero(x) & Q.real(y)) is True
     assert _ask_recursive(Q.finite(x**y), Q.nonzero(x) & Q.negative(y)) is True
     assert _ask_recursive(Q.finite(x**y), Q.zero(x) & Q.positive(y)) is True
+    assert _ask_recursive(Q.finite(1/x), Q.infinite(x)) is True
+    assert _ask_recursive(Q.infinite(1/x), Q.positive_infinite(x)) is False
+    assert _ask_recursive(Q.finite(x**y), Q.infinite(x) & Q.negative(y)) is True
+    assert _ask_recursive(Q.finite(x**y), Q.infinite(x) & Q.positive(y)) is False
+    assert _ask_recursive(Q.finite(x**y), Q.infinite(x) & Q.nonzero(y)) is None
+    assert _ask_recursive(Q.finite(x**y), Q.infinite(x) & Q.infinite(y)) is None
 
     # sign function
     assert _ask_recursive(Q.finite(sign(x))) is True
