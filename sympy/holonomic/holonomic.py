@@ -10,7 +10,7 @@ from sympy.core.numbers import (NaN, Infinity, NegativeInfinity, Float, I, pi,
 from sympy.core.singleton import S
 from sympy.core.sorting import ordered
 from sympy.core.symbol import Dummy, Symbol
-from sympy.core.sympify import sympify
+from sympy.core.sympify import sympify, SympifyError
 from sympy.external.mpmath import mp
 from sympy.functions.combinatorial.factorials import binomial, factorial, rf
 from sympy.functions.elementary.exponential import exp_polar, exp, log
@@ -25,6 +25,7 @@ from sympy.matrices import Matrix
 from sympy.polys.rings import PolyElement
 from sympy.polys.fields import FracElement
 from sympy.polys.domains import QQ, RR
+from sympy.polys.polyerrors import CoercionFailed
 from sympy.polys.polyclasses import DMF
 from sympy.polys.polyroots import roots
 from sympy.polys.polytools import Poly
@@ -215,11 +216,15 @@ class DifferentialOperator:
         # the list should not have trailing zeroes
         # represents the operator
         # convert the expressions into ring elements using from_sympy
-        for i, j in enumerate(list_of_poly):
-            if not isinstance(j, base.dtype):
-                list_of_poly[i] = base.from_sympy(sympify(j))
-            else:
-                list_of_poly[i] = base.from_sympy(base.to_sympy(j))
+        list_of_poly = [
+            base.from_sympy(base.to_sympy(j)) if isinstance(j, base.dtype)
+            else base.from_sympy(sympify(j))
+            for j in list_of_poly
+        ]
+        while len(list_of_poly) > 1 and list_of_poly[-1] == base.zero:
+            list_of_poly.pop()
+        if not list_of_poly:
+            list_of_poly = [base.zero]
 
         self.listofpoly = list_of_poly
         # highest power of `Dx`
@@ -359,8 +364,14 @@ class DifferentialOperator:
         if isinstance(other, DifferentialOperator):
             return self.listofpoly == other.listofpoly and \
                    self.parent == other.parent
+        base = self.parent.base
+        if not isinstance(other, base.dtype):
+            try:
+                other = base.from_sympy(sympify(other))
+            except (SympifyError, CoercionFailed, TypeError):
+                return False
         return self.listofpoly[0] == other and \
-            all(i is self.parent.base.zero for i in self.listofpoly[1:])
+            all(i == base.zero for i in self.listofpoly[1:])
 
     def is_singular(self, x0):
         """
@@ -1235,7 +1246,7 @@ class HolonomicFunction:
         """
 
         if self.x0 != 0:
-            return self.shift_x(self.x0).to_sequence()
+            return self.shift_x(self.x0).to_sequence(lb=lb)
 
         # check whether a power series exists if the point is singular
         if self.annihilator.is_singular(self.x0):
