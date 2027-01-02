@@ -681,3 +681,4 @@ def test_collect_factor_and_dimension_derivative_with_symbol():
     )
     v = Derivative(f(km), km)
     assert SI._collect_factor_and_dimension(Derivative(v, v)) == (1, Dimension(1))
+    assert SI._collect_factor_and_dimension(Derivative(km * v, v)) == (1000, length)

@@ -196,9 +196,15 @@ class UnitSystem(_QuantityMapper):
                 ):
                     factor /= ifactor**count
                 else:
+                    scale, core = (
+                        ifactor.as_coeff_Mul()
+                        if isinstance(independent, Derivative)
+                        else (S.One, ifactor)
+                    )
                     dummy = Dummy()
-                    factor = factor.subs(ifactor, dummy).diff((dummy, count)).subs(
-                        dummy, ifactor
+                    factor = (
+                        factor.subs(core, dummy).diff((dummy, count)).subs(dummy, core)
+                        / scale**count
                     )
                 dim /= idim**count
             return factor, dim
