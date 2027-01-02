@@ -1,7 +1,7 @@
 from __future__ import annotations
 from sympy.matrices.dense import eye, Matrix
 from sympy.tensor.tensor import tensor_indices, TensorHead, tensor_heads, \
-    TensExpr, canon_bp
+    TensExpr, TensAdd, canon_bp
 from sympy.physics.hep.gamma_matrices import GammaMatrix as G, LorentzIndex, \
     kahane_simplify, gamma_trace, _simplify_single_line, simplify_gamma_expression
 from sympy import Symbol
@@ -426,3 +426,37 @@ def test_bug_13636():
     )
     assert tb == -8 * x * ki(i0) * pf(-i0) * pi(i1) * pi(-i1)
     assert t_a_plus_b == ta + tb
+
+
+def test_simplify_gamma_expression_tensadd():
+    i, j, k = tensor_indices('i j k', LorentzIndex)
+    p, q = tensor_heads('p q', [LorentzIndex])
+
+    # Issue 31907: TensAdd with gamma matrices and residual tensor factors
+    expr = G(i)*G(j) + G(i)*p(j)
+    assert _is_tensor_eq(simplify_gamma_expression(expr), expr)
+
+    # Simplifies contracted gamma terms and combines like terms
+    expr2 = G(i)*G(k)*G(-i)*p(j) + 4*G(k)*p(j)
+    assert _is_tensor_eq(simplify_gamma_expression(expr2), 2*G(k)*p(j))
+
+    # Terms cancelling to zero after simplification
+    assert simplify_gamma_expression(G(i)*G(k)*G(-i) + 2*G(k)) == 0
+
+    # Purely contracted terms reduce to matrices and sum properly
+    expr_mat = G(i)*G(-i) + 2*G(j)*G(-j)
+    assert simplify_gamma_expression(expr_mat) == 12*eye(4)
+
+    # Expressions and terms without gamma matrices are preserved
+    assert _is_tensor_eq(simplify_gamma_expression(p(i)*q(j)), p(i)*q(j))
+    expr_no_gamma = p(i)*q(j) + q(i)*p(j)
+    assert _is_tensor_eq(simplify_gamma_expression(expr_no_gamma), expr_no_gamma)
+
+    # Mixed matrix-valued contracted term alongside uncontracted gamma term
+    expr_mix = G(i)*G(-i)*p(k) + G(j)*G(k)*G(-j)
+    simplified_mix = simplify_gamma_expression(expr_mix)
+    assert isinstance(simplified_mix, TensAdd)
+    assert set(simplified_mix.args) == {4*eye(4)*p(k), -2*G(k)}
+
+    # Direct _simplify_single_line on TensAdd
+    assert _is_tensor_eq(_simplify_single_line(expr2), 2*G(k)*p(j))

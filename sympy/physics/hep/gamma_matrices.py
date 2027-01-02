@@ -26,12 +26,15 @@
 
 """
 from __future__ import annotations
+from functools import reduce
+import operator
 from sympy.core.mul import Mul
 from sympy.core.singleton import S
 from sympy.matrices.dense import eye
 from sympy.matrices.expressions.trace import trace
+from sympy.matrices.matrixbase import MatrixBase
 from sympy.tensor.tensor import TensorIndexType, TensorIndex,\
-    TensMul, TensAdd, tensor_mul, Tensor, TensorHead, TensorSymmetry
+    TensMul, TensAdd, TensExpr, tensor_mul, Tensor, TensorHead, TensorSymmetry
 
 
 # DiracSpinorIndex = TensorIndexType('DiracSpinorIndex', dim=4, dummy_name="S")
@@ -73,8 +76,33 @@ def extract_type_tens(expression, component):
     return new_expr, residual_expr
 
 
+def _combine_gamma_terms(terms):
+    if not terms:
+        return S.Zero
+    if all(isinstance(t, MatrixBase) for t in terms):
+        return reduce(operator.add, terms)
+    # TensAdd._tensAdd_collect_terms computes 1/coeff, which raises
+    # NotImplementedError when a term is a MatrixBase or has a MatrixBase coeff.
+    has_matrix = any(
+        isinstance(t, MatrixBase)
+        or (isinstance(t, TensMul) and isinstance(t.coeff, MatrixBase))
+        for t in terms
+    )
+    if has_matrix:
+        return TensAdd(*terms)
+    return TensAdd(*terms).doit(deep=False)
+
+
 def simplify_gamma_expression(expression):
+    if isinstance(expression, TensAdd):
+        terms = [
+            simplify_gamma_expression(arg) if isinstance(arg, TensExpr) else arg
+            for arg in expression.args
+        ]
+        return _combine_gamma_terms(terms)
     extracted_expr, residual_expr = extract_type_tens(expression, GammaMatrix)
+    if extracted_expr == 1:
+        return residual_expr
     res_expr = _simplify_single_line(extracted_expr)
     return res_expr * residual_expr
 
@@ -214,6 +242,12 @@ def _simplify_single_line(expression):
     0
 
     """
+    if isinstance(expression, TensAdd):
+        terms = [
+            _simplify_single_line(arg) if isinstance(arg, TensExpr) else arg
+            for arg in expression.args
+        ]
+        return _combine_gamma_terms(terms)
     t1, t2 = extract_type_tens(expression, GammaMatrix)
     if t1 != 1:
         t1 = kahane_simplify(t1)
