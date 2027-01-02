@@ -1,10 +1,12 @@
 from __future__ import annotations
 from sympy.solvers.decompogen import decompogen, compogen
+from sympy.core.function import Function
+from sympy.core.mod import Mod
 from sympy.core.symbol import symbols
 from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.exponential import exp
 from sympy.functions.elementary.miscellaneous import sqrt, Max
-from sympy.functions.elementary.trigonometric import (cos, sin)
+from sympy.functions.elementary.trigonometric import (atan2, cos, sin)
 from sympy.testing.pytest import XFAIL, raises
 
 x, y = symbols('x y')
@@ -58,3 +60,22 @@ def test_compogen():
     assert compogen([x**2 + 2*x + 1, x**2], x) == x**4 + 2*x**2 + 1
     # the result is in unsimplified form
     assert compogen([x**2 - x - 1, x**2 + x], x) == -x**2 - x + (x**2 + x)**2 - 1
+
+
+def test_decompogen_multiarg():
+    F = Function('F')
+    u = 2*x + 3
+    assert decompogen(F(u, x - 3), x) == [F(u, x - 3)]
+    assert decompogen(F(u, 5), x) == [F(x, 5), u]
+    assert decompogen(F(5, u), x) == [F(5, x), u]
+    assert decompogen(F(u, u**2), x) == [F(x, x**2), u]
+    assert decompogen(atan2(sin(cos(x)), cos(x)), x) == [atan2(sin(x), x), cos(x)]
+    assert decompogen(atan2(sin(cos(x)), sin(cos(x))**2), x) == [
+        atan2(x, x**2), sin(x), cos(x)]
+    assert decompogen(Mod(x**2 + 1, x), x) == [Mod(x**2 + 1, x)]
+    assert decompogen(2**(x + 1), x) == [2**x, x + 1]
+    assert decompogen(2**x, x) == [2**x]
+    assert decompogen(u**(x - 1), x) == [u**(x - 1)]
+    assert decompogen(u**u, x) == [x**x, u]
+    assert decompogen(Max(3, u), x) == [Max(3, x), u]
+    assert decompogen(Max(u**2, u, y), x) == [Max(x, x**2, y), u]
