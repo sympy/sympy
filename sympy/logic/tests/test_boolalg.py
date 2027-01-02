@@ -244,6 +244,10 @@ def test_Equivalent():
     assert result.subs({x: 0, y: 1, a: False}) == true
     # Test contradictory equality and inequality
     assert Equivalent(Eq(x, y), Eq(y, x), Ne(x, y)) is false
+    assert Equivalent(Eq(A, B), Eq(B, A), C) == Equivalent(Eq(A, B), C)
+    assert Equivalent(A > 1, -A < -1, C) == Equivalent(A > 1, C)
+    assert Equivalent(Eq(A, B), Eq(B, A), Ne(A, B)) is false
+    assert Equivalent(A > 1, -A < -1, True) == (A > 1)
 
 def test_Exclusive():
     assert Exclusive(False, False, False) is true

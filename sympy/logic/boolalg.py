@@ -1379,7 +1379,7 @@ class Equivalent(BooleanFunction):
                 argset.add(bool(x))
         rel = set()
         remove = []
-        for r in argset:
+        for r in ordered(argset):
             if isinstance(r, Relational):
                 c = r.canonical
                 if c in rel:
