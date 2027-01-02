@@ -216,6 +216,25 @@ def test_sift():
         [1], [0, 2, 3])
     raises(ValueError, lambda:
         sift([0, 1, 2, 3], lambda x: x % 3, binary=True))
+    raises(ValueError, lambda:
+        sift(range(6), lambda x: x % 2 - 2, binary=True))
+    raises(ValueError, lambda:
+        sift([1], lambda x: -1, binary=True))
+    raises(ValueError, lambda:
+        sift([1], lambda x: -2, binary=True))
+    raises(ValueError, lambda:
+        sift([1], lambda x: S.NegativeOne, binary=True))
+    raises(ValueError, lambda:
+        sift([1], lambda x: slice(None), binary=True))
+    raises(ValueError, lambda:
+        sift([1], lambda x: 0.0, binary=True))
+    raises(ValueError, lambda:
+        sift([1], lambda x: None, binary=True))
+    raises(ValueError, lambda:
+        sift([1], lambda x: 1 << 100, binary=True))
+    assert sift([S.Zero, S.One], lambda k: k, binary=True) == (
+        [S.One], [S.Zero])
+    assert sift([], lambda k: k, binary=True) == ([], [])
 
 
 def test_take():
