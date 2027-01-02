@@ -20,7 +20,7 @@ from sympy.simplify.trigsimp import (exptrigsimp, trigsimp)
 from sympy.testing.pytest import XFAIL
 
 from sympy.abc import x, y
-from sympy import Eq
+from sympy.core.relational import Eq
 from sympy.vector import CoordSys3D
 
 
