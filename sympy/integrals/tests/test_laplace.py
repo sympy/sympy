@@ -4,6 +4,7 @@ from sympy.integrals.laplace import (
     LaplaceTransform, InverseLaplaceTransform,
     _laplace_deep_collect, laplace_correspondence,
     laplace_initial_conds)
+from sympy.integrals.transforms import IntegralTransformError
 from sympy.core.function import Function, expand_mul
 from sympy.core import EulerGamma, Subs, Derivative, diff
 from sympy.core.exprtools import factor_terms
@@ -28,7 +29,7 @@ from sympy.functions.special.zeta_functions import lerchphi
 from sympy.functions.special.error_functions import (
     fresnelc, fresnels, erf, erfc, erfi, Ei, Ci, expint, E1)
 from sympy.functions.special.bessel import besseli, besselj, besselk, bessely
-from sympy.testing.pytest import slow, warns_deprecated_sympy, XFAIL
+from sympy.testing.pytest import raises, slow, warns_deprecated_sympy, XFAIL
 from sympy.matrices import Matrix, eye
 from sympy.abc import s
 
@@ -784,6 +785,29 @@ def test_inverse_laplace_transform_old():
         f = ILT(exp(z*s), s, t, noconds=False)
         f = f[0] if isinstance(f, tuple) else f
         assert f.func != DiracDelta
+
+
+def test_laplace_needeval():
+    t = symbols('t')
+    f, F = symbols('f F', cls=Function)
+
+    for expr in (f(t), t + f(t), f(t).diff(t), Matrix([[t, f(t)]])):
+        raises(IntegralTransformError, lambda: laplace_transform(
+            expr, t, s, noconds=True, needeval=True))
+    raises(IntegralTransformError, lambda: LaplaceTransform(
+        f(t), t, s).doit(needeval=True))
+    assert laplace_transform(t, t, s, needeval=True) == (s**(-2), 0, True)
+    assert laplace_transform(f(t), t, s, noconds=True, needeval=False) == \
+        LaplaceTransform(f(t), t, s)
+
+    for expr in (F(s), 1/s + F(s), s*F(s), Matrix([[1/s, F(s)]])):
+        raises(IntegralTransformError, lambda: inverse_laplace_transform(
+            expr, s, t, needeval=True))
+    raises(IntegralTransformError, lambda: InverseLaplaceTransform(
+        F(s), s, t, None).doit(needeval=True))
+    assert inverse_laplace_transform(1/s, s, t, needeval=True) == Heaviside(t)
+    assert inverse_laplace_transform(F(s), s, t, needeval=False) == \
+        InverseLaplaceTransform(F(s), s, t, None)
 
 
 @slow

@@ -1301,9 +1301,13 @@ class LaplaceTransform(IntegralTransform):
         default setting is `True`.
         - ``simplify``: if True, it simplifies the final result. The
         default setting is `False`.
+        - ``needeval``: if True, raise ``IntegralTransformError`` instead of
+        returning a result that contains unevaluated transforms. The default
+        setting is `False`.
         """
         _noconds = hints.get('noconds', True)
         _simplify = hints.get('simplify', False)
+        _needeval = hints.get('needeval', False)
 
         debugf('[LT doit] (%s, %s, %s)', (self.function,
                                           self.function_variable,
@@ -1314,6 +1318,9 @@ class LaplaceTransform(IntegralTransform):
         fn = self.function
 
         r = _laplace_transform(fn, t_, s_, simplify=_simplify)
+
+        if _needeval and r[0].has(LaplaceTransform):
+            raise IntegralTransformError(self._name, fn, 'needeval')
 
         if _noconds:
             return r[0]
@@ -1426,6 +1433,7 @@ def laplace_transform(f, t, s, legacy_matrix=True, **hints):
 
     _noconds = hints.get('noconds', False)
     _simplify = hints.get('simplify', False)
+    _needeval = hints.get('needeval', False)
 
     if isinstance(f, MatrixBase) and hasattr(f, 'applyfunc'):
 
@@ -1458,7 +1466,8 @@ behavior.
                 return type(f)(*f.shape, elements_trans)
 
     LT, p, c = LaplaceTransform(f, t, s).doit(noconds=False,
-                                              simplify=_simplify)
+                                              simplify=_simplify,
+                                              needeval=_needeval)
 
     if not _noconds:
         return LT, p, c
@@ -2266,9 +2275,13 @@ class InverseLaplaceTransform(IntegralTransform):
         default setting is `True`.
         - ``simplify``: if True, it simplifies the final result. The
         default setting is `False`.
+        - ``needeval``: if True, raise ``IntegralTransformError`` instead of
+        returning a result that contains unevaluated transforms. The default
+        setting is `False`.
         """
         _noconds = hints.get('noconds', True)
         _simplify = hints.get('simplify', False)
+        _needeval = hints.get('needeval', False)
 
         debugf('[ILT doit] (%s, %s, %s)', (self.function,
                                            self.function_variable,
@@ -2281,6 +2294,9 @@ class InverseLaplaceTransform(IntegralTransform):
 
         r = _inverse_laplace_transform(
             fn, s_, t_, plane, simplify=_simplify, dorational=True)
+
+        if _needeval and r[0].has(InverseLaplaceTransform):
+            raise IntegralTransformError(self._name, fn, 'needeval')
 
         if _noconds:
             return r[0]
@@ -2335,13 +2351,14 @@ def inverse_laplace_transform(F, s, t, plane=None, **hints):
     """
     _noconds = hints.get('noconds', True)
     _simplify = hints.get('simplify', False)
+    _needeval = hints.get('needeval', False)
 
     if isinstance(F, MatrixBase) and hasattr(F, 'applyfunc'):
         return F.applyfunc(
             lambda Fij: inverse_laplace_transform(Fij, s, t, plane, **hints))
 
     r, c = InverseLaplaceTransform(F, s, t, plane).doit(
-        noconds=False, simplify=_simplify)
+        noconds=False, simplify=_simplify, needeval=_needeval)
 
     if _noconds:
         return r
