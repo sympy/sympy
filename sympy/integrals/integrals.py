@@ -45,6 +45,36 @@ if TYPE_CHECKING:
     )
 
 
+def _integrate_linear_reciprocal(f, x, start, end):
+    """Integrate k/(a*x + b) on an exact complex segment, if applicable."""
+    k, g = f.as_independent(x, as_Add=False)
+    if not g.is_Pow or g.exp != -1:
+        return None
+    b, ax = g.base.as_independent(x, as_Add=True)
+    a = ax.as_coefficient(x)
+    if a is None or a.is_zero is not False:
+        return None
+
+    if not all(z.is_number for z in (start, end, a, b)):
+        return None
+    parts = [z.as_real_imag() for z in (start, end, a, b)]
+    if not all(r.is_Rational and i.is_Rational for r, i in parts):
+        return None
+    if all(i == 0 for _, i in parts):
+        return None
+
+    u = (a*start + b).expand()
+    v = (a*end + b).expand()
+    # Scaling by 1/u maps the segment to [1, v/u]. It meets the
+    # principal log cut exactly when it passes through the pole.
+    if u == 0:
+        return Integral(f, (x, start, end))
+    ratio = (v/u).expand()
+    if ratio.is_nonpositive:
+        return Integral(f, (x, start, end))
+    return k*log(ratio)/a
+
+
 def _add_atan_floor_terms(antideriv, x):
     """
     Make an antiderivative with respect to the real variable ``x`` continuous
@@ -857,6 +887,14 @@ class Integral(AddWithLimits):
                             else:
                                 ret = f
                     return ret
+                if meijerg is True and len(xab) == 3:
+                    result = _integrate_linear_reciprocal(function, *xab)
+                    if result is not None:
+                        if isinstance(result, Integral):
+                            undone_limits.append(xab)
+                            ulj.update(uli)
+                        function = result
+                        continue
 
                 meijerg1 = meijerg
                 if (meijerg is not False and
