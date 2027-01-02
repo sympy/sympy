@@ -236,9 +236,14 @@ def test_Range_set():
     assert Range(1, 4, oo) == Range(1, 2)
     assert Range(-oo, oo).size == oo
     assert Range(oo, -oo, -1).size == oo
-    raises(ValueError, lambda: Range(-oo, oo, 2))
     raises(ValueError, lambda: Range(x, pi, y))
     raises(ValueError, lambda: Range(x, y, 0))
+    raises(ValueError, lambda: Range(-oo, oo, 2))
+    # the start is not well defined; don't allow
+    raises(ValueError, lambda: Range(-oo, 1, oo))
+    raises(ValueError, lambda: Range(oo, -1, -oo))
+    raises(ValueError, lambda: Range(-oo, 1, -oo))
+    raises(ValueError, lambda: Range(oo, -1, oo))
 
     assert 5 in Range(0, oo, 5)
     assert -5 in Range(-oo, 0, 5)
