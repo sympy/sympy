@@ -360,7 +360,7 @@ class OrderedSet(MutableSet):
         self.map[key] = None
 
     def discard(self, key):
-        self.map.pop(key)
+        self.map.pop(key, None)
 
     def pop(self, last=True):
         return self.map.popitem(last=last)[0]
