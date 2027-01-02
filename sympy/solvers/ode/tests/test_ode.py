@@ -21,7 +21,7 @@ from sympy.solvers.ode import (classify_ode,
 from sympy.solvers.ode.subscheck import checkodesol
 from sympy.solvers.ode.ode import (classify_sysode,
     constant_renumber, constantsimp, get_numbered_constants, solve_ics,
-    _get_constant_solutions)
+    _get_constant_solutions, _satisfies_ics)
 
 from sympy.solvers.ode.nonhomogeneous import _undetermined_coefficients_match
 from sympy.solvers.ode.single import LinearCoefficients
@@ -573,6 +573,15 @@ def test_solve_ics():
     ics = {f(x).diff(x).subs(x, 0): f(x).diff(x).subs(x, 0), f(0): f(0)}
     assert dsolve(f(x).diff(x, x) + f(x), f(x), ics=ics) == \
         Eq(f(x), f(0)*cos(x) + f(x).diff(x).subs(x, 0)*sin(x))
+
+
+def test_satisfies_ics():
+    assert _satisfies_ics(Eq(f(x), x - 1), f(x), {f(2): 1})
+    assert not _satisfies_ics(Eq(f(x), x - 1), f(x), {f(2): 0})
+    assert _satisfies_ics(Eq(f(x), x**2), f(x), {f(1): 1, f(x).diff(x).subs(x, 1): 2})
+    assert not _satisfies_ics(Eq(f(x), x**2), f(x), {f(1): 1, f(x).diff(x).subs(x, 1): 3})
+    # only explicit solutions are checked
+    assert not _satisfies_ics(Eq(f(x)**2, x), f(x), {f(1): 1})
 
 
 def test_get_constant_solutions():
@@ -1199,3 +1208,12 @@ def test_issue_29827():
 
     ode = Eq(Derivative(f(x), x), f(x)*(1 - f(x)))
     assert dsolve(ode, f(x), ics={f(0): 0}) == Eq(f(x), 0)
+
+    # The solution y = x - 1 is lost when the lie_group solver divides by
+    # dr/dx = 1 - sqrt(x - y); it is the only one through (2, 1).
+    ode = Eq(Derivative(f(x), x), sqrt(x - f(x)))
+    assert dsolve(ode, f(x), ics={f(2): 1}) == Eq(f(x), x - 1)
+    assert dsolve(ode, f(x), ics={f(x).diff(x).subs(x, 2): 1}) == Eq(f(x), x - 1)
+    # other initial points still pick the general solution
+    assert dsolve(ode, f(x), ics={f(0): -4}) == Eq(
+        x + 2*sqrt(x - f(x)) + 2*log(sqrt(x - f(x)) - 1) - 4, 0)

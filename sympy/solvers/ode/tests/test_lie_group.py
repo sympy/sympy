@@ -10,6 +10,7 @@ from sympy.functions.elementary.trigonometric import (atan, sin, tan)
 from sympy.solvers.ode import (classify_ode, checkinfsol, dsolve, infinitesimals)
 
 from sympy.solvers.ode.subscheck import checkodesol
+from sympy.solvers.ode.lie_group import _lie_group_lost_solutions
 
 from sympy.testing.pytest import XFAIL
 
@@ -197,3 +198,15 @@ def test_abaco2_similar_inverse_match():
         xi: fx*exp(-fx**2/2),
         eta: exp(-fx**2/2),
     }]
+
+
+def test_lie_group_lost_solutions():
+    # dsolve divides by dr/dx = 1 - sqrt(x - y) and by ds/dx; the line on
+    # which dr/dx vanishes is a solution and must still be returned.
+    eq = Eq(f(x).diff(x), sqrt(x - f(x)))
+    assert dsolve(eq, hint='lie_group') == [
+        Eq(C1 + x + 2*sqrt(x - f(x)) + 2*log(sqrt(x - f(x)) - 1), 0),
+        Eq(f(x), x - 1)]
+    assert checkodesol(eq, Eq(f(x), x - 1)) == (True, 0)
+    # a root of the denominator that is not a solution is not returned
+    assert _lie_group_lost_solutions(eq, f(x), y, sqrt(x - y), [x - y - 4]) == []
