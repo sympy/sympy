@@ -3497,7 +3497,7 @@ class Expr(Basic, EvalfMixin):
         else:
             return self._eval_nseries(x, n=n, logx=logx, cdir=cdir)
 
-    def _eval_nseries(self, x, n, logx, cdir):
+    def _eval_nseries(self, x, n, logx, cdir=0):
         """
         Return terms of series for self up to O(x**n) at x=0
         from the positive direction.
