@@ -769,3 +769,12 @@ def test_GammaProcess_numeric():
 
     assert E(X(t)) == 2*t # E(X(t)) == gamma*t/l
     assert E(X(2) + x*E(X(5))) == 10*x + 4
+
+
+def test_is_absorbing_state_uses_state_names():
+    T = Matrix([[1, 0, 0], [S.Half, 0, S.Half], [0, 0, 1]])
+    X = DiscreteMarkovChain('X', [1, 2, 3], T)
+    assert [X.is_absorbing_state(s) for s in (1, 2, 3)] == [True, False, True]
+    a, b, c = symbols('a b c')
+    Y = DiscreteMarkovChain('Y', [a, b, c], T)
+    assert [Y.is_absorbing_state(s) for s in (a, b, c)] == [True, False, True]

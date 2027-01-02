@@ -1170,8 +1170,9 @@ class DiscreteMarkovChain(DiscreteTimeStochasticProcess, MarkovProcess):
     def is_absorbing_state(self, state):
         trans_probs = self.transition_probabilities
         if isinstance(trans_probs, ImmutableMatrix) and \
-            state < trans_probs.shape[0]:
-            return S(trans_probs[state, state]) is S.One
+            state in self.index_of:
+            index = self.index_of[state]
+            return S(trans_probs[index, index]) is S.One
 
     def is_absorbing_chain(self):
         states, A, B, C = self.decompose()
