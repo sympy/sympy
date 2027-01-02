@@ -13,7 +13,7 @@ time = Dimension(name="time", symbol="T")
 current: Dimension = Dimension(name='current', symbol='I')
 
 # other base dimensions:
-temperature: Dimension = Dimension("temperature", "T")
+temperature: Dimension = Dimension("temperature", "Theta")
 amount_of_substance: Dimension = Dimension("amount_of_substance")
 luminous_intensity: Dimension = Dimension("luminous_intensity")
 

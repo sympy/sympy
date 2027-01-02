@@ -2,7 +2,7 @@ from __future__ import annotations
 from sympy.core.symbol import symbols
 from sympy.matrices.dense import (Matrix, eye)
 from sympy.physics.units.definitions.dimension_definitions import (
-    action, current, length, mass, time,
+    action, current, length, mass, temperature, time,
     velocity)
 from sympy.physics.units.dimensions import DimensionSystem
 
@@ -84,6 +84,13 @@ def test_print_dim_base():
         {action: {mass: 1, length: 2, time: -1}})
     L, M, T = symbols("L M T")
     assert mksa.print_dim_base(action) == L**2*M/T
+
+
+def test_print_dim_base_temperature():
+    dimsys = DimensionSystem((temperature, time))
+    theta, T = symbols("Theta T")
+    assert dimsys.print_dim_base(temperature/time) == theta/T
+    assert dimsys.print_dim_base(temperature*time) == theta*T
 
 
 def test_dim():
