@@ -10,7 +10,7 @@ from sympy.simplify.hyperexpand import (ShiftA, ShiftB, UnShiftA, UnShiftB,
                        hyperexpand, Hyper_Function, G_Function,
                        reduce_order_meijer,
                        build_hypergeometric_formula)
-from sympy.concrete.summations import Sum
+from sympy.concrete.summations import Sum, summation
 from sympy.core.containers import Tuple
 from sympy.core.expr import Expr
 from sympy.core.numbers import I
@@ -31,6 +31,10 @@ from sympy.functions.elementary.trigonometric import (asin, cos, sin)
 from sympy.functions.special.bessel import besseli
 from sympy.functions.special.error_functions import erf
 from sympy.functions.special.gamma_functions import (gamma, lowergamma)
+from sympy.functions.special.zeta_functions import lerchphi
+from sympy.core.function import expand_func, Function
+from sympy.functions.elementary.complexes import unpolarify
+from sympy.polys.polytools import cancel
 
 
 def test_branch_bug():
@@ -617,8 +621,17 @@ def test_lerchphi():
     assert hyperexpand(z*hyper([1, 1, 1], [2, 2], z)) == polylog(2, z)
     assert hyperexpand(z*hyper([1, 1, 1, 1], [2, 2, 2], z)) == polylog(3, z)
 
-    assert hyperexpand(hyper([1, a, 1 + S.Half], [a + 1, S.Half], z)) == \
-        -2*a/(z - 1) + (-2*a**2 + a)*lerchphi(z, 1, a)
+    # The expansion -2*a/(z - 1) + a*(1 - 2*a)*lerchphi(z, 1, a) has a
+    # removable singularity at a = 0 (the coefficient vanishes where
+    # lerchphi has a pole). The Lerch transcendent is rewritten with
+    # lerchphi(z, 1, a) = 1/a + z*lerchphi(z, 1, a + 1), which is equivalent
+    # and free of this indeterminate form (issue 31943).
+    r = hyperexpand(hyper([1, a, 1 + S.Half], [a + 1, S.Half], z))
+    orig = -2*a/(z - 1) + (-2*a**2 + a)*lerchphi(z, 1, a)
+    shifted = orig.replace(lerchphi(z, 1, a), 1/a + z*lerchphi(z, 1, a + 1))
+    assert cancel(r - shifted) == 0
+    assert not r.has(hyper)
+    assert r.subs(a, 0).simplify() == 1
 
     # Now numerical tests. These make sure reductions etc are carried out
     # correctly
@@ -713,6 +726,85 @@ def test_prudnikov_misc():
     assert can_do([a, a + S.Half], [2*a, b, 2*a - b + 1])
     assert can_do([a, a + S.Half], [S.Half, 2*a, 2*a + S.Half])
     assert can_do([a], [a + 1], lowerplane=True)  # lowergamma
+
+
+def test_issue_31943():
+    # Lerch transcendent expansions with a coefficient vanishing at a pole
+    # of the Lerch transcendent must remain evaluable by substitution.
+    m = symbols('m', integer=True)
+    k = symbols('k', integer=True)
+    x = symbols('x')
+
+    r = hyperexpand(hyper((1, m - 5), (m + 2,), -1))
+    assert r.subs(m, 3) == Rational(22, 15)
+    for j in range(-1, 6):
+        assert r.subs(m, j) == hyper((1, j - 5), (j + 2,), -1).rewrite(Sum).doit()
+
+    # other Lerch expansions with the same problem
+    for h, vals in [
+            (hyper((1, m), (m + 1,), x), range(0, 4)),
+            (hyper((1, m - 1), (m + 1,), x), range(0, 4)),
+            (hyper((1, m - 1), (m + 1,), -1), range(0, 4)),
+            (hyper((2, m), (m + 1,), x), range(0, 4)),
+            (hyper((1, m, m), (m + 1, m + 1), x), range(0, 4))]:
+        r = hyperexpand(h)
+        for j in vals:
+            d = (r.subs(m, j) - h.subs(m, j)).subs(x, S.Half)
+            assert unpolarify(expand_func(d)) == 0
+
+    # expansions without this problem keep their usual form
+    assert hyperexpand(hyper((1, a), (a + 1,), z)/a) == lerchphi(z, 1, a)
+
+    # the summation bug reported in issue 31943
+    s = summation(binomial(6, k), (k, 0, m))
+    assert s.subs(m, 3) == 42
+
+    # a Lerch transcendent given directly in the input is left unchanged
+    assert hyperexpand(a*lerchphi(z, 1, a)) == a*lerchphi(z, 1, a)
+
+    # unrelated factors keep their form
+    assert hyperexpand((x + 1)**20 + a*hyper((1, a), (a + 1,), z)).has(
+        (x + 1)**20)
+    assert hyperexpand((x + 1)**3*hyper((1, m - 5), (m + 2,), -1)).has(
+        (x + 1)**3)
+
+    # a hypergeometric term next to a Piecewise is regularized as well
+    pw = hyperexpand(hyper((1, m - 5), (m + 2,), -1)
+                     + Piecewise((x, x > 0), (0, True)))
+    assert pw.subs(m, 3) == Piecewise((x, x > 0), (0, True)) + Rational(22, 15)
+
+    # third arguments that are affine in several symbols (issue 31943)
+    p = symbols('p', integer=True)
+    r = hyperexpand(hyper((1, m + p - 5), (m + p + 2,), -1))
+    assert r.subs({m: 3, p: 0}) == Rational(22, 15)
+    for i in range(-1, 6):
+        for j in (-2, 0, 3):
+            assert r.subs({m: i - j, p: j}) == \
+                hyper((1, i - 5), (i + 2,), -1).rewrite(Sum).doit()
+
+    # a Lerch transcendent given directly in the input is left unchanged,
+    # even next to a hypergeometric function
+    mixed = hyperexpand(a*lerchphi(z, 1, a) + hyper([], [], x))
+    assert mixed == a*lerchphi(z, 1, a) + exp(x)
+    assert mixed.subs(a, 0) == exp(x)
+
+    # a very large shift is not materialized
+    big = (a + 10**9)*hyper((1, a), (a + 1,), z)
+    assert hyperexpand(big) == a*(a + 10**9)*lerchphi(z, 1, a)
+
+    # non-polynomial coefficients are left unchanged
+    assert hyperexpand(sin(a)*hyper((1, a), (a + 1,), z)) == \
+        a*sin(a)*lerchphi(z, 1, a)
+
+
+    # container inputs are expanded element by element
+    assert hyperexpand(Tuple(hyper((1, a), (a + 1,), z))) == \
+        Tuple(1 + a*z*lerchphi(z, 1, a + 1))
+
+    # a user function named like the internal marker is preserved
+    marker_like = Function('lerchphi_input')
+    assert hyperexpand(lerchphi(z, 1, a) + marker_like(z, 1, a)) == \
+        lerchphi(z, 1, a) + marker_like(z, 1, a)
 
 
 def test_prudnikov_1():

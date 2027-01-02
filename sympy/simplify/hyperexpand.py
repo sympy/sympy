@@ -64,7 +64,8 @@ from math import prod
 
 from sympy import SYMPY_DEBUG
 from sympy.core import (S, Dummy, symbols, sympify, Tuple, expand, I, pi, Mul,
-    EulerGamma, oo, zoo, expand_func, Add, nan, Expr, Rational)
+    EulerGamma, oo, zoo, expand_func, Add, nan, Expr, Rational, Basic)
+from sympy.core.function import Function
 from sympy.core.mod import Mod
 from sympy.core.sorting import default_sort_key
 from sympy.functions import (exp, sqrt, root, log, lowergamma, cos,
@@ -77,7 +78,9 @@ from sympy.functions.special.hyper import (hyper, HyperRep_atanh,
         HyperRep_asin2, HyperRep_sqrts1, HyperRep_sqrts2, HyperRep_log2,
         HyperRep_cosasin, HyperRep_sinasin, meijerg)
 from sympy.matrices import Matrix, eye, zeros
-from sympy.polys import apart, poly, Poly
+from sympy.polys import apart, poly, Poly, roots
+from sympy.polys.rationaltools import together
+from sympy.polys.polytools import cancel
 from sympy.series import residue
 from sympy.series.limits import Limit
 from sympy.simplify.powsimp import powdenest
@@ -2482,6 +2485,193 @@ def _meijergexpand(func, z0, allow_hyper=False, rewrite='default',
     return func0(z0)
 
 
+class _LerchPhiInput(Function):
+    """Marker for a Lerch transcendent that is present in the input."""
+
+
+def _coeff_vanishes_at_pole(coeff, p, c, d):
+    """
+    Check whether ``coeff`` vanishes at one of the poles of a Lerch
+    transcendent whose third argument is the linear expression ``c*p + d``.
+
+    The poles are at ``c*p + d = -j`` for non-negative integers ``j``.
+    Returns ``(vanishes, jmax)`` where ``jmax`` is the largest such ``j``
+    (``None`` if the coefficient is not a polynomial in ``p``; such
+    coefficients are not handled and the term is reported as not vanishing).
+    """
+    numer = together(coeff).as_numer_denom()[0]
+    if not numer.is_polynomial(p):
+        # Non-polynomial coefficients (e.g. factors sin(pi*p) or 1/gamma(p),
+        # which may vanish at infinitely many poles) are not handled: such
+        # terms are left unchanged.
+        return False, None
+    pn = Poly(numer, p)
+    jmax = None
+    vanishes = False
+    for rt in roots(pn, p):
+        if not rt.is_number:
+            continue
+        j = (-(c*rt + d)).cancel()
+        if j.is_Integer and j >= 0:
+            if p.is_integer and not rt.is_integer:
+                continue
+            vanishes = True
+            j = int(j)
+            jmax = j if jmax is None else max(jmax, j)
+    return vanishes, jmax
+
+
+def _as_function_of_affine(coeff, a, pol, syms):
+    """
+    If ``coeff`` depends on the symbols ``syms`` only through the affine
+    expression ``a`` (given as a polynomial ``pol`` in ``syms``), return
+    ``(u, coeff_u)`` where ``u`` is a dummy variable standing for ``a`` and
+    ``coeff_u`` is ``coeff`` expressed in terms of ``u``. Otherwise return
+    ``None``.
+    """
+    # Solve a = u for one symbol x that occurs linearly in a.
+    x = next(g for g in sorted(syms, key=default_sort_key)
+             if pol.degree(g) == 1)
+    # u stands for a: it is an integer whenever a is.
+    u = Dummy('u', integer=True) if a.is_integer else Dummy('u')
+    cx = pol.coeff_monomial(x)
+    rest = pol.as_expr() - cx*x
+    coeff_u = coeff.subs(x, (u - rest)/cx)
+    others = set(syms) - {x}
+    if coeff_u.free_symbols & others:
+        # The remaining symbols may only survive through expressions
+        # that cancel; check after simplification.
+        coeff_u = cancel(together(coeff_u))
+        if coeff_u.free_symbols & others:
+            return None
+    return u, coeff_u
+
+
+def _lerchphi_cancelled_pole_terms(expr, skip=()):
+    """Return the ``(lerchphi, jmax)`` pairs of ``expr`` for which the
+    coefficient of the Lerch transcendent vanishes at one of its poles.
+    Lerch transcendents in ``skip`` are ignored."""
+    found = []
+    pieces = []
+    for pw in expr.atoms(Piecewise):
+        pieces.extend(e for e, _ in pw.args)
+    if not pieces:
+        pieces = [expr]
+    for e in pieces:
+        # Expand the arguments of the Lerch transcendent as well, so that
+        # they match the expanded terms (e.g. pi*(m + p) vs pi*m + pi*p).
+        e = e.replace(lambda f: isinstance(f, lerchphi),
+                      lambda f: f.func(*map(expand, f.args)))
+        terms = Add.make_args(expand(e))
+        for lp in e.atoms(lerchphi):
+            if lp in skip:
+                continue
+            _, s, a = lp.args
+            if s.is_positive is False:
+                continue
+            syms = a.free_symbols
+            if not syms:
+                continue
+            if not a.is_polynomial(*syms):
+                continue
+            pol = Poly(a, *syms)
+            if pol.total_degree() != 1:
+                continue
+            coeff = Add(*[term/lp for term in terms
+                          if lp in Mul.make_args(term)])
+            if coeff == 0:
+                continue
+            if len(syms) == 1:
+                (p,) = syms
+                c, d = pol.all_coeffs()
+            else:
+                # Several symbols: if the coefficient depends on them only
+                # through the affine expression a, rewrite it in terms of a
+                # single dummy variable u standing for a (so a = u).
+                reduced = _as_function_of_affine(coeff, a, pol, syms)
+                if reduced is None:
+                    continue
+                p, coeff = reduced
+                c, d = S.One, S.Zero
+            vanishes, jmax = _coeff_vanishes_at_pole(coeff, p, c, d)
+            if vanishes:
+                found.append((lp, jmax))
+    return found
+
+
+# Largest number of explicit terms built by one Lerch shift.
+_MAX_LERCHPHI_SHIFT = 100
+
+
+def _regularize_lerchphi_poles(expr, skip=()):
+    """
+    Rewrite the Lerch transcendent terms of ``expr`` with the identity
+
+        lerchphi(z, s, a) = Sum(z**i/(a + i)**s, (i, 0, N - 1))
+                           + z**N*lerchphi(z, s, a + N)
+
+    until no coefficient vanishes at a pole of its Lerch transcendent.
+    Each shift moves the poles of the Lerch transcendent one unit to the
+    left, and the explicit terms cancel against the vanishing coefficient,
+    so the result is an equivalent expression that can be evaluated by
+    substitution at the previously indeterminate points.
+    """
+    if not expr.has(lerchphi):
+        return expr
+    if isinstance(expr, Piecewise):
+        return expr.func(*[(_regularize_lerchphi_poles(e, skip), c)
+                          for e, c in expr.args])
+    if not isinstance(expr, Expr):
+        # Containers such as Tuple are regularized element by element.
+        return expr.func(*[
+            _regularize_lerchphi_poles(arg, skip) if isinstance(arg, Basic) else arg
+            for arg in expr.args])
+    if expr.is_Add:
+        # Only the terms containing a Lerch transcendent are rewritten, so
+        # that unrelated terms keep their form.
+        lp_terms = [t for t in expr.args if t.has(lerchphi)]
+        rest = [t for t in expr.args if not t.has(lerchphi)]
+        if rest:
+            return Add(*rest, _regularize_lerchphi_poles(Add(*lp_terms), skip))
+    if expr.is_Mul:
+        # Factors free of the Lerch transcendent and of the parameters in
+        # its third argument play no role in the cancellation and are kept
+        # as they are, outside the rewriting.
+        params = set()
+        for lp in expr.atoms(lerchphi):
+            params |= lp.args[2].free_symbols
+        outer = [f for f in expr.args
+                 if not f.has(lerchphi) and not f.free_symbols & params]
+        if outer:
+            inner = [f for f in expr.args
+                     if f.has(lerchphi) or f.free_symbols & params]
+            return Mul(*outer, _regularize_lerchphi_poles(Mul(*inner), skip))
+    result = expr
+    for _ in range(100):
+        bad = _lerchphi_cancelled_pole_terms(result, skip)
+        if not bad:
+            break
+        repl = {}
+        for lp, jmax in bad:
+            z, s, a = lp.args
+            # Shift far enough for the Lerch transcendent to be finite at
+            # every pole where the coefficient vanishes (a = -jmax there).
+            n = jmax + 1 if jmax is not None else 1
+            if n > _MAX_LERCHPHI_SHIFT:
+                # Building that many terms would be too expensive: leave
+                # the term unchanged.
+                continue
+            repl[lp] = Add(*[z**i/(a + i)**s for i in range(n)]) + \
+                z**n*lerchphi(z, s, a + n)
+        if not repl:
+            break
+        result = result.xreplace(repl)
+        # Unpolarifying first rewrites powers of exp_polar, which keeps
+        # the cancellation of removable singularities inexpensive.
+        result = expand(cancel(together(unpolarify(result))))
+    return unpolarify(result)
+
+
 def hyperexpand(f, allow_hyper=False, rewrite='default', place=None):
     """
     Expand hypergeometric functions. If allow_hyper is True, allow partial
@@ -2513,12 +2703,29 @@ def hyperexpand(f, allow_hyper=False, rewrite='default', place=None):
         r = _hyperexpand(Hyper_Function(ap, bq), z, rewrite=rewrite)
         if r is None:
             return hyper(ap, bq, z)
-        else:
-            return r
+        return r
 
     def do_meijer(ap, bq, z):
         r = _meijergexpand(G_Function(ap[0], ap[1], bq[0], bq[1]), z,
                    allow_hyper, rewrite=rewrite, place=place)
         if not r.has(nan, zoo, oo, -oo):
             return r
-    return f.replace(hyper, do_replace).replace(meijerg, do_meijer)
+    given = f.atoms(lerchphi)
+    if given:
+        # Mark the Lerch transcendents given in the input so that they are
+        # not regularized, even when they occur next to a hypergeometric
+        # function.
+        marked = _LerchPhiInput
+        f = f.xreplace({lp: marked(*lp.args) for lp in given})
+    r = f.replace(hyper, do_replace).replace(meijerg, do_meijer)
+    if given:
+        r = r.xreplace({lp: lerchphi(*lp.args) for lp in r.atoms(marked)})
+    # Only Lerch transcendents produced by expanding hypergeometric or
+    # Meijer G functions are regularized; a Lerch transcendent given
+    # directly in the input is left unchanged.
+    if r.has(lerchphi) and f.has(hyper, meijerg):
+        # A Lerch transcendent that is both given in the input and produced
+        # by an expansion cannot be told apart from the given one.
+        skip = {lerchphi(*lp.args) for lp in given}
+        r = _regularize_lerchphi_poles(r, skip)
+    return r
