@@ -312,6 +312,19 @@ class Limit(Expr):
             e = nsimplify(e)
         e = set_signs(e)
 
+        # If z has a one-sided sign assumption, reusing it as the deviation
+        # from a finite z0 below can keep the wrong sign for the direction of
+        # approach.  Shift to a fresh dummy with the sign implied by the
+        # approach direction instead (issue #32027).
+        # Remember the original sign of z0 for the factorial rewrite below.
+        z0_nonnegative = z0.is_extended_nonnegative
+        if (z.is_Symbol and z0.is_real and z0.is_infinite is not True
+                and z0.is_zero is not True
+                and (z.is_extended_nonnegative or z.is_extended_nonpositive)):
+            h = Dummy('h', negative=True) if cdir == -1 else Dummy('h', positive=True)
+            shifted = e.subs(z, z0 + h)
+            if not shifted.has(z):
+                e, z, z0 = shifted, h, S.Zero
 
         if e.is_meromorphic(z, z0):
             if z0 is S.Infinity:
@@ -387,7 +400,7 @@ class Limit(Expr):
         # If no factorial term is present, e should remain unchanged.
         # factorial is defined to be zero for negative inputs (which
         # differs from gamma) so only rewrite for non-negative z0.
-        if z0.is_extended_nonnegative:
+        if z0_nonnegative:
             e = e.rewrite(factorial, gamma)
 
         l = None

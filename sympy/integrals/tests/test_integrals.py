@@ -2475,3 +2475,14 @@ def test_piecewise_condition_with_Ne_not_restricted_to_reals():
     assert r.subs(y, I) == -I*exp(I*z) + I
     r = integrate(Piecewise((x, Eq(y, I)), (2*x, True)), (x, 0, 1))
     assert r == Piecewise((S.Half, Eq(y, I)), (1, True))
+
+
+def test_issue_32027():
+    # https://github.com/sympy/sympy/issues/32027
+    x = Symbol('x')
+    for k in (0, 2):
+        f = x**k/(1 - x)**Rational(3, 2)
+        assert integrate(f, (x, 0, 1)) == oo
+        assert integrate(f, (x, 1, 0)) == -oo
+    g = 1/(1 - x)**Rational(3, 2)
+    assert integrate(g, (x, -1, 1)) == oo
