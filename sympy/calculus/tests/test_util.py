@@ -419,3 +419,21 @@ def test_issue_30386():
     x = Symbol('x')
     rng = function_range(cos(4*x)*cos(x), x, S.Reals)
     assert rng == Interval(-1, 1)
+
+
+def test_function_range_issue_32175():
+    from sympy import Symbol, S, sin, cos, sqrt, simplify
+    from sympy import Interval
+    from sympy.calculus.util import function_range
+
+    x = Symbol('x')
+    f = sin(2*x) + 7*cos(x)
+
+    result = function_range(f, x, S.Reals)
+    bound = 15*sqrt(15)/8
+
+    assert isinstance(result, Interval)
+    assert simplify(result.start + bound) == 0
+    assert simplify(result.end - bound) == 0
+    assert not result.left_open
+    assert not result.right_open

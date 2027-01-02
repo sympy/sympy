@@ -3884,3 +3884,16 @@ def test_issue_30386():
     # capture original expression before simplification
     f = (1 + cos(x))*sin(2*x)/sin(x)
     assert pi not in _solve_trig2(f, x, S.Reals)
+
+
+def test_solve_trig_issue_32175():
+    from sympy import Symbol, sin, cos, atan, sqrt, pi
+    from sympy import FiniteSet, Interval, solveset
+
+    x = Symbol('x')
+    f = 2*cos(2*x) - 7*sin(x)
+
+    a = atan(sqrt(15)/15)
+
+    assert solveset(f, x, Interval(0, 2*pi)) == FiniteSet(
+        a, pi - a)
