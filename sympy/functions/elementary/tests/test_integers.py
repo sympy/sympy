@@ -14,6 +14,8 @@ from sympy import Integers
 from sympy.sets.sets import Interval
 from sympy.sets.fancysets import ImageSet
 from sympy.core.function import Lambda
+from sympy .matrices import Matrix
+
 
 from sympy.core.expr import unchanged
 from sympy.testing.pytest import XFAIL, raises
@@ -689,3 +691,10 @@ def test_issue_25230():
     assert ceiling(x/b).as_leading_term(x, cdir = -1) == 0
     assert ceiling(x/c).as_leading_term(x, cdir = 1) == 0
     assert ceiling(x/c).as_leading_term(x, cdir = -1) == 1
+
+
+def test_issue_27225():
+        m=Matrix([[1.2,2.7]])
+        assert floor(m) == floor(m, evaluate=False)
+        assert ceiling(m) == ceiling(m, evaluate=False)
+        assert frac(m) == frac(m, evaluate=False)
