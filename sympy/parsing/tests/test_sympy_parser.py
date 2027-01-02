@@ -452,3 +452,45 @@ def test_evaluate_false_literal_fractions():
     # issue 24112
     assert str(parse_expr('-sqrt(7)/2 + 1/3 - 1/2', evaluate=False)) == (
         '-sqrt(7)/2 - 1/2 + 1/3')
+
+
+def test_parse_expr_max_exponent():
+    # issue 32196
+    assert parse_expr("2 + 3", max_exponent=10) == 5
+    assert parse_expr("2**10", max_exponent=10) == 1024
+    assert parse_expr("2**-10", max_exponent=10) == Rational(1, 1024)
+    assert parse_expr("2**3**2", max_exponent=10) == 512
+    assert parse_expr("x**5", max_exponent=10) == Symbol('x')**5
+    assert parse_expr("x**y", max_exponent=10) == Symbol('x')**Symbol('y')
+    assert parse_expr("2**(3+4)", max_exponent=10) == 128
+    assert parse_expr("x**(y + 1)", max_exponent=10) == Symbol('x')**(Symbol('y') + 1)
+    assert parse_expr("Pow(2, e=10)", max_exponent=10) == 1024
+    assert parse_expr("2**(1/100)", max_exponent=10) == 2**Rational(1, 100)
+    assert parse_expr("2**(100/100)", max_exponent=10) == 2
+
+    raises(ValueError, lambda: parse_expr("2**(1000/10)", max_exponent=10))
+    raises(ValueError, lambda: parse_expr("2**11", max_exponent=10))
+    raises(ValueError, lambda: parse_expr("2**-11", max_exponent=10))
+    raises(ValueError, lambda: parse_expr("9**9**9", max_exponent=1000))
+    raises(ValueError, lambda: parse_expr("9**9**9**9", max_exponent=1000))
+    raises(ValueError, lambda: parse_expr("Pow(2, 100)", max_exponent=10))
+    raises(ValueError, lambda: parse_expr("pow(2, 100)", max_exponent=10))
+    raises(ValueError, lambda: parse_expr("Pow(2, e=11)", max_exponent=10))
+    raises(ValueError, lambda: parse_expr("pow(base=2, exp=11)", max_exponent=10))
+    raises(ValueError, lambda: parse_expr("2**100", evaluate=False, max_exponent=10))
+    raises(ValueError, lambda: parse_expr("2**2", max_exponent=-1))
+    raises(ValueError, lambda: parse_expr("2**2", max_exponent=True))
+    raises(ValueError, lambda: parse_expr("x**((((2**30)**30)**30)**30)", max_exponent=10))
+    raises(ValueError, lambda: parse_expr("2**(6+5)", max_exponent=10))
+    raises(ValueError, lambda: parse_expr("x**(-(2**31))", max_exponent=100))
+    raises(ValueError, lambda: parse_expr("2**(-(x**y))", max_exponent=100))
+
+    local_dict = {'x': ''}
+    raises(ValueError, lambda: parse_expr("x + 2**11", local_dict=local_dict, max_exponent=10))
+    assert local_dict == {'x': ''}
+    assert parse_expr("x + 2**3", local_dict=local_dict, max_exponent=10) == Symbol('x') + 8
+    assert parse_expr("2**(6-5)", max_exponent=10) == 2
+    assert parse_expr("2**(6+-5)", max_exponent=10) == 2
+    assert parse_expr("2**(2**-10)", max_exponent=10) == 2**Rational(1, 1024)
+    assert parse_expr("2**(11**0)", max_exponent=10) == 2
+    raises(ValueError, lambda: parse_expr("x**(2**-10)", max_exponent=0))

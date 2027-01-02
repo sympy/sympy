@@ -5,6 +5,8 @@ from tokenize import (generate_tokens, untokenize, TokenError,
 
 from keyword import iskeyword
 
+from fractions import Fraction
+
 import ast
 from math import gcd
 import unicodedata
@@ -20,7 +22,6 @@ from sympy.core import Symbol
 from sympy.core.function import Function
 from sympy.utilities.misc import func_name
 from sympy.functions.elementary.miscellaneous import Max, Min
-
 
 null = ''
 
@@ -910,11 +911,186 @@ def eval_expr(code, local_dict: DICT, global_dict: DICT):
         code, global_dict, local_dict)  # take local objects in preference
     return expr
 
+class _OverflowType:
+    pass
+
+_OVERFLOW = _OverflowType()
+_DIV_EVAL_CAP = 1 << 1024
+
+
+def _extract_pow_call_args(node: ast.AST) -> tuple[ast.expr | None, ast.expr | None] | None:
+    """Return ``(base_node, exp_node)`` if ``node`` is a ``Pow`` or ``pow`` call."""
+    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
+        return None
+    if node.func.id not in ('Pow', 'pow'):
+        return None
+
+    exp_kw = 'e' if node.func.id == 'Pow' else 'exp'
+    base_kw = 'b' if node.func.id == 'Pow' else 'base'
+
+    base_node = node.args[0] if len(node.args) >= 1 else None
+    exp_node = node.args[1] if len(node.args) >= 2 else None
+
+    for kw in node.keywords:
+        if kw.arg == base_kw and base_node is None:
+            base_node = kw.value
+        elif kw.arg == exp_kw and exp_node is None:
+            exp_node = kw.value
+
+    if base_node is None and exp_node is None:
+        return None
+    return base_node, exp_node
+
+
+def _bound_pow(
+    base: int | Fraction | _OverflowType | None,
+    exp: int | Fraction | _OverflowType | None,
+    limit: int,
+) -> int | Fraction | _OverflowType | None:
+    """Evaluate a bounded signed power ``base ** exp`` up to ``limit``."""
+    # Check exp == 0 before base overflow so e.g. 11**0 -> 1 is allowed
+    if isinstance(exp, (int, Fraction)) and exp == 0:
+        return 1 if 1 <= limit else _OVERFLOW
+
+    if base is _OVERFLOW or exp is _OVERFLOW:
+        return _OVERFLOW
+    if not (isinstance(base, (int, Fraction)) and isinstance(exp, (int, Fraction))):
+        return None
+
+    if base == 1:
+        return 1 if 1 <= limit else _OVERFLOW
+    if base == 0:
+        if exp < 0:
+            return None
+        return 0
+    if base == -1 and isinstance(exp, int):
+        return (-1 if exp % 2 else 1) if 1 <= limit else _OVERFLOW
+
+    if not isinstance(exp, int):
+        return None
+
+    if exp < 0:
+        if -exp <= 64:
+            frac = Fraction(1, base ** (-exp))
+        else:
+            sign = -1 if (base < 0 and (-exp) % 2) else 1
+            frac = Fraction(sign, 2)
+        return _OVERFLOW if abs(frac) > limit else frac
+
+    # Positive integer exponent with |base| >= 2
+    if exp > limit.bit_length():
+        return _OVERFLOW
+    res = base ** exp
+    return _OVERFLOW if abs(res) > limit else res
+
+
+def _extract_int_bound(node: ast.AST, limit: int) -> int | Fraction | _OverflowType | None:
+    """Return the exact signed value of ``node`` if its magnitude is within ``limit``."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
+        return _OVERFLOW if abs(node.value) > limit else node.value
+
+    pow_args = _extract_pow_call_args(node)
+    if pow_args is not None:
+        base_node, exp_node = pow_args
+        if base_node is None or exp_node is None:
+            return None
+        base = _extract_int_bound(base_node, limit)
+        exp = _extract_int_bound(exp_node, limit)
+        return _bound_pow(base, exp, limit)
+
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        val = _extract_int_bound(node.operand, limit)
+        if val is _OVERFLOW or not isinstance(val, (int, Fraction)):
+            return val
+        return -val if isinstance(node.op, ast.USub) else val
+
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        if node.func.id in ('Integer', 'int') and len(node.args) == 1 and not node.keywords:
+            return _extract_int_bound(node.args[0], limit)
+
+    if isinstance(node, ast.BinOp):
+        if isinstance(node.op, ast.Pow):
+            left = _extract_int_bound(node.left, limit)
+            right = _extract_int_bound(node.right, limit)
+            return _bound_pow(left, right, limit)
+
+        if isinstance(node.op, (ast.Div, ast.FloorDiv)):
+            left = _extract_int_bound(node.left, _DIV_EVAL_CAP)
+            right = _extract_int_bound(node.right, _DIV_EVAL_CAP)
+            if left is _OVERFLOW or right is _OVERFLOW:
+                return _OVERFLOW
+            if not (isinstance(left, (int, Fraction)) and isinstance(right, (int, Fraction))):
+                return None
+            if right == 0:
+                return None
+            quot: int | Fraction = (
+                left // right if isinstance(node.op, ast.FloorDiv) else Fraction(left, right)
+            )
+            return _OVERFLOW if abs(quot) > limit else quot
+
+        left = _extract_int_bound(node.left, limit)
+        right = _extract_int_bound(node.right, limit)
+
+        if left is _OVERFLOW or right is _OVERFLOW:
+            return _OVERFLOW
+        if not (isinstance(left, (int, Fraction)) and isinstance(right, (int, Fraction))):
+            return None
+
+        if isinstance(node.op, ast.Add):
+            total = left + right
+            return _OVERFLOW if abs(total) > limit else total
+        if isinstance(node.op, ast.Sub):
+            diff = left - right
+            return _OVERFLOW if abs(diff) > limit else diff
+        if isinstance(node.op, ast.Mult):
+            if left == 0 or right == 0:
+                return 0
+            if abs(left) > limit or abs(right) > limit:
+                return _OVERFLOW
+            prod = left * right
+            return _OVERFLOW if abs(prod) > limit else prod
+
+    return None
+
+
+def _contains_power(node: ast.AST) -> bool:
+    """Return True if ``node`` contains any power operation."""
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.Pow):
+            return True
+        if _extract_pow_call_args(sub) is not None:
+            return True
+    return False
+
+
+def _check_max_exponent(code: str, max_exponent: int) -> None:
+    """Raise ValueError if any exponent in ``code`` exceeds ``max_exponent``."""
+    if isinstance(max_exponent, bool) or not isinstance(max_exponent, int) or max_exponent < 0:
+        raise ValueError("max_exponent must be a non-negative integer")
+
+    tree = ast.parse(code, mode='eval')
+    for node in ast.walk(tree):
+        exp_node = None
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            exp_node = node.right
+        else:
+            pow_args = _extract_pow_call_args(node)
+            if pow_args is not None:
+                _, exp_node = pow_args
+
+        if exp_node is not None:
+            bound = _extract_int_bound(exp_node, max_exponent)
+            if bound is _OVERFLOW:
+                raise ValueError(f"Exponent exceeds max_exponent={max_exponent}")
+            if bound is None and _contains_power(exp_node):
+                raise ValueError(f"Nested exponentiation exceeds max_exponent={max_exponent}")
+
 
 def parse_expr(s: str, local_dict: DICT | None = None,
                transformations: tuple[TRANS, ...] | str \
                    = standard_transformations,
-               global_dict: DICT | None = None, evaluate=True):
+               global_dict: DICT | None = None, evaluate=True,
+               max_exponent: int | None = None):
     """Converts the string ``s`` to a SymPy expression, in ``local_dict``.
 
     .. warning::
@@ -947,6 +1123,13 @@ def parse_expr(s: str, local_dict: DICT | None = None,
         When False, the order of the arguments will remain as they were in the
         string and automatic simplification that would normally occur is
         suppressed. (see examples)
+
+    max_exponent : int, optional
+        Maximum allowed magnitude for integer exponents (for example,
+        ``max_exponent=100`` allows ``2**100`` and ``2**-100`` but rejects
+        ``2**101`` and nested power towers like ``9**9**9``). Raises
+        ``ValueError`` before evaluation if exceeded. Defaults to ``None`` (no
+        limit).
 
     Examples
     ========
@@ -1078,10 +1261,12 @@ def parse_expr(s: str, local_dict: DICT | None = None,
 
     code = stringify_expr(s, local_dict, global_dict, _transformations)
 
-    if not evaluate:
-        code = compile(evaluateFalse(code), '<string>', 'eval') # type: ignore
 
     try:
+        if max_exponent is not None:
+            _check_max_exponent(code, max_exponent)
+        if not evaluate:
+            code = compile(evaluateFalse(code), '<string>', 'eval') # type: ignore
         rv = eval_expr(code, local_dict, global_dict)
         # restore neutral definitions for names
         for i in local_dict.pop(null, ()):
