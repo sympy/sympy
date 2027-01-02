@@ -2,7 +2,7 @@ from __future__ import annotations
 from sympy import (
     latex, exp, symbols, I, pi, sin, cos, tan, log, sqrt,
     re, im, arg, frac, Sum, S, Abs, lambdify,
-    Function, dsolve, Eq, floor, Tuple
+    Function, dsolve, Eq, Ne, floor, Tuple, Xor
 )
 from sympy.external import import_module
 from sympy.plotting.series import (
@@ -42,6 +42,134 @@ def test_adaptive():
         adaptive=True)
     x3, _, _ = s3.get_data()
     assert len(x1) < len(x2) < len(x3)
+
+
+def test_implicit_mixed_boundaries():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("x y")
+
+    def covered(expr, points):
+        series = ImplicitSeries(expr, (x, -4, 5), (y, -1, 1), adaptive=True)
+        rectangles, mode = series.get_data()
+        assert mode == "fill"
+        return [any(a.start <= p <= a.end for a, _ in rectangles)
+                for p in points]
+
+    # An inclusive bound must not fill holes excluded by another condition.
+    assert covered(Ne(x**2, 1) & (x <= 3), [-1, 0, 1, 3, 4]) == [
+        False, True, False, True, False]
+    assert covered((x < 1) | (x >= 3), [1, 2, 3]) == [False, False, True]
+    assert covered((x > 0) & Eq(x, 2), [0, 2]) == [False, True]
+
+
+def test_implicit_equality_with_close_strict_bound():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("x y")
+    for curve in (Eq(x, y), (x <= y) & (x >= y), (x - y)**2 <= 0,
+                  1 >= 1 + (x - y)**4, Abs(x - y) <= 0):
+        expr = curve & (x < y + 1e-12)
+        series = ImplicitSeries(expr, (x, -1, 1), (y, -1, 1), adaptive=True)
+        rectangles, mode = series.get_data()
+        assert mode == "fill"
+        for p in [-0.5, 0, 0.5]:
+            assert any(a.start <= p <= a.end and b.start <= p <= b.end
+                       for a, b in rectangles), curve
+        assert not any(a.start <= -0.5 <= a.end and b.start <= 0.5 <= b.end
+                       for a, b in rectangles)
+
+
+def test_implicit_xor_boundaries():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("x y")
+    expr = Xor(Eq(x, y), Eq(x, -y)) & (x < y + 1e-12)
+    series = ImplicitSeries(expr, (x, -1, 1), (y, -1, 1), adaptive=True)
+    rectangles, mode = series.get_data()
+    assert mode == "fill"
+    for p, q in [(0.5, 0.5), (-0.5, 0.5)]:
+        assert any(a.start <= p <= a.end and b.start <= q <= b.end
+                   for a, b in rectangles)
+    assert not any(a.start <= 0.5 <= a.end and b.start <= -0.5 <= b.end
+                   for a, b in rectangles)
+
+
+def test_implicit_nested_equality_boundaries():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("x y")
+    for branch in (Eq(x, y) | Eq(x, -y), Eq(x, y) | (y >= 0),
+                   ((x - y)**2 <= 0) | (y >= 0)):
+        expr = branch & (x < y + 1e-12)
+        series = ImplicitSeries(expr, (x, -1, 1), (y, -1, 1), adaptive=True)
+        rectangles, mode = series.get_data()
+        assert mode == "fill"
+        assert any(a.start <= -0.5 <= a.end and b.start <= -0.5 <= b.end
+                   for a, b in rectangles)
+
+    expr = (Eq(x, y) | (y >= 0)) & (x < 0)
+    series = ImplicitSeries(expr, (x, -1, 1), (y, -1, 1), adaptive=True)
+    rectangles, _ = series.get_data()
+    assert not any(a.start <= 0 <= a.end and b.start <= 0.5 <= b.end
+                   for a, b in rectangles)
+
+
+def test_implicit_nested_opposite_bounds():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("x y")
+    close = x < y + 1e-12
+    nested = (x <= y) & ((x >= y) | (y >= 0))
+    distributed = ((x <= y) & (x >= y)) | ((x <= y) & (y >= 0))
+    siblings = ((x <= y) | (x >= 0)) & ((x >= y) | (y >= 0))
+
+    def covers(expr, p):
+        series = ImplicitSeries(expr, (x, -1, 1), (y, -1, 1), adaptive=True)
+        rectangles, mode = series.get_data()
+        assert mode == "fill"
+        return any(a.start <= p <= a.end and b.start <= p <= b.end
+                   for a, b in rectangles)
+
+    for expr in (nested, distributed, siblings):
+        assert covers(expr & close, -0.5)
+
+    # The opposite bound only applies where its own branch is active.
+    guarded = (x <= y) & (((x >= y) & (x < 0)) | (y >= 0))
+    assert not covers(guarded & (x < 0.5), 0.5)
+
+
+def test_implicit_equality_boundary_imports():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("x y")
+    series = ImplicitSeries(Eq(y, pi*x) & (x > 0),
+                            (x, -1, 1), (y, -1, 1), adaptive=True)
+    rectangles, mode = series.get_data()
+    assert mode == "fill"
+    assert any(a.start <= 0.2 <= a.end and b.start <= np.pi/5 <= b.end
+               for a, b in rectangles)
+    assert all(a.end > 0 for a, _ in rectangles)
+
+
+def test_implicit_boundary_symbol_name():
+    if not np:
+        skip("numpy not installed.")
+
+    x, y = symbols("_strict y")
+    series = ImplicitSeries((x < 0) & (y <= 0),
+                            (x, -1, 1), (y, -1, 1), adaptive=True)
+    rectangles, mode = series.get_data()
+    assert mode == "fill"
+    assert rectangles
+    assert all(a.end <= 0 for a, _ in rectangles)
+    assert any(b.start <= 0 <= b.end for _, b in rectangles)
 
 
 def test_detect_poles():

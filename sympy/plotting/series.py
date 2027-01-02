@@ -8,13 +8,13 @@ from sympy.core.containers import Tuple
 from sympy.core.expr import Expr
 from sympy.core.function import arity
 from sympy.core.sorting import default_sort_key
-from sympy.core.symbol import Symbol
+from sympy.core.symbol import Dummy, Symbol
 from sympy.functions import atan2, zeta, frac, ceiling, floor, im
 from sympy.core.relational import (Equality, GreaterThan,
-    LessThan, Relational, Ne)
+    LessThan, Relational, Ne, StrictGreaterThan, StrictLessThan)
 from sympy.core.sympify import sympify
 from sympy.external import import_module
-from sympy.logic.boolalg import BooleanFunction
+from sympy.logic.boolalg import And, BooleanFunction, Or, to_nnf
 from sympy.plotting.utils import _get_free_symbols, extract_solution
 from sympy.printing.latex import latex
 from sympy.printing.pycode import PythonCodePrinter
@@ -41,6 +41,62 @@ class IntervalMathPrinter(PythonCodePrinter):
         PREC = precedence(expr)
         return " | ".join(self.parenthesize(a, PREC)
                 for a in sorted(expr.args, key=default_sort_key))
+
+
+class _BoundaryPrinter(IntervalMathPrinter):
+    """Resolve strict comparisons before combining the final pixel conditions."""
+
+    def _curve_conditions(self, expr):
+        """Return equality branches and the branches requiring each inclusive bound."""
+        if isinstance(expr, Equality):
+            return expr, {}
+        if isinstance(expr, (LessThan, GreaterThan)):
+            # On real plot axes a nonnegative difference constrained to be
+            # nonpositive can only vanish, e.g. (x - y)**2 <= 0.
+            diff = expr.lts - expr.gts
+            real_diff = diff.xreplace({s: Dummy(real=True) for s in diff.free_symbols})
+            if real_diff.is_nonnegative and not real_diff.is_zero:
+                return expr, {}
+            return False, {(expr.lts, expr.gts): expr}
+        if not isinstance(expr, (And, Or)):
+            return False, {}
+
+        parts = []
+        bounds = {}
+        for arg in expr.args:
+            part, child_bounds = self._curve_conditions(arg)
+            parts.append(part)
+            # Only different conjuncts can require opposite bounds together.
+            # Keep each bound's branch conditions when crossing an Or.
+            if isinstance(expr, And):
+                for (lhs, rhs), branch in child_bounds.items():
+                    if (rhs, lhs) in bounds:
+                        parts.append(branch & bounds[rhs, lhs])
+            for key, branch in child_bounds.items():
+                bounds[key] = Or(bounds.get(key, False), branch)
+        curves = Or(*parts)
+        if isinstance(expr, And):
+            curves = expr & curves
+            bounds = {key: expr & branch for key, branch in bounds.items()}
+        return curves, bounds
+
+    def _print_And(self, expr):
+        # A strict bound may hold along a curve without holding everywhere
+        # in the pixel containing it. Keep the interval result for this branch.
+        curves, _ = self._curve_conditions(expr)
+        if not curves:
+            return super()._print_And(expr)
+        printer = IntervalMathPrinter(self._settings)
+        printer.module_imports = self.module_imports
+        if curves == expr:
+            return printer.doprint(expr)
+        return f"({printer.doprint(curves)}) | ({super()._print_And(expr)})"
+
+    def _print_Relational(self, expr):
+        comparison = super()._print_Relational(expr)
+        if isinstance(expr, (Ne, StrictLessThan, StrictGreaterThan)):
+            return f"({comparison})._as_strict()"
+        return comparison
 
 
 def _uniform_eval(f1, f2, *args, modules=None,
@@ -2249,20 +2305,27 @@ class ImplicitSeries(BaseSeries):
         """
         import sympy.plotting.intervalmath.lib_interval as li
 
-        user_functions = {}
-        printer = IntervalMathPrinter({
+        # Use intervalmath.Abs instead of Python's scalar abs.
+        user_functions = {'Abs': 'Abs'}
+        settings = {
             'fully_qualified_modules': False, 'inline': True,
             'allow_unknown_functions': True,
-            'user_functions': user_functions})
+            'user_functions': user_functions}
 
         keys = [t for t in dir(li) if ("__" not in t) and (t not in ["import_module", "interval"])]
         vals = [getattr(li, k) for k in keys]
         d = dict(zip(keys, vals))
-        func = lambdify((self.var_x, self.var_y), self.expr, modules=[d], printer=printer)
+        variables = (self.var_x, self.var_y)
+        func = lambdify(variables, self.expr, modules=[d],
+                        printer=IntervalMathPrinter(settings))
+        boundary = func
+        if self.has_equality and self.expr.has(Ne, StrictLessThan, StrictGreaterThan):
+            boundary = lambdify(variables, to_nnf(self.expr, simplify=False), modules=[d],
+                                printer=_BoundaryPrinter(settings))
         data = None
 
         try:
-            data = self._get_raster_interval(func)
+            data = self._get_raster_interval(func, boundary)
         except NameError as err:
             warnings.warn(
                 "Adaptive meshing could not be applied to the"
@@ -2280,7 +2343,7 @@ class ImplicitSeries(BaseSeries):
 
         return data
 
-    def _get_raster_interval(self, func):
+    def _get_raster_interval(self, func, boundary):
         """Uses interval math to adaptively mesh and obtain the plot"""
         np = import_module('numpy')
 
@@ -2350,15 +2413,12 @@ class ImplicitSeries(BaseSeries):
             interval_list, plot_list_temp = refine_pixels(interval_list)
             plot_list.extend(plot_list_temp)
             k = k - 1
-        # Check whether the expression represents an equality
-        # If it represents an equality, then none of the intervals
-        # would have satisfied the expression due to floating point
-        # differences. Add all the undecided values to the plot.
+        # Exclude undecided strict boundaries without dropping equality curves.
         if self.has_equality:
             for intervals in interval_list:
                 intervalx = intervals[0]
                 intervaly = intervals[1]
-                func_eval = func(intervalx, intervaly)
+                func_eval = boundary(intervalx, intervaly)
                 if func_eval[1] and func_eval[0] is not False:
                     plot_list.append([intervalx, intervaly])
         return plot_list, "fill"

@@ -41,6 +41,10 @@ class intervalMembership:
         return "intervalMembership({}, {})".format(*self)
     __repr__ = __str__
 
+    def _as_strict(self):
+        """Exclude undecided boundary pixels while preserving validity."""
+        return intervalMembership(self[0] is True, self[1])
+
     def __and__(self, other):
         if not isinstance(other, intervalMembership):
             raise ValueError(
