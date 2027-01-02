@@ -67,6 +67,12 @@ def test_expressions_failing():
 
 def test_NotImplemented():
     raises(NotImplementedError, lambda: residue(exp(1/z), z, 0))
+    raises(NotImplementedError, lambda: residue(exp(-1/z), z, 0))
+    raises(NotImplementedError, lambda: residue(exp(-1/z) + 1/z, z, 0))
+    raises(NotImplementedError, lambda: residue(exp(-1/z**2), z, 0))
+    raises(NotImplementedError, lambda: residue(exp(-1/(z - 1)), z, 1))
+    raises(NotImplementedError, lambda: residue(sin(1/z), z, 0))
+    raises(NotImplementedError, lambda: residue(log(z), z, 0))
 
 
 def test_bug():
