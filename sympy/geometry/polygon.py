@@ -2,7 +2,7 @@ from __future__ import annotations
 from collections import defaultdict
 from sympy.core import Expr, S, oo, pi, sympify
 from sympy.core.evalf import N
-from sympy.core.numbers import Float
+from sympy.core.numbers import Float, Rational
 from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.symbol import _symbol, Dummy, Symbol
 from sympy.external.mpmath import prec_to_dps
@@ -312,7 +312,9 @@ class Polygon(GeometrySet):
         for self-intersecting polygons), return the smallest such ``u``.
 
         The coordinates, fraction and k must permit the comparisons needed
-        to locate the cut.
+        to locate the cut. For interior cuts, floating-point inputs are
+        converted to exact rationals for the calculation and the result
+        is evaluated at the greatest input floating-point precision.
 
         Examples
         ========
@@ -353,13 +355,26 @@ class Polygon(GeometrySet):
         fraction = sympify(fraction)
         if not 0 <= fraction <= 1:
             raise ValueError("fraction must be between 0 and 1")
-        total = self.area
+        p = self
+        prec = None
+        if 0 < fraction < 1:
+            k = sympify(k)
+            floats = self.atoms(Float) | fraction.atoms(Float) | k.atoms(Float)
+            if floats:
+                # Work with exact stored values until the cut is located.
+                # Rounding can otherwise lose roots, especially at extrema.
+                exact = {f: Rational(f) for f in floats}
+                p = self.xreplace(exact)
+                fraction = fraction.xreplace(exact)
+                k = k.xreplace(exact)
+                prec = prec_to_dps(max(f._prec for f in floats))
+        total = p.area
         if total.is_zero:
             raise ValueError("polygon has zero signed area")
 
         orientation = 1 if total > 0 else -1
         target = orientation*fraction*total
-        events = self._area_events(k)
+        events = p._area_events(k)
         xs = sorted(events)
         if fraction <= 0:
             return xs[0]
@@ -383,13 +398,15 @@ class Polygon(GeometrySet):
             ):
                 delta = target - area
                 if slope.is_zero:
-                    return a + delta/height
-                root = sqrt(height**2 + 2*slope*delta)
-                # Avoid cancellation when a small slope produces a root
-                # close to the height in floating-point arithmetic.
-                if height.is_positive and any(v.has(Float) for v in (height, slope, delta)):
-                    return a + 2*delta/(root + height)
-                return a + (root - height)/slope
+                    u = a + delta/height
+                else:
+                    root = sqrt(height**2 + 2*slope*delta)
+                    # Avoid cancellation when evaluating the root.
+                    if prec is not None and height.is_positive:
+                        u = a + 2*delta/(root + height)
+                    else:
+                        u = a + (root - height)/slope
+                return u.evalf(prec) if prec is not None else u
 
             area = end_area
             height = end_height
@@ -701,8 +718,8 @@ class Polygon(GeometrySet):
             events = self._area_events(horizontal=horizontal)
             if not events:
                 return S.Zero
-            if point is not None and (all(u < t for u in events) or
-                                      all(u > t for u in events)):
+            if point is not None and (all((u < t) is S.true for u in events) or
+                                      all((u > t) is S.true for u in events)):
                 raise ValueError("This line does not intersect the polygon")
 
             # Each jump contributes a linear height dh + dm*s from u
@@ -710,7 +727,9 @@ class Polygon(GeometrySet):
             area = offset = S.Zero
             for u, (dh, dm) in events.items():
                 h = t - u
-                if h > 0:
+                if h.is_nonpositive:
+                    continue
+                if h >= 0:
                     area += h*(dh + dm*h/2)
                     offset += h**2*(dh/2 + dm*h/6)
 

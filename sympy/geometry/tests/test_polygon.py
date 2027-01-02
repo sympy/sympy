@@ -694,6 +694,14 @@ def test_first_moment():
     assert (Qx - (a + 2)/2*(-Rational(3, 4) - cy)).expand() == 0
     assert Qy == -1 - 2*cx
 
+    # A symbolic vertex may lie on the cut without its side being unknown.
+    a = Symbol('a', nonnegative=True)
+    p = Polygon((-a, -1), (a + 1, -1), (a + 1, 1), (-a, 1))
+    assert p.first_moment_of_area((0, 0)) == (a + S.Half, -a**2 - a)
+    p = Polygon((-a - 1, -1), (a, -1), (a, 1), (-a - 1, 1))
+    Qx, Qy = p.first_moment_of_area((0, 0))
+    assert Qx == a + S.Half and Qy.expand() == a**2 + a
+
     # The horizontal cut leaves two disconnected unit squares above it.
     u = Polygon((0, 0), (3, 0), (3, 3), (2, 3), (2, 1), (1, 1), (1, 3), (0, 3))
     cut = Point(S(3)/2, 2)
@@ -892,11 +900,19 @@ def test_split_x():
     p = Polygon((0, 0), (1, 0), (1, 1), (0, 1 + e))
     assert feq(p.split_x(0.5), S.Half)
     assert feq(p.reflect(Line((0, 0), (0, 1))).split_x(0.5), -S.Half)
+    # Exact arithmetic alone is insufficient if the final evalf cancels
+    # more digits than its working precision can recover.
+    e = Rational(1, 10**200)
+    p = Polygon((0, 0), (1, 0), (1, 1), (0, 1 + e))
+    assert feq(p.split_x(0.5), S.Half)
 
     # The first solution is attained at an interior maximum, even
     # though the cumulative area at both strip endpoints misses it.
     p = Polygon((1, 1), (0, 1), (3, 2), (3, 1), (2, 2))
     assert p.split_x(S.Half) == Rational(3, 2)
+    assert p.split_x(0.5) == Float('1.5')
+    assert p.evalf().split_x(S.Half) == Float('1.5')
+    assert p.split_x(Float('0.5', 80)) == Float('1.5', 80)
     assert p.split_x(Rational(2, 5)) == Rational(3, 2) - sqrt(15)/10
     assert p.cumulative_area(p.split_x(S.Half)) == p.area/2
 
