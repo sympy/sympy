@@ -827,6 +827,8 @@ def test_XXM_is_diagonal(DM):
 @pytest.mark.parametrize('DM', DMZ_all)
 def test_XXM_diagonal(DM):
     assert DM([[1, 0, 0], [0, 5, 0]]).diagonal() == [1, 5]
+    assert DM([[1, 0, 0], [0, 0, 0], [0, 0, 3]]).diagonal() == [1, 0, 3]
+    assert DM([[1, 2], [3, 4], [5, 6]]).diagonal() == [1, 4]
 
 
 @pytest.mark.parametrize('DM', DMZ_all)

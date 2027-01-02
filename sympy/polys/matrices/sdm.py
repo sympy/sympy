@@ -1495,8 +1495,7 @@ class SDM(dict[int, dict[int, Er]], Generic[Er]):
         Returns the diagonal of the matrix as a list.
         """
         m, n = self.shape
-        zero = self.domain.zero
-        return [row.get(i, zero) for i, row in self.items() if i < n]
+        return [self.getitem(i, i) for i in range(min(n,m))]
 
     def lll(A, delta=QQ(3, 4)):
         """
