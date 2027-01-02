@@ -39,7 +39,7 @@ def _check_norm(elements: Iterable[Expr], norm: Expr | None) -> None:
             floats = [i for i in (*elements, norm) if isinstance(i, Float)]
             if floats:
                 prec = min(i._prec for i in floats)
-                tol = max(abs(norm_sq), abs(sum_sq), S.One) * 2**(-prec + 4)
+                tol = max(abs(norm_sq), abs(sum_sq)) * S(2)**(-prec + 4)
                 if abs(norm_sq - sum_sq) > tol:
                     raise ValueError("Incompatible value for norm.")
             elif is_eq(norm_sq, sum_sq) is False:
