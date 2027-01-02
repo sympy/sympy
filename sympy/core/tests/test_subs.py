@@ -19,6 +19,7 @@ from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (atan2, cos, cot, sin, tan)
+from sympy.integrals import Integral
 from sympy.matrices.dense import (Matrix, zeros)
 from sympy.matrices.expressions.special import ZeroMatrix
 from sympy.polys.polytools import factor
@@ -854,8 +855,7 @@ def test_Subs_subs():
     assert Subs(x*y, x, x).subs(x, y) == Subs(x*y, x, y)
     assert Subs(x*y, x, x + 1).subs(x, y) == \
         Subs(x*y, x, y + 1)
-    assert Subs(x*y, y, x + 1).subs(x, y) == \
-        Subs(y**2, y, y + 1)
+    assert Subs(x*y, y, x + 1).subs(x, y).doit() == y*(y + 1)
     a = Subs(x*y*z, (y, x, z), (x + 1, x + z, x))
     b = Subs(x*y*z, (y, x, z), (x + 1, y + z, y))
     assert a.subs(x, y) == b and \
@@ -864,6 +864,38 @@ def test_Subs_subs():
     g = Function('g')
     assert Subs(2*f(x, y) + g(x), f(x, y), 1).subs(y, 2) == Subs(
         2*f(x, y) + g(x), (f(x, y), y), (1, 2))
+
+
+def test_Subs_subs_capture():
+    s = Subs(x + y, x, z)
+    r = s.subs(y, x)
+    assert r.free_symbols == {x, z}
+    assert r.doit() == x + z
+    assert s.subs({y: x, z: y}, simultaneous=True).doit() == x + y
+
+    s = Subs(x + y, (x, y), (x, z))
+    r = s.subs(x, y)
+    assert r.variables[0] == x
+    assert r.variables[1] != y
+    assert r.doit() == y + z
+    f = Function('f')
+    assert s.subs(x, f(y)).doit() == f(y) + z
+
+    s = Subs(x + y, (x, y), (a + y, z))
+    assert s.subs(a, y).doit() == y + 2*z
+
+    s = Subs(y, x, z)
+    r = s.subs(z, x)
+    assert r.variables == s.variables
+    assert r.doit() == y
+
+    p = Symbol('p', positive=True)
+    s = Subs(sqrt(x**2), x, -1)
+    assert s.subs(x, p).doit() == 1
+
+    e = Integral(x, (x, 0, 1))
+    assert Subs(e, y, y).doit() == S.Half
+    assert Subs(e, (y, z), (y, z)).doit() == S.Half
 
 
 def test_issue_13333():

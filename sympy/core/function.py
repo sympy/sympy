@@ -2406,12 +2406,10 @@ class Subs(Expr):
         e, v, p = self.args
 
         # remove self mappings
-        for i, (vi, pi) in enumerate(zip(v, p)):
-            if vi == pi:
-                v = v[:i] + v[i + 1:]
-                p = p[:i] + p[i + 1:]
-        if not v:
-            return self.expr
+        vp = [(vi, pi) for vi, pi in zip(v, p) if vi != pi]
+        if not vp:
+            return e.doit(**hints)
+        v, p = zip(*vp)
 
         if isinstance(e, Derivative):
             # apply functions first, e.g. f -> cos
@@ -2553,6 +2551,42 @@ class Subs(Expr):
             later[v] = d
         return self.func(self.expr.xreplace(later), variables,
                          points[::-1]), dict(zip(variables, self.variables))
+
+    @cacheit
+    def _subs(self, old, new, **hints):
+        variables = list(self.variables)
+        if (not old.is_Symbol or not all(v.is_Symbol for v in variables)
+                or len(set(variables)) != len(variables)):
+            return super()._subs(old, new, **hints)
+
+        expr = self.expr
+        points = list(self.point)
+        if old in variables:
+            if (new.is_Symbol and new.assumptions0 == old.assumptions0
+                    and not any(i.has(new) for i in self.args)):
+                return self.xreplace({old: new})
+            start = variables.index(old)
+        else:
+            start = -1
+
+        # A variable binds the expression and the points preceding its own.
+        # For simultaneous subs, check the replacement, not its placeholder.
+        capture = hints.get('original_new', new).free_symbols
+        for k, v in enumerate(variables):
+            if v in capture and (
+                (start == -1 and old in expr.free_symbols)
+                or any(old in p.free_symbols for p in points[max(start, 0):k])
+            ):
+                d = Dummy(v.name, **v.assumptions0)
+                variables[k] = d
+                expr = expr._subs(v, d)
+                points[:k] = [p._subs(v, d) for p in points[:k]]
+
+        if start == -1:
+            expr = expr._subs(old, new, **hints)
+        for j in range(max(start, 0), len(points)):
+            points[j] = points[j]._subs(old, new, **hints)
+        return self.func(expr, variables, points)
 
     def _eval_subs(self, old, new):
         # Subs doit will do the variables in order; the semantics

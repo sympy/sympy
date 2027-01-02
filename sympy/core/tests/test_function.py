@@ -483,6 +483,7 @@ def test_Subs():
     assert Subs(x, x, 1).subs(x, y).has(y)
     # self mapping var/point
     assert Subs(Derivative(f(x), (x, 2)), x, x).doit() == f(x).diff(x, x)
+    assert Subs(x + y + z, (x, y, z), (x, y, 1)).doit() == x + y + 1
     assert Subs(x, x, 0).has(x)  # it's a structural answer
     assert not Subs(x, x, 0).free_symbols
     assert Subs(Subs(x + y, x, 2), y, 1) == Subs(x + y, (x, y), (2, 1))
@@ -494,7 +495,7 @@ def test_Subs():
     assert Subs(f(x**2), x**2, 0).doit() == f(0)
     assert Subs(f(x, y, z), (x, y, z), (0, 1, 1)) != \
         Subs(f(x, y, z), (x, y, z), (0, 0, 1))
-    assert Subs(x, y, 2).subs(x, y).doit() == 2
+    assert Subs(x, y, 2).subs(x, y).doit() == y
     assert Subs(f(x, y), (x, y, z), (0, 1, 1)) != \
         Subs(f(x, y) + z, (x, y, z), (0, 1, 0))
     assert Subs(f(x, y), (x, y), (0, 1)).doit() == f(0, 1)
