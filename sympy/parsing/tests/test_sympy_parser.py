@@ -452,3 +452,22 @@ def test_evaluate_false_literal_fractions():
     # issue 24112
     assert str(parse_expr('-sqrt(7)/2 + 1/3 - 1/2', evaluate=False)) == (
         '-sqrt(7)/2 - 1/2 + 1/3')
+
+
+def test_parse_expr_max_exponent():
+    assert parse_expr("2 + 3", max_exponent=10) == 5
+    assert parse_expr("2**10", max_exponent=10) == 1024
+    assert parse_expr("2**-10", max_exponent=10) == Rational(1, 1024)
+    assert parse_expr("2**3**2", max_exponent=10) == 512
+    assert parse_expr("x**5", max_exponent=10) == Symbol('x')**5
+    assert parse_expr("x**y", max_exponent=10) == Symbol('x')**Symbol('y')
+
+    raises(ValueError, lambda: parse_expr("2**11", max_exponent=10))
+    raises(ValueError, lambda: parse_expr("2**-11", max_exponent=10))
+    raises(ValueError, lambda: parse_expr("9**9**9", max_exponent=1000))
+    raises(ValueError, lambda: parse_expr("9**9**9**9", max_exponent=1000))
+    raises(ValueError, lambda: parse_expr("Pow(2, 100)", max_exponent=10))
+    raises(ValueError, lambda: parse_expr("pow(2, 100)", max_exponent=10))
+    raises(ValueError, lambda: parse_expr("2**100", evaluate=False, max_exponent=10))
+    raises(ValueError, lambda: parse_expr("2**2", max_exponent=-1))
+    raises(ValueError, lambda: parse_expr("2**2", max_exponent=True))

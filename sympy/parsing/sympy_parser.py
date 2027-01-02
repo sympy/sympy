@@ -911,10 +911,74 @@ def eval_expr(code, local_dict: DICT, global_dict: DICT):
     return expr
 
 
+def _extract_int_bound(node: ast.AST) -> int | None:
+    """Return a conservative integer upper bound on the magnitude of an AST node."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
+        return abs(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        return _extract_int_bound(node.operand)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        if node.func.id in ('Integer', 'int') and len(node.args) == 1:
+            return _extract_int_bound(node.args[0])
+        if node.func.id in ('Pow', 'pow') and len(node.args) >= 2:
+            base = _extract_int_bound(node.args[0])
+            exp = _extract_int_bound(node.args[1])
+            if base is not None and exp is not None:
+                if base in (0, 1):
+                    return base
+                if exp > 30:
+                    return None
+                return base ** exp
+            return None
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+        base = _extract_int_bound(node.left)
+        exp = _extract_int_bound(node.right)
+        if base is not None and exp is not None:
+            if base in (0, 1):
+                return base
+            if exp > 30:
+                return None
+            return base ** exp
+        return None
+    return None
+
+
+def _check_max_exponent(code: str, max_exponent: int) -> None:
+    """Raise ValueError if any exponent in ``code`` exceeds ``max_exponent``."""
+    if isinstance(max_exponent, bool) or not isinstance(max_exponent, int) or max_exponent < 0:
+        raise ValueError("max_exponent must be a non-negative integer")
+
+    tree = ast.parse(code, mode='eval')
+    for node in ast.walk(tree):
+        exp_node = None
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            exp_node = node.right
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in ('Pow', 'pow') and len(node.args) >= 2:
+                exp_node = node.args[1]
+
+        if exp_node is not None:
+            bound = _extract_int_bound(exp_node)
+            is_power = (
+                (isinstance(exp_node, ast.BinOp) and isinstance(exp_node.op, ast.Pow))
+                or (
+                    isinstance(exp_node, ast.Call)
+                    and isinstance(exp_node.func, ast.Name)
+                    and exp_node.func.id in ('Pow', 'pow')
+                    and len(exp_node.args) >= 2
+                )
+            )
+            if bound is not None and bound > max_exponent:
+                raise ValueError(f"Exponent {bound} exceeds max_exponent={max_exponent}")
+            if bound is None and is_power:
+                raise ValueError(f"Nested exponentiation exceeds max_exponent={max_exponent}")
+
+
 def parse_expr(s: str, local_dict: DICT | None = None,
                transformations: tuple[TRANS, ...] | str \
                    = standard_transformations,
-               global_dict: DICT | None = None, evaluate=True):
+               global_dict: DICT | None = None, evaluate=True,
+               max_exponent: int | None = None):
     """Converts the string ``s`` to a SymPy expression, in ``local_dict``.
 
     .. warning::
@@ -947,6 +1011,13 @@ def parse_expr(s: str, local_dict: DICT | None = None,
         When False, the order of the arguments will remain as they were in the
         string and automatic simplification that would normally occur is
         suppressed. (see examples)
+
+    max_exponent : int, optional
+        Maximum allowed magnitude for integer exponents (for example,
+        ``max_exponent=100`` allows ``2**100`` and ``2**-100`` but rejects
+        ``2**101`` and nested power towers like ``9**9**9``). Raises
+        ``ValueError`` before evaluation if exceeded. Defaults to ``None`` (no
+        limit).
 
     Examples
     ========
@@ -1077,6 +1148,9 @@ def parse_expr(s: str, local_dict: DICT | None = None,
         _transformations = transformations
 
     code = stringify_expr(s, local_dict, global_dict, _transformations)
+
+    if max_exponent is not None:
+        _check_max_exponent(code, max_exponent)
 
     if not evaluate:
         code = compile(evaluateFalse(code), '<string>', 'eval') # type: ignore
