@@ -25,6 +25,8 @@ class RoundFunction(DefinedFunction):
 
     @classmethod
     def eval(cls, arg):
+        if getattr(arg, 'is_Matrix', False):
+            return None
         if (v := cls._eval_number(arg)) is not None:
             return v
         if (v := cls._eval_const_number(arg)) is not None:
@@ -544,6 +546,8 @@ class frac(DefinedFunction):
     """
     @classmethod
     def eval(cls, arg):
+        if getattr(arg, 'is_Matrix', False):
+            return None
         from sympy.calculus.accumulationbounds import AccumBounds
 
         def _eval(arg):

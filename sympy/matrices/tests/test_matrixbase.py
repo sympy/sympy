@@ -3869,4 +3869,6 @@ def test_issue_23276():
 
 def test_issue_27225():
     # https://github.com/sympy/sympy/issues/27225
-    raises(TypeError, lambda : floor(Matrix([1, 1, 0])))
+    m = Matrix([1, 1, 0])
+    assert isinstance(floor(m), floor)
+    assert floor(m) .args == (m,)
