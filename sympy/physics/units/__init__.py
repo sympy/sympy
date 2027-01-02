@@ -222,9 +222,9 @@ def find_unit(quantity, unit_system="SI"):
     Return a list of matching units or dimension names.
 
     - If ``quantity`` is a string -- units/dimensions containing the string
-    `quantity`.
+      ``quantity``.
     - If ``quantity`` is a unit or dimension -- units having matching base
-    units or dimensions.
+      units or dimensions.
 
     Examples
     ========
