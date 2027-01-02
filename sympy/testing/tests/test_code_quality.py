@@ -175,11 +175,11 @@ class _Visit(ast.NodeVisitor):
 BareExpr = _Visit()
 
 
-def line_with_bare_expr(code):
+def line_with_bare_expr(code, filename='<unknown>'):
     """return None or else 0-based line number of code on which
     a bare expression appeared.
     """
-    tree = ast.parse(code)
+    tree = ast.parse(code, filename=filename)
     try:
         BareExpr.visit(tree)
     except AssertionError as msg:
@@ -206,22 +206,18 @@ def test_files():
       o there is no do-nothing expression like `a == b` or `x + 1`
     """
 
+    bare_expr_files = []
+
     def test(fname):
         with open(fname, encoding="utf8") as test_file:
             test_this_file(fname, test_file)
         with open(fname, encoding='utf8') as test_file:
             _test_this_file_encoding(fname, test_file)
-
-    def test_this_file(fname, test_file):
-        idx = None
-        code = test_file.read()
-        test_file.seek(0)  # restore reader to head
         py = fname if sep not in fname else fname.rsplit(sep, 1)[-1]
         if py.startswith('test_'):
-            idx = line_with_bare_expr(code)
-        if idx is not None:
-            assert False, message_bare_expr % (fname, idx + 1)
+            bare_expr_files.append(fname)
 
+    def test_this_file(fname, test_file):
         line = None  # to flag the case where there were no lines in file
         tests = 0
         test_set = set()
@@ -313,6 +309,11 @@ def test_files():
     check_directory_tree(BIN_PATH, test, {"~", ".pyc", ".sh"}, "*")
     check_directory_tree(SYMPY_PATH, test, exclude)
     check_directory_tree(EXAMPLES_PATH, test, exclude)
+    for fname in bare_expr_files:
+        with open(fname, encoding="utf8") as test_file:
+            idx = line_with_bare_expr(test_file.read(), fname)
+        if idx is not None:
+            assert False, message_bare_expr % (fname, idx + 1)
 
 
 def _with_space(c):
