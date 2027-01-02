@@ -5,6 +5,8 @@ from tokenize import (generate_tokens, untokenize, TokenError,
 
 from keyword import iskeyword
 
+from fractions import Fraction
+
 import ast
 from math import gcd
 import unicodedata
@@ -20,7 +22,6 @@ from sympy.core import Symbol
 from sympy.core.function import Function
 from sympy.utilities.misc import func_name
 from sympy.functions.elementary.miscellaneous import Max, Min
-
 
 null = ''
 
@@ -914,7 +915,7 @@ def eval_expr(code, local_dict: DICT, global_dict: DICT):
 _OVERFLOW = object()
 
 
-def _extract_pow_call_args(node: ast.AST) -> tuple[ast.AST | None, ast.AST | None] | None:
+def _extract_pow_call_args(node: ast.AST) -> tuple[ast.expr | None, ast.expr | None] | None:
     """Return ``(base_node, exp_node)`` if ``node`` is a ``Pow`` or ``pow`` call."""
     if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
         return None
@@ -938,11 +939,48 @@ def _extract_pow_call_args(node: ast.AST) -> tuple[ast.AST | None, ast.AST | Non
     return base_node, exp_node
 
 
-def _extract_int_bound(node: ast.AST, limit: int) -> int | object | None:
-    """Return an integer upper bound on the magnitude of ``node`` up to ``limit``."""
+def _bound_pow(base: int | Fraction | object | None, exp: int | Fraction | object | None, limit: int) -> int | Fraction | object | None:
+    """Evaluate a bounded signed power ``base ** exp`` up to ``limit``."""
+    # Check exp == 0 before base overflow so e.g. 11**0 -> 1 is allowed
+    if isinstance(exp, (int, Fraction)) and exp == 0:
+        return 1 if 1 <= limit else _OVERFLOW
+
+    if base is _OVERFLOW or exp is _OVERFLOW:
+        return _OVERFLOW
+    if not (isinstance(base, (int, Fraction)) and isinstance(exp, (int, Fraction))):
+        return None
+
+    if base == 1:
+        return 1 if 1 <= limit else _OVERFLOW
+    if base == 0:
+        if exp < 0:
+            return None
+        return 0
+    if base == -1 and isinstance(exp, int):
+        return (-1 if exp % 2 else 1) if 1 <= limit else _OVERFLOW
+
+    if not isinstance(exp, int):
+        return None
+
+    if exp < 0:
+        if -exp <= 64:
+            frac = Fraction(1, base ** (-exp))
+        else:
+            sign = -1 if (base < 0 and (-exp) % 2) else 1
+            frac = Fraction(sign, 2)
+        return _OVERFLOW if abs(frac) > limit else frac
+
+    # Positive integer exponent with |base| >= 2
+    if exp > limit.bit_length():
+        return _OVERFLOW
+    res = base ** exp
+    return _OVERFLOW if abs(res) > limit else res
+
+
+def _extract_int_bound(node: ast.AST, limit: int) -> int | Fraction | object | None:
+    """Return the exact signed value of ``node`` if its magnitude is within ``limit``."""
     if isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
-        val = abs(node.value)
-        return _OVERFLOW if val > limit else val
+        return _OVERFLOW if abs(node.value) > limit else node.value
 
     pow_args = _extract_pow_call_args(node)
     if pow_args is not None:
@@ -951,19 +989,13 @@ def _extract_int_bound(node: ast.AST, limit: int) -> int | object | None:
             return None
         base = _extract_int_bound(base_node, limit)
         exp = _extract_int_bound(exp_node, limit)
-        if base is _OVERFLOW or exp is _OVERFLOW:
-            return _OVERFLOW
-        if isinstance(base, int) and isinstance(exp, int):
-            if base in (0, 1):
-                return base
-            if exp > limit.bit_length():
-                return _OVERFLOW
-            res = base ** exp
-            return _OVERFLOW if res > limit else res
-        return None
+        return _bound_pow(base, exp, limit)
 
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-        return _extract_int_bound(node.operand, limit)
+        val = _extract_int_bound(node.operand, limit)
+        if val is _OVERFLOW or not isinstance(val, (int, Fraction)):
+            return val
+        return -val if isinstance(node.op, ast.USub) else val
 
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
         if node.func.id in ('Integer', 'int') and len(node.args) == 1 and not node.keywords:
@@ -971,30 +1003,29 @@ def _extract_int_bound(node: ast.AST, limit: int) -> int | object | None:
 
     if isinstance(node, ast.BinOp):
         left = _extract_int_bound(node.left, limit)
-        if left is _OVERFLOW:
-            return _OVERFLOW
         right = _extract_int_bound(node.right, limit)
-        if right is _OVERFLOW:
+
+        if isinstance(node.op, ast.Pow):
+            return _bound_pow(left, right, limit)
+
+        if left is _OVERFLOW or right is _OVERFLOW:
             return _OVERFLOW
-        if not (isinstance(left, int) and isinstance(right, int)):
+        if not (isinstance(left, (int, Fraction)) and isinstance(right, (int, Fraction))):
             return None
 
-        if isinstance(node.op, (ast.Add, ast.Sub)):
+        if isinstance(node.op, ast.Add):
             total = left + right
-            return _OVERFLOW if total > limit else total
+            return _OVERFLOW if abs(total) > limit else total
+        if isinstance(node.op, ast.Sub):
+            diff = left - right
+            return _OVERFLOW if abs(diff) > limit else diff
         if isinstance(node.op, ast.Mult):
             if left == 0 or right == 0:
                 return 0
-            if left > limit or right > limit or left * right > limit:
+            if abs(left) > limit or abs(right) > limit:
                 return _OVERFLOW
-            return left * right
-        if isinstance(node.op, ast.Pow):
-            if left in (0, 1):
-                return left
-            if right > limit.bit_length():
-                return _OVERFLOW
-            res = left ** right
-            return _OVERFLOW if res > limit else res
+            prod = left * right
+            return _OVERFLOW if abs(prod) > limit else prod
 
     return None
 

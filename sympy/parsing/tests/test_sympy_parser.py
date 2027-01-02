@@ -486,3 +486,8 @@ def test_parse_expr_max_exponent():
     raises(ValueError, lambda: parse_expr("x + 2**11", local_dict=local_dict, max_exponent=10))
     assert local_dict == {'x': ''}
     assert parse_expr("x + 2**3", local_dict=local_dict, max_exponent=10) == Symbol('x') + 8
+    assert parse_expr("2**(6-5)", max_exponent=10) == 2
+    assert parse_expr("2**(6+-5)", max_exponent=10) == 2
+    assert parse_expr("2**(2**-10)", max_exponent=10) == 2**Rational(1, 1024)
+    assert parse_expr("2**(11**0)", max_exponent=10) == 2
+    raises(ValueError, lambda: parse_expr("x**(2**-10)", max_exponent=0))
