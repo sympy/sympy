@@ -4,6 +4,7 @@ from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
 from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.miscellaneous import sqrt
+from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (acos, cos, sin)
 from sympy.functions.elementary.trigonometric import tan
 from sympy.geometry import (Circle, Ellipse, GeometryError, Point, Point2D,
@@ -684,6 +685,36 @@ def test_first_moment():
     p2 = Polygon((0, 0), (12, 0), (12, 30))
     assert p2.first_moment_of_area() == (S(1600)/3, -S(640)/3)
 
+    # The side of each vertex relative to the cut is known even though
+    # the two rightmost vertex coordinates cannot be ordered.
+    p = Polygon((-1, -1), (a + 1, -1), (a + 1, 0),
+                (b + 1, 0), (b + 1, 1), (-1, 1))
+    assert p.cumulative_area(0) == 2
+    cx, cy = p.centroid
+    Qx, Qy = p.first_moment_of_area((0, -S.Half))
+    assert (Qx - (a + 2)/2*(-Rational(3, 4) - cy)).expand() == 0
+    assert Qy == -1 - 2*cx
+
+    # A symbolic vertex may lie on the cut without its side being unknown.
+    a = Symbol('a', nonnegative=True)
+    p = Polygon((-a, -1), (a + 1, -1), (a + 1, 1), (-a, 1))
+    assert p.first_moment_of_area((0, 0)) == (a + S.Half, -a**2 - a)
+    p = Polygon((-a - 1, -1), (a, -1), (a, 1), (-a - 1, 1))
+    Qx, Qy = p.first_moment_of_area((0, 0))
+    assert Qx == a + S.Half and Qy.expand() == a**2 + a
+
+    # The horizontal cut leaves two disconnected unit squares above it.
+    u = Polygon((0, 0), (3, 0), (3, 3), (2, 3), (2, 1), (1, 1), (1, 3), (0, 3))
+    cut = Point(S(3)/2, 2)
+    assert u.first_moment_of_area(cut) == (S(16)/7, S(25)/8)
+    assert Polygon(*reversed(u.vertices)).first_moment_of_area(cut) == (
+        -S(16)/7, -S(25)/8)
+    assert u.first_moment_of_area((0, 3)) == (0, 0)
+    raises(ValueError, lambda: u.first_moment_of_area((4, 2)))
+
+    diamond = RegularPolygon((0, 0), -1, 4)
+    assert diamond.first_moment_of_area((S.Half, 0)) == (-S.One/3, -S.One/6)
+
 
 def test_section_modulus_and_polar_second_moment_of_area():
     a, b = symbols('a, b', positive=True)
@@ -802,3 +833,187 @@ def test_polygon_as_curve():
 def test_centroid_zero_area():
     p = Polygon((0, 2), (2, 2), (0, 0), (2, 0))
     raises(GeometryError, lambda: p.centroid)
+
+
+def test_cumulative_area():
+    x = Symbol('x', real=True)
+    p = Polygon((1, 1), (2, 3), (3, 1))
+    assert p.cumulative_area(x).expand() == Piecewise(
+        (0, x <= 1), (-x**2 + 2*x - 1, x <= 2),
+        (x**2 - 6*x + 7, x <= 3), (-2, True))
+    assert p.cumulative_area(-oo) == 0
+    assert p.cumulative_area(2) == -1
+    assert p.cumulative_area(oo) == p.area
+    assert Polygon(*reversed(p.vertices)).cumulative_area(2) == 1
+
+    p = Polygon((0, 0), (3, 0), (3, 1), (1, 1),
+                (1, 2), (3, 2), (3, 3), (0, 3))
+    assert p.cumulative_area(2) == 5
+    assert p.cumulative_area(oo) == p.area == 7
+
+    p = Polygon((0, 0), (2, 2), (2, 0), (0, 2))
+    assert p.cumulative_area(1) == 1
+    assert p.cumulative_area(oo) == p.area == 0
+
+    a, b = symbols('a b', positive=True)
+    p = Polygon((0, 0), (a, 0), (a, b), (0, b))
+    assert p.cumulative_area(a/2) == a*b/2
+
+    p = RegularPolygon((0, 0), -1, 4)
+    assert p.cumulative_area(0) == -1
+    assert p.cumulative_area(oo) == p.area
+    assert RegularPolygon((0, 0), 0, 4).cumulative_area(x) == 0
+
+
+def test_split_x():
+    p = Polygon((0, 0), (2, 0), (2, 1), (1, 1),
+                (1, 3), (2, 3), (2, 4), (0, 4))
+    assert p.split_x(0) == 0
+    assert p.split_x(1) == 2
+    assert p.split_x(S.Half) == Rational(3, 4)
+    assert p.split_x(Rational(2, 3)) == 1
+    assert p.split_x(Rational(3, 4)) == Rational(5, 4)
+    q = Polygon(*reversed(p.vertices))
+    assert q.split_x(S.Half) == Rational(3, 4)
+    assert p.split_x(S.Half, k=S.Half) == Rational(7, 4)
+    assert q.split_x(S.Half, k=S.Half) == Rational(7, 4)
+    assert p.split_x(S.Half, k=-S.Half) == -S.One/4
+    for poly in (p, q):
+        for k in (S.Half, -S.Half):
+            u = poly.split_x(S.Half, k)
+            assert poly.cumulative_area(u, k) == poly.area/2
+    assert p.split_x(0, k=S.Half) == 0
+    assert p.split_x(1, k=S.Half) == 4
+    raises(ValueError, lambda: p.split_x(-S.Half))
+    raises(ValueError, lambda: p.split_x(2))
+
+    a, b = symbols('a b', positive=True)
+    assert p.scale(a, b).split_x(S.Half) == 3*a/4
+
+    p = Triangle((0, 0), (1, 0), (0, 1))
+    assert (p.split_x(S.Half) - (1 - sqrt(2)/2)).simplify() == 0
+    assert p.rotate(pi).split_x(S.Half) == sqrt(2)/2 - 1
+    # The shear makes the hypotenuse vertical.
+    assert p.split_x(S.Half, k=1) == sqrt(2)/2
+
+    # Nearly rectangular polygons must not lose the root to cancellation.
+    e = Rational(1, 10**20)
+    p = Polygon((0, 0), (1, 0), (1, 1), (0, 1 + e))
+    assert feq(p.split_x(0.5).evalf(), S.Half)
+    assert feq(p.reflect(Line((0, 0), (0, 1))).split_x(0.5).evalf(), -S.Half)
+    # Exact arithmetic alone is insufficient if the final evalf cancels
+    # more digits than its working precision can recover.
+    e = Rational(1, 10**200)
+    p = Polygon((0, 0), (1, 0), (1, 1), (0, 1 + e))
+    assert feq(p.split_x(0.5).evalf(), S.Half)
+
+    # The first solution is attained at an interior maximum, even
+    # though the cumulative area at both strip endpoints misses it.
+    p = Polygon((1, 1), (0, 1), (3, 2), (3, 1), (2, 2))
+    assert p.split_x(S.Half) == Rational(3, 2)
+    assert p.split_x(0.5) == Rational(3, 2)
+    assert p.evalf().split_x(S.Half) == Rational(3, 2)
+    assert p.split_x(Float('0.5', 80)) == Rational(3, 2)
+    assert (p.split_x(Rational(2, 5)) - (Rational(3, 2) - sqrt(15)/10)).simplify() == 0
+    assert p.cumulative_area(p.split_x(S.Half)) == p.area/2
+
+    p = Polygon((0, 0), (2, 2), (2, 0), (0, 2))
+    raises(ValueError, lambda: p.split_x(S.Half))
+
+    p = RegularPolygon((0, 0), -1, 4)
+    assert p.split_x(S.Half) == 0
+    assert (p.split_x(Rational(1, 4)) - (sqrt(2)/2 - 1)).simplify() == 0
+    assert p.split_x(Rational(1, 4), k=1) == -S.Half
+    raises(ValueError, lambda: RegularPolygon((0, 0), 0, 4).split_x(S.Half))
+
+
+def test_symbolic_area_comparisons():
+    # Comparing the accumulated areas may require simplifying their
+    # difference, even when all vertex positions relative to the cut
+    # are known.
+    a = Symbol('a', positive=True)
+    p = Polygon((0, 0), (3*a + 1, 0), (3*a + 1, 2 + 1/a),
+                (2*a + 1, 2 + 1/a), (2*a + 1, 1), (0, 1))
+    cx, cy = p.centroid
+    Qx, Qy = p.first_moment_of_area((a + S.Half, S.Half))
+    assert (Qx - (3*a + 1)/2*(S.One/4 - cy)).simplify() == 0
+    assert (Qy - (a + S.Half)*(a/2 + S.One/4 - cx)).simplify() == 0
+    u = p.split_x(S(3)/4)
+    assert (u - (5*a/2 + 1)).simplify() == 0
+    assert (p.cumulative_area(u) - 3*p.area/4).simplify() == 0
+
+    # A symbolically zero strip slope must use the linear inverse.
+    a = Symbol('a', real=True)
+    q = (a + 1)**2
+    p = Polygon((0, q), (1, q + 1), (1, q + 2), (0, a**2 + 2*a + 2))
+    assert p.split_x(S.Half) == S.Half
+    assert p.cumulative_area(S.Half).simplify() == p.area/2
+
+
+def test_equivalent_area_coordinates():
+    a = Symbol('a', positive=True)
+    q, r = (a + 1)**2, a**2 + 2*a + 1
+    p = Polygon((-1, -1), (q, -1), (r, 1), (-1, 1))
+    assert (p.cumulative_area(q + r + 1) - p.area).simplify() == 0
+    assert (p.split_x(S.Half) - (q - 1)/2).simplify() == 0
+    x = Symbol('x', real=True)
+    assert p.cumulative_area(x).subs(x, 0).simplify() == 2
+    rect = Polygon((-1, -1), (q, -1), (q, 1), (-1, 1))
+    assert all((u - v).simplify() == 0 for u, v in zip(
+        p.first_moment_of_area((0, 0)), rect.first_moment_of_area((0, 0))))
+    raises(ValueError, lambda: rect.first_moment_of_area((r + 1, 0)))
+
+    # A known cut does not require ordering vertices on the same side.
+    b = Symbol('b', positive=True)
+    p = Polygon((0, 0), (r + 1, 0), (r + 1, 1), (b + q, 1), (b + q, 2), (0, 2))
+    assert (p.cumulative_area(q) - 2*q).simplify() == 0
+
+    # Distinct coordinates may also need refinement to determine their order.
+    p = Polygon((q, 0), (r + 1, 0), (r + 1, 1), (q, 1))
+    assert (p.split_x(S.Half) - q - S.Half).simplify() == 0
+
+
+def test_area_integral_invariants():
+    p = Polygon((0, 0), (2, 0), (2, 1), (1, 1),
+                (1, 3), (2, 3), (2, 4), (0, 4))
+    q = Polygon(*reversed(p.vertices))
+    r = p.evalf()
+    h = 10**20
+    shifted = p.translate(h, h)
+    cut = Point(S.Half, 2)
+    moments = p.first_moment_of_area(cut)
+    assert q.first_moment_of_area(cut) == tuple(-m for m in moments)
+    assert r.first_moment_of_area(cut.evalf()) == moments
+    assert shifted.first_moment_of_area(cut + Point(h, h)) == moments
+    assert shifted.area == p.area
+    assert shifted.second_moment_of_area() == p.second_moment_of_area()
+
+    for k in (S.Zero, S.Half, -S.One):
+        assert r.cumulative_area(1.5, Float(k)) == p.cumulative_area(Rational(3, 2), k)
+        assert p.cumulative_area(oo, k) == p.area
+        assert shifted.cumulative_area(oo, Float(k)) == p.area
+        for f in (S.Zero, S.One/4, S.Half, S.One):
+            u = p.split_x(f, k)
+            assert q.split_x(f, k) == u
+            assert r.split_x(Float(f), Float(k)) == u
+            v = shifted.split_x(Float(f), Float(k))
+            assert (v - u - h*(1 + k)).simplify() == 0
+            assert (p.cumulative_area(u, k) - f*p.area).simplify() == 0
+            assert (q.cumulative_area(u, k) + f*p.area).simplify() == 0
+            assert (r.cumulative_area(u, Float(k)) - f*p.area).simplify() == 0
+            assert (shifted.cumulative_area(v, Float(k)) - f*p.area).simplify() == 0
+
+    # A floating shear must not merge distinguishable projected vertices,
+    # or round the resulting cut back to an endpoint.
+    p = Polygon((0, h), (1, h), (1, h + 1), (0, h + 1))
+    for f, u in ((0, h), (0.5, h + 1), (1, h + 2)):
+        assert p.split_x(f, k=1.0) == u
+        assert p.cumulative_area(u, k=1.0) == Rational(f)
+    assert p.cumulative_area(oo, k=1.0) == 1
+
+    # The tiny cap must retain its nonzero centroidal first moment.
+    h = 10**9
+    p = Triangle((0, 0), (h, 0), (0, h))
+    cut = Point(h - 1, 1)
+    assert p.first_moment_of_area(cut.evalf()) == p.first_moment_of_area(cut)
+    assert p.first_moment_of_area(cut.evalf())[1] == 333333333

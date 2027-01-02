@@ -1,10 +1,14 @@
 from __future__ import annotations
+from collections import defaultdict
+from functools import cmp_to_key
 from sympy.core import Expr, S, oo, pi, sympify
 from sympy.core.evalf import N
+from sympy.core.numbers import Float, Rational
 from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.symbol import _symbol, Dummy, Symbol
 from sympy.external.mpmath import prec_to_dps
 from sympy.functions.elementary.complexes import sign
+from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import cos, sin, tan
 from .curve import Curve
@@ -209,6 +213,278 @@ class Polygon(GeometrySet):
             x2, y2 = args[i].args
             area += x1*y2 - x2*y1
         return simplify(area) / 2
+
+    def _exact_area_inputs(self, *args):
+        """Return the polygon and cut parameters without inexact numbers.
+
+        Use the stored binary values of Floats before making any
+        geometric decisions or transforming coordinates.
+        """
+        return tuple(a.xreplace({f: Rational(f) for f in a.atoms(Float)})
+                     if a is not None else None
+                     for a in (self, *map(sympify, args)))
+
+    @staticmethod
+    def _refine_area_comparison(rel):
+        """Simplify the difference only if a comparison is undecided."""
+        if rel is S.true or rel is S.false:
+            return rel
+        d = simplify(rel.lhs - rel.rhs)
+        refined = rel.func(d, S.Zero)
+        if refined is S.true or refined is S.false:
+            return refined
+        return rel.func(d.expand(), S.Zero)
+
+    @staticmethod
+    def _refine_area_zero(d):
+        """Refine an expression only if its zero test is undecided."""
+        if d.is_zero is None:
+            d = simplify(d)
+            if d.is_zero is None:
+                d = d.expand()
+        return d
+
+    def _area_events(self, k=0, *, horizontal=False):
+        """Signed height and slope jumps at the projected vertex coordinates."""
+        events = defaultdict(lambda: [S.Zero, S.Zero])
+        vertices = self.vertices
+        if horizontal:
+            # Rotate clockwise so the lower section becomes the left one.
+            vertices = [(y, -x) for x, y in vertices]
+        if k:
+            k = sympify(k)
+            # An area-preserving shear makes the requested cut vertical.
+            vertices = [(x + k*y, y) for x, y in vertices]
+        for i, (bx, by) in enumerate(vertices):
+            ax, ay = vertices[i - 1]
+            dx = self._refine_area_zero(bx - ax)
+            if dx.is_zero:
+                continue
+            m = (by - ay)/dx
+            # Each directed edge removes its height and slope at its
+            # starting vertex and adds them at its ending vertex.
+            events[ax][0] -= ay
+            events[ax][1] -= m
+            events[bx][0] += by
+            events[bx][1] += m
+        return events
+
+    def _ordered_area_events(self, events):
+        """Order the events and combine algebraically equal coordinates."""
+        try:
+            xs = sorted(events)
+        except TypeError:
+            def compare(a, b):
+                d = simplify(a - b)
+                if d.is_nonpositive is None and d.is_nonnegative is None:
+                    d = d.expand()
+                if d.is_zero:
+                    return 0
+                if d.is_nonpositive:
+                    return -1
+                return 1 if d >= 0 else -1
+
+            xs = sorted(events, key=cmp_to_key(compare))
+
+        result = {}
+        for u in xs:
+            if result:
+                v = next(reversed(result))
+                if self._refine_area_zero(u - v).is_zero:
+                    dh, dm = result[v]
+                    h, m = events[u]
+                    result[v] = [dh + h, dm + m]
+                    continue
+            result[u] = events[u]
+        return result
+
+    def cumulative_area(self, x, k=0):
+        """
+        Return the signed area of the polygon where ``X + k*Y <= x``
+        for points ``(X, Y)``. By default, ``k=0`` gives the area to the
+        left of the vertical line at ``x``.
+
+        The values of ``X + k*Y`` at the vertices must be orderable
+        unless each vertex can be placed relative to the cut. The sign
+        convention is the same as for the polygon's area, so regions
+        of a self-intersecting polygon can contribute opposite signs.
+        Floating-point inputs are treated as exact rationals of their
+        stored values; call ``evalf()`` on the result if desired.
+
+        Examples
+        ========
+
+        >>> from sympy import Polygon, Symbol
+        >>> p = Polygon((0, 0), (3, 0), (3, 2), (0, 2))
+        >>> x = Symbol('x', real=True)
+        >>> p.cumulative_area(x)
+        Piecewise((0, x <= 0), (2*x, x <= 3), (6, True))
+        >>> p.cumulative_area(2)
+        4
+        >>> p.cumulative_area(2, k=1)
+        2
+
+        See Also
+        ========
+
+        area, cut_section, split_x
+
+        """
+        p, x, k = self._exact_area_inputs(x, k)
+        if x is S.Infinity:
+            return p.area
+        if x is S.NegativeInfinity:
+            return S.Zero
+        events = p._area_events(k)
+
+        # For a known cut, the contributions can be integrated without
+        # ordering vertices relative to each other.
+        area = S.Zero
+        compare = self._refine_area_comparison
+        for u, (dh, dm) in events.items():
+            h = x - u
+            if compare(h <= 0) is S.true:
+                continue
+            if compare(h >= 0) is not S.true:
+                break
+            area += h*(dh + dm*h/2)
+        else:
+            return area
+
+        # An undetermined cut needs the ordered piecewise expression.
+        events = p._ordered_area_events(events)
+        xs = list(events)
+
+        area = height = slope = S.Zero
+        cond = x <= xs[0]
+        if cond is S.true:
+            return S.Zero
+        pieces = [(S.Zero, cond)]
+
+        for a, b in zip(xs, xs[1:]):
+            dh, dm = events[a]
+            height += dh
+            slope += dm
+
+            cond = x <= b
+            if cond is not S.false:
+                h = x - a
+                pieces.append((area + h*(height + slope*h/2), cond))
+                if cond is S.true:
+                    return Piecewise(*pieces)
+
+            d = b - a
+            area += d*(height + slope*d/2)
+            height += slope*d
+
+        return Piecewise(*pieces, (area, True))
+
+    def split_x(self, fraction, k=0):
+        """
+        Return the value of ``u`` such that the region satisfying
+        ``x + k*y <= u`` has the requested fraction of the signed area.
+
+        By default, ``k=0`` gives a vertical cut. Other real values of
+        ``k`` give an oblique cut without rotating the polygon.
+
+        The fraction must be between 0 and 1 and the signed area must
+        be nonzero. Fractions 0 and 1 return the extreme values of ``x + k*y``.
+        For an interior fraction with multiple solutions (as can occur
+        for self-intersecting polygons), return the smallest such ``u``.
+
+        The coordinates, fraction and k must permit the comparisons needed
+        to locate the cut. Floating-point inputs are treated as exact
+        rationals of their stored values. The cut is returned without
+        rounding so that distinct projected coordinates stay distinct.
+        Call ``evalf()`` on the result if an approximation is desired.
+
+        Examples
+        ========
+
+        >>> from sympy import Polygon, S
+        >>> p = Polygon((0, 0), (2, 0), (2, 1), (1, 1),
+        ...             (1, 3), (2, 3), (2, 4), (0, 4))
+        >>> p.split_x(S.Half)
+        3/4
+        >>> p.cumulative_area(p.split_x(S.Half))
+        3
+
+        For an oblique cut, pass a nonzero value for ``k``.
+        The slope of the cut line is ``-1/k``. For example,
+        the vertical line bisecting the area of the sheared
+        polygon (``k=1/2``) has x-coordinate ``7/4``.
+
+        >>> k = S.Half
+        >>> u = p.split_x(S.Half, k)
+        >>> u
+        7/4
+
+        The corresponding cut line in the original polygon has
+        the same x-intercept:
+
+        >>> from sympy import Line
+        >>> cut = Line((u, 0), (u - k, 1)); cut
+        Line2D(Point2D(7/4, 0), Point2D(5/4, 1))
+        >>> cut.slope
+        -2
+
+        See Also
+        ========
+
+        cumulative_area, cut_section
+
+        """
+        p, fraction, k = self._exact_area_inputs(fraction, k)
+        if not 0 <= fraction <= 1:
+            raise ValueError("fraction must be between 0 and 1")
+        total = p.area
+        if total.is_zero:
+            raise ValueError("polygon has zero signed area")
+
+        orientation = 1 if total > 0 else -1
+        target = orientation*fraction*total
+        events = p._ordered_area_events(p._area_events(k))
+        xs = list(events)
+        if fraction <= 0:
+            return xs[0]
+        if fraction >= 1:
+            return xs[-1]
+
+        area = height = slope = S.Zero
+        compare = self._refine_area_comparison
+        for a, b in zip(xs, xs[1:]):
+            dh, dm = events[a]
+            height += orientation*dh
+            slope += orientation*dm
+
+            d = b - a
+            end_height = height + slope*d
+            end_area = area + d*(height + slope*d/2)
+            # For a self-intersecting polygon, a strip can reach the
+            # target at an interior maximum before falling below it.
+            if compare(end_area >= target) or (
+                compare(height > 0) and compare(end_height < 0) and
+                compare(area - height**2/(2*slope) >= target)
+            ):
+                delta = target - area
+                slope = self._refine_area_zero(slope)
+                if height.is_positive is None:
+                    height = simplify(height)
+                if slope.is_zero:
+                    u = a + delta/height
+                else:
+                    root = sqrt(height**2 + 2*slope*delta)
+                    # Avoid cancellation when evaluating the root.
+                    if height.is_positive:
+                        u = a + 2*delta/(root + height)
+                    else:
+                        u = a + (root - height)/slope
+                return u
+
+            area = end_area
+            height = end_height
+
+        raise ValueError("could not locate the requested area fraction")
 
     @staticmethod
     def _is_clockwise(a, b, c):
@@ -447,8 +723,7 @@ class Polygon(GeometrySet):
             I_yy += (x1**2 + x1*x2 + x2**2)*v
             I_xy += (x1*y2 + 2*x1*y1 + 2*x2*y2 + x2*y1)*v
         A = self.area
-        c_x = self.centroid[0]
-        c_y = self.centroid[1]
+        c_x, c_y = self.centroid
         # parallel axis theorem
         I_xx_c = (I_xx/12) - (A*(c_y**2))
         I_yy_c = (I_yy/12) - (A*(c_x**2))
@@ -468,14 +743,13 @@ class Polygon(GeometrySet):
         Returns the first moment of area of a two-dimensional polygon with
         respect to a certain point of interest.
 
-        First moment of area is a measure of the distribution of the area
-        of a polygon in relation to an axis. The first moment of area of
-        the entire polygon about its own centroid is always zero. Therefore,
-        here it is calculated for an area, above or below a certain point
-        of interest, that makes up a smaller portion of the polygon. This
-        area is bounded by the point of interest and the extreme end
-        (top or bottom) of the polygon. The first moment for this area is
-        is then determined about the centroidal axis of the initial polygon.
+        The horizontal and vertical lines through the point each divide
+        the polygon into two sections. For each cut, the first moment of
+        the smaller section is taken about the corresponding centroidal
+        axis of the whole polygon. For equal areas, the upper or right
+        section is used. A cut at an extreme gives zero. Floating-point
+        inputs are treated as exact rationals of their stored values;
+        evaluate the resulting moments numerically if desired.
 
         References
         ==========
@@ -496,8 +770,8 @@ class Polygon(GeometrySet):
         Q_x, Q_y: number or SymPy expressions
             Q_x is the first moment of area about the x-axis
             Q_y is the first moment of area about the y-axis
-            A negative sign indicates that the section modulus is
-            determined for a section below (or left of) the centroidal axis
+            For counterclockwise vertices the lower and left sections
+            have negative moments. Reversing the vertices reverses the signs.
 
         Examples
         ========
@@ -511,25 +785,42 @@ class Polygon(GeometrySet):
         >>> p.first_moment_of_area(point=Point(30, 7))
         (525, 3000)
         """
-        if point:
-            xc, yc = self.centroid
-        else:
-            point = self.centroid
-            xc, yc = point
+        if point is not None:
+            point = Point(point, dim=2, evaluate=False)
+        p, point = self._exact_area_inputs(point)
+        xc, yc = p.centroid
+        x, y = (xc, yc) if point is None else point
 
-        h_line = Line(point, slope=0)
-        v_line = Line(point, slope=S.Infinity)
+        def moment(t, center, horizontal=False):
+            events = p._area_events(horizontal=horizontal)
+            if not events:
+                return S.Zero
+            compare = self._refine_area_comparison
+            if point is not None and (all(compare(u < t) is S.true for u in events) or
+                                      all(compare(u > t) is S.true for u in events)):
+                raise ValueError("This line does not intersect the polygon")
 
-        h_poly = self.cut_section(h_line)
-        v_poly = self.cut_section(v_line)
+            # Integrate on each side of the cut independently. A jump
+            # contributes dh + dm*s to the left integral and its
+            # negative to the right integral, extended in reverse.
+            left = right = left_offset = right_offset = S.Zero
+            for u, (dh, dm) in events.items():
+                h = t - u
+                if h.is_nonpositive or compare(h < 0):
+                    h = -h
+                    right += h*(-dh + dm*h/2)
+                    right_offset += h**2*(-dh/2 + dm*h/6)
+                else:
+                    left += h*(dh + dm*h/2)
+                    left_offset += h**2*(dh/2 + dm*h/6)
 
-        poly_1 = h_poly[0] if h_poly[0].area <= h_poly[1].area else h_poly[1]
-        poly_2 = v_poly[0] if v_poly[0].area <= v_poly[1].area else v_poly[1]
+            # Compute the smaller section's moment without subtracting
+            # large complementary integrals.
+            if compare(abs(left) < abs(right)):
+                return (t - center)*left - left_offset
+            return (t - center)*right + right_offset
 
-        Q_x = (poly_1.centroid.y - yc)*poly_1.area
-        Q_y = (poly_2.centroid.x - xc)*poly_2.area
-
-        return Q_x, Q_y
+        return moment(y, yc, horizontal=True), moment(x, xc)
 
 
     def polar_second_moment_of_area(self):
@@ -1038,6 +1329,15 @@ class Polygon(GeometrySet):
         ======
 
         ValueError: When the line does not intersect the polygon
+
+        Notes
+        =====
+
+        If a cut produces disconnected regions on the same side of the
+        line, they are represented by a single polygon with connecting
+        edges along the cutting line. These edges cancel in signed area
+        and moment calculations but contribute to the perimeter of the
+        returned polygon.
 
         Examples
         ========

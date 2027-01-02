@@ -12,3 +12,5 @@ Utils
 .. autofunction:: centroid
 
 .. autofunction:: idiff
+
+.. autofunction:: turtle_points

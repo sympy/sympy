@@ -8,11 +8,33 @@ from sympy.core.symbol import Symbol
 from sympy.functions import exp, cos, sin, tan, cosh, sinh
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.geometry import Point, Point2D, Line, Polygon, Segment, convex_hull,\
-    intersection, centroid, Point3D, Line3D, Ray, Ellipse, Circle
+    intersection, centroid, Point3D, Line3D, Ray, Ellipse, Circle, turtle_points
 from sympy.geometry.util import idiff, closest_points, farthest_points, _ordered_points, are_coplanar
 from sympy.printing.str import StrPrinter
 from sympy.solvers.solvers import solve
 from sympy.testing.pytest import raises
+
+
+def test_turtle_points():
+    a = Symbol('a')
+    theta = Symbol('theta')
+    for cmds in ('r 3 u 2 l 3 d 2', 'R 3 U 2 L 3 D 2'):
+        assert list(turtle_points(cmds)) == [
+            (0, 0), (3, 0), (3, 2), (0, 2), (0, 0)]
+    assert list(turtle_points('f a t 90 '*4)) == [
+        (0, 0), (a, 0), (a, a), (0, a), (0, 0)]
+    assert list(turtle_points('f 20 t -45 f 10')) == [
+        (0, 0), (20, 0), (20 + 5*sqrt(2), -5*sqrt(2))]
+    assert list(turtle_points('t 90 r 2 f 3 d 1 f -2')) == [
+        (0, 0), (2, 0), (2, 3), (2, 2), (2, 0)]
+    A = Symbol('A')
+    assert list(turtle_points('T theta F A')) == [
+        (0, 0), (A*cos(pi*theta/180), A*sin(pi*theta/180))]
+    assert list(turtle_points('f .25 t 180 f 1/4')) == [
+        (0, 0), (S(1)/4, 0), (0, 0)]
+    assert list(turtle_points('')) == [(0, 0)]
+    raises(ValueError, lambda: list(turtle_points('r')))
+    raises(ValueError, lambda: list(turtle_points('z 1')))
 
 
 def test_idiff():

@@ -8,6 +8,7 @@ closest_points
 farthest_points
 are_coplanar
 are_similar
+turtle_points
 
 """
 from __future__ import annotations
@@ -23,13 +24,75 @@ from .point import Point, Point3D
 from sympy.core.containers import OrderedSet
 from sympy.core.exprtools import factor_terms
 from sympy.core.function import Function, expand_mul, expand_multinomial
-from sympy.core.numbers import Float, Rational
+from sympy.core.numbers import Float, Rational, pi
 from sympy.core.sorting import ordered
 from sympy.core.symbol import Symbol
 from sympy.core.singleton import S
+from sympy.core.sympify import sympify
 from sympy.external.mpmath import prec_to_dps, to_str
 from sympy.polys.polytools import cancel
+from sympy.functions.elementary.trigonometric import cos, sin
 from sympy.utilities.iterables import is_sequence
+
+
+def turtle_points(s):
+    """Yield coordinate pairs from a sequence of turtle instructions.
+
+    The turtle starts at (0, 0) with a heading along the positive x-axis.
+    Instructions are whitespace-separated directive-argument pairs.
+    Directives are case-insensitive:
+
+    * ``r``, ``l``, ``u``, ``d``: move right, left, up or down along the
+      coordinate axes without changing the heading.
+    * ``f``: move forward in the current heading.
+    * ``t``: turn counterclockwise by the given angle in degrees.
+
+    Arguments can be signed numbers or symbolic expressions without
+    internal whitespace. Decimal numbers are converted to exact rationals.
+    Yield the initial position and the position after each displacement,
+    but not after turns. The path is not automatically closed.
+
+    Since the arguments are parsed using sympify, only trusted input
+    should be used.
+
+    Examples
+    ========
+
+    >>> from sympy import Polygon, turtle_points
+    >>> list(turtle_points("f 20 t -45 f 10"))
+    [(0, 0), (20, 0), (5*sqrt(2) + 20, -5*sqrt(2))]
+    >>> list(turtle_points("f a t 90 "*4))
+    [(0, 0), (a, 0), (a, a), (0, a), (0, 0)]
+    >>> Polygon(*turtle_points("r 3 u 2 l 3")).area
+    6
+    """
+    tokens = s.split()
+    if len(tokens) % 2:
+        raise ValueError("expected directive-argument pairs")
+
+    x = y = theta = S.Zero
+    yield x, y
+    for cmd, arg in zip(tokens[::2], tokens[1::2]):
+        cmd = cmd.lower()
+        a = sympify(arg, rational=True)
+        if cmd == 't':
+            theta += a
+            continue
+        elif cmd == 'f':
+            phi = pi*theta/180
+            x += a*cos(phi)
+            y += a*sin(phi)
+        elif cmd == 'r':
+            x += a
+        elif cmd == 'l':
+            x -= a
+        elif cmd == 'u':
+            y += a
+        elif cmd == 'd':
+            y -= a
+        else:
+            raise ValueError(f"unknown directive: {cmd}")
+        yield x, y
 
 
 def find(x, equation):
