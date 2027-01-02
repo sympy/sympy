@@ -182,14 +182,39 @@ def deltaproduct(f, limit):
         return product(f, limit)
 
     if f.is_Add:
+        # Expand Mul addends containing a simple delta inside a nested Add and
+        # flatten unevaluated nested Add terms before calling _extract_delta.
+        expanded = []
+        changed = False
+        pending = list(reversed(f.args))
+        while pending:
+            arg = pending.pop()
+            if arg.is_Add:
+                changed = True
+                pending.extend(reversed(arg.args))
+                continue
+            if (_has_simple_delta(arg, limit[0])
+                    and _extract_delta(arg, limit[0])[0] is None):
+                exp_arg = _expand_delta(arg, limit[0])
+                if exp_arg != arg:
+                    changed = True
+                    pending.extend(
+                        reversed(exp_arg.args) if exp_arg.is_Add else (exp_arg,))
+                    continue
+            expanded.append(arg)
+        if changed:
+            return deltaproduct(f.func(*expanded), limit)
+
         # Identify the term in the Add that has a simple KroneckerDelta
         delta = None
         terms = []
         for arg in sorted(f.args, key=default_sort_key):
-            if delta is None and _has_simple_delta(arg, limit[0]):
+            if delta is None and _extract_delta(arg, limit[0])[0] is not None:
                 delta = arg
             else:
                 terms.append(arg)
+        if delta is None:
+            return product(f, limit)
         newexpr = f.func(*terms)
         k = Dummy("kprime", integer=True)
         if isinstance(limit[1], int) and isinstance(limit[2], int):
