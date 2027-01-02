@@ -173,6 +173,13 @@ def to_NNF(expr, composite_map=None):
     if composite_map is None:
         composite_map = {}
 
+    if expr == S.true:
+        # Use sympy.assumptions.cnf.AND() because an empty conjunction represents True
+        return AND()
+    if expr == S.false:
+        # Use sympy.assumptions.cnf.OR() because an empty disjunction represents False
+        return OR()
+
 
     binrelpreds = {Eq: Q.eq, Ne: Q.ne, Gt: Q.gt, Lt: Q.lt, Ge: Q.ge, Le: Q.le}
     if type(expr) in binrelpreds:
@@ -333,6 +340,11 @@ class CNF:
         return CNF(clauses)
 
     def _not(self):
+        if not self.clauses:
+            return CNF({frozenset()})
+        if frozenset() in self.clauses:
+            return CNF(set())
+
         clss = list(self.clauses)
         ll = {frozenset((~x,)) for x in clss[-1]}
         ll = CNF(ll)
@@ -352,6 +364,8 @@ class CNF:
 
     @classmethod
     def all_or(cls, *cnfs):
+        if not cnfs:
+            return CNF({frozenset()})
         b = cnfs[0].copy()
         for rest in cnfs[1:]:
             b = b._or(rest)
@@ -417,6 +431,13 @@ class EncodedCNF:
     def add_from_cnf(self, cnf):
         clauses = [self.encode(clause) for clause in cnf.clauses]
         self.data += clauses
+
+    def new_auxiliary_variable(self):
+        token = object()
+        value = len(self._symbols) + 1
+        self._symbols.append(token)
+        self.encoding[token] = value
+        return value
 
     def encode_arg(self, arg):
         literal = arg.lit

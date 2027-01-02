@@ -46,8 +46,7 @@ from sympy.polys.domains import QQ, EX
 from sympy.polys.rings import PolyElement, ring, sring
 from sympy.polys.puiseux import PuiseuxPoly
 from sympy.polys.polyerrors import DomainError
-from sympy.polys.monomials import (monomial_min, monomial_mul, monomial_div,
-                                   monomial_ldiv)
+from sympy.polys.monomials import monomial_min, monomial_mul
 from sympy.external.gmpy import factorial as ifac
 from sympy.external.mpmath import giant_steps
 from sympy.core import PoleError, Function, Expr
@@ -79,22 +78,17 @@ def _invert_monoms(p1):
 
     sympy.polys.densebasic.dup_reverse
     """
-    terms = list(p1.items())
-    terms.sort()
     deg = p1.degree()
-    R = p1.ring
-    p = R.zero
-    cv = p1.listcoeffs()
-    mv = p1.listmonoms()
-    for mvi, cvi in zip(mv, cv):
-        p[(deg - mvi[0],)] = cvi
+    p = p1.ring.zero
+    for m, c in p1.items():
+        p[(deg - m[0],)] = c
     return p
 
 def _giant_steps(target):
     """Return a list of precision steps for the Newton's method"""
     # We use ceil here because giant_steps cannot handle flint.fmpq
     res = giant_steps(2, math.ceil(target))
-    if res[0] != 2:
+    if res[0] > 2:
         res = [2] + res
     return res
 
@@ -232,35 +226,67 @@ def rs_mul(p1, p2, x, prec):
     >>> rs_mul(p1, p2, x, 3)
     3*x**2 + 3*x + 1
     """
+    if not isinstance(p2, (PolyElement, PuiseuxPoly)):
+        raise ValueError('p2 must be a polynomial')
     R = p1.ring
-    p = {}
     if R != p2.ring:
         raise ValueError('p1 and p2 must have the same ring')
     iv = R.gens.index(x)
+    items2 = p2.terms()
+    items2.sort(key=lambda e: e[0][iv])
+    p = {}
+    get = p.get
+    if R.ngens == 1:
+        for (e1,), v1 in p1.iterterms():
+            for (e2,), v2 in items2:
+                exp = e1 + e2
+                if exp < prec:
+                    exp = (exp, )
+                    p[exp] = get(exp, 0) + v1*v2
+                else:
+                    break
+    else:
+        monomial_mul = R.monomial_mul
+        for exp1, v1 in p1.iterterms():
+            for exp2, v2 in items2:
+                if exp1[iv] + exp2[iv] < prec:
+                    exp = monomial_mul(exp1, exp2)
+                    p[exp] = get(exp, 0) + v1*v2
+                else:
+                    break
+
+    return R(p)
+
+def _rs_mul_high(p1, p2, x, low, prec):
+    """
+    Compute only the coefficients ``x**i`` of ``p1*p2`` with ``i>=low``.
+
+    Use in Newton iteration when prior coefficients are unnecessary.
+    """
     if not isinstance(p2, (PolyElement, PuiseuxPoly)):
         raise ValueError('p2 must be a polynomial')
-    if R == p2.ring:
-        get = p.get
-        items2 = p2.terms()
-        items2.sort(key=lambda e: e[0][iv])
-        if R.ngens == 1:
-            for exp1, v1 in p1.iterterms():
-                for exp2, v2 in items2:
-                    exp = exp1[0] + exp2[0]
-                    if exp < prec:
-                        exp = (exp, )
-                        p[exp] = get(exp, 0) + v1*v2
-                    else:
-                        break
-        else:
-            monomial_mul = R.monomial_mul
-            for exp1, v1 in p1.iterterms():
-                for exp2, v2 in items2:
-                    if exp1[iv] + exp2[iv] < prec:
-                        exp = monomial_mul(exp1, exp2)
-                        p[exp] = get(exp, 0) + v1*v2
-                    else:
-                        break
+    R = p1.ring
+    if R != p2.ring:
+        raise ValueError('p1 and p2 must have the same ring')
+    iv = R.gens.index(x)
+    items1 = sorted(p1.iterterms(), key=lambda e: e[0][iv])
+    items2 = sorted(p2.iterterms(), key=lambda e: e[0][iv])
+    start = end = len(items2)
+    p = {}
+    get = p.get
+    mul = R.monomial_mul
+    for exp1, v1 in items1:
+        e1 = exp1[iv]
+        lower = low - e1
+        upper = prec - e1
+        while start and items2[start - 1][0][iv] >= lower:
+            start -= 1
+        while end and items2[end - 1][0][iv] >= upper:
+            end -= 1
+        for i in range(start, end):
+            exp2, v2 = items2[i]
+            exp = mul(exp1, exp2)
+            p[exp] = get(exp, 0) + v1*v2
 
     return R(p)
 
@@ -319,6 +345,34 @@ def rs_pow(p1, n, x, prec):
     6*x**2 + 4*x + 1
     """
     R = p1.ring
+
+    if n == 0:
+        if p1:
+            return R(1)
+        else:
+            raise ValueError('0**0 is undefined')
+
+    if not p1:
+        if n > 0:
+            return R.zero
+        else:
+            raise ZeroDivisionError
+
+    index = R.gens.index(x)
+    m = min(p1, key=lambda k: k[index])[index]
+    if isinstance(n, Rational):
+        if hasattr(m, 'p') and hasattr(m, 'q'):
+            shift = QQ(m.p, m.q) * QQ(n.p, n.q)
+        else:
+            shift = QQ(m) * QQ(n.p, n.q)
+    else:
+        shift = m * n
+    if m:
+        p1 = mul_xin(p1, index, -m)
+    prec = prec - shift
+    if prec <= 0:
+        return R.zero
+
     if isinstance(n, Rational):
         np = int(n.p)
         nq = int(n.q)
@@ -328,34 +382,34 @@ def rs_pow(p1, n, x, prec):
                 res = rs_pow(res, np, x, prec)
         else:
             res = rs_pow(p1, np, x, prec)
-        return res
-
-    n = as_int(n)
-    if n == 0:
-        if p1:
-            return R(1)
+    else:
+        n = as_int(n)
+        if n < 0:
+            res = rs_pow(p1, -n, x, prec)
+            res = rs_series_inversion(res, x, prec)
+        elif n == 1:
+            res = rs_trunc(p1, x, prec)
+        elif n == 2:
+            res = rs_square(p1, x, prec)
+        elif n == 3:
+            p2 = rs_square(p1, x, prec)
+            res = rs_mul(p1, p2, x, prec)
         else:
-            raise ValueError('0**0 is undefined')
-    if n < 0:
-        p1 = rs_pow(p1, -n, x, prec)
-        return rs_series_inversion(p1, x, prec)
-    if n == 1:
-        return rs_trunc(p1, x, prec)
-    if n == 2:
-        return rs_square(p1, x, prec)
-    if n == 3:
-        p2 = rs_square(p1, x, prec)
-        return rs_mul(p1, p2, x, prec)
-    p = R(1)
-    while 1:
-        if n & 1:
-            p = rs_mul(p1, p, x, prec)
-            n -= 1
-            if not n:
-                break
-        p1 = rs_square(p1, x, prec)
-        n = n // 2
-    return p
+            p = R(1)
+            while 1:
+                if n & 1:
+                    p = rs_mul(p1, p, x, prec)
+                    n -= 1
+                    if not n:
+                        break
+                p1 = rs_square(p1, x, prec)
+                n = n // 2
+            res = p
+
+    res = rs_trunc(res, x, prec)
+    if shift:
+        res = mul_xin(res, index, shift)
+    return res
 
 def rs_subs(p, rules, x, prec):
     """
@@ -518,9 +572,14 @@ def _series_inversion1(p, x, prec):
         p1 = R(1)/c
     else:
         p1 = R(1)
+    oldprec = 1
     for precx in _giant_steps(prec):
-        t = 1 - rs_mul(p1, p, x, precx)
-        p1 = p1 + rs_mul(p1, t, x, precx)
+        if precx <= oldprec:
+            continue
+        # p1*p is already 1 modulo x**oldprec.
+        t = -_rs_mul_high(p1, p, x, oldprec, precx)
+        p1 += rs_mul(p1, t, x, precx)
+        oldprec = precx
     return p1
 
 def rs_series_inversion(p, x, prec):
@@ -563,16 +622,7 @@ def rs_series_inversion(p, x, prec):
 
 def _coefficient_t(p, t):
     r"""Coefficient of `x_i**j` in p, where ``t`` = (i, j)"""
-    i, j = t
-    R = p.ring
-    expv1 = [0]*R.ngens
-    expv1[i] = j
-    expv1 = tuple(expv1)
-    p1 = R(0)
-    for expv in p:
-        if expv[i] == j:
-            p1[monomial_div(expv, expv1)] = p[expv]
-    return p1
+    return p.coeff_wrt(*t)
 
 def rs_series_reversion(p, x, n, y):
     r"""
@@ -751,17 +801,7 @@ def rs_diff(p, x):
     >>> rs_diff(p, x)
     2*x*y**3 + 1
     """
-    R = p.ring
-    n = R.gens.index(x)
-    p1 = {}
-    mn = [0]*R.ngens
-    mn[n] = 1
-    mn = tuple(mn)
-    for expv in p:
-        if expv[n]:
-            e = monomial_ldiv(expv, mn)
-            p1[e] = R.domain_new(p[expv]*expv[n])
-    return R(p1)
+    return p.diff(x)
 
 def rs_integrate(p, x):
     """
@@ -910,10 +950,29 @@ def _nth_root1(p, n, x, prec):
         sign = 1
     else:
         sign = 0
+    if not sign and n == 2: # from https://cr.yp.to/bib/1994/karp.pdf
+        p = rs_trunc(p, x, prec)
+        index = R.gens.index(x)
+        prec2 = math.ceil(prec)+1 >> 1
+        g = _nth_root1(p, -2, x, prec2)
+        s = rs_mul(g, p, x, prec2)
+        e = p - rs_square(s, x, 2*prec2)
+        e = mul_xin(e, index, -prec2)
+        corr = rs_mul(g, e, x, prec2)/2
+        return rs_trunc(s + mul_xin(corr, index, prec2), x, prec)
+    oldprec = 1
     for precx in _giant_steps(prec):
-        tmp = rs_pow(p1, n + 1, x, precx)
-        tmp = rs_mul(tmp, p, x, precx)
-        p1 += p1/n - tmp/n
+        if precx <= oldprec:
+            continue
+        if n % 2:
+            tmp = rs_pow(p1, n + 1, x, precx)
+            tmp = rs_mul(tmp, p, x, precx)
+            p1 += p1/n - tmp/n
+        else: # rs_pow uses multiplication by squaring, so this trades a mul for a half-mul
+            tmp = rs_pow(p1, n, x, precx)
+            tmp = -_rs_mul_high(tmp, p, x, oldprec, precx)
+            p1 += rs_mul(p1, tmp, x, precx)/n
+        oldprec = precx
     if sign:
         return p1
     else:
@@ -965,8 +1024,15 @@ def rs_nth_root(p, n, x, prec):
     R = p.ring
     index = R.gens.index(x)
     m = min(p, key=lambda k: k[index])[index]
-    p = mul_xin(p, index, -m)
-    prec -= m
+    if m:
+        shift = QQ(m) / n
+        p = mul_xin(p, index, -m)
+        prec = prec - shift
+    else:
+        shift = 0
+
+    if prec <= 0:
+        return R.zero
 
     if _has_constant_term(p - 1, x):
         zm = R.zero_monom
@@ -987,9 +1053,8 @@ def rs_nth_root(p, n, x, prec):
         res = rs_nth_root(p/c, n, x, prec)*const
     else:
         res = _nth_root1(p, n, x, prec)
-    if m:
-        m = QQ(m) / n
-        res = mul_xin(res, index, m)
+    if shift:
+        res = mul_xin(res, index, shift)
     return res
 
 def rs_log(p, x, prec):
@@ -1066,17 +1131,19 @@ def rs_LambertW(p, x, prec):
     if _has_constant_term(p, x):
         raise NotImplementedError("Polynomial must not have constant term in "
                                   "the series variables")
-    if x in R.gens:
-        for precx in _giant_steps(prec):
-            e = rs_exp(p1, x, precx)
-            p2 = rs_mul(e, p1, x, precx) - p
-            p3 = rs_mul(e, p1 + 1, x, precx)
-            p3 = rs_series_inversion(p3, x, precx)
-            tmp = rs_mul(p2, p3, x, precx)
-            p1 -= tmp
-        return p1
-    else:
+    if x not in R.gens:
         raise NotImplementedError
+    ix = R.gens.index(x)
+    for precx in _giant_steps(prec):
+        e = rs_exp(p1, x, precx)
+        p2 = rs_mul(e, p1, x, precx)
+        residual = rs_trunc(p2 - p, x, precx)
+        if not residual:
+            continue
+        v = min(m[ix] for m in residual)
+        p3 = rs_series_inversion(p2 + e, x, precx - v)
+        p1 -= rs_mul(residual, p3, x, precx)
+    return p1
 
 def _exp1(p, x, prec):
     r"""Helper function for `rs\_exp`. """
@@ -1501,7 +1568,7 @@ def rs_cos_sin(p, x, prec):
         return rs_puiseux(rs_cos_sin, p, x, prec)
     R = p.ring
     if not p:
-        return R(0), R(0)
+        return R(1), R(0)
     c = _get_constant_term(p, x)
     if c:
         try:
@@ -1529,26 +1596,20 @@ def rs_cos_sin(p, x, prec):
     cn, sn = 1, 1
     for k in range(2, prec+2, 2):
         coeffs.extend([(one/cn, 0), (0, one/sn)])
-        cn, sn = -cn*k*(k - 1), -sn*k*(k + 1)
+        cn, sn = -k*(k - 1)*cn, -k*(k + 1)*sn
 
     c, s = zip(*coeffs)
     return (rs_series_from_list(p, c, x, prec), rs_series_from_list(p, s, x, prec))
 
-def _atanh(p, x, prec):
-    """
-    Expansion using formula
+def _atanh(p, x, prec, denom):
+    """Compute atanh(p) using the precomputed denominator 1 - p**2.
 
-    Faster for very small and univariate series
+    Expand the derivative, dp/(1 - p**2), as a series and integrate
+    to obtain atanh(p), up to an additive constant.
     """
-    R = p.ring
-    one = R(1)
-    c = [one]
-    p2 = rs_square(p, x, prec)
-    for k in range(1, prec):
-        c.append(one/(2*k + 1))
-    s = rs_series_from_list(p2, c, x, prec)
-    s = rs_mul(s, p, x, prec)
-    return s
+    dp = rs_diff(p, x)
+    inv = rs_series_inversion(denom, x, prec - 1)
+    return rs_integrate(rs_mul(dp, inv, x, prec - 1), x)
 
 def rs_atanh(p, x, prec):
     """
@@ -1583,15 +1644,8 @@ def rs_atanh(p, x, prec):
         except ValueError:
             raise DomainError("The given series cannot be expanded in "
                 "this domain.")
-
-    # Instead of using a closed form formula, we differentiate atanh(p) to get
-    # `1/(1-p**2) * dp`, whose series expansion is much easier to calculate.
-    # Finally we integrate to get back atanh
-    dp = rs_diff(p, x)
-    p1 = - rs_square(p, x, prec) + 1
-    p1 = rs_series_inversion(p1, x, prec - 1)
-    p1 = rs_mul(dp, p1, x, prec - 1)
-    return rs_integrate(p1, x) + const
+    denom = 1 - rs_square(p, x, prec)
+    return _atanh(p, x, prec, denom) + const
 
 def rs_asinh(p, x, prec):
     """
@@ -1707,8 +1761,6 @@ def rs_cosh(p, x, prec):
     if rs_is_puiseux(p, x):
         return rs_puiseux(rs_cosh, p, x, prec)
     R = p.ring
-    if not p:
-        return R(1)
     c = _get_constant_term(p, x)
     if c:
         try:
@@ -1757,7 +1809,7 @@ def rs_cosh_sinh(p, x, prec):
         return rs_puiseux(rs_cosh_sinh, p, x, prec)
     R = p.ring
     if not p:
-        return R(0), R(0)
+        return R(1), R(0)
     c = _get_constant_term(p, x)
     if c:
         try:
@@ -1795,9 +1847,9 @@ def _tanh(p, x, prec):
     R = p.ring
     p1 = R(0)
     for precx in _giant_steps(prec):
-        tmp = p - rs_atanh(p1, x, precx)
-        tmp = rs_mul(tmp, 1 - rs_square(p1, x, prec), x, precx)
-        p1 += tmp
+        denom = 1 - rs_square(p1, x, precx)
+        tmp = p - _atanh(p1, x, precx, denom)
+        p1 += rs_mul(tmp, denom, x, precx)
     return p1
 
 def rs_tanh(p, x, prec):
@@ -2089,7 +2141,7 @@ def rs_series(expr, a, prec):
     -a*sin(c)*tan(b) + a*cos(c)*tan(b)**2 + a*cos(c) + cos(c)*tan(b)
     >>> series = rs_series(exp(a**QQ(1,3) + a**QQ(2, 5)), a, 1)
     >>> series.as_expr()
-    a**(11/15) + a**(4/5)/2 + a**(2/5) + a**(2/3)/2 + a**(1/3) + 1
+    a**(1/3) + a**(2/5) + a**(2/3)/2 + a**(11/15) + a**(4/5)/2 + 1
 
     """
     R, series = sring(expr, domain=QQ, expand=False, series=True)

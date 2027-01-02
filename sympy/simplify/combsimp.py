@@ -70,6 +70,9 @@ def _gamma_as_comb(expr):
     def f(rv):
         if not rv.is_Mul:
             return rv
+        c, nc = rv.args_cnc()
+        if nc:
+            return Mul(f(Mul(*c)), *nc)
         rvd = rv.as_powers_dict()
         nd_fact_args = [[], []] # numerator, denominator
 

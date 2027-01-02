@@ -11,14 +11,15 @@ from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (acos, asin, atan, cos, sin, tan)
 from sympy.functions.special.bessel import (besselj, besselk, bessely, jn)
-from sympy.functions.special.error_functions import erf
+from sympy.functions.special.error_functions import erf, Ci
 from sympy.integrals.integrals import Integral
 from sympy.logic.boolalg import And
 from sympy.matrices import Matrix
 from sympy.simplify.ratsimp import ratsimp
 from sympy.simplify.simplify import simplify
 from sympy.integrals.heurisch import components, heurisch, heurisch_wrapper
-from sympy.testing.pytest import XFAIL, slow
+from sympy.integrals import heurisch as hmod
+from sympy.testing.pytest import slow
 from sympy.integrals.integrals import integrate
 from sympy import S
 
@@ -118,7 +119,6 @@ def test_heurisch_trigonometric():
     assert heurisch(sin(x)*sin(y), x) == -cos(x)*sin(y)
     assert heurisch(sin(x)*sin(y), y) == -cos(y)*sin(x)
 
-    # gives sin(x) in answer when run via setup.py and cos(x) when run via py.test
     assert heurisch(sin(x)*cos(x), x) in [sin(x)**2 / 2, -cos(x)**2 / 2]
     assert heurisch(cos(x)/sin(x), x) == log(sin(x))
 
@@ -217,17 +217,14 @@ def test_heurisch_hacking():
 def test_heurisch_function():
     assert heurisch(f(x), x) is None
 
-@XFAIL
 def test_heurisch_function_derivative():
-    # TODO: it looks like this used to work just by coincindence and
-    # thanks to sloppy implementation. Investigate why this used to
-    # work at all and if support for this can be restored.
-
     df = diff(f(x), x)
 
     assert heurisch(f(x)*df, x) == f(x)**2/2
     assert heurisch(f(x)**2*df, x) == f(x)**3/3
     assert heurisch(df/f(x), x) == log(f(x))
+    assert heurisch(x*df + f(x), x) == x*f(x)
+    assert heurisch(df**2, x) is None
 
 
 def test_heurisch_wrapper():
@@ -415,4 +412,48 @@ def test_heurisch_issue_26922():
         + sqrt(pi)*C*sqrt(b)*exp(b/(4*a))*erf(sqrt(a)*x + sqrt(b)/(2*sqrt(a)))/(4*a**(S(3)/2))
     )
 
-    assert i.doit(heurisch=False).expand() == res
+    assert i.doit().expand() == res
+
+
+def test_heurisch_issue_26504():
+    f = 2**(2 + 3*x)*3**(5 + 7*x)
+    ans = 972*2**(3*x)*3**(7*x)/(3*log(2) + 7*log(3))
+    assert heurisch(f, x) == ans
+    assert integrate(f, x) == ans
+
+
+def test_heurisch_function_products():
+    f = Function('f')(x)
+    g = Function('g')(x)
+
+    for F in (
+            f*sin(x),
+            f*g,
+            f/g,
+            f/(1 + g**2),
+            g*sin(f),
+            sqrt(1 + f**2),
+    ):
+        assert heurisch(F.diff(x), x) == F
+
+
+def test_nonrational_derivatives():
+    assert heurisch(Ci(x)*besselj(0, 2*sqrt(7*x)), x) is None
+
+
+def test_heurisch_issue_31902():
+    orig_solve = hmod.solve_lin_sys
+    seen_gens = []
+
+    def spy_solve(eqs, ring, _raw=True):
+        seen_gens.append(tuple(ring.symbols))
+        return orig_solve(eqs, ring, _raw=_raw)
+
+    hmod.solve_lin_sys = spy_solve
+    try:
+        res = hmod.heurisch(1/(x**2 - 2), x)
+    finally:
+        hmod.solve_lin_sys = orig_solve
+
+    assert res == sqrt(2)*log(x - sqrt(2))/4 - sqrt(2)*log(x + sqrt(2))/4
+    assert all(len(gens) == len(set(gens)) for gens in seen_gens)

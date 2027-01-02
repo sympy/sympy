@@ -14,7 +14,7 @@ from sympy.functions.elementary.complexes import (Abs, re, sign)
 from sympy.functions.elementary.exponential import (LambertW, exp, log)
 from sympy.functions.elementary.hyperbolic import (atanh, asinh, acosh, acoth, acsch, asech, tanh, sinh)
 from sympy.functions.elementary.integers import (ceiling, floor, frac)
-from sympy.functions.elementary.miscellaneous import (cbrt, real_root, sqrt)
+from sympy.functions.elementary.miscellaneous import (cbrt, real_root, sqrt, Min, Max)
 from sympy.functions.elementary.piecewise import Piecewise
 from sympy.functions.elementary.trigonometric import (acos, acot, acsc, asec, asin,
                                                       atan, cos, cot, csc, sec, sin, tan)
@@ -780,6 +780,21 @@ def test_issue_9205():
     assert Limit(-x**2 + y, x**2, a).free_symbols == {y, a}
 
 
+def test_issue_30913():
+    x, y, z, w = symbols('x y z w')
+    L1 = Limit(x + y, x, 0)
+    assert L1.bound_symbols == (x,)
+    assert L1.free_symbols == {y}
+
+    L2 = Limit(x + y, x, z)
+    assert L2.bound_symbols == (x,)
+    assert L2.free_symbols == {y, z}
+
+    L_w = Limit(w + y, w, 0)
+    assert L1.as_dummy() == Limit(Symbol('_0') + y, Symbol('_0'), 0, dir='+')
+    assert L1.dummy_eq(L_w) is True
+
+
 def test_issue_9471():
     assert limit(((27**(log(n,3)))/n**3),n,oo) == 1
     assert limit(((27**(log(n,3)+1))/n**3),n,oo) == 27
@@ -1487,3 +1502,11 @@ def test_issue_28975():
     assert limit(3**(1/(x-1)), x, 1, dir='+') == oo
     assert limit(3**(tan(x)), x, pi/2, dir='-') == oo
     assert limit(3**(tan(x)), x, pi/2, dir='+') == 0
+
+
+def test_issue_30568():
+    x = Symbol('x', real=True)
+    assert limit(Min(x, x**2), x, 0) == 0
+    assert limit(Max(x, sin(x)), x, 0) == 0
+    assert limit(Min(exp(x), exp(2*x)), x, oo) == oo
+    assert limit(Max(1/x, 1/x**2), x, oo) == 0

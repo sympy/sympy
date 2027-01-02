@@ -29,6 +29,11 @@ def test_Abs():
     assert refine(Abs(x**2)) != x**2
     assert refine(Abs(x**2), Q.real(x)) == x**2
 
+    assert refine(Abs(z)**2, Q.real(z)) == z**2
+    assert refine(Abs(z)**2, Q.imaginary(z)) == -z**2
+    assert refine(Abs(z)**4, Q.imaginary(z)) == z**4
+    assert refine(Abs(z)**6, Q.imaginary(z)) == -z**6
+
 
 def test_pow1():
     assert refine((-1)**x, Q.even(x)) == 1
@@ -354,3 +359,14 @@ def test_Heaviside():
     assert refine(Heaviside(x, 1), Q.zero(x)) == 1
     assert refine(Heaviside(x, 1), Q.positive(x)) == 1
     assert refine(Heaviside(x, 1), Q.negative(x)) == 0
+
+
+
+def test_refine_Pow_no_longer_Pow():
+
+    n = Symbol('n')
+    # Result becomes I (ImaginaryUnit)
+    assert refine((-1)**(2*n + S.Half), Q.integer(n)) == I
+
+    # Result becomes -I (Mul)
+    assert refine((-1)**(n/2 - S.Half), Q.zero(n)) == -I

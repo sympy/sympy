@@ -2,7 +2,7 @@ from __future__ import annotations
 from sympy.external.gmpy import GROUND_TYPES
 
 from sympy import Integer, Rational, S, sqrt, Matrix, symbols
-from sympy import FF, ZZ, QQ, QQ_I, EXRAW
+from sympy import FF, ZZ, QQ, QQ_I, EX, EXRAW
 
 from sympy.polys.matrices.domainmatrix import DomainMatrix, DomainScalar, DM
 from sympy.polys.matrices.exceptions import (
@@ -159,6 +159,10 @@ def test_DomainMatrix_from_dict_sympy():
     assert A.domain == QQ
 
     fds = DomainMatrix.from_dict_sympy
+    A = fds(2, 2, {0: {0: S.Zero, 1: S.One}, 1: {0: S.One}})
+    assert A.to_dod() == {0: {1: ZZ.one}, 1: {0: ZZ.one}}
+    assert A.rank() == 2
+    assert A.nullspace().shape == (0, 2)
     raises(DMBadInputError, lambda: fds(2, 2, {3: {0: Rational(1, 2)}}))
     raises(DMBadInputError, lambda: fds(2, 2, {0: {3: Rational(1, 2)}}))
 
@@ -389,6 +393,27 @@ def test_DomainMatrix_transpose():
     A = DomainMatrix([[ZZ(1), ZZ(2)], [ZZ(3), ZZ(4)]], (2, 2), ZZ)
     AT = DomainMatrix([[ZZ(1), ZZ(3)], [ZZ(2), ZZ(4)]], (2, 2), ZZ)
     assert A.transpose() == AT
+
+
+def test_DomainMatrix_conjugate():
+    A = DomainMatrix([[ZZ(1), ZZ(2)], [ZZ(3), ZZ(4)]], (2, 2), ZZ)
+    assert A.conjugate() == A
+
+    A = DomainMatrix([[QQ_I(2, 3)/4, QQ_I(-3, 1)]], (1, 2), QQ_I)
+    B = DomainMatrix([[QQ_I(2, -3)/4, QQ_I(-3, -1)]], (1, 2), QQ_I)
+    assert A.conjugate() == B
+    assert B.conjugate() == A
+
+
+def test_DomainMatrix_adjoint():
+    A = DomainMatrix([[ZZ(1), ZZ(2)], [ZZ(3), ZZ(4)]], (2, 2), ZZ)
+    AT = DomainMatrix([[ZZ(1), ZZ(3)], [ZZ(2), ZZ(4)]], (2, 2), ZZ)
+    assert A.adjoint() == AT
+
+    A = DomainMatrix([[QQ_I(2, 3)/4, QQ_I(-3, 1)]], (1, 2), QQ_I)
+    B = DomainMatrix([[QQ_I(2, -3)/4], [QQ_I(-3, -1)]], (2, 1), QQ_I)
+    assert A.adjoint() == B
+    assert B.adjoint() == A
 
 
 def test_DomainMatrix_is_zero_matrix():
@@ -638,6 +663,14 @@ def test_DomainMatrix_clear_denoms_rowwise():
     assert A == den_Z.to_field().inv() * Anum_Q
 
 
+    x = symbols('x')
+    K = QQ.frac_field(x)
+    A = DM([[1/x, 1], [0, 0]], K)
+    den, num = A.clear_denoms_rowwise()
+    assert den.domain == K.get_ring()
+    assert den.convert_to(K) * A == num
+
+
 def test_DomainMatrix_cancel_denom():
     A = DM([[2, 4], [6, 8]], ZZ)
     assert A.cancel_denom(ZZ(1)) == (DM([[2, 4], [6, 8]], ZZ), ZZ(1))
@@ -790,6 +823,9 @@ def test_DomainMatrix_solve():
 
     bz = DomainMatrix([[ZZ(1)], [ZZ(1)]], (2, 1), ZZ)
     raises(DMNotAField, lambda: A._solve(bz))
+
+    inconsistent = DM([[1], [1]], QQ)
+    raises(DMNonInvertibleMatrixError, lambda: A._solve(inconsistent))
 
 
 def test_DomainMatrix_inv():
@@ -1002,6 +1038,15 @@ def test_DomainMatrix_adj_det():
     adjA = DomainMatrix([[ZZ(4), ZZ(-2)], [ZZ(-3), ZZ(1)]], (2, 2), ZZ)
     assert A.adj_det() == (adjA, ZZ(-2))
 
+    x = symbols('x')
+    for K in (ZZ[x], QQ.frac_field(x), EX):
+        A = DM([[0, 1], [1, 0]], K)
+        b = DM([[1], [0]], K)
+        assert A.adj_det() == (-A, -K.one)
+        assert A.eval_poly(A.charpoly()).is_zero_matrix
+        assert A.inv_den(method='charpoly') == (-A, -K.one)
+        assert A.solve_den(b, method='charpoly') == (DM([[0], [-1]], K), -K.one)
+
 
 def test_DomainMatrix_lu():
     A = DomainMatrix([], (0, 0), QQ)
@@ -1069,6 +1114,11 @@ def test_DomainMatrix_lu_solve():
     b = DomainMatrix([[QQ(1)], [QQ(2)]], (2, 1), QQ)
     x = DomainMatrix([[QQ(0)], [QQ(1, 2)]], (2, 1), QQ)
     assert A.lu_solve(b) == x
+    assert A.lu_solve(b.to_sparse()) == x
+    assert A.to_sparse().lu_solve(b) == x.to_sparse()
+    zero = DomainMatrix.zeros((2, 1), QQ)
+    assert A.lu_solve(zero) == zero.to_dense()
+    raises(DMDomainError, lambda: A.lu_solve(b.convert_to(ZZ)))
 
     # Example with swaps
     A = DomainMatrix([[QQ(0), QQ(2)], [QQ(3), QQ(4)]], (2, 2), QQ)
@@ -1175,6 +1225,75 @@ def test_DomainMatrix_charpoly_factor_list():
     ]
 
 
+def test_DomainMatrix_ground_eigenvals():
+    A = DomainMatrix([], (0, 0), ZZ)
+    assert A.ground_eigenvals() == {}
+    assert A.to_sparse().ground_eigenvals() == {}
+
+    A = DomainMatrix.zeros((3, 3), QQ)
+    assert A.ground_eigenvals() == {QQ(0): 3}
+    assert A.to_sparse().ground_eigenvals() == {QQ(0): 3}
+
+    A = DM([[0, 1], [1, 0]], ZZ)
+    assert A.ground_eigenvals() == {ZZ(1): 1, ZZ(-1): 1}
+    assert A.to_sparse().ground_eigenvals() == {ZZ(1): 1, ZZ(-1): 1}
+
+    A = DM([[0, 1], [-1, 0]], QQ)
+    assert A.ground_eigenvals() == {}
+    assert A.to_sparse().ground_eigenvals() == {}
+
+    A = DM([[0, 1], [-1, 0]], QQ_I)
+    assert A.ground_eigenvals() == {QQ_I(0, 1): 1, QQ_I(0, -1): 1}
+
+    A = DM([[4, 1, 0, 0],
+            [-3, QQ(1, 2), 0, 0],
+            [0, 0, 2, QQ(3, 2)],
+            [0, 0, 0, 2]], QQ)
+    assert A.ground_eigenvals() == {QQ(2): 3, QQ(5, 2): 1}
+
+    A = DM([[1, 2]], QQ)
+    raises(DMNonSquareMatrixError, lambda: A.ground_eigenvals())
+
+
+def test_DomainMatrix_ground_eigenvects():
+    A = DomainMatrix([], (0, 0), ZZ)
+    assert A.ground_eigenvects() == []
+    assert A.to_sparse().ground_eigenvects() == []
+
+    A = DomainMatrix.zeros((3, 3), QQ)
+    assert A.ground_eigenvects() == [(QQ(0), 3, DomainMatrix.eye(3, QQ))]
+
+    A = DM([[0, 1], [1, 0]], ZZ)
+    assert A.ground_eigenvects() == [
+        (1, 1, DM([[1], [1]], ZZ)),
+        (-1, 1, DM([[-1], [1]], ZZ)),
+    ]
+    assert A.to_sparse().ground_eigenvects() == [
+        (1, 1, DM([[1], [1]], ZZ).to_sparse()),
+        (-1, 1, DM([[-1], [1]], ZZ).to_sparse()),
+    ]
+
+    A = DM([[0, 1], [-1, 0]], QQ)
+    assert A.ground_eigenvects() == []
+    assert A.to_sparse().ground_eigenvects() == []
+
+    A = DM([[4, 1, 0, 0],
+            [-3, QQ(1, 2), 0, 0],
+            [0, 0, 2, QQ(3, 2)],
+            [0, 0, 0, 2]], QQ)
+    assert A.ground_eigenvects() == [
+        (QQ(5, 2), 1, DM([[-QQ(2, 3)], [1], [0], [0]], QQ)),
+        (QQ(2), 3, DM([[-QQ(1, 2), 0], [1, 0], [0, 1], [0, 0]], QQ)),
+    ]
+    assert A.to_sparse().ground_eigenvects() == [
+        (QQ(5, 2), 1, DM([[-QQ(2, 3)], [1], [0], [0]], QQ).to_sparse()),
+        (QQ(2), 3, DM([[-QQ(1, 2), 0], [1, 0], [0, 1], [0, 0]], QQ).to_sparse()),
+    ]
+
+    A = DM([[1, 2]], QQ)
+    raises(DMNonSquareMatrixError, lambda: A.ground_eigenvects())
+
+
 def test_DomainMatrix_eye():
     A = DomainMatrix.eye(3, QQ)
     assert A.rep == SDM.eye((3, 3), QQ)
@@ -1247,6 +1366,12 @@ def test_DomainMatrix_applyfunc():
     A = DomainMatrix([[ZZ(1), ZZ(2)]], (1, 2), ZZ)
     B = DomainMatrix([[ZZ(2), ZZ(4)]], (1, 2), ZZ)
     assert A.applyfunc(lambda x: 2*x) == B
+    A = DM([[1, 2], [2, 1]], QQ).to_sparse()
+    B = A.applyfunc(lambda x: x - 1)
+    assert B.to_dod() == {0: {1: QQ.one}, 1: {0: QQ.one}}
+    assert B.rref() == (DomainMatrix.eye(2, QQ), (0, 1))
+    A = DomainMatrix({0: {0: QQ.zero, 1: QQ.one}, 1: {}}, (2, 2), QQ)
+    assert A.to_dod() == {0: {1: QQ.one}}
 
 
 def test_DomainMatrix_scalarmul():

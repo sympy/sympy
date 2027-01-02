@@ -20,7 +20,7 @@ from sympy.polys.densebasic import (
     dup_strip,
     dup_LC, dmp_ground_LC,
     dmp_zero_p,
-    dmp_ground,
+    dmp_ground, dmp_ground_p,
     dup_degree, dmp_degree, dmp_degree_in, dmp_degree_list,
     dmp_raise, dmp_inject,
     dup_convert)
@@ -93,8 +93,18 @@ def dmp_sqf_p(f, u, K):
     True
 
     """
-    if dmp_zero_p(f, u):
+    if dmp_ground_p(f, None, u):
         return True
+
+    if K.is_FiniteField and K.is_Field:
+        gcd = f
+        for i in range(u + 1):
+            fp = dmp_diff_in(f, 1, i, u, K)
+            if not dmp_zero_p(fp, u):
+                gcd = dmp_gcd(gcd, fp, u, K)
+                if dmp_ground_p(gcd, None, u):
+                    return True
+        return False
 
     for i in range(u+1):
 
@@ -304,8 +314,8 @@ def dmp_sqf_norm(
         High-level interface for using this function.
     """
     if not u:
-        s, g, r = dup_sqf_norm(_dup(f), K)
-        return [s], _dmp(g), _dmp(r)
+        s0, g0, r0 = dup_sqf_norm(_dup(f), K)
+        return [s0], _dmp(g0), _dmp(r0)
 
     if not K.is_Algebraic:
         raise DomainError("ground domain must be algebraic")
@@ -495,6 +505,8 @@ def dmp_sqf_part(f, u, K):
 
 def dup_gf_sqf_list(f, K, all=False):
     """Compute square-free decomposition of ``f`` in ``GF(p)[x]``. """
+    if not f:
+        return K.zero, []
     f_orig = f
 
     f = dup_convert(f, K, K.dom)
