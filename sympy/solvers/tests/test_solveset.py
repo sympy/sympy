@@ -2628,7 +2628,7 @@ def test_substitution_incorrect():
     # should have no free symbols
     assert substitution([-k*y + 6*x - 4*y, -81*k + 49*y**2 - 270,
                          -3*k*z + k + z**3, k**2 - 2*k + 4],
-                        [x, y, z, k]).free_symbols == {z}
+                        [x, y, z, k]).free_symbols == set()
 
 
 def test_substitution_redundant():
