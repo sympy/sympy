@@ -68,6 +68,8 @@ class Literal:
     __repr__ = __str__
 
     def __eq__(self, other):
+        if not isinstance(other, Literal):
+            return NotImplemented
         return self.arg == other.arg and self.is_Not == other.is_Not
 
     def __hash__(self):
@@ -98,6 +100,8 @@ class OR:
         return hash((type(self).__name__,) + tuple(self.args))
 
     def __eq__(self, other):
+        if not isinstance(other, OR):
+            return NotImplemented
         return self.args == other.args
 
     def __str__(self):
@@ -130,6 +134,8 @@ class AND:
         return hash((type(self).__name__,) + tuple(self.args))
 
     def __eq__(self, other):
+        if not isinstance(other, AND):
+            return NotImplemented
         return self.args == other.args
 
     def __str__(self):
