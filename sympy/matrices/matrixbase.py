@@ -5246,7 +5246,7 @@ class MatrixBase(Printable):
             out = self.applyfunc(lambda i: i / norm)
         return out
 
-    def norm(self, ord: int | str | None = None) -> Expr:
+    def norm(self, ord: int | str | Expr | None = None) -> Expr:
         """Return the Norm of a Matrix or Vector.
 
         In the simplest case this is the geometric size of the vector
