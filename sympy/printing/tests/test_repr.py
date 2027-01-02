@@ -1,11 +1,13 @@
 from __future__ import annotations
+from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from sympy import Add, Mul
 from sympy.external.gmpy import GROUND_TYPES
 from sympy.testing.pytest import raises, warns_deprecated_sympy
 from sympy.assumptions.ask import Q
-from sympy.core.function import (Function, WildFunction)
+from sympy.core.function import AppliedUndef, Function, WildFunction
 from sympy.core.numbers import (AlgebraicNumber, Float, Integer, Rational)
 from sympy.core.singleton import S
 from sympy.core.symbol import (Dummy, Symbol, Wild, symbols)
@@ -22,6 +24,7 @@ from sympy.combinatorics import Cycle, Permutation
 from sympy.core.symbol import Str
 from sympy.geometry import Point, Ellipse
 from sympy.printing import srepr
+from sympy.utilities.lambdify import implemented_function
 from sympy.polys import ring, field, ZZ, QQ, lex, grlex, Poly
 from sympy.polys.polyclasses import DMP
 from sympy.polys.agca.extensions import FiniteExtension
@@ -81,6 +84,77 @@ def test_Function():
 
     sT(sin(x), "sin(Symbol('x'))")
     sT(sin, "sin")
+    assert srepr(AppliedUndef) == "Function('AppliedUndef')"
+    assert eval(srepr(AppliedUndef(x)), ENV) == Function('AppliedUndef')(x)
+
+
+def test_Function_assumptions():
+    for f in (Function('x', negative=0, integer=1),
+              Function(Symbol('v'), integer=True),
+              Function(Symbol('f', integer=True), odd=True),
+              Function('g', commutative=False)):
+        assert eval(srepr(f), ENV) == f
+        assert eval(srepr(f(x)), ENV) == f(x)
+
+
+def test_Function_keywords():
+    sT(Function('f', tag=42, nargs=1), "Function('f', **{'nargs': 1, 'tag': 42})")
+    for f in (Function('f', nargs=1), Function('g', real=True, nargs=(1, 2)),
+              Function('f', tag=frozenset({x, y})), Function('g', tag=frozenset()),
+              Function("f'z", **{'custom-key': 'value'})):
+        assert eval(srepr(f), ENV) == f
+
+
+def test_Function_numeric_keywords():
+    for tag in (float('inf'), float('-inf'), float('nan'),
+                complex(1, float('inf')), complex(float('nan'), 2),
+                (1, frozenset({float('inf')}))):
+        f = Function('f', tag=tag, nargs=1)
+        expected = Function('f', nargs=1)
+        assert eval(srepr(f), ENV) == expected
+        assert eval(srepr(f(x)), ENV) == expected(x)
+
+    for tag in (1.5, 1 + 2j):
+        f = Function('f', tag=tag)
+        assert eval(srepr(f), ENV) == f
+        assert eval(srepr(f(x)), ENV) == f(x)
+
+
+def test_implemented_function():
+    f = implemented_function('f', lambda t: t + 1)
+    assert srepr(f) == "Function('f')"
+    assert eval(srepr(f(x)), ENV) == Function('f')(x)
+    g = Function('g', real=True)
+    assert eval(srepr(implemented_function(g, lambda t: t + 1)), ENV) == g
+
+
+def test_Function_callbacks():
+    f = Function('f', fdiff=lambda self, i=1: 1)
+    assert srepr(f) == "Function('f')"
+    assert eval(srepr(f(x)), ENV) == Function('f')(x)
+
+    g = Function('g', real=True, nargs=1, tag=sin,
+                 eval=classmethod(lambda cls, t: None),
+                 fdiff=lambda self, i=1: 1)
+    expected = Function('g', real=True, nargs=1, tag=sin)
+    assert eval(srepr(g), ENV) == expected
+    assert eval(srepr(g(x)), ENV) == expected(x)
+
+
+def test_Function_inferred_nargs():
+    for callback in (lambda cls, t: None,
+                     lambda cls, t, u=None: None,
+                     lambda cls, t, *args: None):
+        f = Function('f', eval=classmethod(callback))
+        assert eval(srepr(f), ENV).nargs == f.nargs
+        assert eval(srepr(f(x)), ENV).func.nargs == f.nargs
+
+
+def test_Function_nested_callbacks():
+    f = Function('f', nargs=1, hooks=(lambda t: t,), tag=(sin, 'a'))
+    expected = Function('f', nargs=1, tag=(sin, 'a'))
+    assert eval(srepr(f), ENV) == expected
+    assert eval(srepr(f(x)), ENV) == expected(x)
 
 
 def test_Heaviside():
@@ -386,6 +460,26 @@ def test_set():
     assert srepr(s) == "set()"
     s = {x, y}
     assert srepr(s) in ("{Symbol('x'), Symbol('y')}", "{Symbol('y'), Symbol('x')}")
+
+
+def test_frozenset_tuple_members():
+    sT(frozenset({(x, date(2024, 10, 10))}),
+       "frozenset({(Symbol('x'), datetime.date(2024, 10, 10))})",
+       import_stmt="import datetime")
+    f = Function('f', tag=frozenset({(), (x,), (1, frozenset({(x, y)}))}))
+    assert eval(srepr(f), ENV) == f
+    assert eval(srepr(f(x)), ENV) == f(x)
+
+
+def test_Decimal():
+    sT(Decimal('0.1'), "Decimal('0.1')", import_stmt="from decimal import Decimal")
+    sT(frozenset({Decimal('0.10'), x}),
+       "frozenset({Decimal('0.10'), Symbol('x')})",
+       import_stmt="from decimal import Decimal")
+    sT(frozenset({date(2024, 10, 10), x}),
+       "frozenset({Symbol('x'), datetime.date(2024, 10, 10)})",
+       import_stmt="import datetime")
+
 
 def test_Predicate():
     sT(Q.even, "Q.even")

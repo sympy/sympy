@@ -328,7 +328,7 @@ class Application(Basic, metaclass=FunctionClass):
 
     @cacheit
     def __new__(cls, *args, **options):
-        from sympy.sets.fancysets import Naturals0
+        from sympy.sets.fancysets import Range, Naturals, Naturals0
         from sympy.sets.sets import FiniteSet
 
         args = list(map(sympify, args))
@@ -350,7 +350,9 @@ class Application(Basic, metaclass=FunctionClass):
         # make nargs uniform here
         sentinel = object()
         objnargs = getattr(obj, "nargs", sentinel)
-        if objnargs is not sentinel:
+        if isinstance(objnargs, (Range, Naturals)) and objnargs.is_finite_set is False:
+            nargs = objnargs
+        elif objnargs is not sentinel:
             # things passing through here:
             #  - functions subclassed from Function (e.g. myfunc(1).nargs)
             #  - functions like cos(1).nargs
@@ -368,7 +370,6 @@ class Application(Basic, metaclass=FunctionClass):
             #  - AppliedUndef with no nargs like Function('f')(1).nargs
             nargs = obj._nargs  # note the underscore here
         # convert to a Set
-        from sympy.sets.fancysets import Range, Naturals
         if isinstance(nargs, (Range, Naturals)):
             obj.nargs = nargs
         else:

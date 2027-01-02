@@ -6,14 +6,29 @@ relation eval(srepr(expr))=expr holds in an appropriate environment.
 """
 
 from __future__ import annotations
+from cmath import isfinite
 from typing import Any
 
-from sympy.core.function import AppliedUndef
+from sympy.core.basic import Basic
+from sympy.core.function import AppliedUndef, FunctionClass
 from sympy.core.mul import Mul
 from sympy.core.add import Add
 from sympy.external.mpmath import repr_dps, to_str as mlib_to_str
 
 from .printer import Printer, print_function
+
+
+def _printable_function_arg(value):
+    # A callback buried in a tuple makes the entire keyword unprintable.
+    if isinstance(value, (tuple, list, set, frozenset)):
+        return all(_printable_function_arg(item) for item in value)
+    if isinstance(value, dict):
+        return all(_printable_function_arg(item)
+                   for pair in value.items() for item in pair)
+    if isinstance(value, (float, complex)):
+        return isfinite(value)
+    return value is None or isinstance(value, (
+        Basic, FunctionClass, str, bytes, int, range))
 
 
 class ReprPrinter(Printer[str]):
@@ -111,7 +126,20 @@ class ReprPrinter(Printer[str]):
 
     def _print_FunctionClass(self, expr):
         if issubclass(expr, AppliedUndef):
-            return 'Function(%r)' % (expr.__name__)
+            name = repr(expr.__name__)
+            metadata = getattr(expr, '_kwargs', {})
+            kwargs = {key: value for key, value in sorted(metadata.items())
+                      if key != '_imp_' and _printable_function_arg(value)}
+            # The omitted eval callback may have supplied the signature.
+            if 'eval' in metadata and 'nargs' not in kwargs and expr._nargs is not None:
+                kwargs['nargs'] = expr._nargs
+            # A Symbol name merges extra assumptions without inferring more.
+            # Passing them to a string name would infer additional assumptions.
+            if 'commutative' in kwargs:
+                name = "Symbol(%s, commutative=%s)" % (name, kwargs.pop('commutative'))
+            if kwargs:
+                return "Function(%s, **%s)" % (name, self._print(kwargs))
+            return "Function(%s)" % name
         else:
             return expr.__name__
 
@@ -170,6 +198,20 @@ class ReprPrinter(Printer[str]):
             return "set()"
         return "{%s}" % self.reprify(expr, ", ")
 
+    def _print_frozenset(self, expr):
+        if not expr:
+            return "frozenset()"
+        def print_member(member):
+            if isinstance(member, (Basic, FunctionClass)):
+                return self.doprint(member)
+            if isinstance(member, frozenset):
+                return self._print_frozenset(member)
+            if type(member) is tuple:
+                items = ", ".join(map(print_member, member))
+                return "(%s,)" % items if len(member) == 1 else "(%s)" % items
+            return repr(member)
+        return "frozenset({%s})" % ", ".join(sorted(map(print_member, expr)))
+
     def _print_MatrixBase(self, expr):
         # special case for some empty matrices
         if (expr.rows == 0) ^ (expr.cols == 0):
@@ -208,6 +250,9 @@ class ReprPrinter(Printer[str]):
 
     def _print_Fraction(self, expr):
         return 'Fraction(%s, %s)' % (self._print(expr.numerator), self._print(expr.denominator))
+
+    def _print_Decimal(self, expr):
+        return repr(expr)
 
     def _print_Float(self, expr):
         r = mlib_to_str(expr._mpf_, repr_dps(expr._prec))
