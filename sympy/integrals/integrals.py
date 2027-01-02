@@ -1288,7 +1288,8 @@ class Integral(AddWithLimits):
             #        poly(x)
             # g(x) = -------
             #        poly(x)
-            if g.is_rational_function(x) and not (manual or meijerg or risch):
+            if (g.is_commutative and g.is_rational_function(x) and
+                    not (manual or meijerg or risch)):
                 parts.append(coeff * ratint(g, x))
                 continue
 

@@ -707,6 +707,10 @@ def test_DifferentialExtension_misc():
         (Poly(0, x), Poly(1, x), [Poly(1, x)], [x], [], [], [None], [None])
     assert DifferentialExtension(tan(atan(x).rewrite(log)), x)._important_attrs == \
         (Poly(x, x), Poly(1, x), [Poly(1, x)], [x], [], [], [None], [None])
+    A, B = symbols('A B', commutative=False)
+    raises(NotImplementedError, lambda: DifferentialExtension(A + B*x, x))
+    raises(NotImplementedError, lambda: DifferentialExtension(A*exp(x), x))
+    raises(NotImplementedError, lambda: DifferentialExtension(A, A))
 
 
 def test_DifferentialExtension_Rothstein():

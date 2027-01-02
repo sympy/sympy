@@ -2464,6 +2464,46 @@ def test_reverse_limits():
     assert L.reverse_limits(x) == Integral(-x*y, (x, b, a), y)
 
 
+def test_issue_27891():
+    t = symbols('t')
+    f0, f1 = symbols('f0 f1', commutative=False)
+
+    class f(Function):
+        @classmethod
+        def eval(cls, x):
+            return f0 + f1*x
+
+    assert integrate(f(t), (t, 0, 1)) == f0 + f1/2
+    assert integrate(f(t), t) == t*f0 + t**2*f1/2
+    assert integrate(f0*t, t) == t**2*f0/2
+    assert integrate(f0*t, (t, 0, 1)) == f0/2
+    assert integrate(f0 + f1*t, (t, 0, 1)) == f0 + f1/2
+    assert integrate(f0*t + f1*t**2, t) == t**2*f0/2 + t**3*f1/3
+    assert integrate(f0/t, t) == f0*log(t)
+    assert integrate(f0/t, (t, 1, 2)) == f0*log(2)
+    assert integrate(f0/(t**2 + 1), (t, 0, 1)) == pi*f0/4
+    assert integrate((f0 + f1*t)/(t + 1), t) == (
+        f0*log(t + 1) + f1*(t - log(t + 1)))
+    assert integrate((f0 + f1*t)*exp(t), t).expand() == (
+        f0*exp(t) + f1*t*exp(t) - f1*exp(t)).expand()
+    assert integrate((f0 + f1*t)*sin(t), (t, 0, 1)).expand() == (
+        f0*(1 - cos(1)) + f1*(sin(1) - cos(1))).expand()
+    assert integrate(f0*t*f1, t) == t**2*f0*f1/2
+    assert integrate(f0*t, t, risch=True) == Integral(t*f0, t)
+    assert integrate((f0 + f1*t)**2, t) == (
+        t**3*f1**2/3 + t**2*f0*f1/2 + t**2*f1*f0/2 + t*f0**2)
+    assert integrate((f0*t + f1)**(-1), t) == Integral((t*f0 + f1)**(-1), t)
+    # Verify non-commutative order preservation
+    expr = (f0 + f1*t)*exp(t)
+    antideriv = integrate(expr, t)
+    assert (antideriv.diff(t) - expr).expand() == 0
+    assert integrate((f0 + f1*t)*exp(t), (t, 0, 1)).expand() == E*f0 - f0 + f1
+    sq = (f0 + f1*t)**2
+    sq_int = integrate(sq, t)
+    assert (sq_int.diff(t) - sq).expand() == 0
+    assert integrate(sq, (t, 0, 1)) == f0**2 + f0*f1/2 + f1*f0/2 + f1**2/3
+
+
 def test_piecewise_condition_with_Ne_not_restricted_to_reals():
     # issue 31017: Ne(log(y), 0) was narrowed to (y > 0) & Ne(y, 1), so the
     # value for y = 1 was used for every y <= 0

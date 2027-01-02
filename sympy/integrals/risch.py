@@ -225,6 +225,9 @@ class DifferentialExtension:
         # (e.g., we pull out a constant from an exponential)
         self.f = f
         self.x = x
+        if not self.f.is_commutative or not self.x.is_commutative:
+            raise NotImplementedError(
+                "Non-commutative expressions are not supported.")
         # setting the default value 'dummy'
         self.dummy = dummy
         self.reset()

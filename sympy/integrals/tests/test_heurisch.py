@@ -457,3 +457,12 @@ def test_heurisch_issue_31902():
 
     assert res == sqrt(2)*log(x - sqrt(2))/4 - sqrt(2)*log(x + sqrt(2))/4
     assert all(len(gens) == len(set(gens)) for gens in seen_gens)
+
+
+def test_heurisch_noncommutative():
+    A, B = symbols('A B', commutative=False)
+    g = Function('g')
+    assert heurisch(A*x, x) == x**2*A/2
+    assert heurisch((A + B*x)*g(x), x) is None
+    assert integrate((A + B*x)*g(x), x) == Integral((x*B + A)*g(x), x)
+    assert integrate((A + B*x)*g(x), x, heurisch=True) == Integral((x*B + A)*g(x), x)
