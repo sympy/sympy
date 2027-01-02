@@ -3,6 +3,7 @@ from sympy.core.function import Derivative, Function
 from sympy.core.symbol import symbols
 from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions.matexpr import MatrixSymbol
+from sympy.matrices.expressions.special import ZeroMatrix
 from sympy.matrices.expressions.trace import Trace
 from sympy.tensor.array import Array
 from sympy.tensor.array.ndim_array import NDimArray
@@ -98,3 +99,17 @@ def test_derivative_routing_to_array_derivative():
     assert Derivative(Trace(X*X), X, 2).doit() == Trace(X*X).diff(X).diff(X)
     assert Derivative(v.T*A*v, v, 2).doit() == (v.T*A*v).diff(v).diff(v)
     assert Derivative(v.T*A*v, v, 2).doit() == A + A.T
+
+
+def test_independent_vector_derivatives():
+    m, n = symbols("m n", integer=True, positive=True)
+    x = MatrixSymbol("x", n, 1)
+    y = MatrixSymbol("y", m, 1)
+    A = MatrixSymbol("A", m, n)
+
+    for v in (x, MatrixSymbol("row", 1, n)):
+        assert y.diff(v) == ZeroMatrix(n, m)
+        assert y.T.diff(v) == ZeroMatrix(n, m)
+    assert (A*x + y).diff(x) == A.T
+    assert (y.T*y).diff(x) == ZeroMatrix(n, 1)
+    assert Derivative(y, x).doit() == y.diff(x)
