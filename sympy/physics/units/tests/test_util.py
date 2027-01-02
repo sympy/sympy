@@ -177,6 +177,13 @@ def test_quantity_simplify_across_dimensions():
     assert quantity_simplify(5*kilometer/hour, across_dimensions=True, unit_system="SI") == 25*meter/(18*second)
     assert quantity_simplify(5*kilogram*meter/second**2, across_dimensions=True, unit_system="SI") == 5*newton
 
+def test_convert_to_symbolic_exponent():
+    x = symbols('x')
+    for exp in (2*x, x + 1, -x):
+        assert convert_to(meter**exp, centimeter) == (100*centimeter)**exp
+    raises(TypeError, lambda: convert_to(meter**(2*meter), centimeter))
+
+
 def test_check_dimensions():
     x = symbols('x')
     assert check_dimensions(inch + x) == inch + x

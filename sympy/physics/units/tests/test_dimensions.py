@@ -12,7 +12,7 @@ from sympy.physics.units.dimensions import Dimension
 from sympy.physics.units.definitions.dimension_definitions import (
     length, time, mass, force, pressure, angle
 )
-from sympy.physics.units import foot
+from sympy.physics.units import foot, meter
 from sympy.testing.pytest import raises
 
 
@@ -114,6 +114,13 @@ def test_Dimension_mul_div_exp():
     assert dimsys_SI.get_dimensional_dependencies(length**(length/length)) == {length: Dimension(1)}
 
     raises(TypeError, lambda: dimsys_SI.get_dimensional_dependencies(length**length))
+
+    x, y = Symbol('x'), Symbol('y')
+    for exp in (2*x, x + 1, -x, x*y, x**2, log(x)):
+        assert dimsys_SI.get_dimensional_dependencies(length**exp) == {length: exp}
+    for exp in (2*length, length + 1, x*time, Dimension('foo'),
+                2*Dimension('foo'), 2*Symbol('length'), 2*meter, x*meter):
+        raises(TypeError, lambda: dimsys_SI.get_dimensional_dependencies(length**exp))
 
     assert length != 1
     assert length / length != 1

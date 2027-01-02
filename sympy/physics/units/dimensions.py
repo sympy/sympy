@@ -379,6 +379,7 @@ class DimensionSystem(Basic, _QuantityMapper):
         return self.args[2]
 
     def _get_dimensional_dependencies_for_name(self, dimension):
+        from sympy.physics.units.quantities import Quantity
         if isinstance(dimension, str):
             dimension = Dimension(Symbol(dimension))
         elif not isinstance(dimension, Dimension):
@@ -410,9 +411,13 @@ class DimensionSystem(Basic, _QuantityMapper):
 
         if dimension.name.is_Pow:
             dim_base = get_for_name(dimension.name.base)
-            dim_exp = get_for_name(dimension.name.exp)
-            if dim_exp == {} or dimension.name.exp.is_Symbol:
-                return {k: v * dimension.name.exp for (k, v) in dim_base.items()}
+            exp = dimension.name.exp
+            symbolic = not exp.has(Dimension, Quantity) and all(
+                a.is_number or (a.is_Symbol and
+                Dimension(a) not in self.dimensional_dependencies)
+                for a in exp.atoms())
+            if exp.is_Symbol or symbolic or get_for_name(exp) == {}:
+                return {k: v * exp for (k, v) in dim_base.items()}
             else:
                 raise TypeError("The exponent for the power operator must be a Symbol or dimensionless.")
 
