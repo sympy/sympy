@@ -47,7 +47,7 @@ from sympy.core.numbers import Integer, Number, E, Rational
 from sympy.core.power import Pow
 from sympy.core.relational import Eq, Ne
 from sympy.core.singleton import S
-from sympy.core.sorting import ordered
+from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.symbol import Dummy, Symbol, Wild
 from sympy.core.exprtools import factor_terms
 from sympy.core.function import WildFunction, count_ops
@@ -1231,6 +1231,42 @@ def manual_subs(expr, *args):
 inverse_trig_functions = (atan, asin, acos, acot, acsc, asec)
 
 
+def _content(coeffs):
+    """Content of a list of expressions, keeping huge powers sparse.
+
+    gcd_list densifies its arguments, so a coefficient like a**100000000
+    would be converted to a degree-sized dense polynomial. Split each
+    coefficient into a numeric and a primitive part with as_content_primitive
+    instead. A numeric primitive part pins the symbolic content to one, and
+    primitive parts combine through the overlap of their power dictionaries:
+    a base with rational exponents contributes its smallest exponent, a base
+    with one identical non-rational exponent across every part contributes
+    that power, and any other base is left out.
+    """
+    nums = []
+    prims = []
+    for c in coeffs:
+        num, prim = c.as_content_primitive()
+        nums.append(num)
+        prims.append(prim)
+    if any(prim.is_Number for prim in prims):
+        common = S.One
+    else:
+        prims = [-prim if prim.could_extract_minus_sign() else prim
+                 for prim in prims]
+        powers = [prim.as_powers_dict() for prim in prims]
+        bases = set.intersection(*(set(pd) for pd in powers))
+        factors = []
+        for base in sorted(bases, key=default_sort_key):
+            exps = [pd[base] for pd in powers]
+            if all(e.is_Rational for e in exps):
+                factors.append(base**min(exps))
+            elif all(e == exps[0] for e in exps):
+                factors.append(base**exps[0])
+        common = Mul(*factors)
+    return gcd_list(nums) * common
+
+
 def find_substitutions(integrand, symbol, u_var):
     results = []
 
@@ -1264,7 +1300,36 @@ def find_substitutions(integrand, symbol, u_var):
             deg_after = max(degree(t, u_var) for t in substituted.as_numer_denom())
             if deg_after > deg_before:
                 return False
-        return substituted.as_independent(u_var, as_Add=False)
+        # cancel() expands denominators such as n*u*(u + 1) into n*u**2 + n*u,
+        # which hides a symbolic coefficient such as 1/n from as_independent.
+        # Extract only the u_var-independent polynomial content of the
+        # numerator and denominator, and only when that content still
+        # contains free symbols, so purely numeric factorizations such as
+        # the cot substitution keep their current form. The content is
+        # collected sparsely from the expanded terms, since a dense
+        # coefficient list grows with the degree. Coefficients that are not
+        # valid polynomial generators (Piecewise, noncommutative expressions)
+        # are skipped instead of failing inside gcd_list.
+        coeff, rest = substituted.as_independent(u_var, as_Add=False)
+        if rest.free_symbols - {u_var} and rest.is_rational_function(u_var):
+            num, den = rest.as_numer_denom()
+            num_coeffs = [term.as_independent(u_var)[0]
+                          for term in Add.make_args(num.expand())]
+            den_coeffs = [term.as_independent(u_var)[0]
+                          for term in Add.make_args(den.expand())]
+            if all(
+                c.is_commutative is not False
+                and all(a.is_commutative is not False for a in c.atoms())
+                and not c.has(Piecewise)
+                for c in num_coeffs + den_coeffs
+            ):
+                num_content = _content(num_coeffs)
+                den_content = _content(den_coeffs)
+                extra = (num_content / den_content).cancel()
+                if extra.free_symbols:
+                    coeff = (coeff * extra).cancel()
+                    rest = (num / num_content).cancel() / (den / den_content).cancel()
+        return coeff, rest
 
     def exp_subterms(term: Expr):
         linear_coeffs = []
