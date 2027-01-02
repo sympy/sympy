@@ -335,7 +335,7 @@ _known_functions_scipy_special = {
     'powm1': 'powm1',
     'factorial': 'factorial',
     'gamma': 'gamma',
-    'loggamma': 'gammaln',
+    'loggamma': 'loggamma',
     'digamma': 'psi',
     'polygamma': 'polygamma',
     'RisingFactorial': 'poch',

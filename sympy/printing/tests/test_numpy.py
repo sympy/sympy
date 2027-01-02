@@ -367,6 +367,7 @@ def test_scipy_known_funcs_consts():
 
     assert _scipy_known_functions['erf'] == 'scipy.special.erf'
     assert _scipy_known_functions['factorial'] == 'scipy.special.factorial'
+    assert _scipy_known_functions['loggamma'] == 'scipy.special.loggamma'
 
 def test_numpy_print_methods():
     prntr = NumPyPrinter()
