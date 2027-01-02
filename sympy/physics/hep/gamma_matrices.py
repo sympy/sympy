@@ -424,12 +424,16 @@ def kahane_simplify(expression):
     if isinstance(expression, Tensor):
         return expression
 
-    assert isinstance(expression, TensMul)
+    if not isinstance(expression, TensMul):
+        raise TypeError(
+            "kahane_simplify expects a tensor expression, got %s" % type(expression).__name__)
 
     gammas = expression.args
 
     for gamma in gammas:
-        assert gamma.component == GammaMatrix
+        if gamma.component != GammaMatrix:
+            raise ValueError(
+                "kahane_simplify expects a product of gamma matrices only, got %s" % gamma)
 
     free = expression.free
     # spinor_free = [_ for _ in expression.free_in_args if _[1] != 0]
