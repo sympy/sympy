@@ -293,10 +293,12 @@ class SingleDiscretePSpace(DiscretePSpace, SinglePSpace):
 
     @property
     def set(self):
+        """The set of values the random variable can take."""
         return self.distribution.set
 
     @property
     def domain(self):
+        """The domain of the probability space."""
         return SingleDiscreteDomain(self.symbol, self.set)
 
     def sample(self, size=(), library='scipy', seed=None):
@@ -308,6 +310,11 @@ class SingleDiscretePSpace(DiscretePSpace, SinglePSpace):
         return {self.value: self.distribution.sample(size, library=library, seed=seed)}
 
     def compute_expectation(self, expr, rvs=None, evaluate=True, **kwargs):
+        """
+        Compute the expectation of an expression involving the random
+        variable, delegating to the distribution where possible and
+        otherwise summing over the support.
+        """
         rvs = rvs or (self.value,)
         if self.value not in rvs:
             return expr
@@ -324,6 +331,12 @@ class SingleDiscretePSpace(DiscretePSpace, SinglePSpace):
                     **kwargs)
 
     def compute_cdf(self, expr, **kwargs):
+        """
+        Return the cumulative distribution function of the random variable as a ``Lambda``.
+
+        Raises ``NotImplementedError`` for expressions other than the
+        random variable itself.
+        """
         if expr == self.value:
             x = Dummy("x", real=True)
             return Lambda(x, self.distribution.cdf(x, **kwargs))
@@ -331,11 +344,23 @@ class SingleDiscretePSpace(DiscretePSpace, SinglePSpace):
             raise NotImplementedError()
 
     def compute_density(self, expr, **kwargs):
+        """
+        Return the distribution of the random variable.
+
+        Raises ``NotImplementedError`` for expressions other than the
+        random variable itself.
+        """
         if expr == self.value:
             return self.distribution
         raise NotImplementedError()
 
     def compute_characteristic_function(self, expr, **kwargs):
+        """
+        Return the characteristic function of the random variable as a ``Lambda``.
+
+        Raises ``NotImplementedError`` for expressions other than the
+        random variable itself.
+        """
         if expr == self.value:
             t = Dummy("t", real=True)
             return Lambda(t, self.distribution.characteristic_function(t, **kwargs))
@@ -343,6 +368,12 @@ class SingleDiscretePSpace(DiscretePSpace, SinglePSpace):
             raise NotImplementedError()
 
     def compute_moment_generating_function(self, expr, **kwargs):
+        """
+        Return the moment generating function of the random variable as a ``Lambda``.
+
+        Raises ``NotImplementedError`` for expressions other than the
+        random variable itself.
+        """
         if expr == self.value:
             t = Dummy("t", real=True)
             return Lambda(t, self.distribution.moment_generating_function(t, **kwargs))
@@ -350,6 +381,12 @@ class SingleDiscretePSpace(DiscretePSpace, SinglePSpace):
             raise NotImplementedError()
 
     def compute_quantile(self, expr, **kwargs):
+        """
+        Return the quantile function of the random variable as a ``Lambda``.
+
+        Raises ``NotImplementedError`` for expressions other than the
+        random variable itself.
+        """
         if expr == self.value:
             p = Dummy("p", real=True)
             return Lambda(p, self.distribution.quantile(p, **kwargs))
