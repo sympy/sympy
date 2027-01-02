@@ -310,6 +310,12 @@ def test_Range_set():
     assert Range(oo, 0, -2)[0:-4:-2] == empty
     assert Range(oo, 0, -2)[:0:2] == empty
     raises(ValueError, lambda: Range(oo, 0, -2)[:1:-1])
+    assert Range(0, oo)[:2] == Range(0, 2)
+    assert Range(0, oo)[1:5:2] == Range(1, 5, 2)
+    assert Range(0, oo)[1::2] == Range(1, oo, 2)
+    assert Range(0, oo)[5::-2] == Range(5, -1, -2)
+    assert Range(0, oo)[5:1:-2] == Range(5, 1, -2)
+    raises(ValueError, lambda: Range(0, oo)[:1:-1])
 
     # test empty Range
     assert Range(x, x, y) == empty
