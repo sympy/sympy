@@ -202,3 +202,14 @@ def test_imaginary():
         '         -1                         0                          1'
     ]
     assert list(textplot_str(S.ImaginaryUnit, -1, 1)) == lines
+
+
+def test_textplot_scientific_labels():
+    x = Symbol('x')
+    *rows, bottom = textplot_str(x, -1.5e-5, 1.5e-5, W=20, H=10)
+    labels = [row.split('|')[0].strip() for row in rows]
+    assert [label for label in labels if label] == [
+        '1.5e-05', '1.66667e-06', '-1.5e-05']
+    axis = rows[0].index('|')
+    assert all(row.index('|') == axis for row in rows)
+    assert bottom.index('-1.5e-05') == axis + 1

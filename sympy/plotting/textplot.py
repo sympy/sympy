@@ -92,7 +92,8 @@ def textplot_str(expr, a, b, W=55, H=21):
     y_bins = linspace(mi, ma, H)
 
     # Draw plot
-    margin = 7
+    labels = {h: "%g" % y_bins[h] for h in (0, H//2, H - 1)}
+    margin = max(7, max(map(len, labels.values())))
     for h in range(H - 1, -1, -1):
         s = [' '] * W
         for i in range(W):
@@ -109,10 +110,7 @@ def textplot_str(expr, a, b, W=55, H=21):
                 s[i] = '_'
 
         # Print y values
-        if h in (0, H//2, H - 1):
-            prefix = ("%g" % y_bins[h]).rjust(margin)[:margin]
-        else:
-            prefix = " "*margin
+        prefix = labels.get(h, "").rjust(margin)
         s = "".join(s)
         if h == H//2:
             s = s.replace(" ", "-")
