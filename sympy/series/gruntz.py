@@ -121,7 +121,7 @@ from functools import reduce
 
 from sympy.core import Basic, S, Mul, PoleError
 from sympy.core.cache import cacheit
-from sympy.core.function import AppliedUndef
+from sympy.core.function import AppliedUndef, Derivative, Subs
 from sympy.core.intfunc import ilcm
 from sympy.core.numbers import I, oo
 from sympy.core.symbol import Dummy, Wild
@@ -304,6 +304,9 @@ def mrv(e, x):
             return s, exp(expr)
     elif isinstance(e, AppliedUndef):
         raise ValueError("MRV set computation for UndefinedFunction is not allowed")
+    elif isinstance(e, Subs) and e.expr.has(AppliedUndef, Derivative):
+        raise ValueError(
+            "MRV set computation for UndefinedFunction is not allowed")
     elif e.is_Function:
         from sympy.functions.elementary.miscellaneous import Min, Max
         if isinstance(e, (Min, Max)):
@@ -319,8 +322,7 @@ def mrv(e, x):
         args = [ss.do_subs(x[1]) for x in l]
         return s, e.func(*args)
     elif e.is_Derivative:
-        raise NotImplementedError("MRV set computation for derivatives"
-                                  " not implemented yet.")
+        raise ValueError("MRV set computation for derivatives is not allowed")
     raise NotImplementedError(
         "Don't know how to calculate the mrv of '%s'" % e)
 
