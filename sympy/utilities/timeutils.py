@@ -29,7 +29,7 @@ def timed(
     time = min(timer.repeat(repeat, number)) / number
 
     if time > 0.0:
-        order = min(-int(math.floor(math.log10(time)) // 3), 3)
+        order = max(0, min(-int(math.floor(math.log10(time)) // 3), 3))
     else:
         order = 3
 
