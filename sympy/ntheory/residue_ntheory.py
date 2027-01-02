@@ -643,14 +643,22 @@ def _sqrt_mod_prime_power(a, p, k):
         # Trivial
         if k <= 3:
             return list(range(1, pk, 2))
-        r = 1
-        # r is one of the solutions to x**2 - a = 0 (mod 2**3).
-        # Hensel lift them to solutions of x**2 - a = 0 (mod 2**k)
-        # if r**2 - a = 0 mod 2**nx but not mod 2**(nx+1)
-        # then r + 2**(nx - 1) is a root mod 2**(nx+1)
-        for nx in range(3, k):
-            if ((r**2 - a) >> nx) % 2:
-                r += 1 << (nx - 1)
+        r = inv = 1
+        # r is a solution of x**2 - a = 0 (mod 2**n) and
+        # inv is the inverse of r modulo 2**(n - 2).
+        # Hensel lift r to a solution modulo 2**(n + q).
+        # Since q <= n - 2,
+        # (r + 2**(n - 1)*t)**2 = r**2 + 2**n*r*t (mod 2**(n + q))
+        # so t = ((a - r**2)//2**n)*inv (mod 2**q).
+        n = 3
+        while n < k:
+            q = min(n - 2, k - n)
+            mask = (1 << q) - 1
+            d = ((a - r*r) >> n) & mask
+            r += ((d*inv) & mask) << (n - 1)
+            n += q
+            if n < k:
+                inv = inv*(2 - r*inv) & ((1 << (n - 2)) - 1)
         # r is a solution of x**2 - a = 0 (mod 2**k), and
         # there exist other solutions -r, r+h, -(r+h), and these are all solutions.
         h = 1 << (k - 1)

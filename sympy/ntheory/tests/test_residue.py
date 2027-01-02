@@ -111,6 +111,9 @@ def test_residue():
             else:
                 assert not d[i]
 
+    assert sqrt_mod(25, 2**10, True) == [5, 507, 517, 1019]
+    assert sqrt_mod(25, 2**11, True) == [5, 1019, 1029, 2043]
+    assert sqrt_mod(345, 2**13, True) == [1573, 2523, 5669, 6619]
     assert sqrt_mod(9, 27, True) == [3, 6, 12, 15, 21, 24]
     assert sqrt_mod(9, 81, True) == [3, 24, 30, 51, 57, 78]
     assert sqrt_mod(9, 3**5, True) == [3, 78, 84, 159, 165, 240]
