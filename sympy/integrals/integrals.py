@@ -36,7 +36,13 @@ from sympy.utilities.misc import filldedent
 
 if TYPE_CHECKING:
     from sympy.core.containers import Tuple
-    SymbolLimits = Expr | tuple[Expr, Expr] | tuple[Expr, Expr, Expr]
+    SymbolLimits = (
+        Expr
+        | tuple[Expr]
+        | tuple[Expr, Expr | complex]
+        | tuple[Expr, Expr | complex, Expr | complex]
+        | list[Expr | complex]
+    )
 
 
 def _add_atan_floor_terms(antideriv, x):

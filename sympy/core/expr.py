@@ -3655,7 +3655,7 @@ class Expr(Basic, EvalfMixin):
         return real + S.ImaginaryUnit*imag
 
     @staticmethod
-    def _expand_hint(expr, hint, deep=True, **hints):
+    def _expand_hint(expr, hint, deep, hints):
         """
         Helper for ``expand()``.  Recursively calls ``expr._eval_expand_hint()``.
 
@@ -3667,7 +3667,7 @@ class Expr(Basic, EvalfMixin):
         if deep and expr.args and not expr.is_Atom:
             sargs = []
             for arg in expr.args:
-                arg, arghit = Expr._expand_hint(arg, hint, **hints)
+                arg, arghit = Expr._expand_hint(arg, hint, True, hints)
                 hit |= arghit
                 sargs.append(arg)
 
@@ -3746,19 +3746,19 @@ class Expr(Basic, EvalfMixin):
             use_hint = hints[hint]
             if use_hint:
                 hint = '_eval_expand_' + hint
-                expr, hit = Expr._expand_hint(expr, hint, deep=deep, **hints)
+                expr, hit = Expr._expand_hint(expr, hint, deep, hints)
 
         while True:
             was = expr
             if hints.get('multinomial', False):
                 expr, _ = Expr._expand_hint(
-                    expr, '_eval_expand_multinomial', deep=deep, **hints)
+                    expr, '_eval_expand_multinomial', deep, hints)
             if hints.get('mul', False):
                 expr, _ = Expr._expand_hint(
-                    expr, '_eval_expand_mul', deep=deep, **hints)
+                    expr, '_eval_expand_mul', deep, hints)
             if hints.get('log', False):
                 expr, _ = Expr._expand_hint(
-                    expr, '_eval_expand_log', deep=deep, **hints)
+                    expr, '_eval_expand_log', deep, hints)
             if expr == was:
                 break
 

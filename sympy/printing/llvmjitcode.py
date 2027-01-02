@@ -11,6 +11,7 @@ The main entry point for users is the llvm_callable function.
 This module requires llvmlite (https://github.com/numba/llvmlite).
 '''
 from __future__ import annotations
+from typing import Any, NoReturn
 
 import ctypes
 
@@ -34,7 +35,7 @@ if llvmlite:
 __doctest_requires__ = {('llvm_callable'): ['llvmlite']}
 
 
-class LLVMJitPrinter(Printer):
+class LLVMJitPrinter(Printer[Any]):
     """Convert SymPy expressions to LLVM IR using an llvmlite IR builder.
 
     This printer is used internally by :class:`LLVMJitCode` when compiling
@@ -131,7 +132,7 @@ class LLVMJitPrinter(Printer):
             self.ext_fn[name] = fn
         return self.builder.call(fn, [e0], name)
 
-    def emptyPrinter(self, expr):
+    def emptyPrinter(self, expr) -> NoReturn:
         raise TypeError("Unsupported type for LLVM JIT conversion: %s"
                         % type(expr))
 

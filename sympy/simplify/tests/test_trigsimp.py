@@ -560,6 +560,7 @@ def test_trigsimp_old():
     assert trigsimp(sin(x)/cos(x), old=True, method='groebner', hints=[tan]) == tan(x)
 
     assert trigsimp(1-sin(sin(x)**2+cos(x)**2)**2, old=True, deep=True) == cos(1)**2
+    assert trigsimp(log(2*sin(x)**2 + 2*cos(x)**2), method='old', deep=True) == log(2)
 
 
 def test_trigsimp_inverse():
