@@ -1,6 +1,6 @@
 from __future__ import annotations
 from sympy.core import expand
-from sympy.core.numbers import (Rational, oo, pi)
+from sympy.core.numbers import (Float, Rational, oo, pi)
 from sympy.core.relational import Eq
 from sympy.core.singleton import S
 from sympy.core.symbol import (Symbol, symbols)
@@ -657,3 +657,18 @@ def test_ellipse_intersection_consistency():
     e = Ellipse((0, 0), 2, 1)
     assert e.intersection(Ellipse((0, 0), 2., 1.)) == e
     assert {e.random_point(seed=i).y.is_negative for i in range(10)} == {True, False}
+
+
+def test_float_membership():
+    r = Float('0.333333333333333')
+    e = Ellipse((0, 0), r, 1)
+    p = Point(S.One/3, 0)
+    assert p not in e
+    assert e.intersection(p) == intersection(e, p) == []
+    p = Point(r, 0, evaluate=False)
+    assert p in e
+    assert e.intersection(p) == [p]
+
+    c = Circle((0, 0), 1)
+    assert Point(0.6, 0.8, evaluate=False) in c
+    assert Point(0.5999999999999999, 0.8, evaluate=False) not in c

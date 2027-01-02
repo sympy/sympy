@@ -17,7 +17,7 @@ from sympy.core.numbers import Rational, oo, Float
 from sympy.core.sorting import ordered
 from sympy.core.symbol import Dummy, uniquely_named_symbol, _symbol
 from sympy.external.mpmath import prec_to_dps
-from sympy.simplify.simplify import simplify, nsimplify
+from sympy.simplify.simplify import simplify
 from sympy.simplify.trigsimp import trigsimp
 from sympy.functions.elementary.complexes import Abs
 from sympy.functions.elementary.miscellaneous import sqrt, Max
@@ -27,7 +27,7 @@ from .entity import GeometryEntity, GeometrySet
 from .exceptions import GeometryError
 from .line import Line, Segment, Ray2D, Segment2D, Line2D, LinearEntity3D
 from .point import Point, Point2D, Point3D
-from .util import idiff, find
+from .util import idiff, find, _roundtrip_rational
 from sympy.polys import DomainError, Poly, PolynomialError
 from sympy.polys.polyutils import _not_a_coeff, _nsort
 from sympy.solvers import solve
@@ -112,9 +112,9 @@ class Ellipse(GeometrySet):
         if isinstance(o, Point):
             if any(not c.is_zero for c in o.args[2:]):
                 return False
-            if self.has(Float):
-                exact = self.xreplace({f: nsimplify(f, rational=True) for f in self.atoms(Float)})
-                return o in exact
+            if self.has(Float) or o.has(Float):
+                exact = {f: _roundtrip_rational(f) for f in self.atoms(Float) | o.atoms(Float)}
+                return o.xreplace(exact) in self.xreplace(exact)
             res = self.equation(x, y).subs({x: o.x, y: o.y})
             return trigsimp(simplify(res)).is_zero is True
         elif isinstance(o, Ellipse):
