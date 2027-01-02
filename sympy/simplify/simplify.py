@@ -59,6 +59,11 @@ from sympy.external.mpmath import (
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from sympy.logic.boolalg import Boolean
+    from sympy.matrices.dense import DenseMatrix
+    from sympy.matrices.immutable import (ImmutableDenseMatrix,
+        ImmutableRepMatrix, ImmutableSparseMatrix)
+    from sympy.matrices.matrixbase import MatrixBase
+    from sympy.matrices.sparse import SparseRepMatrix
     from sympy.sets.sets import Set
     from typing import Literal
 
@@ -437,6 +442,12 @@ def signsimp(expr, evaluate=None):
     return e
 
 
+@overload
+def simplify(expr: DenseMatrix, **kwargs) -> ImmutableDenseMatrix: ...
+@overload
+def simplify(expr: SparseRepMatrix, **kwargs) -> ImmutableSparseMatrix: ...
+@overload
+def simplify(expr: MatrixBase, **kwargs) -> ImmutableRepMatrix: ...
 @overload
 def simplify(expr: Expr, **kwargs) -> Expr: ...
 @overload
