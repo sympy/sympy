@@ -1356,6 +1356,15 @@ def test_is_eq():
     assert is_neq(x, S(0), assumptions=~Q.zero(x))
     assert is_neq(x, S(0), assumptions=Q.nonzero(x))
 
+    # Do not evaluate arg() when one side is not known to be infinite
+    from sympy.concrete.summations import Sum
+    from sympy.integrals.integrals import Integral
+    e1 = Integral(1/x, (x, 0, 1))
+    assert Eq(e1, oo) == Eq(e1, oo, evaluate=False)
+    s1 = Sum(1/x, (x, 1, oo))
+    assert Eq(s1, oo) == Eq(s1, oo, evaluate=False)
+    assert Eq(zoo, x) == Eq(zoo, x, evaluate=False)
+
     # test registration
     class PowTest(Expr):
         def __new__(cls, base, exp):
