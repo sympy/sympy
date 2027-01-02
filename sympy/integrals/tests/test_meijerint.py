@@ -802,3 +802,20 @@ def test_issue_25949():
     from sympy.core.symbol import symbols
     y = symbols("y", nonzero=True)
     assert integrate(cosh(y*(x + 1)), (x, -1, -0.25), meijerg=True) == sinh(0.75*y)/y
+
+
+def test_lowergamma_antiderivative_negative_x():
+    from sympy.core.symbol import Symbol
+    from sympy.functions.special.gamma_functions import lowergamma
+    n = Symbol('n', negative=True)
+    for f in [exp(-x**4), exp(x**6), x**2*exp(x**4), exp(-x**3)]:
+        F = integrate(f, x, meijerg=True)
+        assert F.has(lowergamma)
+        for v in [Rational(-13, 10), Rational(7, 10), exp(I*pi/8)]:
+            assert abs((F.diff(x) - f).subs(x, v).n()) < 1e-12
+        Fn = integrate(f.subs(x, n), n, meijerg=True)
+        assert abs((Fn.diff(n) - f.subs(x, n)).subs(n, Rational(-13, 10)).n()) < 1e-12
+    assert integrate(exp(-x**4), x, meijerg=True) == x*gamma(Rational(1, 4))*lowergamma(
+        Rational(1, 4), x**4)/(16*(x**4)**Rational(1, 4)*gamma(Rational(5, 4)))
+    assert verify_numerically(integrate(exp(x**6), (x, -1, 0), meijerg=True),
+        Integral(exp(x**6), (x, -1, 0)).n())
