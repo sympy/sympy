@@ -2642,6 +2642,21 @@ def test_log():
     )
     raises(MatrixError, lambda: m.log())
 
+    m = Matrix([[1, 2], [3, 4]])
+    assert type(m.log(simplify=True)) is Matrix
+    assert m.log(simplify=True) == m.log(simplify=simplify)
+
+    calls = []
+    def custom_simp(mat):
+        calls.append(mat)
+        return cancel(mat)
+
+    n = Matrix([[1, 1], [0, 1]])
+    assert n.log() == n.log(simplify=cancel) == Matrix([[0, 1], [0, 0]])
+    assert n.log(simplify=False) == Matrix([[0, 1], [0, 0]])
+    assert n.log(simplify=custom_simp) == Matrix([[0, 1], [0, 0]])
+    assert len(calls) > 0
+
 
 def test_find_reasonable_pivot_naive_finds_guaranteed_nonzero1():
     # Test if matrices._find_reasonable_pivot_naive()
