@@ -265,6 +265,10 @@ def test_topological_sort():
     assert topological_sort((V, E)) == [3, 5, 7, 8, 11, 2, 9, 10]
     assert topological_sort((V, E), key=lambda v: -v) == \
         [7, 5, 11, 3, 10, 8, 9, 2]
+    assert topological_sort((['a', 'b', 'c', 'd', 'e'], [('a', 'e')]), key=lambda v: 0) == \
+        ['a', 'b', 'c', 'd', 'e']
+    assert topological_sort((['a', 'bb', 'c', 'dd', 'e'], [('a', 'bb')]), key=len) == \
+        ['a', 'c', 'e', 'bb', 'dd']
 
     raises(ValueError, lambda: topological_sort((V, E + [(10, 7)])))
 
