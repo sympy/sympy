@@ -2163,7 +2163,7 @@ class Lambda(Expr):
     @property
     def is_identity(self):
         """Return ``True`` if this ``Lambda`` is an identity function. """
-        return self.signature == self.expr
+        return self.signature == (self.expr,)
 
     def curry(self):
         """
