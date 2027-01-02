@@ -213,6 +213,33 @@ class BlockMatrix(MatrixExpr):
                 return det(D)*det(A - B*D.I*C)
         return Determinant(self)
 
+    def _eval_inverse(self, expand='ignored'):
+        if self.blockshape == (2, 2):
+            [[A, B],
+             [C, D]] = self.blocks.tolist()
+            if not (A.is_square and D.is_square):
+                return Inverse(self)
+            if C.is_ZeroMatrix or B.is_ZeroMatrix:
+                # Block triangular: the inverse exists exactly when both
+                # diagonal blocks are invertible, so a diagonal block that is
+                # known to be singular makes the whole matrix singular.
+                a = ask(Q.invertible(A))
+                d = ask(Q.invertible(D))
+                if a is False or d is False:
+                    raise NonInvertibleMatrixError(
+                        'Matrix det == 0; not invertible.')
+                if not (a and d):
+                    return Inverse(self)
+                AI, DI = A.I, D.I
+                if C.is_ZeroMatrix:
+                    # Block upper triangular
+                    return BlockMatrix([[AI, -AI*B*DI],
+                                        [ZeroMatrix(D.shape[0], A.shape[1]), DI]])
+                # Block lower triangular
+                return BlockMatrix([[AI, ZeroMatrix(A.shape[0], D.shape[1])],
+                                    [-DI*C*AI, DI]])
+        return Inverse(self)
+
     def _eval_as_real_imag(self):
         real_matrices = [re(matrix) for matrix in self.blocks]
         real_matrices = Matrix(self.blockshape[0], self.blockshape[1], real_matrices)
