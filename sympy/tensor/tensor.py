@@ -3445,7 +3445,7 @@ class TensMul(TensExpr, AssocOp):
     ``rank`` : rank of the tensor
     ``coeff`` : SymPy coefficient of the tensor
     ``free_args`` : list of the free indices in sorted order
-    ``is_canon_bp`` : ``True`` if the tensor in in canonical form
+    ``is_canon_bp`` : ``True`` if the tensor is in canonical form
 
     Notes
     =====

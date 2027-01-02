@@ -20,7 +20,7 @@ __all__ = [
 def _expand_powers(factors):
     """
     Helper function for normal_ordered_form and normal_order: Expand a
-    power expression to a multiplication expression so that that the
+    power expression to a multiplication expression so that the
     expression can be handled by the normal ordering functions.
     """
 

@@ -188,7 +188,7 @@ def matrix2numpy(m, dtype=object):  # pragma: no cover
 
 
 def rot_givens(i, j, theta, dim=3):
-    r"""Returns a a Givens rotation matrix, a a rotation in the
+    r"""Returns a Givens rotation matrix, a rotation in the
     plane spanned by two coordinates axes.
 
     Explanation

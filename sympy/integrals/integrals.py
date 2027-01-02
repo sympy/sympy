@@ -383,7 +383,7 @@ class Integral(AddWithLimits):
         The integral will be returned unchanged if ``x`` is not a variable of
         integration.
 
-        ``x`` must be (or contain) only one of of the integration variables. If
+        ``x`` must be (or contain) only one of the integration variables. If
         ``u`` has more than one free symbol then it should be sent as a tuple
         (``u``, ``uvar``) where ``uvar`` identifies which variable is replacing
         the integration variable.

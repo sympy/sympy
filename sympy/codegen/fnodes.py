@@ -180,7 +180,7 @@ class SubroutineCall(Token):
 
 
 class Do(Token):
-    """ Represents a Do loop in in Fortran.
+    """ Represents a Do loop in Fortran.
 
     Examples
     ========
