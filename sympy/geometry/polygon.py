@@ -1,5 +1,6 @@
 from __future__ import annotations
 from collections import defaultdict
+from functools import cmp_to_key
 from sympy.core import Expr, S, oo, pi, sympify
 from sympy.core.evalf import N
 from sympy.core.numbers import Float, Rational
@@ -228,7 +229,20 @@ class Polygon(GeometrySet):
         """Simplify the difference only if a comparison is undecided."""
         if rel is S.true or rel is S.false:
             return rel
-        return rel.func(simplify(rel.lhs - rel.rhs), S.Zero)
+        d = simplify(rel.lhs - rel.rhs)
+        refined = rel.func(d, S.Zero)
+        if refined is S.true or refined is S.false:
+            return refined
+        return rel.func(d.expand(), S.Zero)
+
+    @staticmethod
+    def _refine_area_zero(d):
+        """Refine an expression only if its zero test is undecided."""
+        if d.is_zero is None:
+            d = simplify(d)
+            if d.is_zero is None:
+                d = d.expand()
+        return d
 
     def _area_events(self, k=0, *, horizontal=False):
         """Signed height and slope jumps at the projected vertex coordinates."""
@@ -243,8 +257,8 @@ class Polygon(GeometrySet):
             vertices = [(x + k*y, y) for x, y in vertices]
         for i, (bx, by) in enumerate(vertices):
             ax, ay = vertices[i - 1]
-            dx = bx - ax
-            if dx == 0:
+            dx = self._refine_area_zero(bx - ax)
+            if dx.is_zero:
                 continue
             m = (by - ay)/dx
             # Each directed edge removes its height and slope at its
@@ -254,6 +268,35 @@ class Polygon(GeometrySet):
             events[bx][0] += by
             events[bx][1] += m
         return events
+
+    def _ordered_area_events(self, events):
+        """Order the events and combine algebraically equal coordinates."""
+        try:
+            xs = sorted(events)
+        except TypeError:
+            def compare(a, b):
+                d = simplify(a - b)
+                if d.is_nonpositive is None and d.is_nonnegative is None:
+                    d = d.expand()
+                if d.is_zero:
+                    return 0
+                if d.is_nonpositive:
+                    return -1
+                return 1 if d >= 0 else -1
+
+            xs = sorted(events, key=cmp_to_key(compare))
+
+        result = {}
+        for u in xs:
+            if result:
+                v = next(reversed(result))
+                if self._refine_area_zero(u - v).is_zero:
+                    dh, dm = result[v]
+                    h, m = events[u]
+                    result[v] = [dh + h, dm + m]
+                    continue
+            result[u] = events[u]
+        return result
 
     def cumulative_area(self, x, k=0):
         """
@@ -297,18 +340,20 @@ class Polygon(GeometrySet):
         # For a known cut, the contributions can be integrated without
         # ordering vertices relative to each other.
         area = S.Zero
+        compare = self._refine_area_comparison
         for u, (dh, dm) in events.items():
             h = x - u
-            if (h <= 0) is S.true:
+            if compare(h <= 0) is S.true:
                 continue
-            if (h >= 0) is not S.true:
+            if compare(h >= 0) is not S.true:
                 break
             area += h*(dh + dm*h/2)
         else:
             return area
 
         # An undetermined cut needs the ordered piecewise expression.
-        xs = sorted(events)
+        events = p._ordered_area_events(events)
+        xs = list(events)
 
         area = height = slope = S.Zero
         cond = x <= xs[0]
@@ -398,8 +443,8 @@ class Polygon(GeometrySet):
 
         orientation = 1 if total > 0 else -1
         target = orientation*fraction*total
-        events = p._area_events(k)
-        xs = sorted(events)
+        events = p._ordered_area_events(p._area_events(k))
+        xs = list(events)
         if fraction <= 0:
             return xs[0]
         if fraction >= 1:
@@ -422,8 +467,7 @@ class Polygon(GeometrySet):
                 compare(area - height**2/(2*slope) >= target)
             ):
                 delta = target - area
-                if slope.is_zero is None:
-                    slope = simplify(slope)
+                slope = self._refine_area_zero(slope)
                 if height.is_positive is None:
                     height = simplify(height)
                 if slope.is_zero:
@@ -751,8 +795,9 @@ class Polygon(GeometrySet):
             events = p._area_events(horizontal=horizontal)
             if not events:
                 return S.Zero
-            if point is not None and (all((u < t) is S.true for u in events) or
-                                      all((u > t) is S.true for u in events)):
+            compare = self._refine_area_comparison
+            if point is not None and (all(compare(u < t) is S.true for u in events) or
+                                      all(compare(u > t) is S.true for u in events)):
                 raise ValueError("This line does not intersect the polygon")
 
             # Integrate on each side of the cut independently. A jump
@@ -761,7 +806,7 @@ class Polygon(GeometrySet):
             left = right = left_offset = right_offset = S.Zero
             for u, (dh, dm) in events.items():
                 h = t - u
-                if h.is_nonpositive or self._refine_area_comparison(h < 0):
+                if h.is_nonpositive or compare(h < 0):
                     h = -h
                     right += h*(-dh + dm*h/2)
                     right_offset += h**2*(-dh/2 + dm*h/6)
@@ -771,7 +816,7 @@ class Polygon(GeometrySet):
 
             # Compute the smaller section's moment without subtracting
             # large complementary integrals.
-            if self._refine_area_comparison(abs(left) < abs(right)):
+            if compare(abs(left) < abs(right)):
                 return (t - center)*left - left_offset
             return (t - center)*right + right_offset
 

@@ -950,6 +950,29 @@ def test_symbolic_area_comparisons():
     assert p.cumulative_area(S.Half).simplify() == p.area/2
 
 
+def test_equivalent_area_coordinates():
+    a = Symbol('a', positive=True)
+    q, r = (a + 1)**2, a**2 + 2*a + 1
+    p = Polygon((-1, -1), (q, -1), (r, 1), (-1, 1))
+    assert (p.cumulative_area(q + r + 1) - p.area).simplify() == 0
+    assert (p.split_x(S.Half) - (q - 1)/2).simplify() == 0
+    x = Symbol('x', real=True)
+    assert p.cumulative_area(x).subs(x, 0).simplify() == 2
+    rect = Polygon((-1, -1), (q, -1), (q, 1), (-1, 1))
+    assert all((u - v).simplify() == 0 for u, v in zip(
+        p.first_moment_of_area((0, 0)), rect.first_moment_of_area((0, 0))))
+    raises(ValueError, lambda: rect.first_moment_of_area((r + 1, 0)))
+
+    # A known cut does not require ordering vertices on the same side.
+    b = Symbol('b', positive=True)
+    p = Polygon((0, 0), (r + 1, 0), (r + 1, 1), (b + q, 1), (b + q, 2), (0, 2))
+    assert (p.cumulative_area(q) - 2*q).simplify() == 0
+
+    # Distinct coordinates may also need refinement to determine their order.
+    p = Polygon((q, 0), (r + 1, 0), (r + 1, 1), (q, 1))
+    assert (p.split_x(S.Half) - q - S.Half).simplify() == 0
+
+
 def test_area_integral_invariants():
     p = Polygon((0, 0), (2, 0), (2, 1), (1, 1),
                 (1, 3), (2, 3), (2, 4), (0, 4))
