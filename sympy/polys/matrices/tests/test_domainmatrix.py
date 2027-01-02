@@ -206,6 +206,9 @@ def test_DomainMatrix_eq():
     assert A != B
     C = [[ZZ(1), ZZ(2)], [ZZ(3), ZZ(4)]]
     assert A != C
+    assert (A == object()) is False
+    assert (object() == A) is False
+    assert (A != object()) is True
 
 
 def test_DomainMatrix_unify_eq():
