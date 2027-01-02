@@ -1,5 +1,8 @@
 from __future__ import annotations
+import importlib.util
+import os
 import sys
+from sympy.core import cache as sympy_cache
 from sympy.core.cache import cacheit, cached_property, lazy_function
 from sympy.core.coreerrors import LazyExceptionMessage
 from sympy.testing.pytest import raises
@@ -116,3 +119,22 @@ def test_lazy_function():
     assert function_name in repr_lazy
 
     lazy = lazy_function('sympy.core.cache', 'cheap')
+
+
+def test_invalid_cache_size():
+    spec = importlib.util.spec_from_file_location("_sympy_cache_test", sympy_cache.__file__)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    old = os.environ.get('SYMPY_CACHE_SIZE')
+    os.environ['SYMPY_CACHE_SIZE'] = 'abc'
+    try:
+        with raises(RuntimeError) as exc:
+            spec.loader.exec_module(mod)
+        assert str(exc.value) == (
+            'SYMPY_CACHE_SIZE must be a valid integer or None. Got: abc'
+        )
+    finally:
+        if old is None:
+            os.environ.pop('SYMPY_CACHE_SIZE', None)
+        else:
+            os.environ['SYMPY_CACHE_SIZE'] = old

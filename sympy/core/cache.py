@@ -148,7 +148,7 @@ else:
     except ValueError:
         raise RuntimeError(
             'SYMPY_CACHE_SIZE must be a valid integer or None. ' + \
-            'Got: %s' % SYMPY_CACHE_SIZE)
+            'Got: %s' % scs)
 
 cacheit: _CacheDecorator
 
