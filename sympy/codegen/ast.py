@@ -127,7 +127,7 @@ There is a function constructing a loop (or a complete function) like this in
 """
 
 from __future__ import annotations
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from collections import defaultdict
 
@@ -188,6 +188,9 @@ class Token(CodegenAST):
     defaults: dict[str, Any] = {}
     not_in_args: list[str] = []
     indented_args = ['body']
+
+    if TYPE_CHECKING:
+        def __getattr__(self, name: str) -> Any: ...
 
     @property
     def is_Atom(self):
@@ -631,6 +634,9 @@ class CodeBlock(CodegenAST):
     y = x + 1;
 
     """
+    left_hand_sides: Tuple
+    right_hand_sides: Tuple
+
     def __new__(cls, *args):
         left_hand_sides = []
         right_hand_sides = []
