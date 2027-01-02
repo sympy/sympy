@@ -963,7 +963,7 @@ class RiccatiSpecial(SinglePatternODESolver):
 class RationalRiccati(SinglePatternODESolver):
     r"""
     Gives general solutions to the first order Riccati differential
-    equations that have atleast one rational particular solution.
+    equations that have at least one rational particular solution.
 
     .. math :: y' = b_0(x) + b_1(x) y + b_2(x) y^2
 

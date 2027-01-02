@@ -162,7 +162,7 @@ def _simplex(A, B, C, D=None, dual=False):
     ``A^{T}*y >= C^{T}`` (with ``y >= 0``). To compute the dual of
     the system, pass `dual=True` and ``(o, y, x)`` will be returned.
 
-    Note: the nonnegative constraints for ``x`` and ``y`` supercede
+    Note: the nonnegative constraints for ``x`` and ``y`` supersede
     any values of ``A`` and ``B`` that are inconsistent with that
     assumption, so if a constraint of ``x >= -1`` is represented
     in ``A`` and ``B``, no value will be obtained that is negative; if

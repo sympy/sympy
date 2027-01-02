@@ -294,7 +294,7 @@ def pade_approximant_gcdex(
 
         numerator, denominator = next_numerator, next_denominator
 
-    # if it hasnt returned yet, then numerator.degree() == m
+    # if it hasn't returned yet, then numerator.degree() == m
     return numerator, denominator
 
 
