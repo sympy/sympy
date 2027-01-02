@@ -2,6 +2,7 @@ from __future__ import annotations
 from collections import defaultdict
 from sympy.core import Expr, S, oo, pi, sympify
 from sympy.core.evalf import N
+from sympy.core.numbers import Float
 from sympy.core.sorting import default_sort_key, ordered
 from sympy.core.symbol import _symbol, Dummy, Symbol
 from sympy.external.mpmath import prec_to_dps
@@ -383,7 +384,12 @@ class Polygon(GeometrySet):
                 delta = target - area
                 if slope.is_zero:
                     return a + delta/height
-                return a + (sqrt(height**2 + 2*slope*delta) - height)/slope
+                root = sqrt(height**2 + 2*slope*delta)
+                # Avoid cancellation when a small slope produces a root
+                # close to the height in floating-point arithmetic.
+                if height.is_positive and any(v.has(Float) for v in (height, slope, delta)):
+                    return a + 2*delta/(root + height)
+                return a + (root - height)/slope
 
             area = end_area
             height = end_height
@@ -695,7 +701,8 @@ class Polygon(GeometrySet):
             events = self._area_events(horizontal=horizontal)
             if not events:
                 return S.Zero
-            if point is not None and not min(events) <= t <= max(events):
+            if point is not None and (all(u < t for u in events) or
+                                      all(u > t for u in events)):
                 raise ValueError("This line does not intersect the polygon")
 
             # Each jump contributes a linear height dh + dm*s from u
@@ -1220,6 +1227,15 @@ class Polygon(GeometrySet):
         ======
 
         ValueError: When the line does not intersect the polygon
+
+        Notes
+        =====
+
+        If a cut produces disconnected regions on the same side of the
+        line, they are represented by a single polygon with connecting
+        edges along the cutting line. These edges cancel in signed area
+        and moment calculations but contribute to the perimeter of the
+        returned polygon.
 
         Examples
         ========

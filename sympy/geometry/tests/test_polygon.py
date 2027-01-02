@@ -685,6 +685,15 @@ def test_first_moment():
     p2 = Polygon((0, 0), (12, 0), (12, 30))
     assert p2.first_moment_of_area() == (S(1600)/3, -S(640)/3)
 
+    # The side of each vertex relative to the cut is known even though
+    # the two rightmost vertex coordinates cannot be ordered.
+    p = Polygon((-1, -1), (a + 1, -1), (a + 1, 0),
+                (b + 1, 0), (b + 1, 1), (-1, 1))
+    cx, cy = p.centroid
+    Qx, Qy = p.first_moment_of_area((0, -S.Half))
+    assert (Qx - (a + 2)/2*(-Rational(3, 4) - cy)).expand() == 0
+    assert Qy == -1 - 2*cx
+
     # The horizontal cut leaves two disconnected unit squares above it.
     u = Polygon((0, 0), (3, 0), (3, 3), (2, 3), (2, 1), (1, 1), (1, 3), (0, 3))
     cut = Point(S(3)/2, 2)
@@ -877,6 +886,12 @@ def test_split_x():
     assert p.rotate(pi).split_x(S.Half) == sqrt(2)/2 - 1
     # The shear makes the hypotenuse vertical.
     assert p.split_x(S.Half, k=1) == sqrt(2)/2
+
+    # Nearly rectangular polygons must not lose the root to cancellation.
+    e = Rational(1, 10**20)
+    p = Polygon((0, 0), (1, 0), (1, 1), (0, 1 + e))
+    assert feq(p.split_x(0.5), S.Half)
+    assert feq(p.reflect(Line((0, 0), (0, 1))).split_x(0.5), -S.Half)
 
     # The first solution is attained at an interior maximum, even
     # though the cumulative area at both strip endpoints misses it.
