@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, overload
 
-from sympy.core.numbers import Rational
+from sympy.core.numbers import Float, Rational
 from sympy.core.singleton import S
 from sympy.core.relational import is_eq
 from sympy.external.mpmath import prec_to_dps
@@ -1043,6 +1043,13 @@ class Quaternion(Expr):
             scale*q.b, scale*q.c, scale*q.d,
             real_field=q.real_field)
 
+    def _use_atan2(self) -> bool:
+        # For small rotations the normalized scalar can round to one.
+        # A zero vector has no axis, so keep the scalar special cases.
+        return (self.has(Float)
+                and all(c.is_number and c.is_real for c in self.args)
+                and any(c.is_zero is False for c in self.args[1:]))
+
     def log(self):
         r"""Returns the logarithm of the quaternion, given by $\log q$.
 
@@ -1076,7 +1083,11 @@ class Quaternion(Expr):
         if vector_norm.is_zero:
             return Quaternion(a, atan2(S.Zero, q.a), 0, 0)
 
-        angle_over_norm = acos(q.a / q_norm) / vector_norm
+        if q._use_atan2():
+            angle = atan2(vector_norm, q.a)
+        else:
+            angle = acos(q.a / q_norm)
+        angle_over_norm = angle / vector_norm
         b = q.b * angle_over_norm
         c = q.c * angle_over_norm
         d = q.d * angle_over_norm
@@ -1253,6 +1264,10 @@ class Quaternion(Expr):
         2*pi/3
 
         """
+        if self._use_atan2():
+            axis = self.axis()
+            return (axis.b, axis.c, axis.d), self.angle()
+
         q = self
 
         q = q.normalize()
