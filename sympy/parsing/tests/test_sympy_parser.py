@@ -6,8 +6,10 @@ import builtins
 import types
 
 from sympy.assumptions import Q
-from sympy.core import Symbol, Function, Float, Rational, Integer, I, Mul, Pow, Eq, Lt, Le, Gt, Ge, Ne
+from sympy.core import Symbol, Function, Float, Rational, Integer, I, Mul, Pow, Eq, Lt, Le, Gt, Ge, Ne, Lambda
+from sympy.core.containers import Dict
 from sympy.core.singleton import S
+from sympy.core.sympify import sympify
 from sympy.functions import exp, factorial, factorial2, sin, cos, Min, Max
 from sympy.logic import And, Xor
 from sympy.series import Limit
@@ -452,3 +454,38 @@ def test_evaluate_false_literal_fractions():
     # issue 24112
     assert str(parse_expr('-sqrt(7)/2 + 1/3 - 1/2', evaluate=False)) == (
         '-sqrt(7)/2 - 1/2 + 1/3')
+
+
+def test_lambda_notation():
+    x = Symbol('x')
+    y = Symbol('y')
+    assert parse_expr('lambda: 1') == Lambda((), 1)
+    assert parse_expr('lambda x: {1: x}') == Lambda(x, {1: x})
+    assert sympify('lambda x: {x: 1}') == Lambda(x, {x: 1})
+    assert parse_expr('lambda x: x.subs({x: 2})') == Lambda(x, 2)
+    assert parse_expr('lambda x: lambda y: x + y') == Lambda(x, Lambda(y, x + y))
+    assert parse_expr('lambda x: [1, 2, 3][0:1]') == Lambda(x, [1])
+    assert parse_expr('lambda x: [1, 2, 3][1:3]') == Lambda(x, [2, 3])
+    assert parse_expr('lambda x: x # c') == Lambda(x, x)
+    assert parse_expr('lambda x: (x # c\n + 1)') == Lambda(x, x + 1)
+    assert parse_expr('(lambda:\n 1)()') == 1
+    assert parse_expr('(lambda: # c\n 1)()') == 1
+    assert parse_expr('(lambda x: x # c\n)') == Lambda(x, x)
+    assert parse_expr('{lambda: 1: 2}') == {Lambda((), 1): 2}
+    assert parse_expr('[lambda: 1 for i in (1, 2)]', {'i': 0}) == [
+        Lambda((), 1),
+        Lambda((), 1),
+    ]
+    assert parse_expr('(lambda x: x + 1)(2)') == 3
+    assert parse_expr('[lambda x: x, lambda y: y]') == [Lambda(x, x), Lambda(y, y)]
+    assert parse_expr('lambda x: {x: lambda y: x + y}') == Lambda(
+        x, {x: Lambda(y, x + y)}
+    )
+    assert parse_expr('lambda x: {1: x}', evaluate=False) == Lambda(x, Dict({1: x}))
+    assert parse_expr('lambda x: 2x', transformations='implicit') == Lambda(x, 2*x)
+    assert parse_expr('lambda x: sin x', transformations='implicit') == Lambda(x, sin(x))
+    assert parse_expr('lambda x: {1: x}', transformations='implicit') == Lambda(x, {1: x})
+    raises(TokenError, lambda: parse_expr('lambda *args: args'))
+    raises(TokenError, lambda: parse_expr('lambda **kwargs: kwargs[0]'))
+    raises(SyntaxError, lambda: parse_expr('lambda'))
+    raises(SyntaxError, lambda: parse_expr('lambda x'))
