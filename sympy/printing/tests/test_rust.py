@@ -101,8 +101,15 @@ def test_Pow():
     assert rust_code(n**2) == "n.pow(2)"
     assert rust_code(n**-2) == "(n as f64).powi(-2)"
     assert rust_code(n**-2.0) == "(n as f64).powf(-2.0)"
-    # sign(x) is integer-valued but printed as f64, so it needs powi
-    assert rust_code(sign(x)**2) == "((if (x == 0.0) { 0.0 } else { (x).signum() }) as f64).powi(2)"
+    # An integer-typed base stays on the integer pow path, matching the
+    # i32 result type inferred by code generation; casting it to f64
+    # would not compile in a function declared to return i32.
+    assert rust_code((n + 1)**2) == "(n + 1).pow(2)"
+    assert rust_code((n + 1)**m) == "(n + 1).pow(m as u32)"
+    # sign(x) is integer-valued but printed as f64, so it needs powi,
+    # with the result cast back to i32.  (sign(x)**2 evaluates to 1.)
+    assert rust_code(sign(x)**3) == \
+        "(((if (x == 0.0) { 0.0 } else { (x).signum() }) as f64).powi(3) as i32)"
     _cond_cfunc = [(lambda base, exp: exp.is_integer, "dpowi", 1),
                    (lambda base, exp: not exp.is_integer, "pow", 1)]
     assert rust_code(x**3, user_functions={'Pow': _cond_cfunc}) == 'x.dpowi(3)'

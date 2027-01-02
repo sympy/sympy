@@ -970,7 +970,7 @@ def rust_code(expr, assign_to=None, **settings):
     >>> expr = Piecewise((x + 1, x > 0), (x, True))
     >>> print(rust_code(expr, tau))
     tau = if (x > 0.0) {
-        x + 1
+        x + 1.0
     } else {
         x
     };
@@ -999,7 +999,7 @@ def rust_code(expr, assign_to=None, **settings):
     >>> A = MatrixSymbol('A', 3, 1)
     >>> print(rust_code(mat, A))
     A = [x.powi(2), if (x > 0.0) {
-        x + 1
+        x + 1.0
     } else {
         x
     }, x.sin()];

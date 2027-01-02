@@ -403,6 +403,32 @@ class RustCodePrinter(CodePrinter):
         else:
             return self._print_not_supported(expr)
 
+    def _is_integer_typed(self, expr):
+        """Whether *expr* is printed with an integer Rust type.
+
+        Being mathematically integer-valued is not enough: for example,
+        ``sign(x)`` is integer-valued but is printed using ``f64``
+        literals and ``signum()``, so it cannot use the integer ``pow``
+        method.  Conversely, an expression such as ``n + 1`` with an
+        integer symbol ``n`` is printed as ``i32`` and must stay on the
+        integer path, because code generation infers an ``i32`` result
+        type for it.
+        """
+        if not expr.is_integer:
+            return False
+        if expr.is_Symbol or expr.is_number or expr.is_Indexed:
+            return True
+        if expr.is_Add or expr.is_Mul:
+            return all(self._is_integer_typed(arg) for arg in expr.args)
+        if expr.is_Pow:
+            return (self._is_integer_typed(expr.base)
+                    and expr.exp.is_Integer and expr.exp >= 0)
+        if expr.func.__name__ == 'Abs':
+            return self._is_integer_typed(expr.args[0])
+        if expr.func.__name__ == 'Piecewise':
+            return all(self._is_integer_typed(arg.expr) for arg in expr.args)
+        return False
+
     def _print_Mul(self, expr):
         contains_floats = any(
             (arg.is_real and not arg.is_integer)
@@ -431,13 +457,34 @@ class RustCodePrinter(CodePrinter):
 
     def _print_Pow(self, expr):
         if expr.base.is_integer and 'Pow' not in self._settings['user_functions']:
-            if expr.exp.is_Integer and expr.exp >= 0 and expr.base.is_Symbol:
-                # Only an integer symbol is printed with an integer Rust
-                # type; other integer-valued bases (e.g. sign(x)) are
-                # printed as f64, which has no integer pow method.
-                return '%s.pow(%s)' % (self._print_caller_var(expr.base),
-                                       self._print(expr.exp))
-            base = Float(expr.base) if expr.base.is_number else TypeCast(expr.base, real)
+            if expr.exp.is_integer and not (
+                    expr.exp.is_Integer and expr.exp < 0):
+                # The result is integer-valued, so it must be printed
+                # with an integer Rust type to match the type inferred
+                # by code generation.  Bases that are printed as i32
+                # (e.g. n + 1 for an integer symbol n) use the integer
+                # pow method directly; casting them to f64 would make
+                # the generated function return f64 where i32 is
+                # declared.  Other integer-valued bases are printed as
+                # f64 (e.g. sign(x)), which has no integer pow method,
+                # so use powi and cast the result back to i32.
+                if self._is_integer_typed(expr.base):
+                    if expr.exp.is_Integer:
+                        exp = self._print(expr.exp)
+                    elif expr.exp.is_Symbol:
+                        exp = '%s as u32' % self._print(expr.exp)
+                    else:
+                        exp = '(%s) as u32' % self._print(expr.exp)
+                    return '%s.pow(%s)' % (
+                        self._print_caller_var(expr.base), exp)
+                base = TypeCast(expr.base, real)
+                expr = type(expr)(base, expr.exp, evaluate=False)
+                return '(%s as i32)' % self._print_Function(expr)
+            if expr.base.is_number:
+                # Let the power evaluate to a Float, as before, rather
+                # than printing e.g. sqrt(2) for a numeric result.
+                return self._print(type(expr)(Float(expr.base), expr.exp))
+            base = TypeCast(expr.base, real)
             expr = type(expr)(base, expr.exp, evaluate=False)
         return self._print_Function(expr)
 

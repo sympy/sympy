@@ -57,6 +57,22 @@ def test_simple_code_with_header():
     assert source == expected
 
 
+def test_integer_power_result_type():
+    # gh-26967: (n + 1)**2 is integer-valued, so the generated function
+    # is declared to return i32 and the body must use the integer pow
+    # method, not an f64 cast with powi.
+    n = symbols('n', integer=True)
+    result, = codegen(("test", (n + 1)**2), "Rust", header=False, empty=False)
+    source = result[1]
+    expected = (
+        "fn test(n: i32) -> i32 {\n"
+        "    let out1 = (n + 1).pow(2);\n"
+        "    out1\n"
+        "}\n"
+    )
+    assert source == expected
+
+
 def test_simple_code_nameout():
     expr = Equality(z, (x + y))
     name_expr = ("test", expr)
