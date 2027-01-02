@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, overload
 
-from sympy.core.numbers import Rational
+from sympy.core.numbers import Float, Rational
 from sympy.core.singleton import S
 from sympy.core.relational import is_eq
 from sympy.external.mpmath import prec_to_dps
@@ -33,8 +33,17 @@ def _check_norm(elements: Iterable[Expr], norm: Expr | None) -> None:
             raise ValueError("Input norm must be positive.")
 
         numerical = all(i.is_number and i.is_real is True for i in elements)
-        if numerical and is_eq(norm**2, sum((i**2 for i in elements), S.Zero)) is False:
-            raise ValueError("Incompatible value for norm.")
+        if numerical:
+            norm_sq = norm**2
+            sum_sq = sum((i**2 for i in elements), S.Zero)
+            floats = [i for i in (*elements, norm) if isinstance(i, Float)]
+            if floats:
+                prec = min(i._prec for i in floats)
+                tol = max(abs(norm_sq), abs(sum_sq)) * S(2)**(-prec + 4)
+                if abs(norm_sq - sum_sq) > tol:
+                    raise ValueError("Incompatible value for norm.")
+            elif is_eq(norm_sq, sum_sq) is False:
+                raise ValueError("Incompatible value for norm.")
 
 
 def _is_extrinsic(seq: str) -> bool:

@@ -90,6 +90,19 @@ def test_quaternion_construction_norm():
     q3 = Quaternion(w, x, y, z, norm=1)
     assert (q1 * q3).norm() == q1.norm()
 
+    # Float components with a preset norm should not raise due to
+    # floating-point round-off in the internally propagated norm.
+    u = Quaternion(Rational(3, 5), Rational(4, 5), 0, 0, norm=1)
+    for result, expected in [
+            (u * Quaternion(0.3, 0.1, 0.7, 0.2), (0.1, 0.3, 0.26, 0.68)),
+            (Quaternion(0.1, 0.2, 0.3, 0.4) * Quaternion(1, 0, 0, 0, norm=1),
+             (0.1, 0.2, 0.3, 0.4)),
+            (Quaternion(0.6, 0.8, 0, 0, norm=1)**3, (-0.936, 0.352, 0, 0))]:
+        assert all(abs(float(a) - b) < 1e-15 for a, b in zip(result.args, expected))
+    rotated = Quaternion.rotate_point((0.1, 0.2, 0.3), u)
+    assert all(abs(float(a) - b) < 1e-15 for a, b in zip(rotated, (0.1, -0.344, 0.108)))
+    raises(ValueError, lambda: Quaternion(0.6, 0.8, 0, 0, norm=2))
+
 
 def test_issue_25254():
     # calculating the inverse cached the norm which caused problems
